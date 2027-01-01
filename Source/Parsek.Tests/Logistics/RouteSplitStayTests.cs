@@ -188,7 +188,7 @@ namespace Parsek.Tests.Logistics
                     shipKeepsVessel ? other : ship);
                 uint newPid = shipKeepsVessel ? 7777u : 7778u;
                 var (bp, children) = BackgroundRecorder.BuildBackgroundSplitBranchData(
-                    Leg.RecordingId, Tree.Id, ut, BackgroundRecorder.BackgroundUndockBranchType(DepotA),
+                    Leg.RecordingId, Tree.Id, ut, BackgroundRecorder.BackgroundUndockBranchType(DepotA, false),
                     ShipPid, new List<(uint, string, bool)> { (newPid, "Undocked", true) }, 0, "UNDOCK");
                 End(Leg, bp);
                 Recording goesOn = BackgroundRecorder.TryBuildAndAttachParentContinuation(

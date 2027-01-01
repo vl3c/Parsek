@@ -132,7 +132,7 @@ required = [
   # EVA with Jeb as its crew, after the leave began (so the hatch EVA cannot satisfy it).
   "evaseatleave start kerbal='Jebediah Kerman' vehiclePid=[0-9]+ seatPart=seatExternalCmd",
   "evaseatleave start kerbal='Jebediah Kerman'[\\s\\S]*?OnVesselsUndocking: kerbal left vehicle, recording as EVA \\(kerbal='Jebediah Kerman'",
-  "evaseatleave start kerbal='Jebediah Kerman'[\\s\\S]*?Kerbal left vehicle through an undock: 'Jebediah Kerman' - starting deferred EVA branch",
+  "evaseatleave start kerbal='Jebediah Kerman'[\\s\\S]*?Kerbal left (?:vehicle through an undock: 'Jebediah Kerman' - starting deferred EVA branch|the seat of a background ship: 'Jebediah Kerman' )",
   "evaseatleave start kerbal='Jebediah Kerman'[\\s\\S]*?Tree branch created: type=EVA, [^\\r\\n]*evaCrew=Jebediah Kerman",
   # ...and no Rewind Point: the EVA refusal in RewindPointAuthor.Begin, or the
   # single-controllable skip before it (an uncrewed Mk1 pod may not count as controllable).

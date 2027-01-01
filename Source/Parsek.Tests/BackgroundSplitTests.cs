@@ -145,8 +145,29 @@ namespace Parsek.Tests
         [Fact]
         public void BackgroundUndockBranchType_OnlyADockedPairIsAnUndock()
         {
-            Assert.Equal(BranchPointType.Undock, BackgroundRecorder.BackgroundUndockBranchType(42u));
-            Assert.Equal(BranchPointType.JointBreak, BackgroundRecorder.BackgroundUndockBranchType(0u));
+            Assert.Equal(BranchPointType.Undock, BackgroundRecorder.BackgroundUndockBranchType(42u, false));
+            Assert.Equal(BranchPointType.JointBreak, BackgroundRecorder.BackgroundUndockBranchType(0u, false));
+            Assert.Equal(BranchPointType.EVA, BackgroundRecorder.BackgroundUndockBranchType(42u, true));
+            Assert.Equal(BranchPointType.JointBreak, BackgroundRecorder.BackgroundUndockBranchType(0u, true));
+        }
+
+        // catches: a kerbal thrown off a background ship's seat written as an undock, which gives an
+        // EVA a Rewind Point.
+        [Fact]
+        public void KerbalOffABackgroundShip_IsAnEvaBranchWithHisNameAndNoRewindPoint()
+        {
+            var left = new List<(uint pid, string name, bool hasController)> { (400, "Jebediah Kerman", true) };
+            BranchPointType type = BackgroundRecorder.BackgroundUndockBranchType(42u, onlyKerbalsLeft: true);
+            var (bp, children) = BackgroundRecorder.BuildBackgroundSplitBranchData(
+                "parent_rec", "tree_1", 1000.0, type, 100, left, 0, splitCause: null);
+
+            BackgroundRecorder.StampKerbalsWhoLeft(children, new List<string> { "Jebediah Kerman" }, "ship_leg");
+
+            Assert.Equal(BranchPointType.EVA, bp.Type);
+            Assert.Null(bp.SplitCause);
+            Assert.False(RewindPointAuthor.IsReFlySplitType(bp.Type));
+            Assert.Equal("Jebediah Kerman", Assert.Single(children).EvaCrewName);
+            Assert.Equal("ship_leg", children[0].ParentRecordingId);
         }
 
         [Fact]

@@ -4785,6 +4785,14 @@ namespace Parsek
                     $"activePid={FlightGlobals.ActiveVessel?.persistentId ?? 0u})");
                 yield break;
             }
+            // The background recorder's split check, which runs first, has recorded him.
+            if (activeTree != null && activeTree.BackgroundMap.ContainsKey(kerbalVessel.persistentId))
+            {
+                ParsekLog.Verbose("Flight",
+                    $"OnVesselsUndocking: kerbal-left-vehicle already recorded in the background " +
+                    $"(kerbalPid={kerbalVessel.persistentId}) - no second EVA branch");
+                yield break;
+            }
             OnCrewOnEva(evaData);
         }
 

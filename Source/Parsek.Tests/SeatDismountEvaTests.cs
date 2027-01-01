@@ -86,7 +86,28 @@ namespace Parsek.Tests
             Assert.True(gate >= 0 && route > gate, "OnCrewOnEva must run only behind the focus gate");
         }
 
-        // Two kerbals leave their seats on one key: the second one's ship is a background leg by then.
+        // SEAT-4 run 2027-01-01_0910: the ship in front stood in the background and nothing recorded
+        // it, so the split check and the EVA route each gave the kerbal a recording.
+        [Fact]
+        public void Wiring_KerbalOffTheUnrecordedShipInFrontIsRecordedOnce()
+        {
+            string brancher = SourceScanText.StripCSharpComments(ReadSplitBrancher());
+            string undock = MethodBody(brancher, "private void HandleKerbalLeftVehicleUndock(Vessel oldVessel, Vessel newVessel)");
+            int notRecording = undock.IndexOf("if (!host.IsRecording)", StringComparison.Ordinal);
+            int branch = undock.IndexOf("if (TryBranchKerbalOffBackgroundSeat(", StringComparison.Ordinal);
+            int route = undock.IndexOf("host.DeferredKerbalLeftVehicleNotRecording(", StringComparison.Ordinal);
+            Assert.True(notRecording >= 0 && branch > notRecording && route > branch);
+            string gate = MethodBody(brancher, "private bool TryBranchKerbalOffBackgroundSeat(");
+            Assert.Contains("ReferenceEquals(BorrowedFocus.FlownVessel(), vehicle)", gate);
+            Assert.Contains("secondKerbalOffSeats || flownShipNotRecorded", gate);
+
+            string late = MethodBody(SourceScanText.StripCSharpComments(ReadParsekFlight()),
+                "internal IEnumerator DeferredKerbalLeftVehicleNotRecording(");
+            int known = late.IndexOf("activeTree.BackgroundMap.ContainsKey(kerbalVessel.persistentId)", StringComparison.Ordinal);
+            Assert.True(known > 0 && late.IndexOf("OnCrewOnEva(evaData);", StringComparison.Ordinal) > known);
+        }
+
+        // The gate is open for the second kerbal of one key and for the unrecorded ship in front.
         [Theory]
         [InlineData(true, 11u, 11u, true, "Bob", true)]
         [InlineData(false, 11u, 11u, true, "Bob", false)] // thrown out of a background rover by a bump

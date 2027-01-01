@@ -178,7 +178,14 @@ namespace Parsek
             // still holds is emitted first, onto the recording it belongs to.
             EmitBackgroundSeparationWindowNow(parentPid, "undock-closes-parent");
 
-            BranchPointType branchType = BackgroundUndockBranchType(undockedPortPid);
+            List<string> kerbalNames = undockedPortPid != 0u ? ReadKerbalsWhoLeft(newVesselInfos) : null;
+            BranchPointType branchType = BackgroundUndockBranchType(undockedPortPid, kerbalNames != null);
+            if (branchType == BranchPointType.EVA)
+            {
+                // As the flown ship's EVA branch: it reads by its type, and no port parted.
+                splitCause = null;
+                undockedPortPid = 0u;
+            }
 
             // Build a BranchPoint and child recordings using our pure static method.
             // Children inherit parentRec.Generation + 1.
@@ -227,6 +234,9 @@ namespace Parsek
                 bp, parentRec, parentPid, parentVessel, newVesselInfos, childRecordings);
             parentContRec = BuildBackgroundSplitParentContinuation(
                 bp, parentRec, parentPid, branchUT, parentVessel, out liveParentGuid);
+
+            if (branchType == BranchPointType.EVA)
+                StampKerbalsWhoLeft(childRecordings, kerbalNames, parentContRec?.RecordingId);
 
             if (parentContRec != null)
             {
@@ -283,11 +293,44 @@ namespace Parsek
         /// Pure: the branch type of an undock on a ship nobody flies. A port that held two docked
         /// vessels writes <see cref="BranchPointType.Undock"/>, the shape the flown ship's undock
         /// writes, so every reader of a docked stay sees its end. A clicked pre-attached port has
-        /// no dock before it and stays a JointBreak in both recorders.
+        /// no dock before it and stays a JointBreak in both recorders. Kerbals who left a seat or a
+        /// claw come through the same stock undock, and that is an EVA, never an Undock.
         /// </summary>
-        internal static BranchPointType BackgroundUndockBranchType(uint undockedPortPid)
+        internal static BranchPointType BackgroundUndockBranchType(uint undockedPortPid, bool onlyKerbalsLeft)
         {
+            if (undockedPortPid != 0u && onlyKerbalsLeft) return BranchPointType.EVA;
             return undockedPortPid != 0u ? BranchPointType.Undock : BranchPointType.JointBreak;
+        }
+
+        /// <summary>The crew names of the new vessels when every one is an EVA kerbal, else null.</summary>
+        private static List<string> ReadKerbalsWhoLeft(
+            List<(uint pid, string name, bool hasController)> newVesselInfos)
+        {
+            var names = new List<string>(newVesselInfos.Count);
+            for (int i = 0; i < newVesselInfos.Count; i++)
+            {
+                Vessel v = FlightRecorder.FindVesselByPid(newVesselInfos[i].pid);
+                if (v == null || !v.isEVA) return null;
+                List<ProtoCrewMember> crew = v.GetVesselCrew();
+                string name = crew != null && crew.Count > 0 ? crew[0].name : v.vesselName;
+                if (string.IsNullOrEmpty(name)) return null;
+                names.Add(name);
+            }
+            return names.Count > 0 ? names : null;
+        }
+
+        /// <summary>
+        /// Pure: gives the kerbals of a background EVA branch what the flown ship's EVA branch gives
+        /// its kerbal (ParsekFlight.BuildSplitBranchData): his crew name and the ship's next leg.
+        /// </summary>
+        internal static void StampKerbalsWhoLeft(
+            List<Recording> children, List<string> kerbalNames, string shipRecordingId)
+        {
+            for (int i = 0; i < children.Count && i < kerbalNames.Count; i++)
+            {
+                children[i].EvaCrewName = kerbalNames[i];
+                children[i].ParentRecordingId = shipRecordingId;
+            }
         }
 
         /// <summary>

@@ -4,7 +4,7 @@
 # Todo SHIPS-LOST-UNPROVEN-SHAPES and UNDOCKED-DEPOT-NOT-RECORDED. A split is written down one frame
 # after it happens, a dock at the next Update, and an event that came in between was dropped, so a
 # ship got no recording: no replay of it and no ship after a rewind. What a player's keys do is
-# spread over several frames, so the nine cells of `SplitMomentsInGameTest` call stock's own
+# spread over several frames, so the eleven cells of `SplitMomentsInGameTest` call stock's own
 # `Part.Couple`, `Part.Undock`, `Part.decouple` and `KerbalEVA.OnDeboardSeat` in one call on
 # spawned parts:
 #   dock-after-undock   one probe undocks and another docks
@@ -16,25 +16,28 @@
 #   watched-dock-back   the same undock, and the watched ship docks back into the ship that left
 #   decouple-after-dock a ship docks and a decoupled piece leaves before the dock is written
 #   two-seats           two kerbals leave their command seats on one key
+#   unrecorded-seat     a kerbal leaves the seat of the ship in front while nothing records it
+#   thrown-off-seat     a kerbal comes off the seat of a ship nobody flies, without the focus
 #
 # HOST: `dkn-dead-base-lko`, one ship of five parts in a 94 km orbit. In space on purpose: H41's
 # pad host would drop what is let go onto the ground.
 #
-# WHY THE TALLY PROVES THE ISOLATED PATH: all nine cells are `AllowBatchExecution = false` with a
+# WHY THE TALLY PROVES THE ISOLATED PATH: all eleven cells are `AllowBatchExecution = false` with a
 # baseline restore, so the ordinary batch runs none of them.
 #
 # READING A RED. `spawn of '...' failed` or `never became loaded`: the spawn, not the subject. The
 # cell's own message names the recording that is missing. A missing `SplitMoments PASS` line with
 # an older DLL: the category is new, so `total=0`.
 #
-# FAST-LANE CHECKLIST (harness/README.md): one boot, no flight, no warp, nine baseline restores.
+# FAST-LANE CHECKLIST (harness/README.md): one boot, no flight, no warp, eleven baseline restores.
 # STATUS: AUTHORED 2026-12-31. Green with the first seven cells (`2026-12-31_1617`). The last two
-# were added 2027-01-01; green with all nine (`2027-01-01_0434`).
+# were added 2027-01-01; green with all nine (`2027-01-01_0434`). `unrecorded-seat` and
+# `thrown-off-seat` (todo SEAT-LEFT-UNRECORDED-KERBAL-TWICE) were added later that day, not flown.
 # =============================================================================
 schema = 1
 id = "DKN-15-events-of-one-frame"
 tier = "operator"
-description = "DKN-15 (todo SHIPS-LOST-UNPROVEN-SHAPES): nine in-game cells call stock's Couple, Undock, decouple and seat exit in one frame on spawned parts in orbit. A dock beside an undock, an undock beside a dock, two halves with no command part, an asteroid a background claw lets go of and a dock of a ship nobody records yet, alone, beside an undock and back into the ship that left, a decouple beside a dock and two kerbals leaving their seats must each leave every ship with its own recording."
+description = "DKN-15 (todo SHIPS-LOST-UNPROVEN-SHAPES): eleven in-game cells call stock's Couple, Undock, decouple and seat exit in one frame on spawned parts in orbit. A dock beside an undock, an undock beside a dock, two halves with no command part, an asteroid a background claw lets go of and a dock of a ship nobody records yet, alone, beside an undock and back into the ship that left, a decouple beside a dock, two kerbals leaving their seats, a kerbal leaving the seat of a ship nothing records and one thrown off a background ship must each leave every ship with its own recording."
 instanceProfile = "stock-minimal"
 tags = ["DKN-15", "ingame-batch", "isolated-batch", "dock", "undock", "claw", "asteroid", "auto-record", "kerbin", "sandbox"]
 
@@ -73,8 +76,8 @@ count = { min = 0, max = 0 }
 required = [
   "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
   "runtests start category=SplitMoments isolated=true",
-  "Using batch baseline slot .* for 9 restore-after-run test\\(s\\)",
-  "BATCH_COMPLETE v1 total=9 passed=9 failed=0 skipped=0 category=SplitMoments scene=FLIGHT",
+  "Using batch baseline slot .* for 11 restore-after-run test\\(s\\)",
+  "BATCH_COMPLETE v1 total=11 passed=11 failed=0 skipped=0 category=SplitMoments scene=FLIGHT",
   "Another event inside a split's one-frame deferral \\(OnPartCouple\\): finishing the split now [\\s\\S]*?SplitMoments PASS: cell=dock-after-undock ",
   "OnPartUndock: a dock of this frame is not written yet \\(mergedPid=[1-9][0-9]*\\) - writing it first[\\s\\S]*?SplitMoments PASS: cell=undock-after-dock ",
   "OnVesselsUndocking: second undock while a split is pending - feeding the leaving vessel to the coalescer: childPid=[1-9][0-9]* [^\\r\\n]*hasController=False [\\s\\S]*?SplitMoments PASS: cell=two-dead-halves ",
@@ -84,6 +87,8 @@ required = [
   "Post-switch watch: the ship that left docks again, its separation is not recorded: partnerPid=([1-9][0-9]*) [\\s\\S]*?SplitMoments PASS: cell=watched-dock-back [^\\r\\n]*joinedPid=\\1 ",
   "OnPartDeCouple: a dock of this frame is not written yet \\(mergedPid=[1-9][0-9]*\\) - writing it first[\\s\\S]*?SplitMoments PASS: cell=decouple-after-dock ",
   "Another event inside a split's one-frame deferral \\(OnPartUndock \\(command seat\\)\\): finishing the split now [\\s\\S]*?Kerbal left the seat of a background ship: '[^'\\r\\n]+' kerbalPid=([1-9][0-9]*) [\\s\\S]*?SplitMoments PASS: cell=two-seats [^\\r\\n]*secondPid=\\1\\b",
+  "kerbal left vehicle, recording as EVA [^\\r\\n]*recording=False [\\s\\S]*?path=background-parent, evaCrew=[\\s\\S]*?SplitMoments PASS: cell=unrecorded-seat ",
+  "Background split branch complete: [^\\r\\n]*type=EVA [\\s\\S]*?SplitMoments PASS: cell=thrown-off-seat ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

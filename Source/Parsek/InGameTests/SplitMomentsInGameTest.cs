@@ -502,6 +502,123 @@ namespace Parsek.InGameTests
             }
         }
 
+        [InGameTest(Category = "SplitMoments", Scene = GameScenes.FLIGHT,
+            AllowBatchExecution = false,
+            RestoreBatchFlightBaselineAfterExecution = true,
+            BatchSkipReason = IsolatedOnlyBatchSkipReason,
+            Description = "A kerbal leaves the command seat of the ship in front while nothing records it and the " +
+                "flight follows it in the background: one EVA branch, one recording of him, no undock branch")]
+        public IEnumerator KerbalLeavesTheSeatOfAnUnrecordedShip_RecordedOnce()
+        {
+            var cell = new Cell("unrecorded-seat");
+            try
+            {
+                IEnumerator step = cell.Begin();
+                while (step.MoveNext()) yield return step.Current;
+
+                step = cell.Spawn(ProbePartName, VesselType.Probe, 60.0);
+                while (step.MoveNext()) yield return step.Current;
+                Part probe = cell.LastPart;
+                probe.Couple(cell.Active.rootPart);
+                step = cell.SeatKerbalOn(cell.Active.rootPart);
+                while (step.MoveNext()) yield return step.Current;
+                KerbalEVA kerbal = cell.SeatedKerbal;
+                step = cell.StartRecording();
+                while (step.MoveNext()) yield return step.Current;
+
+                // To the probe and back: each ship goes to the background and, with the first-change
+                // watch off, nothing records the one in front.
+                Undock(probe, VesselType.Probe);
+                uint probePid = probe.vessel.persistentId;
+                yield return cell.WaitFor(() => cell.InBackground(probePid) && cell.Flight.IsRecording);
+                FlightGlobals.ForceSetActiveVessel(probe.vessel);
+                for (int i = 0; i < SettleFrames; i++) yield return null;
+                FlightGlobals.ForceSetActiveVessel(cell.Active);
+                for (int i = 0; i < SettleFrames; i++) yield return null;
+                InGameAssert.IsTrue(!cell.Flight.IsRecording && cell.InBackground(cell.Active.persistentId)
+                    && FlightGlobals.ActiveVessel == cell.Active,
+                    "setup: the ship in front must be followed in the background with nothing recording");
+
+                kerbal.OnDeboardSeat();
+                uint kerbalPid = kerbal.vessel.persistentId;
+                InGameAssert.AreNotEqual(cell.Active.persistentId, kerbalPid, "setup: the kerbal did not leave his seat");
+
+                yield return cell.WaitFor(() => cell.CountBranches(BranchPointType.EVA) > 0 && cell.Flight.IsRecording);
+                for (int i = 0; i < SettleFrames; i++) yield return null;
+
+                BranchPoint eva = cell.OnlyBranch(BranchPointType.EVA);
+                InGameAssert.AreEqual(1, cell.CountBranches(BranchPointType.Undock),
+                    "only the probe undocked: a seat left is never an undock");
+                Recording rec = cell.AssertRecorded(kerbalPid, "the kerbal");
+                InGameAssert.IsTrue(!string.IsNullOrEmpty(rec.EvaCrewName) && eva.ChildRecordingIds.Contains(rec.RecordingId),
+                    "his recording must name him and begin at the EVA branch");
+                InGameAssert.IsTrue(cell.Flight.IsRecording && !cell.InBackground(kerbalPid)
+                    && cell.InBackground(cell.Active.persistentId),
+                    "the kerbal has the focus and must be the live recording, his ship goes on in the background");
+                cell.Pass($"kerbalPid={kerbalPid.ToString(IC)}");
+            }
+            finally
+            {
+                cell.Teardown();
+            }
+        }
+
+        [InGameTest(Category = "SplitMoments", Scene = GameScenes.FLIGHT,
+            AllowBatchExecution = false,
+            RestoreBatchFlightBaselineAfterExecution = true,
+            BatchSkipReason = IsolatedOnlyBatchSkipReason,
+            Description = "A kerbal comes off the command seat of a ship nobody flies, without the focus, as a bump " +
+                "throws him out: one EVA branch off that ship, one recording that names him, no rewind point")]
+        public IEnumerator KerbalThrownOffABackgroundShip_IsAnEva()
+        {
+            var cell = new Cell("thrown-off-seat");
+            try
+            {
+                IEnumerator step = cell.Begin();
+                while (step.MoveNext()) yield return step.Current;
+
+                step = cell.Spawn(ProbePartName, VesselType.Probe, 60.0);
+                while (step.MoveNext()) yield return step.Current;
+                Part probe = cell.LastPart;
+                probe.Couple(cell.Active.rootPart);
+                step = cell.SeatKerbalOn(probe);
+                while (step.MoveNext()) yield return step.Current;
+                KerbalEVA kerbal = cell.SeatedKerbal;
+                step = cell.StartRecording();
+                while (step.MoveNext()) yield return step.Current;
+
+                Undock(probe, VesselType.Probe);
+                uint shipPid = probe.vessel.persistentId;
+                yield return cell.WaitFor(() => cell.InBackground(shipPid) && cell.Flight.IsRecording);
+                InGameAssert.IsTrue(cell.InBackground(shipPid) && kerbal.vessel == probe.vessel,
+                    "setup: the ship with the seated kerbal must be recorded in the background");
+                for (int i = 0; i < SettleFrames; i++) yield return null;
+
+                // KerbalEVA.On_stumble ends in this same undock and, unlike the key, moves no focus.
+                Undock(kerbal.part, VesselType.EVA);
+                uint kerbalPid = kerbal.vessel.persistentId;
+                InGameAssert.AreNotEqual(shipPid, kerbalPid, "setup: the kerbal did not leave his seat");
+
+                yield return cell.WaitFor(() => cell.FindRecording(kerbalPid) != null);
+                for (int i = 0; i < SettleFrames; i++) yield return null;
+
+                BranchPoint eva = cell.OnlyBranch(BranchPointType.EVA);
+                InGameAssert.AreEqual(1, cell.CountBranches(BranchPointType.Undock),
+                    "only the ship undocked: a seat left is never an undock");
+                InGameAssert.IsTrue(string.IsNullOrEmpty(eva.RewindPointId), "an EVA never gets a rewind point");
+                Recording rec = cell.AssertRecorded(kerbalPid, "the kerbal");
+                InGameAssert.IsTrue(!string.IsNullOrEmpty(rec.EvaCrewName) && eva.ChildRecordingIds.Contains(rec.RecordingId),
+                    "his recording must name him and begin at the EVA branch");
+                InGameAssert.IsTrue(cell.InBackground(kerbalPid) && cell.InBackground(shipPid) && cell.Flight.IsRecording,
+                    "the kerbal and his ship must go on in the background beside the live recording");
+                cell.Pass($"shipPid={shipPid.ToString(IC)} kerbalPid={kerbalPid.ToString(IC)}");
+            }
+            finally
+            {
+                cell.Teardown();
+            }
+        }
+
         private static void Undock(Part part, VesselType type)
         {
             part.Undock(new DockedVesselInfo
@@ -572,6 +689,21 @@ namespace Parsek.InGameTests
                 ProtoCrewMember crew = HighLogic.CurrentGame.CrewRoster.GetNewKerbal(ProtoCrewMember.KerbalType.Crew);
                 crew.rosterStatus = ProtoCrewMember.RosterStatus.Assigned;
                 return Spawn(KerbalPartName, VesselType.EVA, offsetMeters, part => part.AddValue("crew", crew.name));
+            }
+
+            internal KerbalEVA SeatedKerbal;
+
+            internal IEnumerator SeatKerbalOn(Part parent)
+            {
+                IEnumerator step = Spawn(SeatPartName, VesselType.Debris, 30.0);
+                while (step.MoveNext()) yield return step.Current;
+                Part seat = LastPart;
+                step = SpawnKerbal(45.0);
+                while (step.MoveNext()) yield return step.Current;
+                SeatedKerbal = LastPart.FindModuleImplementing<KerbalEVA>();
+                seat.Couple(parent);
+                step = BoardSeat(SeatedKerbal, seat.FindModuleImplementing<KerbalSeat>());
+                while (step.MoveNext()) yield return step.Current;
             }
 
             /// <summary>Stock's own boarding, which works from the idle states only.</summary>

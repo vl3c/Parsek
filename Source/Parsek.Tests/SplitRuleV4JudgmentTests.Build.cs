@@ -703,7 +703,7 @@ namespace Parsek.Tests
             string background = src("Source/Parsek/Recording/BackgroundRecorder.SplitDetection.cs");
             Assert.Equal(2, CountOf(background, "TryAuthorRewindPointForBackgroundSplit("));
             Assert.Equal(1, CountOf(background, " branchType = "));
-            Assert.Contains("BranchPointType branchType = BackgroundUndockBranchType(undockedPortPid);", background);
+            Assert.Contains("BranchPointType branchType = BackgroundUndockBranchType(undockedPortPid, kerbalNames != null);", background);
             Assert.Contains("return undockedPortPid != 0u ? BranchPointType.Undock : BranchPointType.JointBreak;", background);
         }
 
