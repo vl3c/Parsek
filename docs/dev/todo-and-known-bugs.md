@@ -21,6 +21,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## COMMNET-ANTENNAS-EXTENSION: support the mod CommNet Antennas Extension [ASKED 2027-01-01 by the owner (answered "yes" to a short test and the list in the README); mods, ghosts and CommNet, small; BUILT 2027-01-01, lane PP-187 authored, flight owed]
+
+- Read in full at 2.1.9, with RemoteTech Redev Antennas 0.1.1, which it needs. Configs and models only: six antennas on stock's modules, or on Near Future Exploration's transmitter when that mod is installed.
+- Result of the reading: no change of Parsek's code is needed. What each module does and the two small gaps are in `mod-compatibility-notes.md`, "CommNet Antennas Extension".
+- Built: two pins on the install `modded-parts` (`gamedataRootIsFolder` is new in `provlib`: a repository that is itself the mod's folder), the in-game cell `ModAntennas`, lane PP-187.
+- Not in this: CommNet Antennas Consumptor, a plugin by the same author. What it would need is in the same note.
+
 ## ~~WATCH-LANDED-GHOST-FAR-FROM-SHIP: a watched ship on the ground, far from the player's own, is shown with a leaning, turning picture and no real ground~~ [FOUND 2027-01-01 by the owner, pressing Watch on a harvester route on Minmus from a depot in orbit; watch, high; FIXED 2027-01-01, unit tests; lanes FXC-1 `2027-01-01_1724` and PP-74 `2027-01-01_1741` and FFL-43 `2027-01-01_1759` PASS, near and far watch level in all three; FW-25 changed for the refused case, flight owed]
 
 - The log is on the PC, `logs\steam-playtest-2027-01-01_1744\` (17:34:40). The miner stood on Minmus. The player sat in a depot in a 50 km orbit, 50 to 170 km away, so the near watch was used and the far watch (from 190 km) never was.

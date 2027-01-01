@@ -222,6 +222,8 @@ Not released yet.
   good with crew respawn off. (TERMINATED-CREW-BACK-AT-ONCE-AFTER-A-REWIND)
 - **A rewind, a warp back or a Re-Fly keeps all your alarms,** Kerbal Alarm Clock's too; one for a
   ship that is not back yet finds it when it returns. (DESIGN-REVIEW-2026-12-23)
+- **CommNet Antennas Extension is supported:** its antennas fold out on replays, and a replayed
+  relay has their real range. (COMMNET-ANTENNAS-EXTENSION)
 - **KRASH is supported:** a practice flight stays off your timeline, and only what KRASH charges
   for it stays in your career. (KRASH-PRACTICE-JOINS-THE-TIMELINE)
 - **Losket is supported:** replayed ships get scorched, sooty and dusty along the flight as the real

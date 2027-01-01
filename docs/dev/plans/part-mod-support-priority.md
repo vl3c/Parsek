@@ -266,6 +266,7 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 | Losket (marks, no parts) | not looked up | DONE 2026-12-29 (todo LOSKET-MARKS-ON-REPLAYS, install `modded-realchute`, lane PP-151; how, and the limits: compatibility notes, "Losket"). |
 | RealPlume | 1.10M | BUILT 2026-12-28 (section 9) |
 | Resurfaced with Technicolor (shaders and a paint tool); ReStockPBR (alpha, not on CKAN); MirrorShields (one mirror part) | 0.24M / none / 0.09M | READ 2026-12-28 (compatibility notes, same names). No clash found. MirrorShields needs nothing. Technicolor paint, which ReStockPBR puts on most stock and ReStock parts, shows on replays: owner's go 2026-12-28, DONE 2026-12-29, flown green in PP-113 and PP-114 (todo TECHNICOLOR-PAINT-ON-REPLAYS) |
+| CommNet Antennas Extension | not looked up | BUILT 2027-01-01 on the owner's go (todo COMMNET-ANTENNAS-EXTENSION, install `modded-parts`, lane PP-187; compatibility notes, same name). No code needed |
 | RemoteTech | 0.69M | Replayed relays stand down (built in, not tried in game) |
 
 Kerbal Engineer Redux: its source was read on 2026-12-24 (owner's question). It works beside Parsek by
