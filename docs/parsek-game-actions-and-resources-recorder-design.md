@@ -1381,6 +1381,7 @@ KSP deducts the vessel cost when the ship rolls out:
 - The cost goes to the ledger at that moment, as a `FundsSpending` with `source=VESSEL_BUILD`, stock's own amount and no recording.
 - When the flight is committed, its first recording takes the row over.
 - A discarded flight keeps the cost under no recording, because the rocket was paid for. A stock revert to the editor gives the money back and removes the row; a revert to launch keeps both, because the ship stays on the pad.
+- A rewind to before the launch of a ship that still stands on its pad, never flown, takes the ship away and removes the row: nobody gets that ship, so nobody pays for it (2027-01-01).
 
 The player doesn't choose the cost — it's determined by the parts on the vessel. KSP calculates it. The ledger stores it as immutable.
 

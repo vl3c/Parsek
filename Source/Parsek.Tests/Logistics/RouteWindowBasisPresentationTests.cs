@@ -112,7 +112,7 @@ namespace Parsek.Tests.Logistics
                 && l.Contains("basis=ReaimWindows"));
         }
 
-        // catches: the Every cell of a paused route on launch windows naming N times its run length, not
+        // catches: the Runs every line of a paused route on launch windows naming N times its run length, not
         // the windows it runs on once it is active.
         [Fact]
         public void APausedRoute_NamesTheWindowsItWillRunOn_AndCountsToNone()
@@ -371,18 +371,19 @@ namespace Parsek.Tests.Logistics
         }
 
         // ==================================================================
-        // OQ2 stepper wording + basis label
+        // The Runs every line's words + basis label
         // ==================================================================
 
         [Fact]
-        public void StepperWording_WindowedBasis_EveryNth()
+        public void RunsEveryWindow_CountsWindowsOnlyOnTransfers()
         {
-            Assert.Equal("1x (every window)", RouteWindowBasisPresentation.FormatWindowedCadence(1));
-            Assert.Equal("2x (every 2nd window)", RouteWindowBasisPresentation.FormatWindowedCadence(2));
-            Assert.Equal("3x (every 3rd window)", RouteWindowBasisPresentation.FormatWindowedCadence(3));
-            Assert.Equal("4x (every 4th window)", RouteWindowBasisPresentation.FormatWindowedCadence(4));
-            // Sub-floor clamps to the 1x floor.
-            Assert.Equal("1x (every window)", RouteWindowBasisPresentation.FormatWindowedCadence(0));
+            Assert.Equal("window", LogisticsRoutePresentation.FormatEveryWindow(RouteWindowBasis.ReaimWindows, 1));
+            Assert.Equal("2nd window", LogisticsRoutePresentation.FormatEveryWindow(RouteWindowBasis.ReaimWindows, 2));
+            Assert.Equal("3rd window", LogisticsRoutePresentation.FormatEveryWindow(RouteWindowBasis.ReaimWindows, 3));
+            // Sub-floor clamps to the floor.
+            Assert.Equal("window", LogisticsRoutePresentation.FormatEveryWindow(RouteWindowBasis.ReaimWindows, 0));
+            // On a list of launch windows N is the least time between runs: 2 can still take every window.
+            Assert.Equal("window", LogisticsRoutePresentation.FormatEveryWindow(RouteWindowBasis.ZeroDriftSchedule, 2));
             // Ordinal exceptions (11th-13th, 21st).
             Assert.Equal("11th", RouteWindowBasisPresentation.Ordinal(11));
             Assert.Equal("12th", RouteWindowBasisPresentation.Ordinal(12));
@@ -441,12 +442,41 @@ namespace Parsek.Tests.Logistics
             Assert.Null(LogisticsRoutePresentation.FormatRunGap(double.NaN, double.NaN));
             Assert.Null(LogisticsRoutePresentation.FormatRunGap(0.0, 10.0));
 
-            Assert.Equal("How often this route runs: on launch windows (Duna transfer), about every 2y. Advanced mode can change it.",
-                LogisticsRoutePresentation.EveryTooltip(true, "(Duna transfer)", "about every 2y"));
-            Assert.Equal("How often this route runs. Advanced mode can change it.",
-                LogisticsRoutePresentation.EveryTooltip(false, null, "about every 2y"));
-            Assert.StartsWith("Runs 3x (every 3rd window) (Duna transfer), about every 6y. The route delivers",
-                LogisticsIntervalPresentation.BuildNxCellTooltip(true, 3, "(Duna transfer)", null, "about every 6y"));
+            Assert.Equal("about 2d, at times only after 5d", LogisticsRoutePresentation.FormatRunGap(43200.0, 108000.0, every: false));
+        }
+
+        // catches: a multiple ("2x") back in the line, which reads as twice as often (owner, 2027-01-01:
+        // "Show the time only"), or the least time of a window list left out.
+        [Fact]
+        public void RunsEveryNote_NamesTimesOnly()
+        {
+            ParsekTimeFormat.KerbinTimeOverrideForTesting = true;
+            Assert.Equal("(fastest: 2h 5m 10s)",
+                LogisticsRoutePresentation.EveryNote(RouteWindowBasis.FlatInterval, 3, 7510.0, 22530.0, null));
+            Assert.Equal(string.Empty,
+                LogisticsRoutePresentation.EveryNote(RouteWindowBasis.FlatInterval, 3, double.NaN, 0.0, null));
+            Assert.Equal("(about 4y 84d)",
+                LogisticsRoutePresentation.EveryNote(RouteWindowBasis.ReaimWindows, 2, 7200.0, 14400.0, "about 4y 84d"));
+            Assert.Equal(string.Empty,
+                LogisticsRoutePresentation.EveryNote(RouteWindowBasis.ReaimWindows, 2, 7200.0, 14400.0, null));
+            Assert.Equal("(about 1d)",
+                LogisticsRoutePresentation.EveryNote(RouteWindowBasis.ZeroDriftSchedule, 1, 7200.0, 7200.0, "about 1d"));
+            Assert.Equal("(about 1d, at least 4h 0m apart)",
+                LogisticsRoutePresentation.EveryNote(RouteWindowBasis.ZeroDriftSchedule, 2, 7200.0, 14400.0, "about 1d"));
+            Assert.Equal("(at least 4h 0m apart)",
+                LogisticsRoutePresentation.EveryNote(RouteWindowBasis.ZeroDriftSchedule, 2, 7200.0, 14400.0, null));
+        }
+
+        [Fact]
+        public void RunsEveryHover_SaysWhatAPressDoes()
+        {
+            ParsekTimeFormat.KerbinTimeOverrideForTesting = true;
+            Assert.Equal("Time between two runs. Type numbers with y, d, h, m or s, like 2h or 1d 6h, rounded up to whole runs; anything else is not taken. - / + moves it by one run, 2h.",
+                LogisticsRoutePresentation.EveryTooltip(RouteWindowBasis.FlatInterval, null, null, 7200.0));
+            Assert.Equal("Runs on launch windows (Duna transfer), about every 2y. Press + to skip more windows between runs, - to skip fewer.",
+                LogisticsRoutePresentation.EveryTooltip(RouteWindowBasis.ReaimWindows, "(Duna transfer)", "about every 2y", 7200.0));
+            Assert.Equal("Runs on launch windows (launch window schedule). Press + for more time between runs, - for less.",
+                LogisticsRoutePresentation.EveryTooltip(RouteWindowBasis.ZeroDriftSchedule, "(launch window schedule)", null, 7200.0));
         }
 
         // catches: a non-ghost-driving route reaching the LoopUnit resolve (the

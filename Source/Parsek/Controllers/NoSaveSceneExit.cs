@@ -21,7 +21,8 @@ namespace Parsek
     /// after it wrote nothing, and the Space Center / Tracking Station start reloads the older
     /// persistent.sfs (<c>SpaceCenterMain.Start</c> / <c>SpaceTracking</c>
     /// <c>GamePersistence.LoadGame</c>). Parsek's own <c>SafeWritePersistent</c> and the seam's
-    /// exits fire both events, so they read as saved.</para>
+    /// exits fire both events, so they read as saved. One more stock exit saves nothing and fires
+    /// no event: the altimeter's Leave Anyway, noted by <c>AltimeterLeaveAnywayPatch</c>.</para>
     ///
     /// <para>Both handlers and the <c>LoadScene</c> prefix run synchronously in one frame
     /// (<c>HighLogic.LoadScene</c> fires <c>onGameSceneLoadRequested</c> inside the call), so
@@ -84,6 +85,9 @@ namespace Parsek
             savedSinceConfirmExit = false;
             held = false;
         }
+
+        /// <summary>For a stock no-save exit that fires no <c>onSceneConfirmExit</c>.</summary>
+        internal static void NoteConfirmExitNow() => NoteConfirmExit(CurrentFrame());
 
         internal static void NoteGameSaved(int frame)
         {

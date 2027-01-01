@@ -1509,6 +1509,21 @@ downloadUrl = "https://github.com/taniwha/ExtraplanetaryLaunchpads/archive/refs/
 sha256 = "114cf452c03ca08f9c40d7a748e5fa7c1addffbdc18189fd42830238ad6208ea"
 gamedataFolders = ["ExtraplanetaryLaunchpads"]
 
+[kaboom]
+# Kaboom! 1.4.2.0 (RussNash37, zer0Kerbal), GPL-2.0 with GPL-3.0 welding code: any part can be blown
+# up, and its glue joins what was beside it (todo KABOOM-GLUE-HIDES-HALF-THE-SHIP, lane PP-195). Its
+# finished zips are on SpaceDock and CurseForge alone, which the owner does not want sessions to
+# download from, so this is our own build from the public source at the tag in downloadUrl, the code
+# unchanged. seedOnly: the URL is the source, never the pinned zip; seed the cache from the folder that
+# holds Kaboom-1.4.2.0-from-source.zip. 92360 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.4.2.0"
+seedOnly = true
+downloadUrl = "https://github.com/zer0Kerbal/Kaboom/archive/refs/tags/1.4.2.0-release.zip"
+sha256 = "b24d1a311cf24af0f3811921f87581c4251bb9302f1c7aa6c5f3322935a1cc4b"
+gamedataFolders = ["Kaboom"]
+
 [starshipexpansion]
 # Starship Expansion Project 3.4.0 (Kari1407), the ship and its booster. Art and plugin All
 # Rights Reserved, source to view only: nothing of it is in this repository. The plugin comes

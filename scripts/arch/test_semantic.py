@@ -536,7 +536,7 @@ jobs:
 STORE_FORWARDERS = {
     ("CanRewind", 3): "RewindLauncher",
     ("CanRewindWithResolvedSaveState", 5): "RewindLauncher",
-    ("CanFastForward", 3): "RewindLauncher",
+    ("CanFastForward", 2): "RewindLauncher",
     ("CanFastForwardAtUT", 4): "RewindLauncher",
     ("InitiateRewind", 1): "RewindLauncher",
     ("InitiateRewindToCareerStart", 1): "RewindLauncher",

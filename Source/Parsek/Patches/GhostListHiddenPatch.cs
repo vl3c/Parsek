@@ -34,6 +34,42 @@ namespace Parsek.Patches
                 before, ___trackedVessels.Count, removed));
         }
 
+        /// <summary>
+        /// The rows are new, so none is lit. Stock lights its own selected ship's again at the end
+        /// of <c>ConstructUIList</c>; a selected ghost is never stock's selection
+        /// (<see cref="GhostTrackingSetVesselPatch"/> clears it), so its row is lit here. A toggle
+        /// set from code with the mouse off the row selects nothing (stock
+        /// <c>TrackingStationWidget.onToggle</c> asks <c>hover</c>, false on a new row).
+        /// </summary>
+        static void Postfix(SpaceTracking __instance, List<TrackingStationWidget> ___vesselWidgets)
+        {
+            uint ghostPid = GhostTrackingStationSelection.HasSelectedGhost
+                ? GhostTrackingStationSelection.SelectedGhost.GhostPid
+                : 0u;
+            if (ghostPid == 0 || ___vesselWidgets == null)
+                return;
+            LightSelectedGhostRow(__instance, ___vesselWidgets, ghostPid);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void LightSelectedGhostRow(
+            SpaceTracking tracking, List<TrackingStationWidget> rows, uint ghostPid)
+        {
+            if (tracking == null || tracking.SelectedVessel != null)
+                return;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                TrackingStationWidget row = rows[i];
+                if (row == null || row.vessel == null || row.vessel.persistentId != ghostPid || row.toggle == null)
+                    continue;
+                row.toggle.isOn = true;
+                ParsekLog.VerboseRateLimited(Tag, "ghost-row-lit",
+                    "Tracking Station list built: the selected ghost's row is lit again pid="
+                        + ghostPid.ToString(CultureInfo.InvariantCulture), 5.0);
+                return;
+            }
+        }
+
         /// <summary>Is <paramref name="v"/> a ghost map vessel kept out of stock's lists?</summary>
         internal static bool IsListHiddenGhost(Vessel v)
         {
@@ -49,7 +85,7 @@ namespace Parsek.Patches
     /// Stock <c>MapViewFiltering.CountVessels</c> zeroes every button's <c>typeCount</c> and adds
     /// one per vessel in <c>FlightGlobals.Vessels</c> to its type's bucket
     /// (<see cref="GhostIconCarrier.ResolveFilterBucket"/>); this Postfix takes each list-hidden
-    /// ghost back out of its bucket, before <c>UpdateVesselCounts</c> writes the counts to the
+    /// ghost, and the far-watch camera, back out of its bucket, before <c>UpdateVesselCounts</c> writes the counts to the
     /// buttons. Skipped when stock skipped the count (object counts off, no buttons).
     /// </summary>
     [HarmonyPatch(typeof(MapViewFiltering), "CountVessels")]
@@ -63,11 +99,11 @@ namespace Parsek.Patches
         {
             if (ReferenceEquals(__instance, null) || !__instance.showObjectCounts
                 || ___vCounts == null || ___vCounts.Count == 0
-                || GhostMapPresence.ghostMapVesselPids.Count == 0)
+                || (GhostMapPresence.ghostMapVesselPids.Count == 0 && !CameraDroneIdentity.Exists))
                 return;
             try
             {
-                SubtractListHiddenGhosts(___vCounts);
+                SubtractKeptOut(___vCounts);
             }
             catch (Exception ex)
             {
@@ -78,27 +114,21 @@ namespace Parsek.Patches
 
         // Reads FlightGlobals and the vessels' discovery info: kept out of the patched body.
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void SubtractListHiddenGhosts(
+        private static void SubtractKeptOut(
             Dictionary<MapViewFiltering.VesselTypeFilter, MapViewFiltering.FilterButton> counts)
         {
             Dictionary<int, int> hiddenByBucket = null;
             int hidden = 0;
             foreach (uint pid in GhostMapPresence.ghostMapVesselPids)
-            {
-                if (!GhostIconPlacement.IsListHidden(pid))
-                    continue;
-                if (!FlightGlobals.FindVessel(pid, out Vessel v) || v == null)
-                    continue;
-                bool known = v.DiscoveryInfo != null && v.DiscoveryInfo.HaveKnowledgeAbout(DiscoveryLevels.Appearance);
-                int bucket = GhostIconCarrier.ResolveFilterBucket((int)v.vesselType, known);
-                if (bucket == 0)
-                    continue;
-                if (hiddenByBucket == null)
-                    hiddenByBucket = new Dictionary<int, int>();
-                hiddenByBucket.TryGetValue(bucket, out int n);
-                hiddenByBucket[bucket] = n + 1;
-                hidden++;
-            }
+                if (GhostIconPlacement.IsListHidden(pid)
+                    && FlightGlobals.FindVessel(pid, out Vessel v) && v != null)
+                    hidden += AddToBucket(v, ref hiddenByBucket);
+            // The camera of a far watch or rewatch has no icon and no row; stock counts it as unknown.
+            int camera = CameraDroneIdentity.Exists
+                && FlightGlobals.FindVessel(CameraDroneIdentity.DronePid, out Vessel drone) && drone != null
+                && CameraDroneIdentity.IsDrone(drone.persistentId, drone.id)
+                ? AddToBucket(drone, ref hiddenByBucket)
+                : 0;
             if (hiddenByBucket == null)
                 return;
             foreach (var kv in hiddenByBucket)
@@ -107,11 +137,28 @@ namespace Parsek.Patches
                     && button != null)
                     button.typeCount = GhostIconCarrier.SubtractHidden(button.typeCount, kv.Value);
             }
-            ParsekLog.VerboseRateLimited(Tag, "filter-count-" + hidden.ToString(CultureInfo.InvariantCulture),
+            ParsekLog.VerboseRateLimited(Tag, "filter-count-" + hidden.ToString(CultureInfo.InvariantCulture)
+                    + "-" + camera.ToString(CultureInfo.InvariantCulture),
                 string.Format(CultureInfo.InvariantCulture,
-                    "Map filter counts: {0} list-hidden ghost(s) taken out of {1} bucket(s)",
-                    hidden, hiddenByBucket.Count),
+                    "Map filter counts: {0} list-hidden ghost(s) taken out of {1} bucket(s) camera={2}",
+                    hidden, hiddenByBucket.Count, camera),
                 5.0);
+        }
+
+        /// <summary>One more to take out of the bucket stock counted <paramref name="v"/> in; 1, or 0 when
+        /// stock counts it nowhere.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int AddToBucket(Vessel v, ref Dictionary<int, int> byBucket)
+        {
+            bool known = v.DiscoveryInfo != null && v.DiscoveryInfo.HaveKnowledgeAbout(DiscoveryLevels.Appearance);
+            int bucket = GhostIconCarrier.ResolveFilterBucket((int)v.vesselType, known);
+            if (bucket == 0)
+                return 0;
+            if (byBucket == null)
+                byBucket = new Dictionary<int, int>();
+            byBucket.TryGetValue(bucket, out int n);
+            byBucket[bucket] = n + 1;
+            return 1;
         }
     }
 }

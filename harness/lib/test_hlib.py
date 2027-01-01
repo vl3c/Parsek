@@ -15928,6 +15928,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
     # allowlisted id with no spec file yet is tolerated, an allowlisted spec that
     # exists must arm, and a spec arming outside the roster reds.
     CAREERCMP_ARMED_SPECS = {
+        # A pad ship a rewind takes away costs nothing: the career after its launch date is the one before it.
+        "LVF-3-pad-ship-lost-by-a-rewind-is-not-paid",
         # A plain rewind keeps every alarm: the save after the replay has the list of the save before.
         "RF-34-rewind-keeps-every-alarm",
         # Design review item 5: a rewind takes back what a supply route moved, fuel and stored parts.
@@ -18998,7 +19000,7 @@ class SafeWriteCrashSourceSyncTests(unittest.TestCase):
 
 class ExitQuitWithoutSavingSourceSyncTests(unittest.TestCase):
     """`ExitToSpaceCenter quitWithoutSaving=true`. Reads OUTSIDE harness/: the arg key, its
-    one value and its arg-invalid reason in the comment-stripped
+    values and its refusal reasons in the comment-stripped
     TestCommands/TestCommandExitToSpaceCenter.cs."""
 
     def _source(self):
@@ -19012,7 +19014,11 @@ class ExitQuitWithoutSavingSourceSyncTests(unittest.TestCase):
         text = self._source()
         self.assertIn('internal const string QuitWithoutSavingKey = "%s";'
                       % hlib.EXIT_QUIT_WITHOUT_SAVING_KEY, text)
-        self.assertEqual(("true",), hlib.EXIT_QUIT_WITHOUT_SAVING_VALUES)
+        self.assertEqual(("true", "altimeter"), hlib.EXIT_QUIT_WITHOUT_SAVING_VALUES)
+        self.assertIn('internal const string QuitWithoutSavingAltimeterValue = "%s";'
+                      % hlib.EXIT_QUIT_WITHOUT_SAVING_VALUES[1], text)
+        self.assertIn('internal const string AltimeterDialogMissingReason = "%s";'
+                      % hlib.EXIT_ALTIMETER_DIALOG_MISSING_REASON, text)
         self.assertIn('internal const string QuitWithoutSavingTrueValue = "%s";'
                       % hlib.EXIT_QUIT_WITHOUT_SAVING_VALUES[0], text)
         self.assertIn('internal const string QuitWithoutSavingArgInvalidReason = "%s";'
@@ -20041,6 +20047,25 @@ class InvokeRewindFaultSourceSyncTests(unittest.TestCase):
         step["args"][hlib.INVOKEREWIND_FAULT_KEY] = "ship-gone"
         self.assertTrue(any(hlib.INVOKEREWIND_FAULT_KEY in e
                             for e in hlib.validate_spec(spec, load_registry()).errors))
+
+
+class InvokeRewindLiveFlightSourceSyncTests(unittest.TestCase):
+    """`InvokeRewind liveFlight=save` (lane LVF-1). Reads OUTSIDE harness/:
+    TestCommands/TestCommandInvokeRewind.cs and the dispatcher."""
+
+    def test_the_key_value_and_reason_mirror_the_c_sharp(self):
+        def source(name):
+            with open(os.path.join(PARSEK_SOURCE_DIR, "TestCommands", name), encoding="utf-8-sig") as fh:
+                return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+        text = source("TestCommandInvokeRewind.cs")
+        self.assertIn('internal const string LiveFlightKey = "%s";' % hlib.INVOKEREWIND_LIVE_FLIGHT_KEY, text)
+        self.assertIn('internal const string LiveFlightSaveValue = "%s";'
+                      % hlib.INVOKEREWIND_LIVE_FLIGHT_VALUES[0], text)
+        self.assertIn('internal const string LiveFlightArgInvalidReason = "%s";'
+                      % hlib.INVOKEREWIND_LIVE_FLIGHT_INVALID_REASON, text)
+        self.assertIn("TestCommandInvokeRewind.TryParseLiveFlight(", source("TestCommandDispatcher.cs"))
+        self.assertEqual("driver-arg",
+                         hlib._SEAM_REFUSAL_SUBKINDS.get(hlib.INVOKEREWIND_LIVE_FLIGHT_INVALID_REASON))
 
 
 class LoadGameLoadFaultSourceSyncTests(unittest.TestCase):
@@ -27979,7 +28004,7 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
                 and not line.strip().startswith("///"))
         # An AnyButton row permits every button it declares; a SafeButtonOnly row permits
         # only its SafeButton. Both are simple assignments in the table.
-        permitted = set(re.findall(r'SafeButton = "([^"]+)"', code))
+        permitted = set(re.findall(r'(?:SafeButton|LaneButton) = "([^"]+)"', code))
         for buttons in re.findall(r"Buttons = new\[\] \{ ([^}]+) \}", code):
             labels = re.findall(r'"([^"]+)"', buttons)
             if len(labels) == 1:
