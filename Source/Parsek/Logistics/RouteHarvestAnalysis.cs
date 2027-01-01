@@ -1340,6 +1340,10 @@ namespace Parsek.Logistics
                 if (mN1.StartTransportResources == null)
                     continue;
                 BridgedHarvestGain bridge = TryBridge(legN, legN1);
+                CreditGapToResumedWindow(
+                    FirstWindowByStartUT(legN1.RouteHarvestWindows), bridge,
+                    BoundaryPlausibleRates(legN, legN1), legN1.StartUT - legN.EndUT,
+                    plausible, plausibleConverted);
                 if (bridge == null)
                     continue;
                 AddAllTo(harvested, bridge.Witnessed);
@@ -1443,6 +1447,47 @@ namespace Parsek.Logistics
                     gains.Add(gain);
             }
             return gains;
+        }
+
+        /// <summary>
+        /// Stock converters catch up the time a ship was not simulated in the first frames
+        /// after it loads, so what they made between two legs lands either before the later
+        /// leg's first tank reading (the bridge) or just after it, inside the window that
+        /// leg's recorder opened at its start. That window's own limit, rate x its duration,
+        /// leaves the second case out although the gap is mission time like any other: its
+        /// excess is credited up to what the bridge left of rate x gap. A window under the
+        /// free-inputs cheat, without rates or opened later gets nothing.
+        /// </summary>
+        private static void CreditGapToResumedWindow(
+            RouteHarvestWindow first,
+            BridgedHarvestGain bridge,
+            Dictionary<string, double> gapRates,
+            double gapSeconds,
+            Dictionary<string, double> plausible,
+            Dictionary<string, double> plausibleConverted)
+        {
+            if (first == null || !first.OpenedAtRecordingStart || first.FreeInputsCheat
+                || first.PlausibleRates == null)
+                return;
+            Dictionary<string, double> made = RouteHarvestCapture.ComputeWindowHarvestedManifest(first);
+            Dictionary<string, double> own = RouteHarvestCapture.ComputeWindowPlausibleHarvest(first);
+            var extra = new Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, double> kvp in made)
+            {
+                own.TryGetValue(kvp.Key, out double credited);
+                double left = RouteHarvestCapture.ComputePlausibleLimit(gapRates, kvp.Key, gapSeconds);
+                if (bridge != null && bridge.Plausible.TryGetValue(kvp.Key, out double bridged))
+                    left -= bridged;
+                double add = Math.Min(kvp.Value - credited, left);
+                if (add > 0.0)
+                    extra[kvp.Key] = add;
+            }
+            if (extra.Count == 0)
+                return;
+            AddAllTo(plausible, extra);
+            AddAllTo(plausibleConverted, RouteHarvestCapture.ComputeConvertedInputs(
+                first.StartTransportResources, first.EndTransportResources, made,
+                RouteHarvestCapture.PlausibleShare(made, extra), first.ConverterInputs));
         }
 
         private static BridgedHarvestGain TryBridge(Recording legN, Recording legN1)

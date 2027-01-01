@@ -640,7 +640,7 @@ namespace Parsek
             pendingStartControllers = ControllerInfo.CaptureFromVessel(v);
             ParsekLog.Verbose("Recorder", $"StartRecording: captured {pendingStartControllers?.Count ?? 0} start controller part(s)");
             CaptureStartRouteOriginProofIfDocked(v);
-            CaptureRunCargoManifestAtStart(v);
+            CaptureRunCargoManifestAtStart(v, Planetarium.GetUniversalTime());
 
             // Launch-unique identity: capture the live Vessel.id Guid (assigned fresh per launch,
             // unlike the craft-baked persistentId). Falls back to the snapshot's `pid` value when
@@ -1033,7 +1033,7 @@ namespace Parsek
         /// the END half; BG-promotion: manifest was voided at the background
         /// transition, nothing to adopt - the leg degrades to legacy analysis).
         /// </summary>
-        private void CaptureRunCargoManifestAtStart(Vessel v)
+        private void CaptureRunCargoManifestAtStart(Vessel v, double startUT)
         {
             pendingRouteRunManifest = null;
 
@@ -1045,7 +1045,7 @@ namespace Parsek
                 ActiveTree.Recordings.TryGetValue(ActiveTree.ActiveRecordingId, out treeRec);
             }
 
-            if (!RouteProofCapture.ShouldCaptureRunManifestStartHalf(treeRec, out string skipReason))
+            if (!RouteProofCapture.ShouldCaptureRunManifestStartHalf(treeRec, out string skipReason, startUT))
             {
                 if (treeRec != null
                     && treeRec.RouteRunManifest != null

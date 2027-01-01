@@ -122,8 +122,24 @@ class MinerPadNeighbourTests(unittest.TestCase):
         window = "Harvest window opened: window=w2 ut=%s converters=[Surface Harvester] res=2 " \
                  "atStart=%d trigger=recording-start plausibleRates=[]"
         self.assertRegex(back + window % ("1900.80", 1), self._one("atStart=1"))
-        self.assertRegex(window.replace("recording-start", "toggle") % ("130.04", 0),
-                         self._one("atStart=0"))
+        self.assertRegex(back + window % ("1899.9834637451079", 1), self._one("atStart=1"))
+        for ut in ("129.87999999999317", "130.04"):
+            self.assertRegex(window.replace("recording-start", "toggle") % (ut, 0),
+                             self._one("atStart=0"))
+        # FlightRecorder.StartRecording.cs CaptureRunCargoManifestAtStart
+        self.assertRegex(back + "RouteRunManifest start written to tree recording: "
+                         "recording=ee9e6e00-301c-45cc-80a7-4b7b3a85c117 parts=28 res=5",
+                         self._one("RouteRunManifest start written"))
+
+    def test_the_radiators_are_switched_on_before_the_drills(self):
+        # A craft file carries them off, and a hot drill makes next to nothing.
+        self.assertEqual(4, self.craft.count("\t\tIsCooling = False"))
+        buttons = [s["args"]["button"] for s in self.spec["driver"]["steps"]
+                   if s["cmd"] == "PartAction"]
+        self.assertLess(buttons.index("radiatoron"), buttons.index("startconverter"))
+        self.assertRegex("partaction applied button=radiatoron pid=2658259379 part='radPanelSm' "
+                         "partPid=1 state='radiator:cooling=1' count=4 packed=0",
+                         self._one("button=radiatoron"))
 
 
 if __name__ == "__main__":
