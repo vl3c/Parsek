@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Gas gathered with SpaceDust's scoops can be delivered by a supply route,** and the scoops work
+  through a Parsek time jump, also with SpaceDustNext. (SPACEDUST-SCOOPS-NO-ROUTE)
 - **Parts a kerbal attaches or takes off your own ship show on replays when it happened,** not only
   when he boards, and no longer fly in from far away. (OWN-SHIP-CONSTRUCTION-SHOWS-LATE)
 - **A ship no longer goes missing after a rewind because you launched the same craft again later:**

@@ -941,6 +941,10 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # `miner-rover-depot` with the miner PRELAUNCH and 20 Ore in each of its tanks
         # (harness/tools/build_miner_rover_pad.py, the MINE-17 host). Inherits the node.
         "miner-rover-pad": True,
+        # `miner-rover-depot` with SpaceDust's atmosphere processor in place of the miner's drills
+        # and room for two gases in every ore tank (harness/tools/build_scoop_rover_depot.py, the
+        # MINE-25 host). Inherits the node.
+        "scoop-rover-depot": True,
         # `rover-crash-watched` without its miner, which comes from a craft file in the save, the
         # depot on the pad and the watcher on the runway
         # (harness/tools/build_miner_pad_neighbour.py, the MINE-20 host). Inherits the node.

@@ -995,6 +995,15 @@ trimmed to a mining start whose delivery is smaller than the flown one. Host of
 `MINE-17-launched-miner-mining-start-clamp`. Built and drift-gated by
 `harness/tools/build_miner_rover_pad.py` (`--check`) and `harness/lib/test_miner_rover_pad.py`.
 
+## scoop-rover-depot (GAME Mode = SANDBOX, 3 VESSELS, 0 recordings, derived from miner-rover-depot)
+
+`miner-rover-depot` with SpaceDust's 1.25 m atmosphere processor on the miner in place of its four
+drills (part 24, on top of the MiniISRU, looking at the sky, switched off) and room for 200
+LqdNitrogen and 200 LqdOxygen in every RadialOreTank of the miner and the depot. Loads only where
+SpaceDust and the Community Resource Pack are installed (profile `modded-nertea`). Host of
+`MINE-25-scooped-gas-depot-route`. Built and drift-gated by `harness/tools/build_scoop_rover_depot.py`
+(`--check`) and `harness/lib/test_scoop_rover_depot.py`.
+
 ## miner-pad-neighbour (GAME Mode = SANDBOX, 2 VESSELS, 0 recordings, derived from rover-crash-watched)
 
 `rover-crash-watched` for a miner that is LAUNCHED: no miner stands in the save, it comes from

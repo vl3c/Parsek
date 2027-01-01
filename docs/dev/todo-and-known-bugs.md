@@ -21,6 +21,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~SPACEDUST-SCOOPS-NO-ROUTE: cargo gathered with SpaceDust's scoops never makes a supply route~~ [FOUND 2027-01-01 on the owner's question about SpaceDust and SpaceDustNext; logistics, mod support, medium; FIXED 2027-01-01, unit tests; lane MINE-25 not flown yet]
+
+- Should: cargo the environment gave the ship during the recorded flight is mined cargo, whatever gathered it (supply routes design 19.2.2, item 3).
+- Was: a flight that scooped gas and delivered it was refused, "Cargo gained with no recorded source". Parsek opens a harvest window for a `BaseConverter` only, and `ModuleSpaceDustHarvester` is none. A Parsek time jump gave a running scoop nothing, because it keeps no clock to catch up.
+- Fix: `GasScoops.cs` names the module's members and reads its switch, its rates and its heat; the recorder opens, closes and samples a window for it like for a drill; the gases have no limit in `PlausibleRates` and their read rate goes to `UncappedRates`, for the edge slack; `ConverterJumpPolicy` lets the mod's own code gather for the time of the jump. `SupportedModTable` checks the members, so an update of the mod that renames one is reported.
+- Far Future Technologies' atmosphere and exosphere scoops carry the same module and are covered. SpaceDustNext and SpaceDust Unbound are configs and need nothing.
+- Tests: `GasScoopTests`, `RouteAnalysisEngineTests.AnalyzeTree_ScoopRun_HarvestOrigin_DeliversAllItGathered`, lane MINE-25 on `modded-nertea`.
+- Limits: a flight recorded before this has no window for its scoop and stays refused; a ship far away during a jump is unit-tested only.
+
 ## ~~WATCH-LANDED-GHOST-FAR-FROM-SHIP: a watched ship on the ground, far from the player's own, is shown with a leaning, turning picture and no real ground~~ [FOUND 2027-01-01 by the owner, pressing Watch on a harvester route on Minmus from a depot in orbit; watch, high; FIXED 2027-01-01, unit tests; lanes FXC-1 `2027-01-01_1724` and PP-74 `2027-01-01_1741` and FFL-43 `2027-01-01_1759` PASS, near and far watch level in all three; FW-25 changed for the refused case, flight owed]
 
 - The log is on the PC, `logs\steam-playtest-2027-01-01_1744\` (17:34:40). The miner stood on Minmus. The player sat in a depot in a 50 km orbit, 50 to 170 km away, so the near watch was used and the far watch (from 190 km) never was.

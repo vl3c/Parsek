@@ -1931,6 +1931,18 @@ downloadUrl = "https://github.com/KSPModStewards/SpaceDust/releases/download/0.5
 sha256 = "a54f83cbb048cf666162febf5d330b74eae8a10154f811e324146c4abb654add"
 gamedataFolders = ["SpaceDust"]
 
+[spacedustnext]
+# SpaceDustNext (NerdyBoy709): more gases in more atmospheres for SpaceDust's scoops, configs only.
+# MIT. GitHub has no release, so this is the repository's archive at the commit of 2027-01-01
+# (downloaded twice, same hash). 159158 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "17050f0"
+downloadUrl = "https://codeload.github.com/NerdyBoy709/SpaceDustNext/zip/17050f066f5b02f2e2089ac0c47b86d87d59426c"
+sha256 = "690b74e95c993917fe71f6ccb3e4bd26a03dd3b94193ee5ae3a651679c484c34"
+gamedataRoot = "SpaceDustNext-17050f066f5b02f2e2089ac0c47b86d87d59426c"
+gamedataFolders = ["SpaceDustNext"]
+
 [aviationlights]
 # Aviation Lights /L 4.2.1.2 (LisiasT), CC-BY-NC-SA-4.0 (todo
 # MOD-LIGHTS-ON-REPLAYS). GitHub release asset; its AviationLights.dll decompiles to the tagged source.

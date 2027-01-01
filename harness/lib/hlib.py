@@ -169,7 +169,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # Resource Pack, Avalanche and Pasiphae Launch Systems, the host of the part parity lane PP-141
 # (todo PASIPHAE-AVALANCHE).
 # modded-nertea is modded-compat plus Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future
-# Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2).
+# Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2), and SpaceDustNext,
+# for MINE-25 (todo SPACEDUST-SCOOPS-NO-ROUTE).
 # stock-nofixes is stock-minimal without KSPCommunityFixes and the config-only mods (only what
 # Parsek needs and the test stack), the host of the lanes NCF-1 to NCF-4 (todo
 # NEXT-TESTS-TO-BUILD-2026-11-11).

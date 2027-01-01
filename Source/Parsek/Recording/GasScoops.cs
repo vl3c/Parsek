@@ -192,14 +192,6 @@ namespace Parsek
             return name => (double)sample.Invoke(map, new object[] { name, body, radius, latitude, longitude });
         }
 
-        internal static string Describe(IList<Rate> rates)
-        {
-            var parts = new List<string>();
-            for (int i = 0; rates != null && i < rates.Count; i++)
-                parts.Add(rates[i].Resource + ":" + rates[i].UnitsPerSecond.ToString("R", CultureInfo.InvariantCulture));
-            return "[" + string.Join(",", parts.ToArray()) + "]";
-        }
-
         /// <summary>
         /// Lets every running scoop of a ship work through a time jump (owner ruling 2026-12-29, "Like stock
         /// time warp"), which it would not notice: it has no clock to catch up. SpaceDust's own code gathers

@@ -674,5 +674,6 @@ The README lists the supported mods. This is what they do together with Parsek, 
 
 - **SCANsat.** Its instruments unfold on replays, and its maps follow your timeline.
 - **Background Resource Processing.** Supply routes see what a far-away depot holds now, and a mining ship put back after a rewind goes on producing. Drills on those ships also work through a Parsek time jump.
+- **SpaceDust and SpaceDustNext.** The gas a scoop gathers counts as mined, so a flight that delivers it can become a supply route, and a running scoop also works through a Parsek time jump. A flight made before Parsek 1.0.7 has no record of its scooping and has to be flown again for a route.
 - **BonVoyage.** Replays show the drive once you have visited the rover again, and a rover put back after a rewind drives on. A supply route waits while its depot stands more than 100 m from its place.
 - **Konstruction and Extraplanetary Launchpads.** A ship built by a station or another ship is recorded from the build, together with its builder. After a rewind the builder is held until then, so its parts cannot be spent twice. Launchpads on the ground are not tested.

@@ -487,6 +487,13 @@ class PinnedModArtifactTests(unittest.TestCase):
             pin = self.pins[key]
             self.assertEqual((version, sha, folders),
                              (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+        # No release and not in CKAN with a digest: the archive of one commit, downloaded 2027-01-01.
+        pin, commit = self.pins["spacedustnext"], "17050f066f5b02f2e2089ac0c47b86d87d59426c"
+        self.assertEqual("https://codeload.github.com/NerdyBoy709/SpaceDustNext/zip/" + commit, pin["downloadUrl"])
+        self.assertEqual("SpaceDustNext-" + commit, pin["gamedataRoot"])
+        self.assertEqual("690b74e95c993917fe71f6ccb3e4bd26a03dd3b94193ee5ae3a651679c484c34", pin["sha256"])
+        self.assertTrue(commit.startswith(pin["version"]))
+        want["spacedustnext"] = None
         opts = {o["pin"] for o in _load("profiles/modded-nertea.toml")["optionalMods"] if "pin" in o}
         self.assertLessEqual(set(want), opts)
 
