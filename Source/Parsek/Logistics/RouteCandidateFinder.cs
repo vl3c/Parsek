@@ -365,7 +365,7 @@ namespace Parsek.Logistics
 
             // The earlier missions of such a flight are part of it, not flights that fell short.
             if (wholeIds.Count > 0)
-                nearMisses?.RemoveAll(miss => wholeIds.Exists(id => JoinedFlight.HasPart(id, miss.Tree?.Id)));
+                nearMisses?.RemoveAll(miss => wholeIds.Exists(id => JoinedTreeId.HasPart(id, miss.Tree?.Id)));
 
             string reasons =
                 $"[missingProof={missingProof} unorderableWindows={unorderableWindows} " +
@@ -408,7 +408,7 @@ namespace Parsek.Logistics
             RecordingTree whole = JoinedFlight.WholeFlightOf(
                 tree, allTrees, EffectiveState.CurrentSupersedesOrEmpty(), out string _);
             if (whole == null || !IsTreeFinished(whole, null)
-                || (!string.IsNullOrEmpty(reFlyTreeId) && JoinedFlight.HasPart(whole.Id, reFlyTreeId)))
+                || (!string.IsNullOrEmpty(reFlyTreeId) && JoinedTreeId.HasPart(whole.Id, reFlyTreeId)))
                 return null;
             analysis = RouteAnalysisEngine.AnalyzeTree(whole, logMode);
             return analysis != null && analysis.IsEligible ? whole : null;
@@ -417,7 +417,7 @@ namespace Parsek.Logistics
         /// <summary><see cref="TreeBacksRoute"/> of any mission of a joined flight.</summary>
         internal static bool AnyPartBacksRoute(string treeId, IReadOnlyList<Route> existingRoutes)
         {
-            foreach (string part in treeId.Split(JoinedFlight.Separator))
+            foreach (string part in treeId.Split(JoinedTreeId.Separator))
                 if (TreeBacksRoute(part, existingRoutes))
                     return true;
             return false;
@@ -434,7 +434,7 @@ namespace Parsek.Logistics
                 Route route = existingRoutes[i];
                 if (route == null)
                     continue;
-                if (JoinedFlight.HasPart(route.BackingMissionTreeId, treeId))
+                if (JoinedTreeId.HasPart(route.BackingMissionTreeId, treeId))
                     return true;
                 for (int s = 0; route.SourceRefs != null && s < route.SourceRefs.Count; s++)
                     if (string.Equals(route.SourceRefs[s]?.TreeId, treeId, StringComparison.Ordinal))
