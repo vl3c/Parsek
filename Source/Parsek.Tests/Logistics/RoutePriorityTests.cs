@@ -28,24 +28,12 @@ namespace Parsek.Tests.Logistics
             ParsekLog.SuppressLogging = true;
         }
 
-        [Theory]
-        [InlineData(-100, -99)]
-        [InlineData(int.MinValue, -99)]
-        [InlineData(-5, -5)]
-        [InlineData(0, 0)]
-        [InlineData(7, 7)]
-        [InlineData(int.MaxValue, 99)]
-        public void ClampPriority_StaysWithinTheBound(int input, int expected)
-        {
-            Assert.Equal(expected, Route.ClampPriority(input));
-        }
-
         // catches: the sign turned the wrong way, so "+" makes a route less important.
         [Theory]
         [InlineData(0, "0")]
         [InlineData(1, "-1")]
         [InlineData(-1, "+1")]
-        [InlineData(-400, "+99")]
+        [InlineData(150, "-150")]
         public void TheWindowShowsTheHigherNumberForTheMoreImportantRoute(int stored, string shown)
         {
             Assert.Equal(shown, RoutePriority.Format(RoutePriority.Shown(new Route { DispatchPriority = stored })));
@@ -60,6 +48,16 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(3, RoutePriority.Step(2, -1));
             Assert.Equal(-99, RoutePriority.Step(-99, +1));
             Assert.Equal(99, RoutePriority.Step(99, -1));
+        }
+
+        // catches: a number of an older save beyond the bound stuck there, or thrown back to the bound, which makes two
+        // routes equal that were not.
+        [Fact]
+        public void Step_FromBeyondTheBound_ComesBackOneByOne()
+        {
+            Assert.Equal(149, RoutePriority.Step(150, +1));
+            Assert.Equal(150, RoutePriority.Step(150, -1));
+            Assert.Equal(-int.MaxValue, RoutePriority.Step(-int.MaxValue, +1));
         }
 
         // ==================================================================
@@ -106,16 +104,6 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(2, route.DispatchPriority);
             Assert.Contains(logLines, l =>
                 l.Contains("[Route]") && l.Contains("RoutePriority.Apply") && l.Contains("no-op"));
-        }
-
-        // catches: a number past the bound that clamps to the current one counted as a change.
-        [Fact]
-        public void Apply_PastTheBound_NoOp()
-        {
-            var route = new Route { Id = "priority-test-route", DispatchPriority = -99 };
-
-            Assert.False(RoutePriority.Apply(route, -120));
-            Assert.Equal(-99, route.DispatchPriority);
         }
 
         [Fact]

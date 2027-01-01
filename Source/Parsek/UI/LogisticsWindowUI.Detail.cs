@@ -1141,7 +1141,7 @@ namespace Parsek
         // deferred-mutation fields; ApplyPendingActions commits it via RoutePriority.Apply.
         private void DrawPriorityStepper(Route route)
         {
-            int p = Route.ClampPriority(route.DispatchPriority);
+            int p = route.DispatchPriority;
             int shown = RoutePriority.Shown(route);
 
             GUILayout.BeginHorizontal(GUILayout.Height(stepperRowHeight));

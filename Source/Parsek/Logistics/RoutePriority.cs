@@ -1,3 +1,4 @@
+using System;
 using System.Globalization;
 
 namespace Parsek.Logistics
@@ -10,21 +11,24 @@ namespace Parsek.Logistics
     internal static class RoutePriority
     {
         /// <summary>The number the player sees: above 0 is more important than the default.</summary>
-        internal static int Shown(Route route) => -Route.ClampPriority(route.DispatchPriority);
+        internal static int Shown(Route route) => -route.DispatchPriority;
 
         /// <summary>"+1", "0", "-1".</summary>
         internal static string Format(int shown) =>
             (shown > 0 ? "+" : string.Empty) + shown.ToString(CultureInfo.InvariantCulture);
 
         /// <summary>The stored number one click away: <paramref name="delta"/> +1 makes the route more
-        /// important. Stays within <see cref="Route.MaxPriority"/>.</summary>
+        /// important. Goes no further than <see cref="Route.MaxPriority"/>; a save of 1.0, which had no such
+        /// end, can be beyond it and comes back step by step.</summary>
         internal static int Step(int dispatchPriority, int delta)
         {
-            return Route.ClampPriority(dispatchPriority - delta);
+            long next = (long)dispatchPriority - delta;
+            return Math.Abs(next) <= Route.MaxPriority || Math.Abs(next) < Math.Abs((long)dispatchPriority)
+                ? (int)next : dispatchPriority;
         }
 
         /// <summary>
-        /// Sets <see cref="Route.DispatchPriority"/>, clamped. It counts from the next launch or loading
+        /// Sets <see cref="Route.DispatchPriority"/>. It counts from the next launch or loading
         /// on and moves no clock. No-op (logs + returns false) for a null route or an unchanged value.
         /// </summary>
         internal static bool Apply(Route route, int newPriority)
@@ -35,20 +39,19 @@ namespace Parsek.Logistics
                 return false;
             }
 
-            int clamped = Route.ClampPriority(newPriority);
-            if (clamped == route.DispatchPriority)
+            if (newPriority == route.DispatchPriority)
             {
                 ParsekLog.Verbose("Route",
-                    $"RoutePriority.Apply: route {RouteIds.Short(route.Id)} priority unchanged={Number(clamped)} - no-op");
+                    $"RoutePriority.Apply: route {RouteIds.Short(route.Id)} priority unchanged={Number(newPriority)} - no-op");
                 return false;
             }
 
             int oldPriority = route.DispatchPriority;
-            route.DispatchPriority = clamped;
+            route.DispatchPriority = newPriority;
 
             ParsekLog.Info("Route",
                 $"RoutePriority: route {RouteIds.Short(route.Id)} priority " +
-                $"{Number(oldPriority)}->{Number(clamped)} shown={Format(Shown(route))} (stored: lower is more important)");
+                $"{Number(oldPriority)}->{Number(newPriority)} shown={Format(Shown(route))} (stored: lower is more important)");
             return true;
         }
 

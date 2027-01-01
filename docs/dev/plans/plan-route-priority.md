@@ -111,7 +111,7 @@ made-up depots of section 3.
 Step C, the game:
 
 1. **Number.** `Route.DispatchPriority` stays the saved key `dispatchPriority`, lower first, and may now be negative; the window shows it with the sign turned. No new key and no format
-   step. Clamped to 0 today in `Route.ClampPriority`, `RouteCodec` (write and read), `RoutePriority.Step` / `Apply` and the window. An older build reads a negative number as 0 and saves it so.
+   step. Clamped to 0 until now in `Route.ClampPriority` (gone: only the stepper has an end, at 99), `RouteCodec` (write and read), `RoutePriority.Step` / `Apply` and the window. An older build reads a negative number as 0 and saves it so.
 2. **What is kept.** New `Logistics/RouteKeptCargo.cs`, pure: the load per source with the next launch's circling fuel, the test of the tanks over the sum, the first half of the wait, the
    route that fills the depot. Tank size for stored parts = stored plus what still fits. New partial `RouteOrchestrator.Kept.cs` reads it from ALL committed running routes, not
    from `loopRunPool`: a route before its first launch, or whose launches are still searched, is not in the pool. Next launch still searched = kept; none to come = nothing kept.

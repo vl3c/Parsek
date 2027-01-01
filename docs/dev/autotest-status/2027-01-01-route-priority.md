@@ -1,7 +1,7 @@
 # A shared depot keeps a load for the more important supply route (2027-01-01)
 
 Todo ROUTE-PRIORITY-AT-A-SHARED-DEPOT, logistics design 6.5 rule 9. No new lane: lane H60 gets a seventh cell, `priority-keeps-a-load`,
-flown green `2027-01-01_2254` (PASS attempt 1, 85 s, DLL d7f348460140). Two stored routes start at one unloaded depot with 15 LiquidFuel. The busy one takes 4 and its first ship leaves, because 4 fit
+flown green `2027-01-01_2254` (PASS attempt 1, 85 s, DLL d7f348460140) and again on the code the reviews changed, `2027-01-01_2342` (DLL e62154d86112). Two stored routes start at one unloaded depot with 15 LiquidFuel. The busy one takes 4 and its first ship leaves, because 4 fit
 above the 8 that are kept; its second launch finds 11 and is held with `source-kept:`, short of 1; then the important ship leaves and delivers
 its 8. Without the rule the busy ship leaves a second time and the important one finds 7.
 

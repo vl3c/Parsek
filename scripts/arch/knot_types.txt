@@ -200,6 +200,7 @@ InheritedEngineState                    core
 InventoryPayloadItem                    with InventoryPayloadItem
 JoinedFlight                            core
 KeptDepot                               core
+KeptReadings                            core
 KerbalDeathRepPenalty                   core
 KerbalDismissalPatch                    with FacilityMenuUpgradeBlockPatch
 KerbalRosterFacade                      core
@@ -332,6 +333,7 @@ MoonTripPieces                          core
 MoonTurn                                cut 4
 MoonWay                                 core
 MoonsArrivalAim                         cut 4
+NextShip                                core
 NoSaveSceneExit                         cut 3
 NoTurn                                  cut 4
 OneLaunch                               cut 4

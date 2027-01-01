@@ -918,10 +918,11 @@ namespace Parsek.Tests.Logistics
         }
 
         // catches: a more important route (a negative number) losing it over a save and load, or a
-        // hand-edited number past the bound.
+        // number beyond what the window sets.
         [Theory]
         [InlineData("-3", -3)]
-        [InlineData("-1000", -99)]
+        [InlineData("-1000", -1000)]
+        [InlineData("-2147483648", -2147483647)]
         public void Load_NegativeDispatchPriority_IsKept(string saved, int expected)
         {
             var node = new ConfigNode("ROUTE");

@@ -1075,7 +1075,7 @@ For each resource in stop.DeliveryManifest:
 
 **AS BUILT 2027-01-01, the load kept for a more important route** (todo ROUTE-PRIORITY-AT-A-SHARED-DEPOT; plan `docs/dev/plans/plan-route-priority.md`):
 
-- The number is `Route.DispatchPriority`, saved as `dispatchPriority` with the lower number first, as in 1.0; the window shows it with the sign turned, within 99 of 0. A build before 1.0.7 reads a negative number as 0.
+- The number is `Route.DispatchPriority`, saved as `dispatchPriority` with the lower number first, as in 1.0; the window shows it with the sign turned and goes to 99 either way; a number an older save has beyond that is kept. A build before 1.0.7 reads a negative number as 0.
 - `RouteKeptCargo` is the rule (pure), `RouteOrchestrator.Kept.cs` reads the depot and the routes. Asked are all running routes of the save, also one before its first launch. With no more important route running it returns before it reads anything.
 - **When it is asked.** At the start depot when the ship leaves and never again, or a ship on its way would lose what it was promised; what it loads there again on its way counts at the launch too. At a depot on the way at the run's first dock. In both cases after every other check has passed, so a route that lacks cargo anyway says that. Nothing is put in the reservations (`cargoEscrow`): the load is counted, compared and forgotten.
 - **What is kept:** the recorded load of the route's next launch at that depot, its circling fuel included, by resource and by kind of stored part, without cargo the player left out. Free = stored - promised to ships on their way - kept.

@@ -157,7 +157,7 @@ namespace Parsek.Logistics
         /// the more important one and goes first when two runs are due at one instant
         /// (<see cref="RouteOrchestrator.CompareRoutesForTick"/>); the window shows it with the sign
         /// turned (<see cref="RoutePriority.Shown"/>), because saves of 1.0 count this way. Default 0,
-        /// within <see cref="MaxPriority"/> either way (<see cref="ClampPriority"/> on every write).
+        /// the window goes to <see cref="MaxPriority"/> either way, and a save keeps what it has beyond that.
         /// Sparse in the codec. A build before 1.0.7 reads a negative number as 0.
         /// </summary>
         public int DispatchPriority;
@@ -1082,16 +1082,7 @@ namespace Parsek.Logistics
             return n < 1 ? 1 : n;
         }
 
-        /// <summary>
-        /// Keeps a dispatch priority within <see cref="MaxPriority"/> of 0. Every writer (UI stepper,
-        /// codec) goes through it.
-        /// </summary>
-        internal static int ClampPriority(int p)
-        {
-            return p < -MaxPriority ? -MaxPriority : p > MaxPriority ? MaxPriority : p;
-        }
-
-        /// <summary>How far <see cref="DispatchPriority"/> goes from 0 either way.</summary>
+        /// <summary>How far the window lets <see cref="DispatchPriority"/> go from 0 either way.</summary>
         internal const int MaxPriority = 99;
 
         /// <summary>

@@ -163,17 +163,16 @@ namespace Parsek.Logistics
                 : read.Parts.TryGetValue(key, out InventoryPayloadItem part) ? parts.CountStored(part.IdentityHash) : 0.0;
             read.Cargo.Capacity = key => capacityOf.TryGetValue(key, out double had) ? had : capacityOf[key] =
                 read.Cargo.Stored(key) + (!IsPartEscrowKey(key) ? room.ProbeResourceFreeCapacity(key)
-                : read.Parts.TryGetValue(key, out InventoryPayloadItem part) ? PartsThatFit(part, vessel, isLoaded, scope) : 0.0);
+                : read.Parts.TryGetValue(key, out InventoryPayloadItem part) ? PartsThatFit(part, new LiveDeliveryCapacityProbe(vessel, isLoaded, scope)) : 0.0);
             depot = read;
             return true;
         }
 
         // Placed as a delivery would place them: a container can be out of slots with volume to spare. The plan uses up
         // what its probe reports, so each kind gets a probe of its own.
-        private static double PartsThatFit(InventoryPayloadItem part, Vessel vessel, bool isLoaded, EndpointPartScope scope) =>
+        private static double PartsThatFit(InventoryPayloadItem part, IDeliveryCapacityProbe freshProbe) =>
             RouteDeliveryPlanner.PlacedParts(RouteDeliveryPlanner.ClaimRoomForParts(
-                new List<InventoryPayloadItem> { RouteProvenanceClamp.WithQuantity(part, MostPartsAsked) },
-                new LiveDeliveryCapacityProbe(vessel, isLoaded, scope))).Values.Sum();
+                new List<InventoryPayloadItem> { RouteProvenanceClamp.WithQuantity(part, MostPartsAsked) }, freshProbe)).Values.Sum();
 
         // Docked depots share one vessel id: a route is at this one when its own parts are among them.
         private static bool IsAt(Route route, RouteEndpoint endpoint, KeptDepot depot, IRouteRuntimeEnvironment env) =>
