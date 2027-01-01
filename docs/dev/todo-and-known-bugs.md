@@ -76,7 +76,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - On purpose so far: what the scanner collects may change with a build, and a list written by other rules could let a kept file be taken for unused. So it costs this once after each update.
 - Fix idea: key the list on a version of its own that moves only when what it holds or how it is read changes, with a test that fails when the scanner changes and the version does not.
 
-## ~~BIG-SHIP-SNAPSHOT-HITCH: recording a ship of about 180 parts stalls 25 to 28 ms every 10 s~~ [FOUND 2027-01-01 in the log of the owner's playtest; performance, low; FIXED 2027-01-01 (owner, 23:14 Romania, on a card: "Stop it"; it replaces his pick of 2026-12-12 to leave the copy alone, made on ships where it took 3.5 ms), flights owed]
+## ~~BIG-SHIP-SNAPSHOT-HITCH: recording a ship of about 180 parts stalls 25 to 28 ms every 10 s~~ [FOUND 2027-01-01 in the log of the owner's playtest; performance, low; FIXED 2027-01-01 (owner, 23:14 Romania, on a card: "Stop it"; it replaces his pick of 2026-12-12 to leave the copy alone, made on ships where it took 3.5 ms); lanes MINE-2 and CX-7 green]
 
 - Should: recording a large ship costs no visible stutter while nothing happens.
 - Was: every 10 s of game time the recorder copied the whole ship (`RefreshBackupSnapshot`, "periodic") in one call on the main thread. Measured in that log: 36 copies of 25 ms or more in one session, up to 56 ms, no garbage collection in any; mean 27 ms at 182 to 186 parts, 18 at 127, 17 at 107, 5 to 7 at 36 to 52. About 0.15 ms a part, 97% of it stock's `BackupVessel` and `ProtoVessel.Save`. Another cause than RECORDER-SNAPSHOT-BACKUP-SPIKES (`done/todo-and-known-bugs-v12.md`), which was garbage collection.
