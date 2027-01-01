@@ -18,7 +18,7 @@
 # FAST-LANE CHECKLIST (harness/README.md): (1) SR-2's host, with one visit more; (2) explicit-UT waits; (3) waits only
 # for the brakes and the dock; (4)(5) none; (6) retry once, the drive is physics; (7) window; (8) operator
 # until flown; (9) owed.
-# STATUS: not flown yet.
+# STATUS: LIVE-PROVEN 2027-01-01 (`2027-01-01_2229`, 150 s).
 # =============================================================================
 schema = 1
 id = "SR-3-revert-between-two-dockings"
