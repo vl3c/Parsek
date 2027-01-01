@@ -20039,6 +20039,25 @@ class InvokeRewindFaultSourceSyncTests(unittest.TestCase):
                             for e in hlib.validate_spec(spec, load_registry()).errors))
 
 
+class InvokeRewindLiveFlightSourceSyncTests(unittest.TestCase):
+    """`InvokeRewind liveFlight=save` (lane RDC-3). Reads OUTSIDE harness/:
+    TestCommands/TestCommandInvokeRewind.cs and the dispatcher."""
+
+    def test_the_key_value_and_reason_mirror_the_c_sharp(self):
+        def source(name):
+            with open(os.path.join(PARSEK_SOURCE_DIR, "TestCommands", name), encoding="utf-8-sig") as fh:
+                return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+        text = source("TestCommandInvokeRewind.cs")
+        self.assertIn('internal const string LiveFlightKey = "%s";' % hlib.INVOKEREWIND_LIVE_FLIGHT_KEY, text)
+        self.assertIn('internal const string LiveFlightSaveValue = "%s";'
+                      % hlib.INVOKEREWIND_LIVE_FLIGHT_VALUES[0], text)
+        self.assertIn('internal const string LiveFlightArgInvalidReason = "%s";'
+                      % hlib.INVOKEREWIND_LIVE_FLIGHT_INVALID_REASON, text)
+        self.assertIn("TestCommandInvokeRewind.TryParseLiveFlight(", source("TestCommandDispatcher.cs"))
+        self.assertEqual("driver-arg",
+                         hlib._SEAM_REFUSAL_SUBKINDS.get(hlib.INVOKEREWIND_LIVE_FLIGHT_INVALID_REASON))
+
+
 class LoadGameLoadFaultSourceSyncTests(unittest.TestCase):
     """`LoadGame loadFault=<phase>` (todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER, lane LFH-1).
     Reads OUTSIDE harness/: the key, the accepted phases and the two refusal reasons of the

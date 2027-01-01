@@ -1032,6 +1032,13 @@ namespace Parsek.TestCommands
                     if (!TestCommandInvokeRewind.TryParseFault(
                             Arg(parsed, TestCommandInvokeRewind.FaultKey), out _))
                         return DispatchResult.Reject(TestCommandInvokeRewind.FaultArgInvalidReason);
+                    // liveFlight=save: the player's click in mid-flight, which saves the flight first.
+                    // It lifts recording-active and nothing else.
+                    if (!TestCommandInvokeRewind.TryParseLiveFlight(
+                            Arg(parsed, TestCommandInvokeRewind.LiveFlightKey), out bool saveLiveFlight))
+                        return DispatchResult.Reject(TestCommandInvokeRewind.LiveFlightArgInvalidReason);
+                    if (saveLiveFlight && state.Recording && !state.MergeJournalInFlight && !state.LoadInFlight)
+                        break;
                     goto case "InvokeRewindToLaunch";
                 // Rewind-to-Launch shares the guard triple EXACTLY, for the same three
                 // reasons, even though it drives a different mechanism: the plain rewind

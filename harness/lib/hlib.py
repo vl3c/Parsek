@@ -3865,6 +3865,12 @@ INVOKEREWIND_FAULT_KEY = "reflyFault"
 INVOKEREWIND_FAULT_VALUES: Tuple[str, ...] = ("ship-missing",)
 INVOKEREWIND_FAULT_INVALID_REASON = "refly-fault-arg-invalid"
 
+# `InvokeRewind liveFlight=save` (lane RDC-3): the Re-Fly starts from a running recording, as a
+# player's click does, and the flight is saved first. Without it the verb answers recording-active.
+INVOKEREWIND_LIVE_FLIGHT_KEY = "liveFlight"
+INVOKEREWIND_LIVE_FLIGHT_VALUES: Tuple[str, ...] = ("save",)
+INVOKEREWIND_LIVE_FLIGHT_INVALID_REASON = "live-flight-arg-invalid"
+
 # S4.4 `RecordingState awaitRecorderLive=`: a named-condition WAIT on the read verb.
 # With `refly` the seam DEFERS the read (`refly-recorder-not-live`) until a recorder is
 # live AND a re-fly session marker is live - the state in which a bare LoadGame refuses
@@ -9252,6 +9258,7 @@ VERB_SCOPED_CLOSED_ARGS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
     LOADGAME_BACKUP_FAULT_KEY: ("LoadGame", LOADGAME_BACKUP_FAULT_VALUES),
     LOADGAME_LOAD_FAULT_KEY: ("LoadGame", LOADGAME_LOAD_FAULT_VALUES),
     INVOKEREWIND_FAULT_KEY: ("InvokeRewind", INVOKEREWIND_FAULT_VALUES),
+    INVOKEREWIND_LIVE_FLIGHT_KEY: ("InvokeRewind", INVOKEREWIND_LIVE_FLIGHT_VALUES),
     RECORDINGSTATE_AWAIT_RECORDER_LIVE_KEY: ("RecordingState",
                                              RECORDINGSTATE_AWAIT_RECORDER_LIVE_VALUES),
     SWITCHCLICK_SITE_KEY: ("SimulateStockSwitchClick", SWITCHCLICK_SITE_VALUES),
@@ -16436,6 +16443,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # does not start at the main menu (only that load is Cold), both the SPEC's.
     "load-fault-arg-invalid": "driver-arg",
     "refly-fault-arg-invalid": "driver-arg",
+    "live-flight-arg-invalid": "driver-arg",
     "load-fault-not-from-main-menu": "driver-arg",
     # LoadGame focusPid= (vessel names): a malformed pid and a scene= beside it are the
     # SPEC's fault, and so are a pid the save does not carry and one it carries twice.

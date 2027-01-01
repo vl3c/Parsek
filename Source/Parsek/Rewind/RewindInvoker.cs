@@ -162,12 +162,23 @@ namespace Parsek
                 return;
             }
 
+            // The flight being flown is left here. A Restart leaves only the cancelled attempt's
+            // tree, which is never saved.
+            LeaveFlightResult left = saveRunningGame
+                ? LeaveFlightForReFly(rp, selected)
+                : LeaveFlightResult.NothingFlown;
+            if (left == LeaveFlightResult.Refused)
+                return;
+
             // A refused Re-Fly settles nothing, so this runs past the gate. The flight it saves can
             // close this separation (it used the ship, or earned with it), so the gate is asked again.
-            if (SettleWaitingFlight(ParsekFlight.SaveWaitingFlightForReFly)
-                && !CanInvoke(rp, selected, out canInvokeReason))
+            bool settledAFlight = SettleWaitingFlight(ParsekFlight.SaveWaitingFlightForReFly)
+                || left == LeaveFlightResult.Saved;
+            if (settledAFlight && !CanInvoke(rp, selected, out canInvokeReason))
             {
                 RefuseInvoke(rp, selected, canInvokeReason);
+                if (left == LeaveFlightResult.Saved)
+                    ParsekFlight.SavedFlightGoesOn();
                 return;
             }
 
@@ -183,6 +194,8 @@ namespace Parsek
             {
                 if (saveRunningGame)
                     ReFlyReturnSave.Drop("the Re-Fly did not start");
+                if (left == LeaveFlightResult.Saved)
+                    ParsekFlight.SavedFlightGoesOn();
                 TakeAutomationShipMissingFault();
             }
         }

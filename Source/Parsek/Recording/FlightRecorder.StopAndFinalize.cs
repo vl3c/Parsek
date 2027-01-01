@@ -523,6 +523,7 @@ namespace Parsek
 
         public void StopRecording()
         {
+            StoppedByCommand = true;
             Vessel recordedVessel = ResolveRecordedVesselForStop("StopRecording");
             FinalizeRecordingState(
                 emitTerminalEvents: true,
