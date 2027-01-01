@@ -757,6 +757,114 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("its last piece") && l.Contains("not noted: its loss is saved already"));
         }
 
+        // A rescue out of the piece holds it too, and no loss is saved ahead: the held piece itself says it stands.
+        [Fact]
+        public void APieceHeldForAnotherReason_StandsToo()
+        {
+            CommitBase(putBack: true);
+            DamagedInAnEarlierFlight();
+            ReFlyHoldEntry entry = new ReFlyHoldEntry { Pid = HabitatPid, LaunchGuid = HabitatGuid, FirstClaimUT = 2650 };
+            RewindVesselHold.Replace(new List<RewindVesselHold.Hold>
+                { new RewindVesselHold.Hold { Entry = entry, Snapshot = Habitat(), HeldAtUT = 2600 } }, "test");
+
+            Assert.True(RewindVesselHold.AnyPartWaits(new[] { HabitatPart }, 2649));
+            Assert.False(RewindVesselHold.AnyPartWaits(new[] { HabitatPart }, 2650));
+            Assert.False(RewindVesselHold.AnyPartWaits(new[] { HabitatPart + 1 }, 2649));
+        }
+
+        // Red before the fix: a saved flight takes the piece over before the loss, so nothing holds it any more.
+        [Fact]
+        public void APieceASavedFlightFliesBeforeTheLoss_TheShipIsNotLostTwice()
+        {
+            HabitatDestroyedToo();
+            RecordingStore.AddRecordingWithTreeForTesting(Landed("rec-hab", "Hab", HabitatPid, HabitatGuid, 2620, 2640));
+            EffectiveState.ResetCachesForTesting();
+            Assert.Equal(2620, HabitatHolds(2600, Habitat())[0].FirstClaimUT);
+
+            DamagedShips.Settle(2621, parts => false, ParsekScenario.NoteDamagedShipLost);
+            Assert.True(DamagedShips.Any);
+            DamagedShips.Settle(2700.1, parts => false, ParsekScenario.NoteDamagedShipLost);
+
+            Assert.False(DamagedShips.Any);
+            Assert.Equal(2700, Assert.Single(LossRows()).UT);
+        }
+
+        // Red before the fix: a piece recovered at 2650 was held until the whole ship's loss at 2700.
+        [Fact]
+        public void APieceThatLeftBeforeTheLoss_KeepsItsOwnDate()
+        {
+            HabitatDestroyedToo();
+            UnrecordedDepartures.Record(new UnrecordedDepartures.Entry
+            {
+                Pid = HabitatPid, Guid = HabitatGuid, Name = "Hab", UT = 2650, Kind = UnrecordedDepartures.KindRecovered,
+            });
+
+            Assert.Empty(HabitatHolds(2600, Habitat()));
+            UnrecordedWorldVessels.DepartureDecision own = Assert.Single(UnrecordedWorldVessels.ResolveDeparturePlan(
+                new List<(uint, string)> { (HabitatPid, HabitatGuid) }, null, 2600,
+                UnrecordedDepartures.Entries, ParsekScenario.BuildLiveRecordedPredicate(), "test"));
+            Assert.Equal(2650, own.Departure.UT);
+            Assert.Equal(UnrecordedWorldVessels.DepartureVerdict.HoldUntilDeparture, own.Verdict);
+        }
+
+        [Fact]
+        public void TheNextUseOfAHeldPiece_IsTheLossOfItsShip()
+        {
+            HabitatDestroyedToo();
+            var hold = new RewindVesselHold.Hold
+            {
+                Entry = new ReFlyHoldEntry
+                {
+                    Pid = HabitatPid, LaunchGuid = HabitatGuid, FirstClaimUT = 2620, Evidence = ReFlyInvokeHold.EvidenceRescue,
+                },
+                Snapshot = Habitat(),
+            };
+            Assert.Equal(2700, ParsekScenario.NextUseOfHeldShip(hold, 2620).FirstClaimUT);
+        }
+
+        /// <summary>The copy pass over the piece as it stood at the rewind: without its command part.</summary>
+        private static UnrecordedWorldVessels.CopyPlan PlanCopyOfTheWreck(IReadOnlyList<(uint, string)> held)
+        {
+            ConfigNode wreck = Habitat();
+            wreck.RemoveNodes("PART");
+            wreck.AddNode("PART").AddValue("uid", "99");
+            wreck.AddValue("name", "Hab");
+            wreck.AddValue("type", "Probe");
+            wreck.AddValue("sit", "LANDED");
+            wreck.AddValue("lct", "2500");
+            return UnrecordedWorldVessels.ResolveCopyPlan(
+                new[] { CapturedWorldVessel.FromVesselNode(wreck, isGhost: false) }, new (uint, string)[0], 2600,
+                ParsekScenario.BuildLiveRecordedPredicate(), null, n => UnrecordedWorldVessels.CrewFact.Free,
+                n => false, "test", held: held);
+        }
+
+        // Red before the fix: the wreck that stood when the player rewound is the held piece under the same
+        // number, and no recording is of it, so it was copied back as a real ship beside the held one.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TheWreckOfAHeldPiece_IsNotCopiedBack(bool heldByReFly)
+        {
+            HabitatDestroyedToo();
+            ReFlyHoldEntry entry = Assert.Single(HabitatHolds(2600, Habitat((99u, false))));
+            if (heldByReFly)
+                ParsekScenario.SetInstanceForTesting(new ParsekScenario
+                {
+                    ActiveReFlySessionMarker = new ReFlySessionMarker { InvokeHolds = new List<ReFlyHoldEntry> { entry } },
+                });
+            else
+                RewindVesselHold.Replace(new List<RewindVesselHold.Hold>
+                    { new RewindVesselHold.Hold { Entry = entry, Snapshot = Habitat(), HeldAtUT = 2600 } }, "test");
+            UnrecordedWorldVessels.CopyVerdict Verdict(IReadOnlyList<(uint, string)> held)
+                => Assert.Single(PlanCopyOfTheWreck(held).Decisions).Verdict;
+
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.Held, Verdict(ParsekScenario.CollectHeldShips()));
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, Verdict(null));
+            // Another launch of the same craft is another ship.
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack,
+                Verdict(new[] { (HabitatPid, "66666666666666666666666666666666") }));
+        }
+
         // Lane CI-22 before its flight: its patterns against the lines the shipped code writes.
         [Fact]
         public void Lane_ThePatternsOfTheHeldPieceReadTheseLines()
@@ -765,7 +873,9 @@ namespace Parsek.Tests
             ReFlyHoldEntry entry = HabitatHolds(2600, Habitat())[0];
             var hold = new RewindVesselHold.Hold { Entry = entry, VesselName = "Ore Depot", Snapshot = Habitat() };
             RewindVesselHold.Replace(new List<RewindVesselHold.Hold> { hold }, "test");
-            string rewound = string.Join("\n", logLines) + "\n" + RewindVesselHold.FormatHeldLine(hold);
+            string rewound = string.Join("\n", logLines) + "\n" + RewindVesselHold.FormatHeldLine(hold)
+                + "\n" + ParsekScenario.FormatCopySummary(PlanCopyOfTheWreck(ParsekScenario.CollectHeldShips()), 0, 0, 2600,
+                    RewindSpawnScope.RestoredWorldContextPlainRewind);
             logLines.Clear();
             ParsekScenario.NoteDamagedShipLost(DamagedShips.Rows.Single(), 2700.1);
             string log = "MISSIONMARK label=ci22-damaged-" + HabitatPid + " \nMISSIONMARK label=ci22-rewind \n" + rewound
@@ -781,7 +891,7 @@ namespace Parsek.Tests
                     DepartureTurnLaneSyncTests.ReadSpec("CI-22-held-piece-of-a-base-lost-later.toml"), "required")
                 .Where(p => p.Contains("ci22-rewind ") || p.Contains("ci22-rewound ") || p.Contains("ci22-waits "))
                 .Where(p => !p.Contains("ci22-last-piece")).ToArray();
-            Assert.Equal(5, gates.Length);
+            Assert.Equal(6, gates.Length);
             Assert.All(gates, p => Assert.Matches(new System.Text.RegularExpressions.Regex(p), log));
         }
 

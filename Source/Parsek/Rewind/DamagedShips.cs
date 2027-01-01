@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Runtime.CompilerServices;
 
 namespace Parsek
@@ -109,18 +110,31 @@ namespace Parsek
 
         /// <summary>
         /// Hands each ship no piece of which stands any more to <paramref name="lost"/>, once.
-        /// The row is gone before the call, so the loss itself reads no damaged ship.
+        /// The row is gone before the call, so the loss itself reads no damaged ship. After a rewind a ship
+        /// whose loss is still ahead stands until then, whatever a saved flight does with its pieces.
         /// </summary>
         internal static void Settle(double ut, Func<ICollection<uint>, bool> anyPartStands, Action<DamagedShip, double> lost)
         {
             for (int i = rows.Count - 1; i >= 0; i--)
             {
                 DamagedShip ship = rows[i];
-                if (anyPartStands(ship.Parts))
+                if (anyPartStands(ship.Parts) || IsLostLater(ship, ut))
                     continue;
                 rows.RemoveAt(i);
                 lost(ship, ut);
             }
+        }
+
+        /// <summary>Is the loss of <paramref name="ship"/> saved for after <paramref name="ut"/>? Not by a flight
+        /// that is being flown again: it may not happen.</summary>
+        private static bool IsLostLater(DamagedShip ship, double ut)
+        {
+            // The recordings that count leave out what a running Re-Fly replaces.
+            IReadOnlyList<Recording> ers = EffectiveState.ComputeERS();
+            Recording Find(string id) => ers.FirstOrDefault(r => r?.RecordingId == id);
+            return ReFlyInvokeHold.CollectLossClaims(
+                    EffectiveState.ComputeELS(), ut, id => Find(id) == null, out _, Find)
+                .Exists(loss => loss.Names(ship.Pid, ship.Guid));
         }
 
         /// <summary>
@@ -132,8 +146,12 @@ namespace Parsek
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static bool AnyPartStandsInWorld(ICollection<uint> flightIds, uint leavingPid = 0u)
         {
-            if (RewindVesselHold.AnyPartWaits(flightIds, Planetarium.GetUniversalTime()))
-                return true;
+            return AnyPartStandsReal(flightIds, leavingPid)
+                || RewindVesselHold.AnyPartWaits(flightIds, Planetarium.GetUniversalTime());
+        }
+
+        private static bool AnyPartStandsReal(ICollection<uint> flightIds, uint leavingPid)
+        {
             if (HighLogic.LoadedSceneIsEditor)
                 return AnyPartStandsIn(HighLogic.CurrentGame?.flightState?.protoVessels, flightIds, leavingPid);
             List<Vessel> vessels = FlightGlobals.Vessels;

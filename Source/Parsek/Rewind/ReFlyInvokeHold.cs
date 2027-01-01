@@ -148,7 +148,8 @@ namespace Parsek
         /// <summary>
         /// Pure: for each of <paramref name="lossClaims"/> the same claim on every vessel of the world that
         /// is a piece of the lost ship. The ship itself left the world before the save was made, no recording
-        /// is of its piece, and the loss is the moment the last piece went (flight recorder design 12.9.6).
+        /// is of its piece, and the loss is the moment the last piece went (flight recorder design 12.9.6). A piece
+        /// that left the world before that is none of them: it has its own date (<see cref="UnrecordedDepartures"/>).
         /// </summary>
         internal static List<ChangeClaim> CollectPieceLossClaims(
             IReadOnlyList<ChangeClaim> lossClaims, IReadOnlyDictionary<uint, RootPartWitness> worldRootParts)
@@ -162,7 +163,9 @@ namespace Parsek
                 for (int i = 0; ship != null && i < lossClaims.Count; i++)
                 {
                     ChangeClaim loss = lossClaims[i];
-                    if (!loss.Names(ship.Pid, ship.Guid))
+                    if (!loss.Names(ship.Pid, ship.Guid)
+                        || UnrecordedDepartures.FindPositive(
+                            UnrecordedDepartures.Entries, vessel.Key, vessel.Value.LaunchGuid)?.UT < loss.UT)
                         continue;
                     result.Add(new ChangeClaim
                     {

@@ -114,6 +114,7 @@ required = [
   # --- ACT 4: the rewind knows whose piece it is, and holds it until the loss ---
   "MISSIONMARK label=ci22-damaged-([1-9][0-9]*) [\\s\\S]*?MISSIONMARK label=ci22-rewind (?:(?!MISSIONMARK label=ci22-rewound )[\\s\\S])*?Piece of a ship that is lost later: piece pid=\\1 ship pid=110406740 rec=[0-9a-f]{32} lossUT=14[7-9]\\.[0-9]",
   "MISSIONMARK label=ci22-damaged-([1-9][0-9]*) [\\s\\S]*?MISSIONMARK label=ci22-rewind (?:(?!MISSIONMARK label=ci22-rewound )[\\s\\S])*?Rewind held vessel for its committed future: pid=\\1 name='[^\\r\\n]*' guid=[0-9a-f]{32} [^\\r\\n]*firstClaimUT=14[7-9]\\.[0-9] evidence=terminated ",
+  "MISSIONMARK label=ci22-rewind (?:(?!MISSIONMARK label=ci22-rewound )[\\s\\S])*?Restored-world unrecorded vessels \\(plain-rewind\\): captured=[1-9][0-9]* copied=0 [^\\r\\n]* held=1",
   # --- ACT 5: drawn where it stood, until then; the loss is not written again ---
   "MISSIONMARK label=ci22-damaged-([1-9][0-9]*) [\\s\\S]*?MISSIONMARK label=ci22-rewound (?:(?!MISSIONMARK label=ci22-waits )[\\s\\S])*?Claimed vessel hold ghost shown: pid=\\1 [^\\r\\n]*source=snapshot-surface [^\\r\\n]*firstClaimUT=14[7-9]\\.[0-9]{2} ",
   "MISSIONMARK label=ci22-damaged-([1-9][0-9]*) [\\s\\S]*?MISSIONMARK label=ci22-waits (?:(?!MISSIONMARK label=ci22-end )[\\s\\S])*?Claimed vessel hold ghost released: pid=\\1 [^\\r\\n]*reason=claimed [^\\r\\n]*UT=14[7-9]\\.[0-9]{2}",
@@ -132,6 +133,8 @@ forbidden = [
   # The loss once more, at the landing or when the piece goes.
   "MISSIONMARK label=ci22-rewound [\\s\\S]*Recorded ship destroyed: pid=110406740 [^\\r\\n]*: (?:event of flight|row, nothing recording)",
   "MISSIONMARK label=ci22-rewound (?:(?!MISSIONMARK label=ci22-waits )[\\s\\S])*?Recorded ship destroyed: pid=110406740 ",
+  # Its wreck, which stood when the player rewound, copied back beside it.
+  "Restored-world unrecorded vessel \\([^)]*\\): cop(?:y|ied) pid=",
   # The base put back, beside its piece or after its loss.
   "[Vv]essel spawn for #[0-9]+ \\(Mining Rover RC\\)",
   "Vessel spawned for #[0-9]+ \"Mining Rover RC\"",
