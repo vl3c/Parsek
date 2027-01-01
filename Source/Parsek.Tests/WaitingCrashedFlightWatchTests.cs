@@ -106,6 +106,18 @@ namespace Parsek.Tests
                 engineRuns, rcs, false, crew, resources, partStates, landedMotion, orbit);
         }
 
+        // Opened and empty again between two looks: it is shut by then, and the watch remembers it.
+        [Fact]
+        public void AValveOpenedAndEmptyAgain_IsAChange_AndOneFoundOpenIsNot()
+        {
+            Look(crashedFlightWaits: true);
+            watch.ValveEvents.Add(new PartEvent { eventType = PartEventType.DrainValveOpened, value = -10f });
+            watch.ValveEvents.Add(new PartEvent { eventType = PartEventType.DrainValveClosed, value = DrainValveEvents.RanEmpty });
+            Assert.Equal(Trigger.None, Evaluate());
+            watch.ValveEvents[0] = new PartEvent { eventType = PartEventType.DrainValveOpened, value = 10f };
+            Assert.Equal(Trigger.ResourceChange, Evaluate());
+        }
+
         private void TheBaseRuns()
         {
             tanks["LiquidFuel"] -= 3.0;

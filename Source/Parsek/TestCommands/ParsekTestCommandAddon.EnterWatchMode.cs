@@ -304,18 +304,24 @@ namespace Parsek.TestCommands
                     "enterwatchmode camera framing skipped: no FlightCamera index={0}", index));
                 return;
             }
-            if (framing.Distance > 0f)
-                camera.SetDistance(framing.Distance);
-            if (!float.IsNaN(framing.PitchDegrees))
-                camera.camPitch = framing.PitchDegrees * UnityEngine.Mathf.Deg2Rad;
-            if (!float.IsNaN(framing.HeadingDegrees))
-                camera.camHdg = framing.HeadingDegrees * UnityEngine.Mathf.Deg2Rad;
+            SetFlightCamera(camera, framing);
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "enterwatchmode camera framing set: index={0} distance={1} pitchDeg={2} headingDeg={3}",
                 index,
                 camera.Distance.ToString("F1", CultureInfo.InvariantCulture),
                 (camera.camPitch * UnityEngine.Mathf.Rad2Deg).ToString("F1", CultureInfo.InvariantCulture),
                 (camera.camHdg * UnityEngine.Mathf.Rad2Deg).ToString("F1", CultureInfo.InvariantCulture)));
+        }
+
+        // The camera glides to the distance over the next frames.
+        private static void SetFlightCamera(FlightCamera camera, TestCommandEnterWatchMode.CameraFraming framing)
+        {
+            if (framing.Distance > 0f)
+                camera.SetDistance(framing.Distance);
+            if (!float.IsNaN(framing.PitchDegrees))
+                camera.camPitch = framing.PitchDegrees * UnityEngine.Mathf.Deg2Rad;
+            if (!float.IsNaN(framing.HeadingDegrees))
+                camera.camHdg = framing.HeadingDegrees * UnityEngine.Mathf.Deg2Rad;
         }
 
         // Committed-tree lookup by id for the optional `tree` scope filter. Null when
