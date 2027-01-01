@@ -1187,7 +1187,7 @@ namespace Parsek
                 padding = new RectOffset(
                     2, 2, GUI.skin.button.padding.top, GUI.skin.button.padding.bottom)
             };
-            detailLineHeight = detailStyle.CalcHeight(new GUIContent("Every:"), LogisticsRoutePresentation.StepperLabelWidth);
+            detailLineHeight = detailStyle.CalcHeight(new GUIContent(LogisticsRoutePresentation.EveryLabel), LogisticsRoutePresentation.StepperLabelWidth);
             stepperRowHeight = LogisticsRoutePresentation.StepperRowHeight(
                 detailSlotButtonStyle.CalcHeight(new GUIContent(LogisticsRoutePresentation.UpdatePartsButtonLabel), InteractSingleWidth)
                     + detailSlotButtonStyle.margin.vertical,

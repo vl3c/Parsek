@@ -461,9 +461,9 @@ namespace Parsek.Tests.Logistics
                 LogisticsRoutePresentation.EveryNote(RouteWindowBasis.ReaimWindows, 2, 7200.0, 14400.0, null));
             Assert.Equal("(about 1d)",
                 LogisticsRoutePresentation.EveryNote(RouteWindowBasis.ZeroDriftSchedule, 1, 7200.0, 7200.0, "about 1d"));
-            Assert.Equal("(about 1d, at least 4h apart)",
+            Assert.Equal("(about 1d, at least 4h 0m apart)",
                 LogisticsRoutePresentation.EveryNote(RouteWindowBasis.ZeroDriftSchedule, 2, 7200.0, 14400.0, "about 1d"));
-            Assert.Equal("(at least 4h apart)",
+            Assert.Equal("(at least 4h 0m apart)",
                 LogisticsRoutePresentation.EveryNote(RouteWindowBasis.ZeroDriftSchedule, 2, 7200.0, 14400.0, null));
         }
 

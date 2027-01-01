@@ -747,7 +747,7 @@ namespace Parsek.Tests
 
             // Runs every: label, "-", one value control (a text field or the window words), "+", note.
             string cadence = MethodBody(prepared, "DrawCadenceStepper", file);
-            Assert.Equal(2, Regex.Matches(cadence, @"DrawCadenceStep\(route, n, ""[-+]"", [-+]1,").Count);
+            Assert.Equal(2, Regex.Matches(cadence, @"DrawCadenceStep\(route, n, [^,]*, [-+]1,").Count);
             Assert.Equal(3, Regex.Matches(cadence, @"\bGUILayout\.Label\(").Count);
             Assert.Equal(1, Regex.Matches(MethodBody(prepared, "DrawCadenceStep", file), button).Count);
             string field = MethodBody(prepared, "DrawIntervalField", file);

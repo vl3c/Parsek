@@ -520,7 +520,7 @@ namespace Parsek
         /// <summary>
         /// The words after "+": "(fastest: 2h)" on a fixed time, the length of one run; on launch
         /// windows the usual time between two runs, "(about 4y 84d)", and on a list of launch windows
-        /// with a raised multiplier also the least time, "(about 1d, at least 4h apart)". Empty while
+        /// with a raised multiplier also the least time, "(about 1d, at least 4h 0m apart)". Empty while
         /// nothing is known. <paramref name="runGap"/> comes from <see cref="FormatRunGap"/>
         /// with its <c>every</c> off. Pure.
         /// </summary>

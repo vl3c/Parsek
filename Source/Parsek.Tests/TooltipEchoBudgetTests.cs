@@ -151,9 +151,9 @@ namespace Parsek.Tests
             yield return new object[] { "UI/MissionsWindowUI.cs", 1355f, 0, TooltipEchoBox.SingleLine };
             // Logistics: first-open default new Rect(..., 1556, 500). Single-line strip:
             // the composed Supply-Run cost tooltip was rewritten constant-length (no
-            // embedded funds amounts), the Nx cadence tooltip and the status-cell hold
-            // tooltip were trimmed to one line; all pinned by the runtime-builder gates.
-            yield return new object[] { "UI/LogisticsWindowUI.cs", 1556f, 20, TooltipEchoBox.SingleLine };
+            // embedded funds amounts) and the status-cell hold
+            // tooltip was trimmed to one line; all pinned by the runtime-builder gates.
+            yield return new object[] { "UI/LogisticsWindowUI.cs", 1556f, 17, TooltipEchoBox.SingleLine };
             // Real Spawn Control: first-open default new Rect(..., 750, 200). Single-line
             // strip: one tooltipped control whose fixed text is short; long runtime
             // vessel names overflow into the marquee.
