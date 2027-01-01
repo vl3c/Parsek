@@ -19,17 +19,21 @@ id = "FW-14-far-watch-loop-mission-end"
 # token below is read from the code, none from a flight.
 #
 # HOST AND GEOMETRY: FW-9's prefix on `refly-a-recorded` (FW-13's header). The far watch
-# follows the pod tip 8da7c2c2 (mission UT [191.04, 2348.55], Destroyed) from the takeover
-# at relaunchUt+165. Computed from its predicted segments: it enters the atmosphere at
+# takes the core stage 32ca5546 over at relaunchUt+94.3 and follows the pod tip 8da7c2c2
+# (mission UT [191.04, 2348.55], Destroyed) from the staging at +158. Computed from its predicted segments: it enters the atmosphere at
 # mission UT 2186.6 (relaunchUt+2153.7) and hits the ground at 2348.55 (relaunchUt+2315.6),
-# about 1,400 km from the pad, so it never comes within 150 km of the ship. The loop runs
+# about 1,400 km from the pad, so it never comes within 30 km of the ship. The loop runs
 # one copy per Kerbin day (21549.4 s: the faithful launch period quantizes the cadence,
 # MissionLoopUnitBuilder step 7c), so no other copy flies while this one ends and the
 # next launch is about 19,200 s after the end.
 #
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): the ascent
+# crosses 50 km at relaunchUt+94.3 (recorded UT 127.2, from the points of 32ca5546), so the staging to
+# the pod now happens under the far watch; the lane was flown at 190 km.
+#
 # THE OWNER'S RULING (2026-11-28 14:39Z, design 13): the camera stays on the watched ghost
 # for its whole flight; it moves only when that ghost's flight ends and the ghost is gone,
-# and then to the newest copy of the same mission (near watch if that copy is within 150 km
+# and then to the newest copy of the same mission (near watch if that copy is within 30 km
 # of the ship, else the far watch follows it).
 #
 # WHAT THE CODE DOES TODAY (read, not flown; reported, not changed):
@@ -49,7 +53,7 @@ id = "FW-14-far-watch-loop-mission-end"
 #
 # WHAT IT PROVES:
 #   1. The camera stays on the watched ghost through a 100x leg and the descent: no
-#      re-key, no watch exit before the end, ghostDevM under 10 km over the watch (FW-10's
+#      re-key off the pod, no watch exit before the end, ghostDevM under 10 km over the watch (FW-10's
 #      header gives the computed bound). Since the owner ruling of 2026-11-29 12:06Z ("the
 #      currently watched ghost should not disappear when increasing time warp") the watched
 #      ghost stays drawn above 50x (`warp hide: watched ghost stays drawn ... reason=Watched`)
@@ -80,7 +84,7 @@ id = "FW-14-far-watch-loop-mission-end"
 #   9 flight_efficiency.py owed after the first green flight (`2026-11-28_2223`, 294 s).
 # =====================================================================================
 tier = "operator"
-description = "Far watch to the end of a looped mission on FW-9's host refly-a-recorded: after the 190 km takeover the drone follows the Kerbal X pod tip through a 100x leg and its descent, stays within 10 km of it, holds at its explosion 1,400 km from the pad, and then, with no copy of the mission flying, the code's no-target exit ends the watch with reason WatchExit and hands back to the Jumping Flea. Flights 2026-11-28_1736 red (the camera died with the hold anchor; fixed) and 2026-11-28_1902 red on the ship settle bounce alone (maxSrfSpeed 0.54; not reproduced in batch 6). LIVE-PROVEN 2026-11-28 (2026-11-28_2223)."
+description = "Far watch to the end of a looped mission on FW-9's host refly-a-recorded: after the 50 km takeover the drone follows the Kerbal X pod tip through a 100x leg and its descent, stays within 10 km of it, holds at its explosion 1,400 km from the pad, and then, with no copy of the mission flying, the code's no-target exit ends the watch with reason WatchExit and hands back to the Jumping Flea. Flights 2026-11-28_1736 red (the camera died with the hold anchor; fixed) and 2026-11-28_1902 red on the ship settle bounce alone (maxSrfSpeed 0.54; not reproduced in batch 6). LIVE-PROVEN 2026-11-28 (2026-11-28_2223)."
 instanceProfile = "stock-minimal"
 tags = ["FW-14", "far-watch", "loop-playback", "watch-mode", "warp", "kerbin", "flown"]
 
@@ -101,11 +105,11 @@ steps = [
   { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "EnterWatchMode", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+158}", maxRate = "10" }, expect = "OK", budget = 300 },
-  # 1x across the 190 km crossing: the takeover happens inside this leg (measured at
-  # relaunchUt+165.0). The climb after it at 10x: the 100x coast asks for the ghost to be
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+88}", maxRate = "10" }, expect = "OK", budget = 300 },
+  # 1x across the 50 km crossing (relaunchUt+94.3): the takeover happens inside this leg. The
+  # climb after it, through the staging at +158, at 10x: the 100x coast asks for the ghost to be
   # above 120 km, which it is by relaunchUt+260.
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+185}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+105}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+260}", maxRate = "10" }, expect = "OK", budget = 240 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   # The coast at 100x (the ghost far above 120 km), to before the atmosphere entry.
@@ -128,7 +132,9 @@ allowedAnomalies = []
 required = [
   "startloopplayback initiated:",
   "enterwatchmode initiated:",
-  "\\[FarWatch\\] takeover requested rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f distToShipKm=[0-9.]+",
+  "\\[FarWatch\\] takeover requested rec=#[0-9]+ id=32ca55469ac1400da66fcebb3c791d65 distToShipKm=5[0-9]\\.[0-9]",
+  # The staging at +158 under the far watch: the follow goes from the core stage to the pod.
+  "\\[FarWatch\\] follow re-keyed to the watched recording from=#[0-9]+ id=32ca55469ac1400da66fcebb3c791d65 to=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f",
   "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
   "farwatch status state=Following ",
   # 100x reached during the watch, read at the ghost.
@@ -183,7 +189,7 @@ forbidden = [
   "rails=restore-refused",
   "rails warp mode restore threw",
   # Ruling 2: nothing moves the camera off the pod before its end.
-  "follow re-keyed to the watched recording",
+  "follow re-keyed to the watched recording from=#[0-9]+ id=8da7c2c2",
   "follow watch lost its watch-mode target",
   "far watch follows the mission's newest copy",
   "reason=GhostNearShip",

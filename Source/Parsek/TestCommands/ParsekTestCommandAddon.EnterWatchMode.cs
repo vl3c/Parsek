@@ -208,7 +208,7 @@ namespace Parsek.TestCommands
                 return;
             }
 
-            // A Mission Rewatch's far watch lets this verb in for the framing above alone.
+            // A far watch lets this verb in for the framing above alone.
             if (flight.IsFarWatchRunningForWatch)
             {
                 ParsekLog.Warn(Tag, string.Format(CultureInfo.InvariantCulture,

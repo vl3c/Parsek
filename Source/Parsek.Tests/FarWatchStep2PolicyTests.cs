@@ -372,7 +372,7 @@ namespace Parsek.Tests
         [InlineData("EnterMapView", null, true)]
         [InlineData("ExitMapView", null, true)]
         [InlineData("MapCamera", null, true)]
-        [InlineData("EnterWatchMode", null, false)]
+        [InlineData("EnterWatchMode", null, true)]
         [InlineData(null, null, false)]
         public void AllowedDuringFarWatch(string verb, string save, bool allowed)
         {
@@ -381,7 +381,6 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData("RunTests", true)]
-        [InlineData("EnterWatchMode", true)]
         [InlineData("MenusKey", true)]
         [InlineData("EvaExit", false)]
         [InlineData("LoadGame", false)]
@@ -470,9 +469,9 @@ namespace Parsek.Tests
         [InlineData("RunTests category=MissionRewatch", true, null)]
         [InlineData("TimeJump ut=100", true, "far-watch-active")]
         [InlineData("LoadGame save=s name=persistent", true, "far-watch-active")]
-        [InlineData("EnterWatchMode index=0", false, "far-watch-active")]
-        [InlineData("EnterWatchMode index=0", true, null)] // its executor refuses a ghost not watched
-        public void Dispatcher_ARewatchLetsOnlyATestBatchAndTheCameraFramingThrough(string command, bool rewatchRunning, string reason)
+        [InlineData("MenusKey", false, "far-watch-active")]
+        [InlineData("EnterWatchMode index=0", false, null)] // its executor refuses a ghost not watched
+        public void Dispatcher_AFarWatchLetsTheCameraFramingThroughAndARewatchATestBatchToo(string command, bool rewatchRunning, string reason)
         {
             var state = new DispatchState
             {

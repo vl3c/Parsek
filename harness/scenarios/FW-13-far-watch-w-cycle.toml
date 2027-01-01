@@ -13,18 +13,21 @@ id = "FW-13-far-watch-w-cycle"
 # HOST AND GEOMETRY: FW-9's prefix on WL-1's host `refly-a-recorded`, verbatim: the
 # Jumping Flea (pid 2905720181) PRELAUNCH on the pad, tree 47cea2fe7d9e4e9eb6a729a7e280cc41
 # looped (one cycle per Kerbin day: the faithful launch period quantizes the cadence, so
-# there is no overlap), the near watch on the ascent ghost from relaunchUt+5, the member
-# hop from the core stage 32ca5546 to the pod tip 8da7c2c2 at mission UT 191.04
-# (relaunchUt+158), and the far watch taken over from the near watch at 190 km (MEASURED:
-# relaunchUt+165.0 in every archived run). The probe
+# there is no overlap), the near watch on the ascent ghost from relaunchUt+5, the
+# far watch taken over from the near watch at 50 km (relaunchUt+94.3), and the hop from the core
+# stage 32ca5546 to the pod tip 8da7c2c2 at mission UT 191.04 (relaunchUt+158). The probe
 # rec_d4b696b61b544c1e8013073c611c8477 separated from the pod at mission UT 190.4 and
 # flies beside it (window [190.4, 1060.7]); it is the one other non-debris ghost near the
-# drone at relaunchUt+185 (the separated debris are excluded by the W rule, and they ended
+# drone at relaunchUt+165 (the separated debris are excluded by the W rule, and they ended
 # before mission UT 119).
+#
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): the ascent
+# crosses 50 km at relaunchUt+94.3 (recorded UT 127.2, from the points of 32ca5546), so the staging to
+# the pod now happens under the far watch; the lane was flown at 190 km.
 #
 # WHAT IT PROVES (13 #16): `FarWatch op=cycle` runs the W key's own body
 # (`WatchModeController.CycleToNextWatchable`, the key's eligibility: not debris, a live
-# ghost, the active vessel's body, within 200 km of the active vessel, which is the drone)
+# ghost, the active vessel's body, within 50 km of the watched one)
 # during a far watch:
 #   1. `WatchCycle: advancing from #a "Kerbal X With Probe" to #b`, then the far watch
 #      re-keys on its next tick: `follow re-keyed to the watched recording from=#a
@@ -34,7 +37,7 @@ id = "FW-13-far-watch-w-cycle"
 #      the new ghost after each re-key (FW-10's header gives the computed bound).
 #
 # GUESSED (the first flight confirms): that the probe has a live ghost in the looped unit
-# at relaunchUt+185 (it is a member of the mission's composition, not a separate loop),
+# at relaunchUt+165 (it is a member of the mission's composition, not a separate loop),
 # and that it is not coverage-retired then (a controlled child outside its parent-anchored
 # window plays its Absolute tail). A `WatchCycle: no advance` line reds the lane with the
 # reason named.
@@ -48,7 +51,7 @@ id = "FW-13-far-watch-w-cycle"
 #   1 reuse: FW-9's prefix verbatim. A separate lane because FW-9's stop and reload need
 #     the watch on the pod.
 #   2 no idle waits: explicit-UT 1x legs of 10 s after each W (the re-key is one tick).
-#   3 minimal dwells: 10 s legs; the 1x leg ends 20 s after the measured takeover.
+#   3 minimal dwells: 10 s legs; the 1x leg ends 11 s after the computed takeover.
 #   4/5 not applicable.
 #   6 fail fast: retry "none".
 #   7 tight windows: none pinned.
@@ -57,7 +60,7 @@ id = "FW-13-far-watch-w-cycle"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Far watch W cycle on FW-9's host refly-a-recorded: after the 190 km takeover of the Kerbal X pod tip, the W key's body cycles to the separated probe beside it and the drone re-keys onto it, a second W wraps back to the pod, the drone stays within 10 km of the ghost it follows, and the stop hands back. LIVE-PROVEN 2026-11-28 (2026-11-28_1859)."
+description = "Far watch W cycle on FW-9's host refly-a-recorded: after the 50 km takeover of the Kerbal X ascent and the staging that leaves its pod tip, the W key's body cycles to the separated probe beside it and the drone re-keys onto it, a second W wraps back to the pod, the drone stays within 10 km of the ghost it follows, and the stop hands back. LIVE-PROVEN 2026-11-28 (2026-11-28_1859)."
 instanceProfile = "stock-minimal"
 tags = ["FW-13", "far-watch", "loop-playback", "watch-mode", "kerbin", "flown"]
 
@@ -78,18 +81,19 @@ steps = [
   { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "EnterWatchMode", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+158}", maxRate = "10" }, expect = "OK", budget = 300 },
-  # 1x across the 190 km crossing: the takeover happens inside this leg (measured at
-  # relaunchUt+165.0, mission UT 197.9).
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+185}", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+88}", maxRate = "10" }, expect = "OK", budget = 300 },
+  # 1x across the 50 km crossing (relaunchUt+94.3): the takeover happens inside this leg.
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+105}", maxRate = "1" }, expect = "OK", budget = 240 },
+  # Following through the staging at +158, where the watch goes on to the pod.
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+165}", maxRate = "10" }, expect = "OK", budget = 240 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   # W: to the probe beside the pod.
   { cmd = "FarWatch", args = { op = "cycle" }, expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+195}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+175}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   # W again: wraps back to the pod.
   { cmd = "FarWatch", args = { op = "cycle" }, expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+205}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+185}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
@@ -103,7 +107,9 @@ allowedAnomalies = []
 required = [
   "startloopplayback initiated:",
   "enterwatchmode initiated:",
-  "\\[FarWatch\\] takeover requested rec=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f distToShipKm=[0-9.]+",
+  "\\[FarWatch\\] takeover requested rec=#[0-9]+ id=32ca55469ac1400da66fcebb3c791d65 distToShipKm=5[0-9]\\.[0-9]",
+  # The staging at +158 under the far watch: the follow goes from the core stage to the pod.
+  "\\[FarWatch\\] follow re-keyed to the watched recording from=#[0-9]+ id=32ca55469ac1400da66fcebb3c791d65 to=#[0-9]+ id=8da7c2c2a6d84505b4bc121fdb9f528f",
   "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
   "farwatch status state=Following ",
   "farwatch cycle state=Following watched=[0-9]+->[0-9]+ advanced=True",

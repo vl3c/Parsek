@@ -5,7 +5,8 @@ id = "SML-5-seamless-far-watch-and-rewind"
 # AUTHORED 2026-12-29. LIVE-PROVEN the same day (`2026-12-29_1941`, PASS, 120 s wall).
 #
 # HOST: FW-13's `refly-a-recorded` (its header): a ship on the pad and a looped ascent whose replay
-# crosses 190 km at relaunchUt+165, where the far watch takes over.
+# crosses 50 km at relaunchUt+94.3, where the far watch takes over (re-timed 2027-01-01, owner: the near
+# camera ends at 50 km; flown at 190 km, flight owed).
 #
 #   watch   Seamless takes over switches to a ship that is not loaded. The far watch puts its
 #           camera on a loaded ship of its own and back, so the mod must stay out of both.
@@ -19,7 +20,7 @@ id = "SML-5-seamless-far-watch-and-rewind"
 # FAST LANE: one boot for the two; no burn; tier operator (own install).
 # =====================================================================================
 tier = "operator"
-description = "LIVE-PROVEN 2026-12-29 `2026-12-29_1941` (todo SEAMLESS-NEVER-TRIED). Seamless installed: the far watch takes over from the pad ship at 190 km and hands back, with no switch by the mod, then a committed pad recording is rewound to its launch and the Space Center comes up at that time."
+description = "LIVE-PROVEN 2026-12-29 `2026-12-29_1941` (todo SEAMLESS-NEVER-TRIED). Seamless installed: the far watch takes over from the pad ship at 50 km and hands back, with no switch by the mod, then a committed pad recording is rewound to its launch and the Space Center comes up at that time."
 instanceProfile = "modded-seamless"
 tags = ["SML-5", "seamless", "far-watch", "rewind", "scene-load", "loop-playback", "flown"]
 
@@ -41,9 +42,9 @@ steps = [
   { cmd = "WarpToUT",       args = { ut = "${slp.relaunchUt+5}", maxRate = "10" },   expect = "OK", budget = 120 },
   { cmd = "MissionMark",    args = { label = "sml5-watch" },                         expect = "OK" },
   { cmd = "EnterWatchMode", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" },    expect = "OK", budget = 120 },
-  { cmd = "WarpToUT",       args = { ut = "${slp.relaunchUt+158}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",       args = { ut = "${slp.relaunchUt+88}", maxRate = "10" }, expect = "OK", budget = 300 },
   # FW-13: the takeover falls inside this leg.
-  { cmd = "WarpToUT",       args = { ut = "${slp.relaunchUt+185}", maxRate = "1" },  expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",       args = { ut = "${slp.relaunchUt+105}", maxRate = "1" },  expect = "OK", budget = 240 },
   { cmd = "FarWatch",       args = { op = "status" },                                expect = "OK" },
   { cmd = "FarWatch",       args = { op = "stop" },                                  expect = "OK", budget = 120 },
   { cmd = "MissionMark",    args = { label = "sml5-watch-out" },                     expect = "OK" },

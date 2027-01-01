@@ -1459,10 +1459,10 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     lastEnd=` once the drone is the active vessel; ERROR `far-watch-ended:<reason>`
     #     when the watch ended first. `op=stop` answers OK once it is back to Idle,
     #     `op=status` at once. While a watch runs every other state-mutating verb but a
-    #     SaveGame to a residual name, WarpToUT, AlarmJump and EnterMapView / ExitMapView /
-    #     MapCamera is REJECTED `far-watch-active` (a Mission Rewatch also lets RunTests
-    #     and MenusKey through, and EnterWatchMode on the ghost already watched, to frame the
-    #     camera).
+    #     SaveGame to a residual name, WarpToUT, AlarmJump, EnterMapView / ExitMapView /
+    #     MapCamera and EnterWatchMode on the ghost already watched (to frame the camera) is
+    #     REJECTED `far-watch-active` (a Mission Rewatch also lets RunTests and MenusKey
+    #     through).
     "FarWatch",
     # ADDITIVE (66 -> 68 implemented, reserved unchanged at 4), the Tracking Station route:
     # the IN-SESSION Space Center <-> Tracking Station scene change a player makes, which
