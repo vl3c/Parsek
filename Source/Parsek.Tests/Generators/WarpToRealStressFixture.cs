@@ -223,8 +223,10 @@ namespace Parsek.Tests
         {
             new Place { Key = "mun", Body = "Mun", BodyIndex = 2, Mu = 6.5138398e10, Sma = 215000.0, Ecc = 0.0,
                 Inc = 3.0, ArriveSeconds = 60.0, MeanAnomaly = 1.0, RealSeconds = 36000.0 },
-            // 20 m/s round Gilly, so the limit is 1 m/s; the push stays under it.
-            new Place { Key = "gilly", Body = "Gilly", BodyIndex = 13, Mu = 8289449.8, Sma = 21000.0, Ecc = 0.01,
+            // 19 m/s round Gilly, so the limit is under 1 m/s; the push stays under it. The low point is above the
+            // 8,150 m of the highest ground: a flight of a player lower than that is checked against the ground at
+            // its end (Recording.GroundScanEndOrbit), which a written recording is not.
+            new Place { Key = "gilly", Body = "Gilly", BodyIndex = 13, Mu = 8289449.8, Sma = 24000.0, Ecc = 0.01,
                 Inc = 2.0, ArriveSeconds = 36030.0, MeanAnomaly = 0.5, RealSeconds = 72000.0, Push = 0.5 },
             new Place { Key = "sun", Body = "Sun", BodyIndex = 0, Mu = 1.1723327948324905e18, Sma = 1.63e10, Ecc = 0.05,
                 Inc = 1.0, ArgPe = 20.0, ArriveSeconds = 72030.0, MeanAnomaly = 2.5, RealSeconds = 72000.0 + 30.0 * DaySeconds },

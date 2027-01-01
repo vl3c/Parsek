@@ -3,8 +3,9 @@
 # Warp to Real round the Mun, round Gilly and round the Sun.
 #
 # Host: `eva2-lko-crewed` (Kerbal X, UT 421.19) and the preset `stations-other-bodies`, as in RSC-11: per body a
-# station and a buoy that `PlaceBeside` takes the Kerbal X to. Round Gilly a ship flies at 20 m/s, so the limit for
-# "the same orbit" is 5% of that, 1 m/s; its station is pushed by 0.5 m/s on the way and stays `Ready`.
+# station and a buoy that `PlaceBeside` takes the Kerbal X to. Round Gilly a ship flies at 19 m/s, so the limit for
+# "the same orbit" is 5% of that, under 1 m/s; its station is pushed by 0.5 m/s on the way and stays `Ready`. It
+# stays above Gilly's highest ground (8,150 m): a written recording below it has no ground check and is refused.
 #
 # FAST LANE: explicit-UT waits; 11 s after each PlaceBeside for stock's unpack and two proximity sightings.
 
