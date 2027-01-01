@@ -25,3 +25,6 @@ No new lane here.
 - `LX-4-refly-an-open-slot-of-a-running-loop` (`2027-01-01_1328`): the Re-Fly and its merge went as before; the watching Jumping Flea then had
   no pilot (`0 are available`), and stock asked about a ship without control. Since PR 4106 nobody stands in for a kerbal who is away, and no
   other kerbal of this save is at home. The lane watches from a probe now.
+- `MRW-5-rewatch-jump` (`2027-01-01_1852`): everything as before, but the map opened 1.96 s after V, before the camera's 2.0 s ease had ended, so
+  the view it came back to (the ease's end, pitch -69.5) differed by 0.3 degrees from the last one (-69.2). Earlier runs had 2.0 to 3.2 s
+  there. The map opens one second later now.
