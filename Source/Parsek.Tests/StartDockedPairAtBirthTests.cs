@@ -461,5 +461,112 @@ namespace Parsek.Tests
             TreeCommitService.TakeBoundOriginProof(With(row), With(live), piece);
             Assert.Equal(takes, piece.RouteOriginProof != null);
         }
+
+        private static RouteRunCargoManifest Aboard(double atStart, double atEnd, params uint[] parts) => new RouteRunCargoManifest
+        {
+            TransportPartPersistentIds = new List<uint>(parts), EndCaptured = true,
+            StartTransportResources = Fuel(atStart), EndTransportResources = Fuel(atEnd),
+        };
+
+        private static Dictionary<string, ResourceAmount> Fuel(double amount)
+            => new Dictionary<string, ResourceAmount> { ["LiquidFuel"] = new ResourceAmount { amount = amount, maxAmount = 9000 } };
+
+        // The ship brings 400 to two stops, 200 each: at 5300 and at 5600. With flownFromStation the
+        // station is one vessel both times and its half flew the first dock (the ship is its target).
+        private static void DeliversInTwoStops(LaterVisit f, bool flownFromStation)
+        {
+            Recording docked = f.Tree.Recordings.Values.Single(r => r.RouteConnectionWindows?.Count > 0);
+            Recording home = f.Tree.Recordings[f.Tree.ActiveRecordingId];
+            uint[] ship = ShipParts.ToArray();
+            uint other = flownFromStation ? Target : 302u;
+            uint otherPid = flownFromStation ? 99u : 98u;
+            RouteConnectionWindow Dock(double ut, uint pid, uint rootPart, ConfigNode pair, uint[] own, uint[] theirs)
+            {
+                RouteConnectionWindow w = RouteProofCapture.BuildDockRouteConnectionWindow(
+                    ut, pid, RouteConnectionKind.DockingPort, pair, own, theirs,
+                    new RouteEndpoint
+                    {
+                        VesselPersistentId = pid, BodyName = "Mun", Latitude = pid == 98u ? 14 : 4, Longitude = 5,
+                        Altitude = 6, IsSurface = true, RootPartUId = rootPart,
+                    }, 1);
+                w.EndpointRootPartUId = rootPart;
+                return w;
+            }
+
+            ConfigNode first = Vessel((101u, -1), (102u, 400), (Target, 0));
+            docked.RouteConnectionWindows = new List<RouteConnectionWindow>
+            {
+                flownFromStation
+                    ? Dock(5300.0, 77u, ShipRoot, first, new[] { Target }, ship)
+                    : Dock(5300.0, 99u, 3000u, first, ship, new[] { Target }),
+            };
+            Assert.NotNull(RouteSplitStay.TryCompleteWindowAtUndock(f.Tree, docked, 5400.0, id => false,
+                Vessel((101u, -1), (102u, 200)), Vessel((Target, 200))));
+
+            home.ExplicitEndUT = 5600.0;
+            home.StartBodyName = "Mun";
+            home.GhostVisualSnapshot = Vessel((101u, -1), (102u, 200));
+            var (met, last) = ParsekFlight.BuildMergeBranchData(new List<string> { home.RecordingId }, "tree",
+                5600.0, BranchPointType.Dock, 77u, "Tanker", otherPid, RouteConnectionKind.DockingPort);
+            home.ChildBranchPointId = met.Id;
+            double had = flownFromStation ? 200 : 0;
+            last.ExplicitEndUT = 5700.0;
+            last.RouteConnectionWindows = new List<RouteConnectionWindow>
+            {
+                Dock(5600.0, otherPid, flownFromStation ? 3000u : 4000u,
+                    Vessel((101u, -1), (102u, 200), (other, had)), ship, new[] { other }),
+            };
+            f.Tree.BranchPoints.Add(met);
+            f.Tree.AddOrReplaceRecording(last);
+            Assert.NotNull(RouteSplitStay.TryCompleteWindowAtUndock(f.Tree, last, 5700.0, id => false,
+                Vessel((101u, -1), (102u, 0)), Vessel((other, had + 200))));
+            var (parted, flownHome, left) = ParsekFlight.BuildSplitBranchData(
+                last.RecordingId, "tree", 5700.0, BranchPointType.Undock, 77u, "Tanker", otherPid, "Station");
+            last.ChildBranchPointId = parted.Id;
+            flownHome.ExplicitEndUT = left.ExplicitEndUT = 5710.0;
+            f.Tree.BranchPoints.Add(parted);
+            f.Tree.AddOrReplaceRecording(flownHome);
+            f.Tree.AddOrReplaceRecording(left);
+            f.Tree.ActiveRecordingId = flownHome.RecordingId;
+        }
+
+        // catches: what the depot made while the ship stood at it (in the visit and while the player
+        // was away) taken for the ship's mining, so the depot pays for less than the flight took from it.
+        [Fact]
+        public void WhatTheDepotMadeDuringTheStay_IsNotTheShips_TheDepotPaysForAllOfIt()
+        {
+            LaterVisit f = LoadsLeavesAndUndocksLater((400, 510), (400, 810), g =>
+                g.Visit.RouteHarvestWindows = new List<RouteHarvestWindow>
+                {
+                    new RouteHarvestWindow
+                    {
+                        WindowId = "depot-drill", StartUT = 5000, EndUT = 5100, OpenedAtRecordingStart = true,
+                        BodyName = "Mun", StartTransportResources = Fuel(910), EndTransportResources = Fuel(1210),
+                        PlausibleRates = new Dictionary<string, double> { ["LiquidFuel"] = 1.0 },
+                    },
+                });
+            Assert.True(f.Bound);
+            DeliversInTwoStops(f, flownFromStation: false);
+            f.Tree.Recordings["run"].RouteRunManifest = Aboard(910, 910, 101u, 102u, 201u);
+            f.Visit.RouteRunManifest = Aboard(910, 1210, 101u, 102u, 201u);
+
+            RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeTree(f.Tree);
+
+            Assert.True(result.IsEligible, result.RejectDetail);
+            Assert.Equal(new[] { 200.0, 200.0 }, result.Stops.Select(x => x.ResourceDeliveryManifest["LiquidFuel"]));
+            Assert.Equal(400.0, result.DefaultDepotDrawManifest["LiquidFuel"], 6);
+        }
+
+        // catches: the readers of the recorded windows telling ship and station apart by the root
+        // alone, which names neither when the depot was bound in a later visit.
+        [Fact]
+        public void ADockFlownFromTheStation_IsReadTheSameByTheAnalysisAndTheReadersOfItsWindows()
+        {
+            LaterVisit f = LoadsLeavesAndUndocksLater((400, 510), (400, 510));
+            DeliversInTwoStops(f, flownFromStation: true);
+            string flown = f.Tree.Recordings.Values.SelectMany(r => r.RouteConnectionWindows ?? new List<RouteConnectionWindow>())
+                .Single(w => w.DockUT == 5300.0).WindowId;
+            Assert.Equal(new[] { flown }, RouteAnalysisEngine.CollectFlippedWindowIds(f.Tree));
+        }
     }
 }

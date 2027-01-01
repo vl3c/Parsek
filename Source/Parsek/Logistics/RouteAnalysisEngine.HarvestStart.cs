@@ -335,9 +335,7 @@ namespace Parsek.Logistics
             AddLostMining(harvests, tree, carrierLine, cargoWindows, logMode);
             List<RouteConnectionWindow> openStays = OpenDockStays(tree, carrierLine, ordered);
             cargoWindows.AddRange(openStays);
-            List<RouteConnectionWindow> startStays = StartDockedStays(
-                tree, carrierLine,
-                built.Count > 0 ? built[built.Count - 1].Window?.TransportPartPersistentIds : null);
+            List<RouteConnectionWindow> startStays = StartDockedStays(tree, carrierLine, built);
             cargoWindows.AddRange(startStays);
             // Stops are visits (todo A7); mining between two docks at one vessel already
             // splits them, so a start at T never falls inside a visit.
