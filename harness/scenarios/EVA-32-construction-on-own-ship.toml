@@ -2,7 +2,7 @@
 # EVA-32: EVA CONSTRUCTION ON A SHIP OF THE KERBAL'S OWN FLIGHT SHOWS ON THE REPLAY WHEN IT HAPPENED.
 #
 # WHAT IT PROVES (todo OWN-SHIP-CONSTRUCTION-SHOWS-LATE). An engineer steps out of a ship that is
-# being recorded, puts a battery on it, takes it off again and takes a solar panel off.
+# being recorded, puts a small strut cube on it, takes it off again and takes a solar panel off.
 #   BEFORE: each change was refused (`Foreign construction change not recorded:
 #           reason=ChangedVesselIsTreeMember`), so the replayed ship kept its old shape until the
 #           kerbal boarded and its next recording began.
@@ -14,8 +14,12 @@
 #
 # HOST: `eva2-lko-descent`, as in EVA-25: Kerbal X with Valentina and engineer Bill, falling on a
 # 100 x 30 km ellipse, save UT 421.19 at 84 km, 70 km at UT 546.2; the Kerbal X Probe falls 60 m
-# ahead. The docking port on the nose has its top node free (attN top, -1) for the battery. Everything is over
+# ahead. The docking port on the nose has its top node free (attN top, -1) for the cube. Everything is over
 # long before 70 km, so no recording is cut.
+#
+# HIS POCKETS: stock gives a kerbal 2 slots, 40 litres and 65 kg (kerbalEVA.cfg). He ends with the cube
+# (14 l, 1 kg) and the panel (12 l, 5 kg). A Z-200 battery is 80 l, so the panel then found no room
+# (2027-01-01_1722, `stow-failed`).
 #
 # THE REPLAY: EVA-25's road. Rewind-to-Launch, save, load FLIGHT with the probe in focus, and it
 # falls beside the ghosts.
@@ -29,12 +33,13 @@
 # (3) the exit's settle is the only dwell; (4)(5) no burn, no coast; (6) every verb refuses at once;
 # (7) count exact; (8) operator until flown; (9) owed.
 #
-# STATUS: not flown.
+# STATUS: not green yet. 2027-01-01_1722 proved the three changes on the ship's recording and stopped
+# at the full pocket, before the commit.
 # =============================================================================
 schema = 1
 id = "EVA-32-construction-on-own-ship"
 tier = "operator"
-description = "EVA-32 (todo OWN-SHIP-CONSTRUCTION-SHOWS-LATE): engineer Bill steps out of the recorded Kerbal X, attaches a Z-200 battery to its docking port, detaches it and detaches a solar panel. Each change must be on the ship's own recording and show on the replay when it happened, with no second claim on the ship."
+description = "EVA-32 (todo OWN-SHIP-CONSTRUCTION-SHOWS-LATE): engineer Bill steps out of the recorded Kerbal X, attaches a cubic strut to its docking port, detaches it and detaches a solar panel. Each change must be on the ship's own recording and show on the replay when it happened, with no second claim on the ship."
 instanceProfile = "stock-minimal"
 tags = ["EVA-32", "eva", "eva-construction", "ghost-render", "rewind-to-launch", "kerbin", "sandbox"]
 
@@ -45,7 +50,7 @@ craft              = []
 
 [[fixture.crewInventory]]
 kerbal    = "Bill Kerman"
-inventory = "batteryBankMini"
+inventory = "strutCube"
 
 [driver]
 kind = "seam"
@@ -64,8 +69,8 @@ steps = [
   { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
   { cmd = "EvaExit",        args = { kerbal = "Bill Kerman", release = "true", settleSeconds = "3" }, expect = "OK", budget = 120 },
   # ---- on, off again, and a part the ship had from the start ----
-  { cmd = "EvaGroundScience", args = { action = "attach", part = "batteryBankMini", target = "dockingPort2", node = "top" }, expect = "OK", budget = 120 },
-  { cmd = "EvaGroundScience", args = { action = "detach", target = "batteryBankMini" },    expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "attach", part = "strutCube", target = "dockingPort2", node = "top" }, expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "detach", target = "strutCube" },    expect = "OK", budget = 120 },
   { cmd = "EvaGroundScience", args = { action = "detach", target = "solarPanels5" },       expect = "OK", budget = 120 },
   { cmd = "MissionMark",    args = { label = "eva32-built" },                              expect = "OK" },
   { cmd = "StopRecording",                                                                 expect = "OK" },
@@ -106,16 +111,16 @@ count = { min = 3, max = 3 }
 required = [
   "startrecording recordingId=[0-9a-f]+ already=false",
   "Mid-recording EVA detected: 'Bill Kerman'",
-  # THE ATTACH: on the ship's own recording, the battery added to its picture and shown from now.
-  "evagroundscience attach start kerbal=Bill Kerman part=batteryBankMini slot=0 [^\\r\\n]*target=dockingPort2 [^\\r\\n]*vesselPid=3620499050 vesselParts=28 [\\s\\S]*?Own ship construction: rec=([0-9a-f]+) vesselPid=3620499050 action=attach part='batteryBankMini' partPid=([0-9]+) ut=[0-9.]+ snapshotRefreshed=True[\\s\\S]*?Construction ghost shape: rec=\\1 vesselPid=3620499050 change=attach part='batteryBankMini' livePid=\\2 ghostPid=\\2 action=Added event=InventoryPartPlaced ut=[0-9.]+ ghostParts=29",
+  # THE ATTACH: on the ship's own recording, the cube added to its picture and shown from now.
+  "evagroundscience attach start kerbal=Bill Kerman part=strutCube slot=0 [^\\r\\n]*target=dockingPort2 [^\\r\\n]*vesselPid=3620499050 vesselParts=28 [\\s\\S]*?Own ship construction: rec=([0-9a-f]+) vesselPid=3620499050 action=attach part='strutCube' partPid=([0-9]+) ut=[0-9.]+ snapshotRefreshed=True[\\s\\S]*?Construction ghost shape: rec=\\1 vesselPid=3620499050 change=attach part='strutCube' livePid=\\2 ghostPid=\\2 action=Added event=InventoryPartPlaced ut=[0-9.]+ ghostParts=29",
   # OFF AGAIN, and the panel: both hidden from their own moment, on the same recording.
-  "Own ship construction: rec=([0-9a-f]+) vesselPid=3620499050 action=attach part='batteryBankMini' partPid=([0-9]+) [\\s\\S]*?Construction ghost shape: rec=\\1 vesselPid=3620499050 change=detach part='batteryBankMini' livePid=\\2 ghostPid=\\2 action=Removed event=InventoryPartRemoved ut=[0-9.]+ ghostParts=29[\\s\\S]*?Construction ghost shape: rec=\\1 vesselPid=3620499050 change=detach part='solarPanels5' livePid=([0-9]+) ghostPid=\\3 action=Removed event=InventoryPartRemoved ut=[0-9.]+ ghostParts=29[\\s\\S]*?MISSIONMARK label=eva32-built ",
+  "Own ship construction: rec=([0-9a-f]+) vesselPid=3620499050 action=attach part='strutCube' partPid=([0-9]+) [\\s\\S]*?Construction ghost shape: rec=\\1 vesselPid=3620499050 change=detach part='strutCube' livePid=\\2 ghostPid=\\2 action=Removed event=InventoryPartRemoved ut=[0-9.]+ ghostParts=29[\\s\\S]*?Construction ghost shape: rec=\\1 vesselPid=3620499050 change=detach part='solarPanels5' livePid=([0-9]+) ghostPid=\\3 action=Removed event=InventoryPartRemoved ut=[0-9.]+ ghostParts=29[\\s\\S]*?MISSIONMARK label=eva32-built ",
   "committree committed=true",
   "MISSIONMARK label=eva32-committed-count-3 ",
   "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
   "loadgame focus pid=2614652043 idx=[0-9]+ name='Kerbal X Probe' ",
-  # THE REPLAY: the battery comes and goes, then the panel goes, on one ghost.
-  "Construction ghost shape: rec=[0-9a-f]+ vesselPid=3620499050 change=attach part='batteryBankMini' livePid=([0-9]+) [\\s\\S]*?change=detach part='solarPanels5' livePid=([0-9]+) [\\s\\S]*?MISSIONMARK label=eva32-replay [\\s\\S]*?\\[GhostPartEvents\\] apply family=InventoryPartPlaced surface=inventory rec=([0-9]+) pid=\\1 applied=1 skipped=0 reason=applied[\\s\\S]*?\\[GhostPartEvents\\] apply family=InventoryPartRemoved surface=inventory rec=\\3 pid=\\1 applied=1 skipped=0 reason=applied[\\s\\S]*?\\[GhostPartEvents\\] apply family=InventoryPartRemoved surface=inventory rec=\\3 pid=\\2 applied=1 skipped=0 reason=applied[\\s\\S]*?MISSIONMARK label=eva32-replayed ",
+  # THE REPLAY: the cube comes and goes, then the panel goes, on one ghost.
+  "Construction ghost shape: rec=[0-9a-f]+ vesselPid=3620499050 change=attach part='strutCube' livePid=([0-9]+) [\\s\\S]*?change=detach part='solarPanels5' livePid=([0-9]+) [\\s\\S]*?MISSIONMARK label=eva32-replay [\\s\\S]*?\\[GhostPartEvents\\] apply family=InventoryPartPlaced surface=inventory rec=([0-9]+) pid=\\1 applied=1 skipped=0 reason=applied[\\s\\S]*?\\[GhostPartEvents\\] apply family=InventoryPartRemoved surface=inventory rec=\\3 pid=\\1 applied=1 skipped=0 reason=applied[\\s\\S]*?\\[GhostPartEvents\\] apply family=InventoryPartRemoved surface=inventory rec=\\3 pid=\\2 applied=1 skipped=0 reason=applied[\\s\\S]*?MISSIONMARK label=eva32-replayed ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
