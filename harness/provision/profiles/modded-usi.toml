@@ -10,7 +10,8 @@ instanceDir = "automation/modded-usi"   # created by CLONE
 # Asteroid Recycling Technologies, Malemute Rover, USI Nuclear Rockets and USI Sounding Rockets with
 # Animated Decouplers (todo STERLING-AND-SMALL-PACKS), and Konstruction and MKS (todo
 # USI-KONSTRUCTION-AND-MKS): they need the same shared folders. Extraplanetary Launchpads builds ships
-# like Konstruction's shipyard does; its zip is our own build (see its pin).
+# like Konstruction's shipyard does; its zip is our own build (see its pin). Kaboom! (2027-01-01, todo
+# KABOOM-GLUE-HIDES-HALF-THE-SHIP, lane PP-195) has Konstruction's weld as its glue; also our own build.
 #
 # WHAT THEY NEED. USITools, Firespitter, CommunityResourcePack and CommunityCategoryKit (the
 # USI packs), the USI core parts (Freight Transport, Karbonite; the freighttransport pin owns
@@ -178,6 +179,12 @@ name = "ExtraplanetaryLaunchpads"
 required = true
 pin = "extraplanetarylaunchpads"
 reason = "Vlad 2026-12-28 (shipyard-built ships): Extraplanetary Launchpads 6.99.3, built from its public source; lane PP-150."
+
+[[optionalMods]]
+name = "Kaboom"
+required = true
+pin = "kaboom"
+reason = "Vlad 2027-01-01: Kaboom! 1.4.2.0, built from its public source; lane PP-195."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]

@@ -196,8 +196,8 @@ namespace Parsek.Tests.Logistics
             Assert.True(RouteWindowBasisPresentation.IsWindowedBasis(basis));
             Assert.True(RouteOrchestrator.TryGetRunGaps(route, ut, out double once, out _));
 
+            // No tick in between: the player reads the line right after the click.
             Assert.True(RouteCadence.ApplyMultiplier(route, 40, ut));
-            RouteStaySwitch.AfterTick(new[] { route }, ut);
             Assert.True(RouteOrchestrator.TryGetRunGaps(route, ut, out double fortieth, out _));
             Assert.True(fortieth > 2.0 * once, $"{once} {fortieth}");
             route.Status = RouteStatus.Active;

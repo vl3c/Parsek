@@ -99,24 +99,20 @@ namespace Parsek
         /// cell would show.</para>
         /// <para>Route CADENCE is a separate knob - a route-backing mission is built
         /// <c>LoopTimeUnit.Sec</c> with <c>LoopIntervalSeconds = route.DispatchInterval</c> -
-        /// and it is authored in the Logistics window under
-        /// <see cref="LogisticsRouteTuning"/>, which Basic also hides. Basic still SEES a
-        /// route's interval (the read-only "4m 42s" Every cell); only editing it is
-        /// Advanced.</para>
+        /// and it is set in the Logistics window's route details ("Runs every:"), in both
+        /// modes.</para>
         /// </summary>
         SettingsSectionLooping,
 
         /// <summary>
-        /// The Logistics window's route TUNING controls: the Every (interval) stepper in
-        /// the row and in the detail block, the Runs column, the Priority stepper, the
-        /// Unlink control of a round-trip pair from an older save, the Recent runs lines, the
+        /// The Logistics window's route TUNING controls: the Runs column, the Unlink
+        /// control of a round-trip pair from an older save, the Recent runs lines, the
         /// "Flights used" line, and the manual-looping clause of the "Built from mission"
-        /// note. Basic keeps the route itself: its row (with a read-only Every cell), the
-        /// merged Status, Next, Activate / Pause, Send, Log, Rename and Delete.
-        /// <para>One key for all of them because they are one decision: they tune HOW a
-        /// route that already runs is scheduled, which a Basic player reads (Every, Next)
-        /// but does not author. A linked route, or one retimed in Advanced, keeps that schedule
-        /// after the switch (philosophy 1: visibility only, never behavior).</para>
+        /// note. Basic keeps the route itself: its row, the merged Status, Next,
+        /// Activate / Pause, Send, Log, Rename and Delete, and the Runs every and Priority
+        /// steppers of its details (owner, 2027-01-01).
+        /// <para>One key for all of them because they are one decision: they are the detail behind
+        /// a route that already runs. A linked route keeps its pair after the switch (philosophy 1: visibility only, never behavior).</para>
         /// </summary>
         LogisticsRouteTuning,
 
@@ -170,7 +166,7 @@ namespace Parsek
                 case UiSurface.TabRecordings:                // raw per-recording table
                 case UiSurface.MissionsLoopControls:         // manual-loop authoring on the Missions tab
                 case UiSurface.SettingsSectionLooping:       // the global half of the same authoring set
-                case UiSurface.LogisticsRouteTuning:         // route interval / priority / link / run history
+                case UiSurface.LogisticsRouteTuning:         // route runs column / unlink / run history
                 case UiSurface.SettingsSectionDiagnostics:   // developer instrumentation
                 case UiSurface.SettingsSectionSampleDensity: // recorder fidelity tuning
                     visibleInBasic = false;
