@@ -976,10 +976,9 @@ namespace Parsek
             VesselSnapshotOps.WriteCanonicalSurfaceOrbitValues(orbitNode, bodyIndex);
             snapshot.AddNode(orbitNode);
             // VerboseRateLimited (not Info): this fires once per TryBackupSnapshot for
-            // every landed/splashed-vessel snapshot. The recorder's periodic snapshot
-            // refresh (FlightRecorder.RefreshBackupSnapshot, 10s-UT throttle) drives it
-            // ~1100+ times across a long time-warped recording. Routine normalization,
-            // not a notable event, so it must not log unconditionally.
+            // every landed/splashed-vessel snapshot. A kerbal's timed backup
+            // (FlightRecorder.PeriodicBackupIsNeeded) repeats it every 10 s of game
+            // time. Routine normalization, not a notable event, so it must not log unconditionally.
             ParsekLog.VerboseRateLimited("Spawner", "apply-surface-orbit",
                 () => $"ApplySurfaceOrbitToSnapshot: rewrote ORBIT to canonical surface tuple for " +
                 $"{(string.IsNullOrEmpty(logContext) ? "snapshot" : logContext)} on body " +

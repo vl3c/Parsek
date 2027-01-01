@@ -369,6 +369,7 @@ namespace Parsek
             rec.VesselDestroyed = false;
             ClearTerminalOrbit(rec);
             rec.TerminalPosition = null;
+            rec.ClearEndFacts();
             rec.TerrainHeightAtEnd = double.NaN;
             if (IsFinite(rec.ExplicitEndUT) && rec.ExplicitEndUT > cutUT + UtEpsilon)
                 rec.ExplicitEndUT = double.NaN;
@@ -430,6 +431,7 @@ namespace Parsek
             rec.VesselDestroyed = false;
             ClearTerminalOrbit(rec);
             rec.TerminalPosition = null;
+            rec.ClearEndFacts();
             rec.TerrainHeightAtEnd = double.NaN;
 
             RecordingEndpointResolver.RefreshEndpointDecision(
@@ -477,6 +479,7 @@ namespace Parsek
             rec.VesselDestroyed = false;
             ClearTerminalOrbit(rec);
             rec.TerminalPosition = null;
+            rec.ClearEndFacts();
             rec.TerrainHeightAtEnd = double.NaN;
             RecordingEndpointResolver.RefreshEndpointDecision(
                 rec, "ReopenSwitchClosedRecording", logDecision: false);

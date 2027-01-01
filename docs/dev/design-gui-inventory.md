@@ -148,8 +148,8 @@ control; one screen message producer leaves (3.14, **108**, was 109). What reads
   how many flights replay after it, and that what you bought since then stays on the timeline and arrives on
   its date; the two Warp to time questions that go back end with that last sentence too, and none of them
   warns that "uncommitted progress will be lost". The Re-Fly question starts with today's date, and names a
-  ship without a name `an unnamed ship`, never a slot number. The two refusals read
-  `Leave the flight first, then rewind` / `... then fast-forward`.
+  ship without a name `an unnamed ship`, never a slot number. The refusal reads
+  `Leave the flight first, then rewind`, since 2027-01-01 only during a Re-Fly.
 - The Seal question gives the ending in words and on its date (`Seal "Lander" (landed on Y1, D06, 14:05)?`),
   never a raw UT; it, the merge dialog and the hovers and messages around them say `flight`, never `slot`.
 - A flight saved while you fly on reads `Flight saved to the timeline.`, with ` Revert will no longer remove
@@ -371,6 +371,16 @@ A copy with files gone adds `, but for <file> and <n> more files` after its name
 marker of 1.0.5 or older shows, instead of `Your save was put back ...`, `'<save>' was put back as it was
 before the rewatch. What it held until now is kept as the save '<save> (after rewatch <date time>)', in
 case you had played on.`
+
+SURFACE CHANGE 2027-01-01, leaving a flight for another time (owner ruling 2027-01-01, todo
+LIVE-FLIGHT-AT-A-REWIND): no window, dialog, overlay or control. Three existing questions
+(`ParsekRewindInvoke`, `ParsekRewindConfirm`, `ParsekWarpToTimeConfirm`) end in flight with `The flight
+you are flying now is saved first, as flown so far. If it never left the pad, it is not kept.`, or, on a
+course into the ground, `... It is on course to crash on <body>, so its saved flight ends there.`
+One screen message per refused click, in place of the question or after it: stock's own `Cannot
+re-fly / rewind / warp while flying in atmosphere.` and its four sisters
+(`FlightGlobals.GetNotClearToSaveStatusReason`), `Your flight is busy for a moment. Try again.`, `Your
+flight could not be saved, so nothing was started.`, `The game could not be saved, so nothing was started.`
 
 SURFACE CHANGE 2026-12-22, a rewind while the save file is in use (owner ruling 2026-12-22, todo
 REWIND-FAILURE-LEFTOVERS): one screen message producer joins (3.14, **110** producers, was 109), no
@@ -1691,10 +1701,12 @@ most W + one of FF / R + Go to. The first row after now shows its time as the ho
 
 The rewind gate is five preconditions evaluated in this order, and the failing one's string
 becomes both the hover and the disabled-hover echo: `Rewind already in progress`,
-`No rewind save available`, `Leave the flight first, then rewind`, `Merge or discard your last
-flight first`, `Rewind save file missing` (`RewindLauncher.CanRewind`). Precondition 2 also removes
-the button, so only 1, 3, 4 and 5 are reachable as greyed states. The FF gate is a
-six-condition near-mirror (`RewindLauncher.CanFastForward`).
+`No rewind save available`, `Leave the flight first, then rewind` (only while a Re-Fly records),
+`Merge or discard your last flight first` (only with auto-merge off or during a Re-Fly),
+`Rewind save file missing` (`RewindLauncher.CanRewind`). Precondition 2 also removes
+the button, so only 1, 3, 4 and 5 are reachable as greyed states. The FF gate
+(`RewindLauncher.CanFastForward`) asks neither 3 nor 4: the clock moves on in place and the flight goes on,
+as at a mission's `Warp to...`. It refuses a flight that is not ahead and a kerbal on a ladder.
 
 Warp row: a 186 px `Warp to time` button (twice the filter-cell floor) plus four 36 px
 Year / Day / Hour / Minute fields; the plan comes from `WarpToTimeMath.DecideWarpPlan`, the

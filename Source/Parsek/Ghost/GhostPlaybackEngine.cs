@@ -540,6 +540,7 @@ namespace Parsek
                         NotePlaybackEntryWorked(i, trajectories[i], flags[i]);
                 }
                 HideCarriedGhostsTakenOver(flags);
+                HideMembersTakenOver(trajectories);
             }
             finally
             {

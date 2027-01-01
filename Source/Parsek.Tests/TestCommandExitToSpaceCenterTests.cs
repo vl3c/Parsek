@@ -119,10 +119,11 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(null, null, false)]
         [InlineData("true", null, true)]
+        [InlineData("altimeter", null, true)]
         [InlineData("false", TestCommandExitToSpaceCenter.QuitWithoutSavingArgInvalidReason, false)]
         [InlineData("True", TestCommandExitToSpaceCenter.QuitWithoutSavingArgInvalidReason, false)]
         [InlineData("", TestCommandExitToSpaceCenter.QuitWithoutSavingArgInvalidReason, false)]
-        public void QuitWithoutSavingArg_OnlyTrueIsAccepted(string raw, string expectedReason, bool expectedQuit)
+        public void QuitWithoutSavingArg_TakesItsTwoValuesOnly(string raw, string expectedReason, bool expectedQuit)
         {
             Assert.Equal(expectedReason,
                 TestCommandExitToSpaceCenter.ParseQuitWithoutSaving(raw, out bool quit));

@@ -195,13 +195,73 @@ namespace Parsek.Tests
             Assert.Equal(new[] { 2, 2, 2 }, new[] { 100.1, 100.4, 100.7 }.Select(ut => RowAt(jeb, ut)));
         }
 
-        // The seats and snapshots name the kerbal a stand-in came for; the EVA carries the stand-in's own name.
+        private const string Tom = "Tomlock Kerman";
+
+        private static ConfigNode TomFor(string kerbal, ConfigNode ship)
+        {
+            ship.AddNode(KerbalsModule.SeatedStandInNodeName).AddValue("seat", kerbal + "|" + Tom);
+            return ship;
+        }
+
+        // Jeb in the pod, Tom, who holds Jeb's place at home, in the lab: both aboard until Tom goes out at 100.
+        // The snapshots have Jeb's name for both. named: the seats say who is who, as since 1.0.7.
+        private static List<Recording> BothAboardThenTomGoesOut(bool named)
+        {
+            CrewSeating Seats(double ut, bool tomAboard)
+            {
+                CrewSeating seats = tomAboard ? At(ut, (Pod, 0, Jeb), (Lab, 0, Jeb)) : At(ut, (Pod, 0, Jeb));
+                seats.NamesStandIns = named;
+                if (named && tomAboard)
+                {
+                    seats.Seats[1].Kerbal = Tom;
+                    seats.Seats[1].StandsInFor = Jeb;
+                }
+                return seats;
+            }
+            Recording eva = Eva("eva", 100, 200, Jeb, standIn: Tom);
+            TomFor(Jeb, eva.GhostVisualSnapshot);
+            ConfigNode Station() => TomFor(Jeb, Ship(("pod", Pod, new[] { Jeb }), ("lab", Lab, new[] { Jeb })));
+            return new List<Recording>
+            {
+                Row("s0", 0, 100, Station(), Seats(0.2, true)),
+                Row("s1", 100, 200, Ship(("pod", Pod, new[] { Jeb }), ("lab", Lab, new string[0])), Seats(100.2, false)),
+                eva,
+                Row("s2", 200, 300, Station(), Seats(200.2, true)),
+            };
+        }
+
+        // catches: the view losing the stand-in at the hatch, or going out with him while Jeb is the one watched.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AKerbalAndHisStandIn_BothAboard_AreTwoKerbals(bool named)
+        {
+            double[] moments = { 0, 50, 100, 150, 200, 250 };
+            List<Recording> rows = BothAboardThenTomGoesOut(named);
+            Assert.Equal(new[] { 0, 0, 2, 2, 3, 3 }, moments.Select(ut => RowAt(Read(Tom, rows), ut)));
+            Assert.Equal(new[] { 0, 0, 1, 1, 3, 3 }, moments.Select(ut => RowAt(Read(Jeb, rows), ut)));
+        }
+
+        // catches: the stand-in in the outside seat taken for the kerbal in the pod, whom the snapshot lists after him.
         [Fact]
-        public void AStandInOutside_IsTheKerbalHeStandsInFor()
+        public void TheSeatsTellWhoIsOutside()
+        {
+            ConfigNode rover = TomFor(Jeb, Ship(("pod", Pod, new[] { Jeb }), ("kerbalEVA", 77, new[] { Jeb })));
+            CrewSeating seats = At(0.2, (Pod, 0, Jeb));
+            seats.NamesStandIns = true;
+            WatchMountedCamera eyes = Assert.Single(WatchKerbalView.ReadKerbalCameras(rover, n => n, "Rover", 60f, seats));
+            Assert.Equal((Tom, "EVA, " + Tom), (eyes.Kerbal, eyes.Name));
+            var rows = new List<Recording> { Row("rover", 0, 100, rover, seats) };
+            Assert.Equal(new[] { 0, 0 }, new[] { Jeb, Tom }.Select(kerbal => RowAt(Read(kerbal, rows), 50)));
+        }
+
+        // A flight from before the snapshots kept the stand-ins: all it has of him is the name on his EVA.
+        [Fact]
+        public void WithoutARecordOfTheStandIn_HeIsTheKerbalHeStandsInFor()
         {
             var rows = new List<Recording>
             {
-                Row("ship", 0, 100, PodWith(Jeb), At(0, (Pod, 0, Jeb))), Eva("eva", 100, 200, Jeb, standIn: "Tomlock Kerman"),
+                Row("ship", 0, 100, PodWith(Jeb), At(0, (Pod, 0, Jeb))), Eva("eva", 100, 200, Jeb, standIn: Tom),
             };
             Assert.Equal(1, RowAt(Read(Jeb, rows), 150));
         }

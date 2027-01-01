@@ -35,6 +35,14 @@ namespace Parsek
                 return;
             }
 
+            // Stock answers a switch it refuses at the click, so this does too: no question first.
+            IFlightBeingLeft flown = ParsekFlight.FlightBeingLeft();
+            if (LeaveFlightSettle.IsRefusedNow(flown, LeaveFlightTrip.ReFly, out string refusal))
+            {
+                ShowUserError(refusal);
+                return;
+            }
+
             var selected = rp.ChildSlots[selectedSlotListIndex];
             int selectedSlotId = selected != null ? selected.SlotIndex : selectedSlotListIndex;
             string title = "Confirm: Re-Fly";
@@ -42,6 +50,9 @@ namespace Parsek
                 ResolveSlotVesselName(selected, RecordingStore.CommittedRecordings),
                 KSPUtil.PrintDateCompact(rp.UT, true),
                 KSPUtil.PrintDateCompact(Planetarium.GetUniversalTime(), true));
+            string savedFirst = LeaveFlightSettle.DescribeSavedFirst(flown);
+            if (savedFirst != null)
+                message += "\n\n" + savedFirst;
 
             // Pre-invoke advisory (audit C2). Wrapped: a broken RecordingStore /
             // slot map must not cost the player the whole Re-Fly dialog, so the

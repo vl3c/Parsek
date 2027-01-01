@@ -251,7 +251,7 @@ namespace Parsek
                 UpdateTrackSectionAltitude((float)point.altitude);
             }
 
-            if (hasVessel)
+            if (hasVessel && PeriodicBackupIsNeeded(RecordingStartedAsEva, lastGoodVesselSnapshot != null))
                 RefreshBackupSnapshot(v, "periodic");
 
             UpdateGrowthRate(point.ut);
