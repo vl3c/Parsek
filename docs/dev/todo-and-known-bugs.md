@@ -213,7 +213,7 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
 - Cause: `SwitchSegmentNoOpClassifier.IsNoOpSegment` counts a lab payout and does not read the visit's `ScienceDataMoves`, where a result taken is recorded.
 - Fix idea: count such a move as a change. Check first that the move is on the recording when the visit is judged.
 
-## ~~DRAINED-FUEL-BACK-AFTER-A-REWIND: fuel let out through a drain valve is not recorded as something the player did~~ [FOUND 2027-01-01 by reading, after the owner asked about drain valves; recorder, low; FIXED 2027-01-01 on the owner's word, unit tests; lane DRV-1 not flown yet]
+## ~~DRAINED-FUEL-BACK-AFTER-A-REWIND: fuel let out through a drain valve is not recorded as something the player did~~ [FOUND 2027-01-01 by reading, after the owner asked about drain valves; recorder, low; FIXED 2027-01-01 on the owner's word, unit tests; lane DRV-1 without a result yet]
 
 - Should: a visit that changed the ship is kept (design 5.4, "No-op auto-discard": only fuel pumped between the ship's own tanks changes nothing), and a shortened ending never hides a resource change (`RecordingOptimizer.FindLastResourceChangeUT`).
 - Was, a visit: you fly to a parked ship of a saved flight, empty a tank through its FTE-1 valve and leave. Nothing in the recording said that fuel went, so the visit was dropped as idle, and the next rewind put the ship back from the older snapshot with the fuel in it. In orbit the valve's push could keep the visit, but not with two valves facing each other.
@@ -223,7 +223,7 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
 - Left, small: a valve opened in the second before a visit's recording starts, or as the very first act while a crashed flight waits (design 5.4, game rule 11), reads as already open, so a visit with nothing else is dropped. The same holds for a ship on the ground that no saved flight owns, when opening the valve is the first thing you do to it: the recording starts after that. A background ship that goes on rails near you drains on without an event, for 100 s at most at the slowest rate. Flights recorded before 1.0.7 have no such event.
 - EXPERIMENT-OF-A-DROPPED-VISIT-LOST-AT-A-REWIND is the same kind of gap, still open.
 
-## ~~DRAIN-VALVE-VENTS-NOTHING-ON-A-REPLAY: a replayed ship's open drain valve shows no gas or ore coming out~~ [FOUND 2027-01-01 by reading; ghosts, visual, low; FIXED 2027-01-01 with the entry above, unit tests; lane DRV-1 not flown yet]
+## ~~DRAIN-VALVE-VENTS-NOTHING-ON-A-REPLAY: a replayed ship's open drain valve shows no gas or ore coming out~~ [FOUND 2027-01-01 by reading; ghosts, visual, low; FIXED 2027-01-01 with the entry above, unit tests; lane DRV-1 without a result yet]
 
 - Stock: an open valve plays `fx_drainValve` (gas; fuel, oxidizer, monopropellant, xenon) or `fx_drainValve_solid` (ore), stronger with the drain rate (`FXGroup.SetPower(drainRate * 0.05)`). The part has no moving piece, no lamp and, in its config, no sound.
 - **Fix:** the ghost has copies of the part's two effects beside its thruster effects (`GhostVisualBuilder.DrainValveFx.cs`), switched and sized by the events of the entry above.

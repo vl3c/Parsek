@@ -24838,15 +24838,16 @@ class DrainValveLaneTests(unittest.TestCase):
         total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
         self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
         contracts = spec["expectations"]["logContracts"]
-        rec, tree = "a" * 32, "b" * 32
+        rec = "a" * 32
         opened = "[Parsek][INFO][Recorder] Part event: DrainValveOpened 'ReleaseValve' pid=7 ut=%s rate=10.0 plume=1 by=player"
         closed = "[Parsek][INFO][Recorder] Part event: DrainValveClosed 'ReleaseValve' pid=7 ut=%s by=%s"
         shown = ("[Parsek][VERBOSE][GhostPartEvents] apply family=DrainValve%s surface=drain-valve rec=1 pid=7 "
                  "applied=%d skipped=0 reason=applied")
         tanks = ("readvesselresources vessel index=%d rec=%s found=true pid=%d name='Drain Tank' loaded=%s parts=5 "
                  "LiquidFuel=%s/45.0000 Oxidizer=0.0000/55.0000")
-        keep = ("[Parsek][VERBOSE][SwitchSegment] TryEvaluateNoSessionCommittedResumeNoOp: treeId=%s "
-                "keep reason=member:%s:part-event:DrainValveOpened" % (tree, rec))
+        keep = ("[Parsek][VERBOSE][SwitchSegment] TryClassifyActiveSwitchSegmentNoOp: sessionId=s segId=%s "
+                "disposition=CommittedRestoreClone subtreeCount=1 hasDescendants=False noOp=False "
+                "reason=part-event:DrainValveOpened" % rec)
         spawn = "[Parsek][INFO][Spawner] Orbital vessel spawn for #1 (Drain Tank) pid=99 lat=0.0000"
         lines = (["MISSIONMARK label=drv1-committed-1 ut=127"]
                  + [opened % "135.04"] * 2 + [closed % ("138.02", "player")] * 2
