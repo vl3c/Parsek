@@ -20,3 +20,5 @@ No new lane here.
   now while he lies there.
 - `RVR-29-route-ended-at-earlier-stop` (`2027-01-01_1124`, `_1130`): both runs delivered at their times, 44279.10 and 65828.52. The line its
   launch grid was read from is no longer written for a route that has run nothing yet; the lane reads the grid from the waiting line now.
+- `LSD-23-mission-loop-two-stations` (`2027-01-01_1218`, `_1225`): same launch, same method; since PR 4155 the plan asks one more method first
+  (ground-on-the-way) and names why it does not apply. The pin lists both.
