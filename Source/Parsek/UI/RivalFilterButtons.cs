@@ -23,7 +23,7 @@ namespace Parsek
     {
         internal const string Tag = "RivalFilter";
 
-        /// <summary>A number under a button that is a quarter of a second old is soon enough.</summary>
+        /// <summary>Soon enough for what changes without a click: the bar's layout and the switch of the Space Race window.</summary>
         private const double TickSeconds = 0.25;
 
         private sealed class One
@@ -33,12 +33,10 @@ namespace Parsek
             internal Button Click;
             internal TooltipController_Text Tip;
             internal Texture2D On, Off;
-            internal int Count = -1;
             internal bool? Shown;
         }
 
         private readonly RaceRuntime race;
-        private readonly Func<string, int> countOf;
         private readonly List<One> buttons = new List<One>();
         private MapViewFiltering bar;
         private TrackingStationObjectButton template;
@@ -50,11 +48,9 @@ namespace Parsek
         private bool failed;
         private double nextTick = double.NegativeInfinity;
 
-        /// <param name="countOf">How many ships of a rival are on the map.</param>
-        internal RivalFilterButtons(RaceRuntime race, Func<string, int> countOf)
+        internal RivalFilterButtons(RaceRuntime race)
         {
             this.race = race;
-            this.countOf = countOf;
         }
 
         /// <summary>The buttons by player id, for the in-game cells.</summary>
@@ -139,6 +135,8 @@ namespace Parsek
             one.Button.image.preserveAspect = true;
             // The copy has drawn itself with stock's picture already, and it draws again only when its state changes.
             one.Button.SetState(true);
+            // No number, unlike stock's (owner, 2027-01-01).
+            one.Button.ShowCount(false);
             string id = seat.PlayerId;
             one.Button.OnClickLeft.AddListener(() => Clicked(id, alone: false));
             one.Button.OnClickRight.AddListener(() => Clicked(id, alone: true));
@@ -159,10 +157,10 @@ namespace Parsek
             return found != null ? found : of.AddComponent<T>();
         }
 
-        /// <summary>Lit it is the color; off, its dim frame. As large as stock's pictures and in their place, so that the number beside it can be read.</summary>
+        /// <summary>Lit it is the color; off, its dim frame. In the middle of the button, about as large as stock's pictures.</summary>
         internal static Sprite Square(Color color, bool filled, out Texture2D texture)
         {
-            const int Size = 32, Left = 8, Bottom = 10, Side = 14, Frame = 2;
+            const int Size = 32, Side = 16, From = (Size - Side) / 2, Frame = 2;
             texture = new Texture2D(Size, Size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             Color dim = new Color(color.r * 0.55f, color.g * 0.55f, color.b * 0.55f, 1f), inside = new Color(0f, 0f, 0f, 0.35f);
             var pixels = new Color[Size * Size];
@@ -170,7 +168,7 @@ namespace Parsek
                 for (int x = 0; x < Side; x++)
                 {
                     bool edge = x < Frame || y < Frame || x >= Side - Frame || y >= Side - Frame;
-                    pixels[(Bottom + y) * Size + Left + x] = filled ? color : edge ? dim : inside;
+                    pixels[(From + y) * Size + From + x] = filled ? color : edge ? dim : inside;
                 }
             texture.SetPixels(pixels);
             texture.Apply(false, true);
@@ -253,10 +251,6 @@ namespace Parsek
             bool on = shown && race.IsRivalOnMap(one.Seat.PlayerId);
             if (one.Button.state != on)
                 one.Button.SetState(on);
-            int count = countOf(one.Seat.PlayerId);
-            if (count != one.Count)
-                one.Button.SetCount(one.Count = count);
-            one.Button.ShowCount(bar.showObjectCounts);
         }
 
         // Stock's button has turned itself over by now, also when it may not be clicked.

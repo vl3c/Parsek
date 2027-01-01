@@ -130,7 +130,7 @@ namespace Parsek
                 hasGhost = slot => engine.TryGetGhostState(slot, out GhostPlaybackState state) && state != null;
                 policy = new RivalPlaybackPolicy(engine);
                 map = new RivalMapPresence(places.Flights, styles, isShown, race.IsRivalOnMap);
-                filters = new RivalFilterButtons(race, map.CountOf);
+                filters = new RivalFilterButtons(race);
                 plaques = new RivalFlags(store.Flags, isShown);
                 ParsekLog.Info(RivalFlight.LogTag, "lane built flights="
                     + store.Flights.Count.ToString(CultureInfo.InvariantCulture)

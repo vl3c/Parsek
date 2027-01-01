@@ -28,7 +28,7 @@ namespace Parsek.InGameTests
         private const string NeedsRivals = "Needs a multiplayer game with two or more rivals whose ships are on the map now, at least one in orbit";
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
-            Description = "Map view: one button per rival stands behind the CommNet button, in the rival's color, with the name as its hover and the number of ships under it; a click takes that rival's icons and orbit lines off the map and leaves everybody else's, a right click leaves one rival alone, stock's type buttons hide rivals' ships too, and no rival is in the CommNet")]
+            Description = "Map view: one button per rival stands behind the CommNet button, in the rival's color, with the name as its hover and has no number; a click takes that rival's icons and orbit lines off the map and leaves everybody else's, a right click leaves one rival alone, stock's type buttons hide rivals' ships too, and no rival is in the CommNet")]
         public IEnumerator MapButtonsFilterRivals()
         {
             bool entered = !MapView.MapIsEnabled;
@@ -104,7 +104,7 @@ namespace Parsek.InGameTests
                     InGameAssert.IsTrue(button.state, "It is on at first");
                     InGameAssert.IsTrue(button.image.sprite == button.spriteTrue, "It shows its color at first");
                     InGameAssert.AreEqual(seat.Name, button.GetComponent<TooltipController_Text>().textString, "Its hover is the name");
-                    InGameAssert.AreEqual(map.CountOf(seat.PlayerId).ToString(CultureInfo.InvariantCulture), button.textCount.text, "Its number");
+                    InGameAssert.IsFalse(button.textCount.gameObject.activeSelf, "It has no number");
                 }
                 InGameAssert.IsTrue(ShipsOfRivals().All(v => v.connection == null || v.connection.Comm == null), "No rival's ship is in the CommNet");
                 int rowsOfOne = Rows(station, one), rowsOfOther = Rows(station, other), own = OwnShown();

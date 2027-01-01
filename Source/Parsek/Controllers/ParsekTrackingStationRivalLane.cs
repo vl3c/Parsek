@@ -61,7 +61,7 @@ namespace Parsek
                 store = race.Rivals;
                 places = new RivalPlaces(store, CoastBridgePlayback.LiveBodies);
                 map = new RivalMapPresence(places.Flights, new RivalStyleSource(store.Looks), isShown, race.IsRivalOnMap);
-                filters = new RivalFilterButtons(race, map.CountOf);
+                filters = new RivalFilterButtons(race);
                 ParsekLog.Info(RivalFlight.LogTag, "station lane built flights="
                     + store.Flights.Count.ToString(CultureInfo.InvariantCulture)
                     + (store.LoopShips.Count > 0 ? " loopShips=" + store.LoopShips.Count.ToString(CultureInfo.InvariantCulture) : ""));

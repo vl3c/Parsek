@@ -9,7 +9,7 @@ tier = "operator"
 # one ship in orbit, Bela two and Cora three. The cells of RaceRivalFilter and RaceRivalFilterTrackingStation then
 # work the bar in both scenes with the game's own rivals, lane and stock bar:
 #   - a button for each rival stands at the end of the bar, behind the CommNet button where the bar has it (the Tracking Station), in the order of the space centers, says the name and
-#     counts the ships; it covers no stock button and is on the screen
+#     has no number (owner, 2027-01-01, after the first green flight); it covers no stock button and is on the screen
 #   - a click takes that rival's icons, orbit lines and rows away and leaves everybody else's; a right click leaves
 #     one rival alone, the next brings all back
 #   - stock's type button hides a rival's ship with its orbit line
