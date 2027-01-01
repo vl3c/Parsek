@@ -1624,6 +1624,14 @@ The mod keeps each unloaded ship's tanks as an amount, a rate and a clock in its
 - Why: `NodeUtilities.SwapLinks` gives the part behind the second port its new parent, then calls `PartJoint.DestroyJoint`, which fires `onPartJointBreak` before anything else. The recorder found a parent and the part's own attach joint, and wrote a Decoupled event, which hides the part and everything behind it.
 - Fix: the mod's weld is one call, so both recorders know a break inside it is no separation (`JointWeld`, as for Dock Rotate), and they write how far the weld moved the far half. The rule and its limits: `dock-undock-recording-structure.md` 2.3.
 - Flights already recorded with a weld stay as they are: the wrong event is in them.
+- Kaboom!'s glue is a copy of this weld and had the same fault: KABOOM-GLUE-HIDES-HALF-THE-SHIP.
+
+## ~~KABOOM-GLUE-HIDES-HALF-THE-SHIP: a part blown up with Kaboom!'s glue on reads as a separation, so the replay loses everything behind it~~ [FOUND 2027-01-01 by reading the mod's source, never seen in the game; mod support, low; owner go 2027-01-01; FIXED 2027-01-01, unit tests; lane PP-195 not flown yet]
+
+- Should: the ship stays whole on the replay, the part explodes, and what was behind it moves up as it did.
+- Was: with its glue on, Kaboom! copies Konstruction's weld (KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP), on two docked ports and also on one ordinary part between two others. The recorders wrote a Decoupled event for the part behind it, which hides it and everything beyond. Without glue the mod calls stock's `Part.explode`, which was recorded right.
+- Fix: `KaboomWeldPatch` opens the same `JointWeld` scope. New beside Konstruction: the ghost finds the way of the move for one ordinary part (`JointTurn.TryFindGluedPart`), and a second glue before the same part goes on from where the first ended (`JointWeld.MovedSoFar`). Rule and limits: `dock-undock-recording-structure.md` 2.3.
+- Flights already recorded with the glue on stay as they are.
 
 ---
 

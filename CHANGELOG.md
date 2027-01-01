@@ -280,6 +280,8 @@ Not released yet.
   recorded the flight. (TURNED-PORT-VISITS)
 - **Ships welded with Konstruction stay whole on the replay,** and the welded half moves up as it
   did. (KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP)
+- **Kaboom! is supported:** a part blown up with its glue on leaves the ship whole on the replay,
+  closed up as yours was. (KABOOM-GLUE-HIDES-HALF-THE-SHIP)
 - **Konstruction's arms and shipyard frames move on replays,** and so do MKS's habitat ring and
   inflatable tank. (USI-KONSTRUCTION-AND-MKS)
 - **MKS colony rewards and WOLF payments count once after a rewind,** and a Wild Blue laboratory's

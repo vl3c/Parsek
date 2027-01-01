@@ -73,7 +73,7 @@ required = [
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  "KonstructionWeld recorded by [^\\r\\n]*Decoupled:",
+  "Weld recorded by [^\\r\\n]*Decoupled:",
 ]
 
 [runtime]
