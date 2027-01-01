@@ -514,6 +514,54 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(100.0, world[Depot], 6);
         }
 
+        // catches: a less important ship on its way holding cargo against the more important one, which docks first.
+        // The first half of the wait for the next important launch is free here, so the kept load does not hide it.
+        [Fact]
+        public void ALessImportantShipUnderWayHoldsNothing_AtADepotOnTheWay()
+        {
+            PlaceDepot(1000.0, 1000.0);
+            Route tour = Tour(0, 1.0, 400.0, 40.0, 300.0);
+            Route major = Add("Major", 1, 5.0, 400.0, null, Stop(Depot, 25.0, load: 900.0), Stop(DunaStation, 35.0, drop: 900.0));
+            Play(60.0);
+            Assert.Equal(1, major.CompletedCycles);
+            Assert.Equal(0, tour.CompletedCycles);
+            Assert.Equal(100.0, world[Depot], 6);
+        }
+
+        // catches: a ship that will find its depot's cargo kept still counted as filling its station, which keeps
+        // another route at home for nothing.
+        [Fact]
+        public void AShipThatWillNotGetItsCargo_TakesNoRoomAtItsStation()
+        {
+            PlaceDepot(2100.0, 6000.0);
+            world.Place(OtherStation, 0.0, 300.0);
+            Duna(first: 100.0);
+            Route tour = Tour(0, 1.0, 400.0, 10.0, 300.0);
+            Route ferry = Add("Ferry", 0, 5.0, 400.0, null, Stop(OtherStation, 1.0, drop: 300.0));
+            Play(12.0);
+            Assert.Equal(1, ferry.CompletedCycles);
+            Assert.Equal(0, tour.CompletedCycles);
+        }
+
+        // catches: a ship that loads again at its own start depot asked for only its first load at the launch, or
+        // asked again on its way, when it must keep what it was promised.
+        [Theory]
+        [InlineData(2400.0, 0)]
+        [InlineData(2500.0, 1)]
+        public void ASecondLoadAtTheStartDepotIsAskedAtTheLaunch_AndNeverAgain(double stored, int leaves)
+        {
+            PlaceDepot(stored, 6000.0);
+            Duna(first: 200.0);
+            Route round = Add("Round", 0, 1.0, 400.0, 300.0, Stop(HopStation, 10.0, drop: 300.0),
+                Stop(Depot, 20.0, load: 200.0), Stop(OtherStation, 30.0, drop: 200.0));
+            Play(2.0);
+            Assert.Equal(leaves, Left(round));
+            world[Depot] = 2100.0;
+            Play(40.0);
+            Assert.Equal(leaves, round.CompletedCycles);
+            Assert.Equal(2100.0 - 500.0 * leaves, world[Depot], 6);
+        }
+
         // catches: a ship that left its start depot losing its cargo to a more important route at its dock.
         [Fact]
         public void AShipThatLeftKeepsItsCargo()

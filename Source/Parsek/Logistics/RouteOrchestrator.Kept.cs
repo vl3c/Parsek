@@ -350,7 +350,8 @@ namespace Parsek.Logistics
         {
             foreach (KeptDepot depot in depots)
             {
-                Dictionary<string, double> wants = LoadAt(route, forecast, depot, env, start: depot.IsStart, pickups: !depot.IsStart);
+                // What it loads there again on its way counts at the launch too: its start is not asked later.
+                Dictionary<string, double> wants = LoadAt(route, forecast, depot, env, start: depot.IsStart, pickups: true);
                 if (depot.IsStart)
                     wants = Sum(wants, route.PendingCirclingFuel);
                 depot.Cargo.Promised = key => RouteStore.OtherRoutesReservedFor(route.Id, depot.Pid, key, runId);
