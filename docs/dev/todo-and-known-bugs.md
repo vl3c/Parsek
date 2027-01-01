@@ -359,6 +359,17 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
 
 ---
 
+## TWO-TEST-GAMES-WRITE-ONE-STOCK-FILE: a test game stands still while it starts when another one starts at the same moment [FOUND 2027-01-01 by lane QL-23, run `2027-01-01_2154`; test tooling only, small]
+
+- Should: test games on several KSP copies start side by side without touching each other.
+- Seen: QL-23 on `stock-minimal` stood still in KSP's loading screen and ended INVALID(boot-hang). Its Player.log has the reason, KSP.log does not (stock writes that one in batches): `IOException: Sharing violation on path ...\GameData\Squad\KSPedia\squadcorefx.ksp`, thrown by the loader of KSPCommunityFixes (`FastLoader.LoadAssetDefinitionsAsync`), and with it the loading ends for good.
+- Why: every KSP start writes `squadcorefx.ksp` anew and opens it for itself alone. The `Squad` folder of every copy but `steam-mirror` is a junction to the same folder of the dev install, so all those copies write one and the same file. `stock-minimal-2` (lane LAB-15) came to that step 25 ms before it, at 23:55:12.77 and 23:55:12.80. The 15 s between two starts (`slots.DEFAULT_LAUNCH_SPACING_SECONDS`) do not help, because a start beside others takes 24 to 35 s to get there.
+- Not the cause of FREEZE-ON-LOAD-ONCE: that game ran alone, on the copy with a `Squad` folder of its own, and was past its loading.
+- Not checked: the older boot hangs, whose Player.log was not kept.
+- Fix: a start waits until the game started before it has written `AssetLoader: Finished loading` to its log (bounded, about a minute), instead of a fixed time. Until then a flight that ends this way is flown again.
+
+---
+
 ## ~~MINER-ROUTE-NOT-OFFERED: a miner that launched, mined and docked at a station is never offered as a supply route after you looked at another ship on the way~~ [FOUND 2026-12-31 in the owner's playtest; recorder and supply routes, high; FIXED 2026-12-31, unit tests; proven in game 2027-01-01, lanes MINE-20, MINE-21 and MINE-12]
 
 Two faults, each enough by itself.
