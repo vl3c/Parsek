@@ -153,19 +153,18 @@ Project files (outside git):
 ## 4. Todo entries
 
 The todo file holds only open work; a finished entry is in the newest archive volume that has its id
-(`docs/dev/done/todo-and-known-bugs-v14.md` for the 1.0.6 work, `-v13.md` and older before that).
+(`docs/dev/done/todo-and-known-bugs-v15.md` for the 1.0.7 work, `-v14.md` for 1.0.6, `-v13.md` and older before that).
 The order to take the open ones: `plans/plan-one-launch-planner.md` 4.2.
 
 - `ROUTES-FINISH-1-0-6`: what is left to build and test for routes.
-- `ROUTE-DOCKED-TIME-IN-RUN`, `LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT`: docked time at stops in orbit (loops from station to station, and routes that go on to another station, done 2026-12-27).
-- `ROUTE-SHIP-MOVES-WITH-A-PUSHED-PLANET-STATION` (between moons done 2026-12-27), `PUSHED-STATION-LONG-STAYS`: small route bugs.
+- `ROUTE-DOCKED-TIME-IN-RUN`: docked time at middle stops (done; one question for the owner is open).
+- `PUSHED-STATION-LONG-STAYS`, `SHIP-UNDER-WAY-STEPS-WHEN-ITS-STATION-IS-PUSHED`: what is left where the player pushes a station.
 - Loops and routes together: `LOOPS-FOLLOW-STATIONS`, `LOOPS-SHIP-AT-EVERY-WINDOW`, `MOON-TURN`,
   `LOOP-MOON-TOUR-DRIFTS`, `LOOP-STATIONS-OF-TWO-PLANETS`, `STATION-GROUND-STATION`, `LONGER-LOW-ORBIT`,
   `TILTED-MOON-STATION-FEW-LAUNCHES`, `REAIM-LANDING-ARRIVAL-TURN`, `FLYBY-SEAM-CENSUS-MISSES-JUMPS`,
   and the `LOOP-...` entries.
-- `LEFTOVERS-OF-FINISHED-ENTRIES-2026-12-26`: the small cases the finished entries left, and the
+- `LEFTOVERS-OF-FINISHED-ENTRIES-2026-12-26` and `-2027-01-01`: the small cases the finished entries left, and the
   recordings nobody has flown yet.
-- `NEXT-TESTS-TO-BUILD-2026-11-11`: test ideas.
 
 Lanes: `docs/dev/autotest-status.md` is the status authority. Route lanes are the RVR, IR, MINE,
 LSD, RS, RDK and AST rows, GUI-25 / GUI-26, and RCN-1, RSF-1, SSC-1, H57, H58, H59, H76, V18T,
