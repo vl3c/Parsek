@@ -104,6 +104,24 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: a station right over the poles whose passes are counted one way or the other, or not at all, by the last digit of its
+        // orbit: the next launch then moved by 29 days after a load.
+        [Fact]
+        public void AStationOverThePoles_PassesTheSameWhateverItsLastDigitSays()
+        {
+            StationOverhead exact = Build(Station(150000.0, inclination: 90.0));
+            double lap = Tau * Math.Sqrt(Math.Pow(750000.0, 3) / StationMeetingPointTests.KerbinMu);
+            Assert.Equal(1.0 / (1.0 / lap - 1.0 / KerbinTurnSeconds), exact.PeriodSeconds, 3);
+            foreach (double off in new[] { -1e-12, -1e-13, 1e-13, 1e-12 })
+                for (int place = 0; place < 8; place++)
+                {
+                    StationLiveOrbit s = Station(150000.0, inclination: 90.0 + off);
+                    s.Elements.meanAnomalyAtEpoch = place * Tau / 8.0;
+                    Assert.Equal(exact.PeriodSeconds, Build(s).PeriodSeconds, 6);
+                }
+            Assert.True(Build(Station(150000.0, inclination: 91.0)).PeriodSeconds < lap);
+        }
+
         // A flight that waits docked for its window goes up on the last usable pass before it.
         // catches: a pass after the undock, one left out in between, a wait longer than the planner makes room for, and a
         // pass a tilted or stretched station does not make as recorded.

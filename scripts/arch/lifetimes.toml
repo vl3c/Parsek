@@ -538,6 +538,12 @@ reason = "which saved flights use a missing ship, read from the committed timeli
 memo = "process: the claims read for one state of the committed timeline, dropped when the effective recording list is another instance, or RecordingStore.StateVersion, the tree count, the hold count or VesselLaunchIdentity.LinkRowsVersion moved, and after 120 frames, so another save never reads it"
 
 [[type]]
+name = "Parsek.Logistics.RouteEndpointChainHold"
+reason = "when Parsek put a ship of a saved flight back into the world, for the supply runs flown late"
+[type.fields]
+returnedAt = "save: live pid to return UT; RouteStore.LoadRoutesFrom clears it through RouteOrchestrator.ResetCatchUpSessionState, and a return ahead of the clock is not read"
+
+[[type]]
 name = "Parsek.RewindVesselHold"
 default = "save"
 reason = "Replace installs the save's held vessels on every load kind"

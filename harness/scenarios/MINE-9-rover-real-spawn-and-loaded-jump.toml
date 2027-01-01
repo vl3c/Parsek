@@ -2,8 +2,9 @@ schema = 1
 id = "MINE-9-rover-real-spawn-and-loaded-jump"
 tier = "nightly"
 # THE MINING PROGRAM, lane MINE-9 (roadmap MINE-3's remainder; plan
-# `docs/dev/done/research/mining-isru-test-program-2026-10-17.md`). NEVER FLOWN: its first
-# flight is a READING run.
+# `docs/dev/done/research/mining-isru-test-program-2026-10-17.md`). Green 2026-12-31
+# (`2026-12-31_1654`) with its first three acts and on
+# 2027-01-01 (`2027-01-01_0255`, 274 s) with the fourth, WARP RIGHT AFTER THE SPAWN.
 #
 # HOST: `miner-rover-near` (harness/tools/build_miner_rover_near.py): V's real
 # "Mining Rover RC" (index 0, active, radiators on, tanks empty, every converter clock at
@@ -33,7 +34,12 @@ tier = "nightly"
 #     2026-10-17): the spawn removes the jumped span from its converter clocks
 #     (`Converter jump policy (spawn)`). Its first flight caught 3670 s of stock catch-up here
 #     (Ore 4.27 against 0).
-description = "MINE-9: V's mining rover records half an hour of drilling and ISRU, then after commit and Rewind-to-Launch its ghost is spawned through Real Spawn Control beside a neighbouring rover with tanks equal to its end snapshot, a TimeJump with the spawned miner loaded and its converters on gives it the jumped hour's Ore, and after a reload a TimeJump past the end spawns the miner with its end-snapshot tanks."
+#   * WARP RIGHT AFTER THE SPAWN: reload the rewound save, press Warp again and go on with stock
+#     time warp at once instead of a jump. Stock's check on a warp step is the one of a step of
+#     normal length (decompiled ModuleResourceHarvester.PrepareRecipe), so drills that are off stay
+#     off for the whole warp; the restore after it gives them their clock back, and stock works the
+#     3670 s off as after the jump (`when=settled workedOff=`).
+description = "MINE-9: V's mining rover records half an hour of drilling and ISRU, then after commit and Rewind-to-Launch its ghost is spawned through Real Spawn Control beside a neighbouring rover with tanks equal to its end snapshot, a TimeJump with the spawned miner loaded and its converters on gives it the jumped hour's Ore, after a reload a TimeJump past the end spawns the miner with its end-snapshot tanks, and after another reload stock time warp pressed right after the spawn gives it the warped hour's Ore too."
 instanceProfile = "stock-minimal"
 tags = ["mining", "isru", "rewind", "real-spawn-control", "time-jump", "MINE-9"]
 
@@ -108,6 +114,22 @@ steps = [
   { cmd = "MissionMark",         args = { label = "mine9-jump-spawned-${c3.rec0spawned}-${c3.rec0spawnedPid}" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "Ore,LiquidFuel,Oxidizer,MonoPropellant", expectSnapshot = "true", tolerance = "0.01" }, label = "rk", expect = "OK" },
   { cmd = "PartAction",          args = { button = "inspect", part = "MiniISRU", pid = "${c3.rec0spawnedPid}" }, expect = "OK" },
+  # WARP RIGHT AFTER THE SPAWN: the drills off for certain, as above, and stock warp at once.
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "mine9-rewound" },  expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "42", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "RealSpawn",           args = { rec = "${c0.rec0}" },                           expect = "OK", budget = 180 },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c4",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "mine9-warp-spawned-${c4.rec0spawned}-${c4.rec0spawnedPid}" }, expect = "OK" },
+  { cmd = "PartAction",          args = { button = "stopconverter", part = "MiniDrill", converter = "Surface Harvester", all = "true", pid = "${c4.rec0spawnedPid}" }, okWhenOff = true, expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "5500", maxRate = "100" },                 expect = "OK", budget = 300 },
+  # The restore waits for 2 s off rails and landed.
+  { cmd = "WarpToUT",            args = { ut = "5510", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "mine9-after-stock-warp" },             expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "Ore,LiquidFuel,Oxidizer,MonoPropellant" }, label = "rw", expect = "OK" },
   { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                                 expect = "OK" },
 ]
@@ -145,6 +167,10 @@ required = [
   "Converter jump policy \\(spawn\\): (?:RespawnVessel|SpawnAtPosition) vessel=Mining Rover RC modules=[1-9][0-9]* removed=36[67][0-9]\\.[0-9] ",
   "MISSIONMARK label=mine9-jump-spawned-true-[0-9]+ ",
   "(?s)MISSIONMARK label=mine9-jump-spawned-(?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 [^\\r\\n]*snapshotMatch=true",
+  # Stock warp right after the spawn: the drills were off all through it, and the restore gives them
+  # the 3670 s back (from the press of Stop near UT 1830 to about 2 s after 5500).
+  "MISSIONMARK label=mine9-warp-spawned-true-[0-9]+ (?:(?!MISSIONMARK label=mine9-after-stock-warp )[\\s\\S])*?Spawned harvester restore: vessel=Mining Rover RC pid=[0-9]+ restored=4 alreadyOn=0 missing=0 when=settled workedOff=36[67][0-9]\\.[0-9]s",
+  "(?s)MISSIONMARK label=mine9-after-stock-warp(?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources total vessels=1 (?:Ore=[1-9]|Ore=0\\.[0-9]+/[0-9.]+ LiquidFuel=(?:0\\.[5-9]|[1-9]))",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -159,9 +185,9 @@ forbidden = [
 ]
 
 [runtime]
-# Three LoadGame steps and the rewind (up to 300 s each), half an hour of rails mining at
-# 100x (about 18 s), a Real Spawn Control jump and two TimeJumps.
-budgetSeconds = 1800
+# Four LoadGame steps and the rewind (up to 300 s each), half an hour and an hour of rails
+# mining at 100x (about 55 s), two Real Spawn Control jumps and two TimeJumps.
+budgetSeconds = 2200
 
 [retry]
 policy = "once"

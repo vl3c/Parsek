@@ -72,6 +72,8 @@ namespace Parsek.Tests
             Assert.True(ClaimedVesselHoldGhost.CoveredByRecording(RoverPid, null, recs, 30.0));
             Assert.False(ClaimedVesselHoldGhost.CoveredByRecording(0u, RoverGuid, recs, 150.0));
             Assert.False(ClaimedVesselHoldGhost.CoveredByRecording(RoverPid, RoverGuid, null, 150.0));
+            recs[0].PlaybackEnabled = false;    // hidden by the player: it draws nothing
+            Assert.False(ClaimedVesselHoldGhost.CoveredByRecording(RoverPid, RoverGuid, recs, 150.0));
         }
 
         private static ConfigNode Snapshot(string sit, string landed = "False")

@@ -1,0 +1,75 @@
+schema = 1
+id = "RSC-16-alarm-before-a-station-leaves"
+# =====================================================================================
+# RSC-16: ALARMS ON THE WAY OF A WARP TO DEPARTURE (flight recorder design 14.6 and 14.6.1 together).
+# Authored 2026-12-31. H81 has an alarm before a spawn; no lane has one before a departure.
+#
+# THE HOST. RSC-7's: `eva2-lko-crewed` plus `station-raised`. The station's first flight ends at UT 451.2, it
+# waits until 466.2, and its second flight raises it at UT 721.19.
+#
+# THE CELL, category `JumpAlarmStation`: an alarm 30 s ahead that stops warp and one at UT 714.19, between the
+# end of the Warp (706.19) and the burn. The first Warp ends 1 s before the first alarm, beside the station,
+# whose replay is another one by then; the second reaches UT 706.19; the second alarm rings by itself; the
+# distance is the one of the first click each time; nothing becomes real.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: RSC-7 presses without alarms, and the
+# jump moves the clock. 2 no WarpToUT. 3 dwells: the second before the first alarm, 8 s before the second. 4/5 no
+# burns, no coasts. 6 the cell fails at once when it starts too late. 7 exact count 1. 8 tier operator until its
+# first green flights. 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "Warp to departure with stock alarms on the way, on eva2-lko-crewed plus the station-raised preset: the jump ends one second before the first alarm beside the station's replay, the next Warp reaches fifteen seconds before the station leaves, an alarm after that rings by itself, and nothing becomes real."
+instanceProfile = "stock-minimal"
+tags = ["RSC-16", "ingame-batch", "time-jump", "real-spawn-control", "alarm-clock", "injected-recordings", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "station-raised"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests",   args = { category = "JumpAlarmStation" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D13 = ["real-spawn-control"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+# The six injected recordings: nothing records.
+[expectations.recordings]
+count = { min = 6, max = 6 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=JumpAlarmStation scene=FLIGHT",
+  "\\[JumpAlarm\\] Jump end \\(WarpToDeparture\\): now=[0-9.]+ requested=706\\.2 alarms=2 stop=alarm end=[0-9.]+ alarmUT=[0-9.]+ alarmId=[0-9]+ title='station stop'",
+  "\\[TimeJump\\] Placement jump: ref=rsc7-station-tip kind=AlarmStop T0=4[0-9]{2}\\.[0-9] T1=4[0-9]{2}\\.[0-9] ",
+  "\\[TimeJump\\] Placement jump: ref=rsc7-station-tip kind=Leaves T0=4[0-9]{2}\\.[0-9] T1=706\\.2 ",
+  "\\[JumpAlarmTest\\] cell=station from=[0-9.]+ alarm=[0-9.]+ stoppedAt=[0-9.]+ secondWarpTo=706\\.[0-9] lead=706\\.2 departure=721\\.2/721\\.2 .* spawned=False",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Placement jump refused",
+  "Placement jump dropped",
+  "Chain tip spawn: pid=3177716664",
+]
+
+[runtime]
+# LoadGame 660, RunTests 300 + 60, the other four steps at 60.
+budgetSeconds = 1260
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

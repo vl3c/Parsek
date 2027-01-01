@@ -21,6 +21,7 @@ C:ParsekLog.Info
 S:"Rewind"
 S:$"OnLoad: resetting playback state for {standaloneCount} recordings + {treeCount} trees"
 C:LatchRewindMaterializedHistory
+C:OweFlagsOfUnseenFlights
 A:protectedCount
 C:MarkRewoundTreeRecordingsAsGhostOnly
 C:ParsekLog.Info

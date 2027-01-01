@@ -1301,7 +1301,11 @@ the row click as he ruled it on 2026-12-30:
   `trackingStationPlacedTrajectories`; `RefreshTrackingStationGhost` routes a Placed index to
   `RefreshTrackingStationPlacedGhost`, which hands a terminal-orbit head to the create loop of the
   same tick (`placed-to-terminal-orbit`), since that scene drives a terminal-orbit vessel with no
-  stored bounds (since step 9 it switches in place, next section). `continuation-taken-over` and
+  stored bounds (since step 9 it switches in place, next section). On `TerminalOrbit` or
+  `EndpointTail` past the end, outside a loop, the two Tracking Station `expired` reasons keep the
+  vessel as well and put it on the end orbit (`ShouldStayOnEndOrbitInPlace`, Info `Map ghost stays
+  on its end orbit`): the camera and the selected row belong to the vessel, and a new one on the
+  same orbit has neither. Only where the create loop would draw it. `continuation-taken-over` and
   the loop window teardown still remove; the flight chain re-point is a mode switch since step 9.
 - A flight ghost on its recorded samples (`flightStateVectorOrbitTrajectories`) goes over to its
   conic where a coast stored as an orbit begins (`TryFindCoastSegmentForStateVectorGhost`: an

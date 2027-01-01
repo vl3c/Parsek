@@ -217,6 +217,15 @@ RP_SIDECAR_BY_PRESET = {
     "station-raised": None,
     # RSC-8's parked-hopper tree: one committed recording, no RP.
     "parked-hopper": None,
+    # The Warp to Real stress ships (RSC-9 to RSC-15): two-recording trees, no RP.
+    "station-long-life": None,
+    "stations-in-a-row": None,
+    "stations-at-the-limits": None,
+    "group-around-the-player": None,
+    # RSC-17's two parked probes: single-recording trees, no RP.
+    "parked-for-years": None,
+    "stations-other-orbits": None,
+    "stations-other-bodies": None,
     # CI-16's depot and the docking mission: two committed trees, no RP.
     "depot-docked-elsewhere": None,
     # CSB-1's chain-born-later tree: one committed two-recording tree, no RP.

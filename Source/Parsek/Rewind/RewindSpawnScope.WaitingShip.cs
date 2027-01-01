@@ -18,7 +18,8 @@ namespace Parsek
             /// <summary>Launch guid of the save's copy (always known: the later flight matches by it).</summary>
             internal string LaunchGuid;
 
-            /// <summary>The latest flight of it that is over in the save's world.</summary>
+            /// <summary>The latest flight of it that is over in the save's world; null for a ship that stood
+            /// there although no recording covers how it got there.</summary>
             internal Recording Ended;
 
             /// <summary>The flight that uses it first after the landing: its own, or the one that joins it.</summary>
@@ -67,7 +68,8 @@ namespace Parsek
         /// <summary>
         /// Pure: does the save's vessel <paramref name="pid"/> wait for a saved flight at the
         /// landing? One flight of it is over in the save's world (it ends at or before the save's
-        /// own clock, <see cref="RewindSaveInventory.ClockUT"/>, a lead time ahead of the landing)
+        /// own clock, <see cref="RewindSaveInventory.ClockUT"/>, a lead time ahead of the landing),
+        /// or none was recorded and the save holds the ship before its first recorded flight began,
         /// and after the landing another one starts, or a flight docks with it, grabs it or boards it
         /// (<paramref name="changeClaims"/>). The strip then leaves it to the vessel hold
         /// (<see cref="RewindVesselHold"/>), which takes it out of the world just the same but draws
@@ -78,8 +80,12 @@ namespace Parsek
         /// so the hold finds what this finds. A dock counts by the same test. It is the only sign when
         /// the arriving ship keeps the vessel: the joined flight carries that ship's pid, so no later
         /// recording flies this one (todo DOCKED-TO-SHIP-GONE-AFTER-REWIND). The flight that is over may
-        /// also be the one that spawned the vessel, by its unique spawn pid in memory or in the save. False when no flight of it is
-        /// over yet (a rewind to before its first flight), when a flight of it is under way in the
+        /// also be the one that spawned the vessel, by its unique spawn pid in memory or in the save.</para>
+        /// <para>A ship with no flight that is over was flown there without a recording: the save holds
+        /// this very launch before its first recorded flight begins, so that flight did not make it. One
+        /// that begins at or before the save's own clock may have (the ship just launched), so it stays
+        /// with the strip.</para>
+        /// <para>False when its first flight has begun in the save's world, when a flight of it is under way in the
         /// save's world or replays its last seconds from the landing, and when the flight that spawns
         /// the save's copy is itself still ahead (an early copy, stripped).
         /// <paramref name="effective"/> is the effective recording set: a flight a Re-Fly replaced
@@ -163,8 +169,8 @@ namespace Parsek
 
             if (ahead == null)
                 return false;
-            if (blocked == null && ended == null)
-                blocked = "no flight of it is over";
+            if (blocked == null && ended == null && !(aheadStartUT > saveClockUT))
+                blocked = "no flight of it is over and its first one has begun in the save's world";
             if (blocked != null)
             {
                 refused = blocked;
@@ -218,9 +224,12 @@ namespace Parsek
             if (waits)
                 ParsekLog.Verbose("Rewind", string.Format(ic,
                     "Rewind strip scope: leave spawned pid={0} of '{1}' (id={2}) in the rewind save for the vessel hold: " +
-                    "its flight {3} is over (endUT={4:F1}) and {5}, so it is " +
-                    "held and drawn until then (instead of the strip via {6})",
-                    pid, name, holder.RecordingId ?? "<no-id>", ship.Ended.RecordingId, ship.Ended.EndUT,
+                    "{3} and {4}, so it is " +
+                    "held and drawn until then (instead of the strip via {5})",
+                    pid, name, holder.RecordingId ?? "<no-id>",
+                    ship.Ended != null
+                        ? string.Format(ic, "its flight {0} is over (endUT={1:F1})", ship.Ended.RecordingId, ship.Ended.EndUT)
+                        : "it was there with no flight of it recorded yet",
                     ship.JoinKind == null
                         ? string.Format(ic, "its next one {0} is still ahead (startUT={1:F1})",
                             ship.Ahead.RecordingId, ship.Ahead.StartUT)
