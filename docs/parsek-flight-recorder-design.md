@@ -599,8 +599,10 @@ active vessel is the EVA kerbal whose recording is the tree's active recording, 
 sits on another real vessel (not a ghost map vessel, not an EVA kerbal) and the change is not one of
 Parsek's own supply-route writes (`ParsekInventoryWrites`, set around the pickup and delivery
 writers). A vessel no recording of the tree carries is adopted; a vessel adopted by an earlier
-transfer gets one more event; any other tree vessel (the kerbal's own lander) is left to its own
-recording, whose end snapshot already carries the change.
+transfer gets one more event; any other tree vessel (the kerbal's own lander, a station the flight is
+docked to) is left to its own recording, whose end snapshot already carries the change. It is never
+claimed a second time. A part attached to or taken off such a ship is different in one way, because it
+shows: see "EVA construction on a ship of the flight" below.
 
 **Tree shape.** A new `BranchPointType.InventoryTransfer = 10` (purely additive: no schema
 generation bump), the same shape as `GroundPartPlaced`: `ParentRecordingIds = [the kerbal's
@@ -652,6 +654,18 @@ before the detach (decompiled KSP 1.12.5). `DetachPart` -> `Part.OnDetachFlight`
 member snapshot taken there is the vessel without the part and needs no frame wait. An attach is a
 `PartAdded`, a detach a `PartRemoved`, with details `construction part=<name> action=attach|detach
 pid=<part pid>`; skips log `Foreign construction change not recorded: reason=...`.
+
+**EVA construction on a ship of the flight (todo OWN-SHIP-CONSTRUCTION-SHOWS-LATE, 2027-01-01).** The
+game rule: a part a kerbal attaches or takes off shows or goes on the replay when he did it, on any
+ship. For a ship the flight records in the background under a recording of its own
+(`ForeignInventoryTransfer.ResolveOwnShipRecording`) there is nothing to adopt and nothing to claim, so no
+branch point and no `PartAdded` / `PartRemoved` is written. The change goes on that recording as the same
+ghost-shape event a cargo partner gets (`ConstructionGhostShape`, Section 13.10 item 6), and the ship's
+end snapshot is taken again. It does not ask whether the kerbal's own recording runs yet: one who has just
+stepped out waits for his first change without a recorder, and the ship is recorded all the same. Log:
+`Own ship construction: rec=...`, then `Construction ghost shape: ...`. A flight recorded before this keeps
+the old form until the ship's next recording starts, usually when the kerbal boards: it never noted the
+moments, and a committed recording does not change.
 
 **A foreign EVA kerbal (2026-10-23).** Another kerbal standing on EVA is a vessel like any other
 here: a part taken from or given to his own inventory adopts his kerbal vessel as the member. Its
@@ -1031,7 +1045,10 @@ its own, so nothing Parsek already records sees it:
   the part highlight.
 - EVA construction: `EVAConstructionModeEditor.SelectedPart` is the part taken from an inventory or
   detached from a vessel, following the pointer within construction range until it is attached
-  (section 4.12), dropped (`DroppedPart`, section 4.11) or put back.
+  (section 4.12), dropped (`DroppedPart`, section 4.11) or put back. A part taken from an inventory is
+  first built where its snapshot says, about 1 km from the kerbal, and moves to him only once the
+  pointer is within `GameSettings.EVA_CONSTRUCTION_RANGE` (7 m) of him
+  (`UpdatePartPlacementPosition`).
 
 Both belong only to the ACTIVE kerbal, which is the vessel the foreground recorder samples.
 
@@ -1054,14 +1071,17 @@ sidecar, and its ghosting-trigger and switch-segment gates read an unknown type 
 `HeldPartTrack.Decide` writes: a sample at once when a hold starts or the part changes (a release of
 the old part first, at the same UT); a sample on a change past 3 cm or 3 degrees once 0.1 s has passed
 since the last one; and a sample on any change past 5 mm or 0.5 degrees that has stood 1 s, so the last
-pose before a still spell is not lost. A held part that does not move writes one sample.
+pose before a still spell is not lost. A held part that does not move writes one sample. A construction
+part farther from the kerbal than the construction range and 1 m is not held yet (`IsWithinReach`): the
+hold starts when stock has put it near him.
 
 **What playback does.** `GhostHeldPart.Apply`, from the engine's per-frame part-state pass
 (`ApplyPartStateForFrame`, so the flight scene's ghosts, loops, overlap copies, watch and rewatch), reads
 the samples once per ghost and evaluates them at the playback UT (`HeldPartTrack.Evaluate`): the last
 sample at or before the UT decides; a release, or no sample yet, draws nothing; a pose draws the part,
 eased toward the next sample when that one continues the same hold within 0.35 s (otherwise the part
-stood still, so the earlier pose holds until the next sample). The mesh is built once per hold from
+stood still, so the earlier pose holds until the next sample). A pose more than 200 m from its kerbal is
+skipped: flights recorded before the reach check above start most construction holds with one. The mesh is built once per hold from
 the part prefab and the recorded variant (`GhostVisualBuilder.BuildHeldPartVisual`, the same per-part
 clone a ghost vessel's parts get, meshes only) under the ghost's visuals root, so it moves with the
 ghost kerbal. It is a pure function of the UT: a loop, a seek, a rewatch or a rebuilt ghost needs no
@@ -2397,7 +2417,7 @@ When a vessel must be ghosted:
 3. Vessel's snapshot is captured (via the existing backup snapshot mechanism).
 4. Real vessel is despawned (removed from the game).
 5. Until the vessel's first claim, a ghost GameObject is built with the same visual builder that creates recording ghosts (`ParsekFlight.UpdateClaimedVesselHoldGhosts`, pure decisions in `ClaimedVesselHoldGhost`). Its source is the last Rewind-to-Launch's own copy of the vessel when there is one, else the captured snapshot: the Space Center that a Rewind-to-Launch opens reloads persistent.sfs, so the live vessel, and therefore the captured snapshot, is already in its post-claim form there, while the rewind save holds the form before the claim (`PreProcessRewindSave` copies the VESSEL node of every vessel a chain holds back at the rewind's adjusted UT). It sits where that source says: body-fixed at the snapshot's lat/lon/alt when landed, splashed or prelaunch, otherwise propagated on the snapshot's orbit, with the snapshot's surface-relative rotation, and it registers the FloatingOrigin reapply entry. It is hidden beyond the ghost visual range, yields to any recording of the same launch that is inside its playback window (the vessel is never drawn twice), and is destroyed at the first claim, when the chain goes away, and on scene teardown. Each show and release is logged `[ClaimedHoldGhost] Claimed vessel hold ghost shown: ... from=<rewind-save|despawn>` / `... released: ... reason=<claimed|covered-by-recording|chain-inactive|ghosting-ended|scene-teardown|flight-ready-reset>`.
-6. From the first claim on, the committed recording that carries the vessel draws it with its own playback ghost. EVA construction on a cargo partner changes that ghost's shape at the moment it happened (PART_ADDED / PART_REMOVED, Section 4.12): the member's ghost snapshot is the vessel just after its first construction change, a later attach appends the part to it and shows it from the attach UT, and a detach hides the part from the detach UT (`ConstructionGhostShape`; the playback events are `InventoryPartPlaced` / `InventoryPartRemoved` on the ghost part). A part re-attached at another place gets a stand-in node of its own (a derived pid with `parsekGhostOf` naming the live part), because ghost parts are named by persistentId.
+6. From the first claim on, the committed recording that carries the vessel draws it with its own playback ghost. EVA construction changes that ghost's shape at the moment it happened, on a cargo partner (PART_ADDED / PART_REMOVED) and on a ship of the flight alike (Section 4.12). A ship of the flight has a ghost snapshot from before its first change; a cargo partner's ghost snapshot is the vessel just after its first construction change, a later attach appends the part to it and shows it from the attach UT, and a detach hides the part from the detach UT (`ConstructionGhostShape`; the playback events are `InventoryPartPlaced` / `InventoryPartRemoved` on the ghost part). A part re-attached at another place gets a stand-in node of its own (a derived pid with `parsekGhostOf` naming the live part), because ghost parts are named by persistentId.
 7. At chain tip: final-form vessel spawns from the tip recording's snapshot (with PID preservation, minus the supply-route cargo a rewind refunded, Section 12.5), ghost is destroyed.
 
 Safety: the quicksave is always available as a full backup. Ghost conversion is wrapped in error handling — if it fails at any step, the vessel is left untouched and current behavior applies (no paradox prevention, but no data loss).

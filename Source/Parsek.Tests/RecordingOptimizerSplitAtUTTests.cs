@@ -190,7 +190,7 @@ namespace Parsek.Tests
             Assert.Equal(34.0, tip.SegmentEvents[0].ut);
             Assert.Equal(SegmentEventType.HeldPartPose, tip.SegmentEvents[0].type);
             Assert.Equal(rec.SegmentEvents[0].details, tip.SegmentEvents[0].details);
-            HeldPartAtUT at = HeldPartTrack.Evaluate(HeldPartTrack.ReadSamples(tip.SegmentEvents, out _), 34.0);
+            HeldPartAtUT at = HeldPartTrack.Evaluate(HeldPartTrack.ReadSamples(tip.SegmentEvents, out _, out _), 34.0);
             Assert.True(at.held);
             Assert.Equal("DeployedSeismicSensor", at.part);
         }

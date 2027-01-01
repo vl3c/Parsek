@@ -1,0 +1,146 @@
+# =============================================================================
+# EVA-32: EVA CONSTRUCTION ON A SHIP OF THE KERBAL'S OWN FLIGHT SHOWS ON THE REPLAY WHEN IT HAPPENED.
+#
+# WHAT IT PROVES (todo OWN-SHIP-CONSTRUCTION-SHOWS-LATE). An engineer steps out of a ship that is
+# being recorded, puts a battery on it, takes it off again and takes a solar panel off.
+#   BEFORE: each change was refused (`Foreign construction change not recorded:
+#           reason=ChangedVesselIsTreeMember`), so the replayed ship kept its old shape until the
+#           kerbal boarded and its next recording began.
+#   FIXED:  the ship's own recording carries each change (`Own ship construction:`, `Construction
+#           ghost shape:`), with no cargo partner and no claim, and the replay shows and hides the
+#           parts at those moments.
+# He does not board before the commit: boarding starts a new recording of the ship in its new form,
+# which would hide a missing event.
+#
+# HOST: `eva2-lko-descent`, as in EVA-25: Kerbal X with Valentina and engineer Bill, falling on a
+# 100 x 30 km ellipse, save UT 421.19 at 84 km, 70 km at UT 546.2; the Kerbal X Probe falls 60 m
+# ahead. The docking port on the nose has its top node free (attN top, -1) for the battery. Everything is over
+# long before 70 km, so no recording is cut.
+#
+# THE REPLAY: EVA-25's road. Rewind-to-Launch, save, load FLIGHT with the probe in focus, and it
+# falls beside the ghosts.
+#
+# READING A RED. `Foreign construction change not recorded` or `vessel joined the tree`: the ship was
+# not in the background as a ship of the flight. No `apply family=` after `eva32-replay`: the ghost
+# was not in range or the event is missing. `attach-target-not-found`: Bill drifted out of the 7 m.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) EVA-25 and EVA-11 change a ship that is NOT in the
+# flight, and their recording starts on the kerbal, so neither can carry this; (2) explicit-UT waits;
+# (3) the exit's settle is the only dwell; (4)(5) no burn, no coast; (6) every verb refuses at once;
+# (7) count exact; (8) operator until flown; (9) owed.
+#
+# STATUS: not flown.
+# =============================================================================
+schema = 1
+id = "EVA-32-construction-on-own-ship"
+tier = "operator"
+description = "EVA-32 (todo OWN-SHIP-CONSTRUCTION-SHOWS-LATE): engineer Bill steps out of the recorded Kerbal X, attaches a Z-200 battery to its docking port, detaches it and detaches a solar panel. Each change must be on the ship's own recording and show on the replay when it happened, with no second claim on the ship."
+instanceProfile = "stock-minimal"
+tags = ["EVA-32", "eva", "eva-construction", "ghost-render", "rewind-to-launch", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-descent"
+injectedRecordings = "none"
+craft              = []
+
+[[fixture.crewInventory]]
+kerbal    = "Bill Kerman"
+inventory = "batteryBankMini"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },           expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # LOAD-BEARING: the part-event lines of the replay are Verbose.
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  # EVA-17's wait after the load, on the same save clock.
+  { cmd = "WarpToUT",       args = { ut = "424", maxRate = "1" },                          expect = "OK", budget = 120 },
+  # ---- the SHIP is recorded, then Bill steps out of it ----
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "EvaExit",        args = { kerbal = "Bill Kerman", release = "true", settleSeconds = "3" }, expect = "OK", budget = 120 },
+  # ---- on, off again, and a part the ship had from the start ----
+  { cmd = "EvaGroundScience", args = { action = "attach", part = "batteryBankMini", target = "dockingPort2", node = "top" }, expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "detach", target = "batteryBankMini" },    expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "detach", target = "solarPanels5" },       expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "eva32-built" },                              expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active kerbal; drop that.
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c0",                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "eva32-committed-count-${c0.count}" },        expect = "OK" },
+  # ---- the replay, from the probe falling beside the ghosts ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "SaveGame",       args = { name = "eva32-rewound" },                             expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "eva32-rewound", focusPid = "2614652043" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "eva32-replay" },                             expect = "OK" },
+  # At 1x, so the three changes are not applied in one frame. The build is over by about UT 445.
+  { cmd = "WarpToUT",       args = { ut = "480", maxRate = "1" },                          expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "eva32-replayed" },                           expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The ship to the exit, the ship after it, and Bill.
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "startrecording recordingId=[0-9a-f]+ already=false",
+  "Mid-recording EVA detected: 'Bill Kerman'",
+  # THE ATTACH: on the ship's own recording, the battery added to its picture and shown from now.
+  "evagroundscience attach start kerbal=Bill Kerman part=batteryBankMini slot=0 [^\\r\\n]*target=dockingPort2 [^\\r\\n]*vesselPid=3620499050 vesselParts=28 [\\s\\S]*?Own ship construction: rec=([0-9a-f]+) vesselPid=3620499050 action=attach part='batteryBankMini' partPid=([0-9]+) ut=[0-9.]+ snapshotRefreshed=True[\\s\\S]*?Construction ghost shape: rec=\\1 vesselPid=3620499050 change=attach part='batteryBankMini' livePid=\\2 ghostPid=\\2 action=Added event=InventoryPartPlaced ut=[0-9.]+ ghostParts=29",
+  # OFF AGAIN, and the panel: both hidden from their own moment, on the same recording.
+  "Own ship construction: rec=([0-9a-f]+) vesselPid=3620499050 action=attach part='batteryBankMini' partPid=([0-9]+) [\\s\\S]*?Construction ghost shape: rec=\\1 vesselPid=3620499050 change=detach part='batteryBankMini' livePid=\\2 ghostPid=\\2 action=Removed event=InventoryPartRemoved ut=[0-9.]+ ghostParts=29[\\s\\S]*?Construction ghost shape: rec=\\1 vesselPid=3620499050 change=detach part='solarPanels5' livePid=([0-9]+) ghostPid=\\3 action=Removed event=InventoryPartRemoved ut=[0-9.]+ ghostParts=29[\\s\\S]*?MISSIONMARK label=eva32-built ",
+  "committree committed=true",
+  "MISSIONMARK label=eva32-committed-count-3 ",
+  "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
+  "loadgame focus pid=2614652043 idx=[0-9]+ name='Kerbal X Probe' ",
+  # THE REPLAY: the battery comes and goes, then the panel goes, on one ghost.
+  "Construction ghost shape: rec=[0-9a-f]+ vesselPid=3620499050 change=attach part='batteryBankMini' livePid=([0-9]+) [\\s\\S]*?change=detach part='solarPanels5' livePid=([0-9]+) [\\s\\S]*?MISSIONMARK label=eva32-replay [\\s\\S]*?\\[GhostPartEvents\\] apply family=InventoryPartPlaced surface=inventory rec=([0-9]+) pid=\\1 applied=1 skipped=0 reason=applied[\\s\\S]*?\\[GhostPartEvents\\] apply family=InventoryPartRemoved surface=inventory rec=\\3 pid=\\1 applied=1 skipped=0 reason=applied[\\s\\S]*?\\[GhostPartEvents\\] apply family=InventoryPartRemoved surface=inventory rec=\\3 pid=\\2 applied=1 skipped=0 reason=applied[\\s\\S]*?MISSIONMARK label=eva32-replayed ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "evagroundscience failed",
+  "evagroundscience refused",
+  "evagroundscience (attach|detach) panel left open",
+  "Foreign construction change not recorded",
+  "Construction ghost shape: [^\\r\\n]*event=none",
+  # The ship is the flight's own: never adopted, and a detach is no split of it.
+  "vessel joined the tree vesselPid=3620499050 ",
+  "Background vessel split detected: parentPid=3620499050 ",
+  # A held part is recorded beside the kerbal, never where stock built it (about 1 km off).
+  "Held part: (?:start|pose) [^\\r\\n]*pos=\\((?:[^)]*,)?-?[0-9]{3,}[.,)]",
+  "apply family=InventoryPart(?:Placed|Removed) surface=inventory [^\\r\\n]*skipped=[1-9]",
+  "invokerewindtolaunch refused",
+  "warptout refused",
+]
+
+[runtime]
+# Two loads and the rewind 300 each, start 180, the exit and three builds 120 each, two waits, the
+# commit and a save.
+budgetSeconds = 2700
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
