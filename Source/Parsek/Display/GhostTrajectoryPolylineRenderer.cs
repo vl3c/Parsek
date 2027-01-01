@@ -2714,7 +2714,7 @@ namespace Parsek.Display
                             scene, recordingIndex, rec, set, headUT, currentUT, loopUnits,
                             ghostPid, drawFrame, surface, committed, suppressed,
                             ref frameForwardLegs, ref frameForwardArcs, ref frameForwardSkippedGapHold);
-                        TagFilteredLines(ghostPid, rec);
+                        TagFilteredRunLines(ghostPid, rec, headUT);
                     }
 
                     // ---- BOUNDARY-OVERLAP SECONDARY forward pass (launch->escape seam render fix) ----
@@ -2750,7 +2750,7 @@ namespace Parsek.Display
                         committed, suppressed,
                         ref frameForwardLegs, ref frameForwardArcs, ref frameForwardSkippedGapHold,
                         leglessEntry: true);
-                    TagFilteredLines(GhostMapPresence.GetGhostVesselPidForRecording(c.Index), c.Rec);
+                    TagFilteredRunLines(GhostMapPresence.GetGhostVesselPidForRecording(c.Index), c.Rec, c.HeadUT);
                 }
 
                 // Pan-stability (FIX 1): hand the decided legs to the onPreCull draw pass. Stamp the

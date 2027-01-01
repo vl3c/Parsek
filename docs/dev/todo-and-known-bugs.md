@@ -25,7 +25,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 - Should: a replay follows the filters like a real ship (owner ruling 2026-11-29). Stock switches a filtered ship's orbit line off in `OrbitRenderer.DrawOrbit`. Only the active vessel and the flight target are let through, and in the Tracking Station nobody is (`MapViewFiltering.checkAgainstFilter`, no active vessel there).
 - Was: `GhostOrbitLinePatch.PostfixCore` runs after stock and switched the orbit line on again; the flight paths, orbits ahead and bridges Parsek draws, and its plain markers, never asked.
-- Fix: the orbit line Postfix asks stock again. `GhostMapFilter.Hides` asks it for the rest: stock's own answer for the ship's map vessel, else the recorded type against the filter. The polyline walk decides as before and only marks a hidden ship's lines (`TagFilteredLines`), so icon places and line owners do not move; the draw pass skips them. A hidden marker in the Tracking Station still carries the camera that follows it.
+- Fix: the orbit line Postfix asks stock again. `GhostMapFilter.Hides` asks it for the rest: stock's own answer for the ship's map vessel, else the recorded type against the filter. The polyline walk decides as before and only marks a hidden ship's lines (`TagFilteredLines`; the line ahead of a flight of several pieces goes by the piece flying now, `FindRunMemberForFilter`), so icon places and line owners do not move; the draw pass skips them. A hidden marker in the Tracking Station still carries the camera that follows it.
 - A watched replay is hidden like any other for now: entry WATCHED-SHIP-HIDDEN-BY-THE-MAP-FILTER.
 - Tests: `GhostMapFilterTests`; lane MTF-1 reads the lines themselves in both scenes.
 

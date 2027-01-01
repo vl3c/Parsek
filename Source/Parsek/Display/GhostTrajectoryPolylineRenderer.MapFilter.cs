@@ -1,8 +1,23 @@
+using System;
+using System.Collections.Generic;
+
 namespace Parsek.Display
 {
     // The flight-path lines of a ship the map's vessel type filter hides (GhostMapFilter).
     internal static partial class GhostTrajectoryPolylineRenderer
     {
+        /// <summary>
+        /// PURE: which member of a run to ask the map filter about, for the line ahead that
+        /// <paramref name="driverPid"/>'s recording decided; -1 = that recording itself. A chain
+        /// decides its line once, from the first member the walk reaches, and in a replay that is
+        /// not looped that is a piece flown already or not yet: it has no map vessel, and can have
+        /// another type. The ship is the member holding the head.
+        /// </summary>
+        internal static int FindRunMemberForFilter(
+            List<(int index, Recording rec)> members, double headUT, uint driverPid,
+            Func<int, Recording, bool> isShown = null)
+            => driverPid != 0u ? -1 : FindRunMemberHoldingHead(members, headUT, isShown);
+
         internal sealed partial class Driver
         {
             // How many entries of each pending list already belong to a ship asked about.
@@ -21,9 +36,7 @@ namespace Parsek.Display
             /// Marks every line the walk has decided since the last call as not drawn when the map
             /// filter hides the ship it was decided for. The walk runs on all the same, so who owns
             /// which line and where the ship's icon sits stay as they are; the draw pass skips the
-            /// marked lines and its sweeps switch them off. Called after each pass over one ship: a
-            /// line ahead belongs to the ship that will fly it, also where another recording of its
-            /// chain holds it.
+            /// marked lines and its sweeps switch them off. Called after each pass over one ship.
             /// </summary>
             private void TagFilteredLines(uint ghostPid, Recording rec)
             {
@@ -57,6 +70,20 @@ namespace Parsek.Display
                 taggedLegs = pendingDraws.Count;
                 taggedArcs = pendingForwardArcs.Count;
                 taggedBridges = pendingBridges.Count;
+            }
+
+            /// <summary><see cref="TagFilteredLines"/> for the line ahead, decided once for a whole
+            /// run: the ship is the run's member at the head (<see cref="FindRunMemberForFilter"/>).</summary>
+            private void TagFilteredRunLines(uint ghostPid, Recording rec, double headUT)
+            {
+                int member = FindRunMemberForFilter(chainRunMemberScratch, headUT, ghostPid, isMapLineShown);
+                if (member < 0)
+                {
+                    TagFilteredLines(ghostPid, rec);
+                    return;
+                }
+                var held = chainRunMemberScratch[member];
+                TagFilteredLines(GhostMapPresence.GetGhostVesselPidForRecording(held.index), held.rec);
             }
         }
     }

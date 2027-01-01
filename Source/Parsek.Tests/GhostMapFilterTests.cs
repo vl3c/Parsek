@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Parsek.Display;
 using Xunit;
 
 namespace Parsek.Tests
@@ -132,6 +133,28 @@ namespace Parsek.Tests
             Assert.True(asked > 0 && drawn > asked, ask + " before " + draw);
         }
 
+        // catches: the line ahead of a flight of several pieces judged by the piece that decided it,
+        // flown already and with no map vessel: the target lost its path, and a piece of another
+        // type kept or lost it against its own icon.
+        [Fact]
+        public void ALineAhead_GoesByThePieceFlyingNow()
+        {
+            Recording Piece(string id, double from, double to)
+            {
+                var rec = new Recording { RecordingId = id, ChainId = "c" };
+                rec.Points.Add(new TrajectoryPoint { ut = from, bodyName = "Kerbin" });
+                rec.Points.Add(new TrajectoryPoint { ut = to, bodyName = "Kerbin" });
+                return rec;
+            }
+            var run = new List<(int index, Recording rec)>
+                { (3, Piece("ascent", 100, 200)), (4, Piece("orbit", 200, 900)), (5, Piece("landing", 900, 1000)) };
+
+            Assert.Equal(1, GhostTrajectoryPolylineRenderer.FindRunMemberForFilter(run, 500.0, 0u));
+            // A recording with a map vessel of its own is the ship; outside the run nobody else is.
+            Assert.Equal(-1, GhostTrajectoryPolylineRenderer.FindRunMemberForFilter(run, 500.0, 77u));
+            Assert.Equal(-1, GhostTrajectoryPolylineRenderer.FindRunMemberForFilter(run, 1500.0, 0u));
+        }
+
         // catches: a pass over one ship whose lines are not marked before the next ship's are added
         // (they would go by the next ship's type), and a list that starts the frame half marked.
         [Fact]
@@ -139,7 +162,9 @@ namespace Parsek.Tests
         {
             string code = Code("Display/GhostTrajectoryPolylineRenderer.cs");
             int Count(string what) => code.Split(new[] { what }, StringSplitOptions.None).Length - 1;
-            Assert.Equal(5, Count("TagFilteredLines("));
+            Assert.Equal(3, Count("TagFilteredLines("));
+            // A line ahead decided for a whole run goes by the piece flying now.
+            Assert.Equal(2, Count("TagFilteredRunLines("));
             Assert.Equal(1, Count("BeginFilterTags();"));
             // The three forward passes: primary, overlap secondary, a ship with no line of its own.
             Assert.Equal(3, Count(" DecideForwardWindowForRecording(\n") + Count(" DecideForwardWindowForRecording(\r\n") - 1);
