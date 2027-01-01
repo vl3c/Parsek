@@ -46,6 +46,7 @@ namespace Parsek.Tests.LoopRules
             return f;
         }
 
+        // At Jool also: a ship that leaves a tilted station and steps 150 to 320 m out of its plane 10 s later, by what was left of its turn.
         // catches: a docked wait for the next stop that left out a station on the same orbit (1,200 to 1,500 km beside both), one that
         // waited for more than it could and launched never, and one that was read for a round and level first station alone (800 to
         // 1,030 km beside the next station, or Ike's ground).
@@ -63,6 +64,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("pad D:Duna:200 E:Duna:200", false, 4, 950.0)]
         [InlineData("pad o:Duna:60 D:Duna:60:15 o:Ike:50", false, 4, 950.0)]
         [InlineData("pad o:Jool:1000 D:Jool:1500:0:0.022 o:Laythe:80", false, 4, 1900.0)]
+        [InlineData("pad J:Jool:300:7 L:Jool:2000", true, 4, 1900.0)]
         public void EveryStopIsMet(string stops, bool route, int launches, double mostDays)
         {
             AuditResult audit = RuleAudit.Run(Fly(stops, route), launches);
@@ -74,7 +76,8 @@ namespace Parsek.Tests.LoopRules
         }
 
         // catches: the ship of a route put at another time of its flight at once, gone, or under way once more after its dock, because a station
-        // it left long ago or comes to next was pushed: its launch was read off the new orbit. To Eve two ships are under way at once.
+        // it left long ago or comes to next was pushed: its launch was read off the new orbit. To Eve two ships are under way at once. On its
+        // first way near home a ship has left no stop yet, and a save that looked for that one held no run.
         [Theory]
         [InlineData("M:Mun:30 K:Kerbin:200 D:Duna:60", 1, 3, -400.0, 0.1)]
         [InlineData("pad D:Duna:100:0:0.05 E:Duna:200", 1, 2, -200.0, 0.5)]
@@ -83,6 +86,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("K:Kerbin:150 M:Mun:50 E:Eve:100", 0, 1, 60.0, 1.0)]
         [InlineData("K:Kerbin:150 M:Mun:50 E:Eve:100", 1, 0, 60.0, 1.0)]
         [InlineData("pad K:Kerbin:150:5 E:Eve:100", 0, 2, -200.0, 0.1)]
+        [InlineData("pad M:Mun:30 N:Minmus:20", 0, 0, -20000.0, 1.0)]
         public void AStationPushedWhileTheShipOfARouteIsOnItsWay_TheShipFliesOnAndEndsItsRun(
             string stops, int which, int docksOrUndocks, double after, double metersPerSecond)
         {

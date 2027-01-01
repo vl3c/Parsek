@@ -79,13 +79,17 @@ namespace Parsek
         // the one at the moon may be from it, as a share of its lap.
         private const double NextInPlaceMeters = 5000.0, PlaceShare = 0.005, MostPlaceShare = 0.03;
 
+        // What is left of the turn after the wait: none reads as no aim. It is made about the station's axis and flown on about the planet's pole,
+        // so a tilted station is left with a step by its size: 0.01 degrees are 320 m at 15 degrees of tilt, 300 km over Jool.
+        private const double LeftOverDeg = 1e-5;
+
         // The ship comes to the station `ahead` of where it left it, and leaves it there after whole laps.
         private Answer InWholeLaps(double arrivalShiftSeconds, double laterSeconds, double pathDeg)
         {
             double ahead = wholeLaps.Lap.ClockDegrees(pathDeg) / 360.0 * wholeLaps.LapSeconds;
             if (ahead < 0.0)
                 ahead += wholeLaps.LapSeconds;
-            var found = new Answer { MoonShiftSeconds = arrivalShiftSeconds, Moon = moon, FurtherDeg = Math.IEEERemainder(ReaimPlaybackResolver.NextToNoTurnDeg - pathDeg, 360.0) };
+            var found = new Answer { MoonShiftSeconds = arrivalShiftSeconds, Moon = moon, FurtherDeg = Math.IEEERemainder(LeftOverDeg - pathDeg, 360.0) };
             double farDeg = pathDeg + found.FurtherDeg, lacks = double.PositiveInfinity;
             for (double seconds = wholeLaps.LapSeconds - ahead; seconds < searchedSeconds && lacks > 1.0; seconds += wholeLaps.LapSeconds)
             {

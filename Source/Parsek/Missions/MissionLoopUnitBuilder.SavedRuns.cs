@@ -133,12 +133,14 @@ namespace Parsek
         }
 
         // The run a ship is kept for, also once the ship is there: it is kept until the other timing's run of that launch is over
-        // too, which may be days later. By then its own timing may have launched again: wayFromUT, where known, tells its launch.
+        // too, which may be days later. By then its own timing may have launched again. wayFromUT lies in the run, at its launch or
+        // where the ship left its last stop; it is 0 on the first way of a route that flies one ship near home (KeepsShipOnItsWay).
         private static bool TryGetKeptRun(in GhostPlaybackLogic.LoopUnit unit, double atUT, double wayFromUT, out double launchUT, out double endUT)
         {
-            if (TryGetRunUnderWay(unit, atUT, out launchUT, out endUT) && !(Math.Abs(launchUT - wayFromUT) > SameClockSeconds))
+            bool known = wayFromUT > 0.0;
+            if (TryGetRunUnderWay(unit, atUT, out launchUT, out endUT) && !(known && launchUT > wayFromUT + SameClockSeconds))
                 return true;
-            double leftUT = double.IsNaN(wayFromUT) ? GhostPlaybackLogic.LastLoopLaunchUT(unit, atUT) : wayFromUT;
+            double leftUT = known ? wayFromUT : GhostPlaybackLogic.LastLoopLaunchUT(unit, atUT);
             return TryGetRunUnderWay(unit, leftUT + SameClockSeconds, out launchUT, out endUT);
         }
 
