@@ -223,6 +223,8 @@ required = [
   "Foreign inventory transfer: vessel joined the tree vesselPid=1871615455 name='rover fuel 0' rec=([0-9a-f]+) [\\s\\S]*MISSIONMARK label=eva11-spawned-[^\\r\\n]*-\\1-true-1871615455-",
 ]
 forbidden = [
+  # The part in his hand is recorded beside him, never where stock built it (about 1 km off).
+  "Held part: (?:start|pose) [^\\r\\n]*pos=\\((?:[^)]*,)?-?[0-9]{3,}[.,)]",
   "\\[Parsek\\]\\[ERROR\\]",
   "evagroundscience failed",
   "evagroundscience refused",

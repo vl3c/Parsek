@@ -443,6 +443,20 @@ namespace Parsek
         }
 
         /// <summary>
+        /// A kerbal put this part back on the ship, so its next separation is a new one and not a
+        /// repeat of the joint break his detach raised.
+        /// </summary>
+        internal void ForgetDetachedPart(uint vesselPid, uint partPid)
+        {
+            BackgroundVesselState state;
+            if (!loadedStates.TryGetValue(vesselPid, out state)) return;
+            if (state.decoupledPartIds.Remove(partPid))
+                ParsekLog.Verbose("BgRecorder",
+                    $"Part back on background vessel: pid={partPid} vesselPid={vesselPid}, " +
+                    "its next separation counts again");
+        }
+
+        /// <summary>
         /// One Verbose line per skipped root-part joint break on a vessel this recorder tracks
         /// (a background member or a piece an open separation window holds). A break on any
         /// other vessel (the active one logs its own) is skipped silently.
