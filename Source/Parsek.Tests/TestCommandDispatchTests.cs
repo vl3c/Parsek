@@ -646,6 +646,23 @@ namespace Parsek.Tests
             Assert.Equal("recording-active", r.Reason);
         }
 
+        [Theory]
+        [InlineData("liveFlight=save", false, false, null)]
+        [InlineData("liveFlight=yes", false, false, "live-flight-arg-invalid")]
+        [InlineData("liveFlight=save", true, false, "load-in-flight")]
+        [InlineData("liveFlight=save", false, true, "merge-journal-in-flight")]
+        public void InvokeRewind_LiveFlightSave_LiftsRecordingActiveOnly(
+            string arg, bool loading, bool journal, string refusal)
+        {
+            var st = Flight();
+            st.Recording = true;
+            st.LoadInFlight = loading;
+            st.MergeJournalInFlight = journal;
+            var r = TestCommandDispatcher.DecideDispatch(CmdArgs("InvokeRewind", arg), st);
+            Assert.Equal(refusal != null, r.Decision == DispatchDecision.Reject);
+            Assert.Equal(refusal, r.Reason);
+        }
+
         [Fact]
         public void LoadGame_AllowLiveRecorder_DoesNotRelaxLoadInFlight()
         {

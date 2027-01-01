@@ -27,6 +27,7 @@ namespace Parsek.Tests
         private static int gateCalls;
         private static int gateRefusesFrom;
         private static bool flightStarted;
+        private static FakeFlightBeingLeft live;
         private bool waitingAtReturnSave;
         private bool committedAtReturnSave;
 
@@ -60,6 +61,7 @@ namespace Parsek.Tests
                 m => m.Name == "CopyQuicksaveToSaveRoot" && m.GetParameters().Length == 5), nameof(StagedCopy));
             Prefix(typeof(GamePersistence).GetMethod("LoadGame",
                 new[] { typeof(string), typeof(string), typeof(bool), typeof(bool) }), nameof(ParsedGame));
+            Prefix(typeof(ParsekFlight).GetMethod("FlightBeingLeft", S), nameof(Live));
             foreach (string capture in new[] { "CaptureLive", "CaptureLiveVessels" })
                 Prefix(typeof(PreRewindWorldCapture).GetMethod(capture, S), nameof(SkipVoid));
             Prefix(typeof(FlightDriver).GetMethod("StartAndFocusVessel", new[] { typeof(Game), typeof(int) }),
@@ -97,6 +99,7 @@ namespace Parsek.Tests
             gateCalls = 0;
             gateRefusesFrom = int.MaxValue;
             flightStarted = false;
+            live = null;
         }
 
         private void Prefix(MethodInfo target, string name)
@@ -127,6 +130,7 @@ namespace Parsek.Tests
         }
 
         public static bool ParsedGame(ref Game __result) { __result = SomeGame(); return false; }
+        internal static bool Live(ref IFlightBeingLeft __result) { __result = live; return false; }
         public static bool SkipVoid() => false;
         public static bool NoteFlightStart() { flightStarted = true; return false; }
 
@@ -215,7 +219,7 @@ namespace Parsek.Tests
             var flow = new ParsekFlightMergeFlow(new FakeMergeFlowHost());
 
             Assert.True(RewindInvoker.SettleWaitingFlight(
-                () => flow.TrySaveWaitingFlight("Re-Fly start", leavesFlightScene: true)));
+                () => flow.TrySaveWaitingFlight("Re-Fly start", leavesFlightScene: true), "Re-Fly start"));
 
             Assert.True(Committed("a"));
             Assert.False(PendingTreeSlot.HasPendingTree);
@@ -293,6 +297,67 @@ namespace Parsek.Tests
             Assert.False(RewindInvokeContext.Pending);
             Assert.Null(ReFlyReturnSave.FilePath);
             Assert.True(Logged("Rewind", "precondition failed after dialog confirm", "sealed by the saved flight"));
+        }
+
+        private static FakeFlightBeingLeft FlyA() => live = new FakeFlightBeingLeft
+        {
+            Tree = Flight("a", 100, 150, TerminalState.Orbiting),
+            OnSave = t => TreeCommitService.CommitTree(t),
+        };
+
+        // catches: the flight being flown replaced by the rewind point's load, launch cost and all.
+        [Fact]
+        public void TheFlightBeingFlown_IsOnTheTimelineBeforeTheGameIsLeft()
+        {
+            FlyA();
+
+            StartReFlyOfB();
+
+            Assert.True(flightStarted);
+            Assert.Equal(2, gateCalls);
+            Assert.True(committedAtReturnSave);
+            Assert.Contains(RewindInvokeContext.CapturedBundle.Trees, t => t.Id == "tree-a");
+        }
+
+        [Theory]
+        [InlineData("stock")]
+        [InlineData("gate")]
+        public void ARefusedReFly_LeavesTheFlightBeingFlown(string refusedBy)
+        {
+            FlyA();
+            if (refusedBy == "stock") live.StockRefusal = "Cannot switch vessels while in atmosphere";
+            else gateRefusesFrom = 1;
+
+            StartReFlyOfB();
+
+            Assert.Empty(live.Calls);
+            Assert.False(Committed("a"));
+            Assert.False(flightStarted);
+            Assert.Null(ReFlyReturnSave.FilePath);
+        }
+
+        // catches: the cancelled attempt of a Restart, still live when the next one starts, saved as a flight.
+        [Fact]
+        public void ARestart_NeverSavesTheLiveAttempt()
+        {
+            FlyA();
+
+            StartReFlyOfB(saveRunningGame: false);
+
+            Assert.Empty(live.Calls);
+            Assert.True(flightStarted);
+        }
+
+        [Fact]
+        public void AnEmptyFlight_IsDropped_AndTheReFlyStarts()
+        {
+            FlyA().Empty = true;
+
+            StartReFlyOfB();
+
+            Assert.Equal(1, gateCalls);
+            Assert.True(flightStarted);
+            Assert.False(Committed("a"));
         }
 
         [Theory]

@@ -301,7 +301,7 @@ namespace Parsek.Tests
             Assert.Equal(CameraDroneIdentity.NotWhileRewatchingText, CameraDroneIdentity.BlockedHoverText);
             Assert.False(RewindLauncher.CanRewindPreFileCheck("save", out string reason, false));
             Assert.Equal("Not available while rewatching", reason);
-            Assert.False(RewindLauncher.CanFastForwardPreRuntime(null, out string ffReason, false));
+            Assert.False(RewindLauncher.CanFastForwardPreRuntime(null, out string ffReason));
             Assert.Equal("Not available while rewatching", ffReason);
         }
 
