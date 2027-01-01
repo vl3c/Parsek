@@ -1235,7 +1235,7 @@ ONLY on its own settled scene; a MAINMENU settle and the budget expiry keep thei
 on all three. The success payload's existing `scene` key now reports the landing scene.
 Budget unchanged (`LoadGameSeconds = 300`).
 
-#### R12/A2 - `ExitToSpaceCenter` (optional `quitWithoutSaving=true`)
+#### R12/A2 - `ExitToSpaceCenter` (optional `quitWithoutSaving=true|altimeter`)
 
 **Contract.** FLIGHT-only (dispatch precondition `RequiresFlight`). Drives the live
 FLIGHT -> SPACECENTER transition through the stock Space Center exit-button path
@@ -1252,7 +1252,10 @@ saving instead (`PauseMenu.drawExitWithoutSaveOptions`): `onSceneConfirmExit`, t
 `HighLogic.LoadScene(SPACECENTER)`, no save. The wedge gate proceeds whenever the LoadScene
 prefix follows the save on that exit (`NoSaveSceneExit.ShouldFollowTheSave`: no rewind, Re-Fly
 or merge journal), since the prefix then shows no dialog; otherwise the saving exit's gate
-decides. Closed arg, one value; any other value is `REJECTED
+decides. `quitWithoutSaving=altimeter` (2027-01-01, lane LVF-4) takes the same exit as the player
+does on a ladder: it presses the altimeter's Space Center button, then the first button (Leave
+Anyway) of the dialog stock opens; no dialog is `ERROR
+msg=exittospacecenter-altimeter-dialog-missing`. Closed arg; any other value is `REJECTED
 msg=exittospacecenter-quitwithoutsaving-arg-invalid` (hlib `VERB_SCOPED_CLOSED_ARGS`,
 `ExitQuitWithoutSavingSourceSyncTests`). Logs `exittospacecenter quit-without-saving
 followsTheSave=<bool> gate=<decision>` and `exittospacecenter driving quit-without-saving
@@ -3311,7 +3314,9 @@ lane that pressed them would destroy the fixture it is photographing. `op=dismis
 `press=` calls `PopupDialog.DismissPopup`, and a `press=` must name a button the dialog's
 own `UiDialogPressPolicy` allows: `AnyButton` on the two informational popups (whose only
 button is `OK`), `SafeButtonOnly` on every confirm, where the ONE allowed label is the
-row's `Cancel`. Every mutating confirm is therefore refused (`press-not-allowed`) - the
+row's `Cancel`. Every mutating confirm but one is therefore refused (`press-not-allowed`): a lane
+may press `Fast-Forward` (2027-01-01, LVF-2), which only moves the clock, and that raise takes the
+first flight still ahead. The
 refusal is the point rather than a convenience, since a lane must be UNABLE to wipe its own
 host by naming the wrong button. The press itself goes through the button's own
 `OptionSelected` callback (`AnswerMergeDialog`'s entry point) and is selected BY LABEL, not

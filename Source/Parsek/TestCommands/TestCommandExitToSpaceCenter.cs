@@ -59,19 +59,26 @@ namespace Parsek.TestCommands
         internal const string QuitWithoutSavingKey = "quitWithoutSaving";
         internal const string QuitWithoutSavingTrueValue = "true";
 
+        /// <summary>The same exit from the altimeter: its Space Center button, then Leave Anyway in
+        /// the dialog stock opens while the kerbal is on a ladder.</summary>
+        internal const string QuitWithoutSavingAltimeterValue = "altimeter";
+        internal const string AltimeterDialogName = "LeaveToSpaceCenter";
+        internal const string AltimeterDialogMissingReason = "exittospacecenter-altimeter-dialog-missing";
+
         /// <summary>REJECTED reason for any other <c>quitWithoutSaving=</c> value.</summary>
         internal const string QuitWithoutSavingArgInvalidReason = "exittospacecenter-quitwithoutsaving-arg-invalid";
 
         /// <summary>
         /// Pure: parse the optional <c>quitWithoutSaving=</c> arg. Returns null when it is
-        /// absent (the saving exit) or <c>true</c>; otherwise the arg-invalid reason.
+        /// absent (the saving exit), <c>true</c> or <c>altimeter</c>; otherwise the arg-invalid reason.
         /// </summary>
         internal static string ParseQuitWithoutSaving(string raw, out bool quitWithoutSaving)
         {
             quitWithoutSaving = false;
             if (raw == null)
                 return null;
-            if (string.Equals(raw, QuitWithoutSavingTrueValue, System.StringComparison.Ordinal))
+            if (string.Equals(raw, QuitWithoutSavingTrueValue, System.StringComparison.Ordinal)
+                || string.Equals(raw, QuitWithoutSavingAltimeterValue, System.StringComparison.Ordinal))
             {
                 quitWithoutSaving = true;
                 return null;

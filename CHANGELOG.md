@@ -12,6 +12,8 @@ Not released yet.
   words where KSP would not let you switch ships, as in the air. (LIVE-FLIGHT-AT-A-REWIND)
 - **Forward works in the middle of a flight:** the clock jumps and your flight goes on, as with a
   mission's Warp to. (FORWARD-REFUSED-IN-FLIGHT)
+- **Leave Anyway at the altimeter drops the flight since the last save,** as KSP does and as Quit
+  without saving already did. (LEAVE-ANYWAY-AT-THE-ALTIMETER-KEEPS-THE-FLIGHT)
 - **Parts a kerbal attaches or takes off your own ship show on replays when it happened,** not only
   when he boards, and no longer fly in from far away. (OWN-SHIP-CONSTRUCTION-SHOWS-LATE)
 - **A ship no longer goes missing after a rewind because you launched the same craft again later:**

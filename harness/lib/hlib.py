@@ -4463,16 +4463,16 @@ UIACTION_POPUP_VALUES: Tuple[str, ...] = (
 # ABSENT IS THE DEFAULT AND MEANS "dismiss without pressing", because most of these
 # confirms MUTATE the save - a route delete is permanent, a seal is permanent, a warp
 # moves UT - so a census lane that pressed them would destroy the fixture it is
-# photographing. The seam refuses every mutating confirm (`press-not-allowed`), which is
-# why this closed set is exactly the two harmless labels.
+# photographing. The seam refuses every mutating confirm (`press-not-allowed`) but
+# `Fast-Forward`, which only moves the clock (lane LVF-2).
 #
-# Both happen to be single words, and that is NOT load-bearing - an earlier version of this
+# All happen to be single words, and that is NOT load-bearing - an earlier version of this
 # comment said it was. The wire percent-encodes the space, % and = alike (TestCommandProtocol
 # on the C# side, the identical byte test in run.py's encoder), so a future row whose safe
 # button reads "No, cancel" needs no encoder work. The set is closed only because it is small
 # and fixed, which is what lets a typo'd press= fail pre-launch instead of after a KSP boot.
 UIACTION_PRESS_KEY = "press"
-UIACTION_PRESS_VALUES: Tuple[str, ...] = ("OK", "Cancel")
+UIACTION_PRESS_VALUES: Tuple[str, ...] = ("OK", "Cancel", "Fast-Forward")
 
 # Per-window tab vocabularies. A window absent from this map has NO tab selector, and
 # `op=tab` against it is the seam's `window-has-no-tabs` REJECTED - which is why the
@@ -4869,11 +4869,13 @@ RECOVER_MERGE_DIALOG_VALUES: Tuple[str, ...] = ("refly",)
 
 # `ExitToSpaceCenter quitWithoutSaving=true`: drive stock's Esc-menu "Quit without saving"
 # (onSceneConfirmExit, then LoadScene, no save) instead of the saving Space Center exit.
-# Closed, one value; a VERB_SCOPED_CLOSED_ARGS row (ExitQuitWithoutSavingSourceSyncTests
-# keeps the key, value and reason byte-equal to TestCommandExitToSpaceCenter).
+# `altimeter` presses the altimeter's Space Center button and Leave Anyway in the dialog stock
+# opens on a ladder. Closed; a VERB_SCOPED_CLOSED_ARGS row (ExitQuitWithoutSavingSourceSyncTests
+# keeps the key, values and reasons byte-equal to TestCommandExitToSpaceCenter).
 EXIT_QUIT_WITHOUT_SAVING_VERB = "ExitToSpaceCenter"
 EXIT_QUIT_WITHOUT_SAVING_KEY = "quitWithoutSaving"
-EXIT_QUIT_WITHOUT_SAVING_VALUES: Tuple[str, ...] = ("true",)
+EXIT_QUIT_WITHOUT_SAVING_VALUES: Tuple[str, ...] = ("true", "altimeter")
+EXIT_ALTIMETER_DIALOG_MISSING_REASON = "exittospacecenter-altimeter-dialog-missing"
 EXIT_QUIT_WITHOUT_SAVING_INVALID_REASON = "exittospacecenter-quitwithoutsaving-arg-invalid"
 
 # ExitToMainMenu: mirrored from TestCommands/TestCommandExitToMainMenu.cs

@@ -32,6 +32,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Left: a Mission Rewatch starts at the Space Center only, so it meets no live flight.
 - Tests: `LeaveFlightSettleTests`, `RewindFromFlightTests`, `ReFlyStartWaitingFlightTests`.
 
+## ~~LEAVE-ANYWAY-AT-THE-ALTIMETER-KEEPS-THE-FLIGHT: the altimeter's Leave Anyway puts the game back to the last save, Parsek keeps the flight~~ [FOUND 2027-01-01 by the comparison of every way out of a flight; saves, medium; DONE 2027-01-01, unit tests; lane LVF-4 owed]
+
+- Should: a flight left without saving follows the save (owner pick 2026-11-01, built for the Esc menu's Quit without saving).
+- Was: the Space Center and Tracking Station buttons at the altimeter show the same warning when KSP can't save, with Leave Anyway. Stock's `AltimeterSliderButtons.drawExitWithoutSaveOptions` then calls `HighLogic.LoadScene` with no save, like the Esc menu, but fires no `onSceneConfirmExit`. Parsek read an ordinary exit: the world went back to the last save and the flight was committed.
+- Fix: `AltimeterLeaveAnywayPatch` notes the press on the dialog's buttons for `NoSaveSceneExit`, which handles the rest as for the Esc menu.
+- Tests: `NoSaveSceneExitTests`, `TestCommandExitToSpaceCenterTests`.
+
 ## ~~FORWARD-REFUSED-IN-FLIGHT: the Forward button is refused while a flight is recorded, a mission's Warp to... is not~~ [FOUND 2027-01-01 by the comparison of every way out of a flight, asked by the owner; timeline, low; DONE 2027-01-01, unit tests]
 
 - Was: "Leave the flight first, then fast-forward", and after a crash "Merge or discard your last flight first", a question that auto-merge never asks. Both came with the first rewind button (2026-03-07) as a copy of the rewind's own gate; no ruling asks for them.
