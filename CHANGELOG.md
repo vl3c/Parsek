@@ -434,6 +434,8 @@ Not released yet.
   slightly stretched orbit. (LOOP-LEAVES-AN-OVAL-SECOND-STATION)
 - **A looped or supply ship no longer slides up to 17 km away right after it undocks** when you
   switched away beside the station and flew it on later. (MOON-TURN)
+- **A supply route or loop home from a moon's station docks again** also when stages fell off before
+  it began. It could dock 1,500 km beside. (ROUTE-STAGE-OF-THE-CLIMB-HOLDS-THE-LAUNCHES)
 - **A looped flight that burns for home soon after leaving a moon** no longer waits years to launch.
   (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
 - **A looped flight meets its moon again** when it dropped a stage close to it, the Mun on its way

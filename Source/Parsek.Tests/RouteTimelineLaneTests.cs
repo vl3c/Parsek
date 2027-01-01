@@ -383,6 +383,8 @@ namespace Parsek.Tests
         [InlineData("FFL-63-forged-kerbin-station-mun-station-route.toml", true)]
         [InlineData("FFL-64-forged-mun-station-kerbin-station-route.toml", false)]
         [InlineData("FFL-64-forged-mun-station-kerbin-station-route.toml", true)]
+        [InlineData("FFL-205-home-from-a-minmus-station-after-a-climb-route.toml", false)]
+        [InlineData("FFL-205-home-from-a-minmus-station-after-a-climb-route.toml", true)]
         [InlineData("FFL-65-forged-kerbin-station-then-mun-station-route.toml", false)]
         [InlineData("FFL-65-forged-kerbin-station-then-mun-station-route.toml", true)]
         [InlineData("FFL-132-duna-station-ike-station-kerbin-station-route.toml", false)]

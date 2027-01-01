@@ -93,6 +93,25 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Checked the other way: the keep side already asks for the launch (`SaveHoldsVesselOf`), and so do the vessel holds and the ghost chains.
 - Tests: `RewindStripOtherLaunchTests`. Lane RLH-12 green 2027-01-01_1621; WSH-12 green on the same build, 2027-01-01_1628.
 
+## ~~ROUTE-STAGE-OF-THE-CLIMB-HOLDS-THE-LAUNCHES: a stage dropped on the climb, long before a route begins, takes every launch rule from it~~ [FOUND 2027-01-01 in the owner's log and save of a Minmus to Kerbin supply route (`logs/steam-playtest-2027-01-01_1845` on the PC); supply routes and mission loops, high; FIXED 2027-01-01, unit tests and a dry flight; FLIGHT OWED: lane FFL-205]
+
+- Should: the path turns with the moon and the ship docks with both real stations (rules file, section 6, "Home from the moon straight to a station round the planet").
+- Was: the route from his Minmus depot to his lab at Kerbin left every 11.94 days as recorded. It jumped at the edge of Minmus' space and docked up to 1,495 km beside the lab. The cargo was booked all the same.
+- Cause 1: `CollectLoopRiders` gave every launch rule all dropped stages of the flight. Three of them came off on the climb from Kerbin, 27 days before the route begins, and no launch draws them. To `MoonTrip` they were a flight that starts at the ground of Kerbin, so no rule for a start at a moon station fitted.
+- Fix 1: a stage counts when a launch draws it, by the engine's own rule (`GhostPlaybackEngine.IsRiderOutsideShownParent`): it came off inside the shown part of the recording it is linked to. One not linked yet counts when it came off while any member is shown. It sits in `CollectLoopRiders`, so all 16 readers have it: moon turn and meeting, stations, ground between them, low orbit, landing and orbit arrival at a planet, air pass, stay cuts. A stage let go near the end that falls on past it still counts.
+- The same cause, seen on the way: a loop to Duna with a stage let go after its shown end stood aside by up to a radius of a space there, because its launch fell back to whole laps (`launch-data-after-exit`). Now it flies as without that stage.
+- Cause 2: without the stages the route was timed right, but its ship burns 205 m/s for home 3,800 s after the edge. Only the 3,800 s before the burn were aimed, which are too short, so it left after 210, 259, 686 and 908 days.
+- Fix 2: `TurnBothWays` keeps such a burn and aims the coast after it, as loops with no station do since LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME. His flight rebuilt leaves after 33, 45, 83, 95, 133 and 145 days; 0 m off at both docks, no step at the edge, as a route and as a loop.
+- A ship under way when the game is updated from 1.0.6 finishes as it left; later launches follow the new rules (`LaunchSettings.LeavesOutStagesNotDrawn`, `KeepsEarlyBurns`). Flights with no such stage and no such burn launch as before.
+- Tests: `StagesNotDrawnTests` (a stage before the start and after the end on seven flights, each equal to the flight without it; `HomeFromMinmus`, the owner's flight rebuilt), `RouteTimelineLaneTests` (FFL-205), `LaunchPlannerTests.TheSettings_TellALoopFromARoute`.
+- Left open: MOON-BIG-BURN-SHORTLY-BEFORE-THE-MOON.
+
+## MOON-BIG-BURN-SHORTLY-BEFORE-THE-MOON: a flight with a big burn shortly before it arrives at a moon launches rarely [FILED 2027-01-01; mission loops and supply routes, low; no flight known to need it]
+
+- The mirror of cause 2 above: a burn over the limit (143 m/s for Minmus) within about the last tenth of the way to the moon leaves only the short coast behind it to aim.
+- Not as small as the way home: `MoonBend.EarlyBurn`, `TryAim` and the drawn segments all run forward from the moon's edge, so this one has to be flown backward from it.
+- The same gap just under the limit, on both ways: a burn of some 100 to 143 m/s within an hour of the edge is not kept, and such a flight leaves every 25 days or more rarely where 11 to 17 would do.
+
 ## ~~ROUTE-HOLD-SAYS-THE-EXPECTED-ORBIT: a route that waits for a moved station does not say which orbit to put it back on~~ [ASKED 2027-01-01 by the owner, after a docking raised his station by 3 km; supply routes, text only; DONE 2027-01-01, unit tests; the message read in game in LSD-5 `2027-01-01_1645` (green) and LSD-6 `2027-01-01_1658` (its one red line was a fault of the spec, corrected)]
 
 Before: the Status cell said "station moved off its orbit", the hover, the details and the message how far off it was, and apoapsis and periapsis were named
@@ -2502,8 +2521,9 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 - Cause: 1,140 s after it leaves Minmus' space the ship burns 166 m/s, more than the 143 m/s a new burn on the way may cost, and then coasts home for 175,000 s. Only the coast next to the edge was aimed again, and 1,140 s are too short to turn anything.
 - Fix (`MoonBend.EarlyBurn.cs`, `MoonBends.BurnSoonAfterTheEdge`): where the last burn dearer than that limit comes within the first tenth of the way home, the coast after it is the one aimed again. The ship leaves the moon as recorded, flies on to the burn with the moon's motion of that launch, burns at the recorded instant, and the burn itself is what changes. Its change counts as the new burn and has the same two limits (143 m/s for Minmus, 44 degrees). Tried only when nothing else turns the flight, so no other flight changes: launches of 46 committed fixtures and 249 forged flights are the same.
 - Also: a vessel left on the ground, on record with its place alone or with gaps between its sections, counts as standing (`StandsOnTheGround`), no longer as one that "flies on beside" the landing.
-- Neither is used by a supply route or by a run that left on the timing of 1.0.6 (`LaunchSettings.KeepsEarlyBurns`, `KnowsLoneStands`).
-- Not covered: a big burn shortly before the ship arrives at a moon, a flight to several moons of one planet, and routes. None is known to need it.
+- Neither is used by a run that left on the timing of 1.0.6 (`LaunchSettings.KeepsEarlyBurns`, `KnowsLoneStands`). Supply routes have both from their date on.
+- Stations at the ends: since 2027-01-01 (ROUTE-STAGE-OF-THE-CLIMB-HOLDS-THE-LAUNCHES).
+- Not covered: a big burn shortly before the ship arrives at a moon (MOON-BIG-BURN-SHORTLY-BEFORE-THE-MOON) and a flight to several moons of one planet.
 - Tests: `MoonAimTests.ABurnSoonAfterTheMoon_Stays_AndTheCoastAfterItIsAimed`, `AFlightThatCanBeAimedFromTheEdge_KeepsNoBurnApart`, `LandingAfterLapsTests.AVesselLeftAloneOnTheGround_StandsThere`, `LaunchPlannerTests.TheSettings_TellALoopFromARoute`.
 
 ---

@@ -479,9 +479,10 @@ namespace Parsek
             //        When this is shorter than the span the flight engine overlaps the whole mission
             //        with itself; when >= span it falls back to the single span instance.
             double span = spanEndUT - spanStartUT;
+            LaunchSettings settings = LaunchSettings.For(mission, timing);
             IReadOnlyList<GhostPlaybackLogic.LoopCut> dockedCuts = ResolveStayCuts(
                 mission, tree, committed, memberIndices, memberWindowByIndex, spanStartUT, spanEndUT, bodyInfo,
-                out int leadCuts);
+                settings, out int leadCuts);
             double cadence = mission.LoopTimeUnit == LoopTimeUnit.Auto
                 ? Math.Max(span, LoopTiming.MinCycleDuration)
                 : Math.Max(Math.Max(mission.LoopIntervalSeconds, span), LoopTiming.MinCycleDuration);
@@ -495,7 +496,6 @@ namespace Parsek
             double overlapCadence = GhostPlaybackLogic.ComputeEffectiveLaunchCadence(
                 rawOverlapPeriod, span, GhostPlayback.MaxOverlapMissionInstances);
 
-            LaunchSettings settings = LaunchSettings.For(mission, timing);
             // An interval nobody set asks for no copies (owner ruling 2026-12-25): one ship flies after the other, also between
             // planets on the recorded timing. Several leave there only at the transfer windows of an aimed flight (ShipsFor).
             if (settings.UntouchedFliesOneShip && IsUntouchedInterval(mission) && !UntouchedIntervalAsksForCopies)
@@ -1198,7 +1198,7 @@ namespace Parsek
             for (int m = 0; m < memberIndices.Count; m++)
                 if (memberIndices[m] >= 0 && memberIndices[m] < committed.Count && committed[memberIndices[m]] != null)
                     members.Add(committed[memberIndices[m]]);
-            List<Recording> riders = CollectLoopRiders(committed, memberIndices, request.Tree);
+            List<Recording> riders = CollectLoopRiders(request);
             bool falls = request.FallMembers > 0;
             for (int r = 0; r < riders.Count && !falls; r++)
                 falls = GhostPlaybackLogic.HasPredictedDataPast(riders[r], spanEndUT + LoopTiming.BoundaryEpsilon);
@@ -2809,10 +2809,13 @@ namespace Parsek
         /// <c>debris-at-target</c>), and the landing turn classifies each one
         /// (OrbitArrivalTurn.ClassifyLandingRider: an unlinked one at the target declines it,
         /// <c>debris-unlinked</c>). <paramref name="tree"/> is the counting tree, so the stages of a
-        /// replaced attempt are no riders. Pure.
+        /// replaced attempt are no riders. With <paramref name="memberWindows"/>, the drawn windows of the members, one
+        /// that no launch draws is none either (<see cref="IsNeverDrawn"/>): a stage let go on the climb of a flight whose
+        /// route begins at a station months later would hold that route to the climb's planet. Pure.
         /// </summary>
         internal static List<Recording> CollectLoopRiders(
-            IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, RecordingTree tree)
+            IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows = null)
         {
             var riders = new List<Recording>();
             if (committed == null)
@@ -2830,10 +2833,36 @@ namespace Parsek
                 bool treeDebris = cr.IsDebris && !string.IsNullOrEmpty(tree?.Id)
                     && JoinedFlight.HasPart(tree.Id, cr.TreeId)
                     && cr.RecordingId != null && tree.Recordings.ContainsKey(cr.RecordingId);
-                if (linked || treeDebris)
+                if ((linked || treeDebris) && (memberWindows == null || !IsNeverDrawn(cr, linked, memberWindows)))
                     riders.Add(cr);
             }
             return riders;
+        }
+
+        /// <summary>The riders a launch of <paramref name="request"/> draws; for the launches of 1.0.6 every one of the
+        /// flight (<see cref="LaunchSettings.LeavesOutStagesNotDrawn"/>). Pure.</summary>
+        private static List<Recording> CollectLoopRiders(in LaunchPlanRequest request)
+            => CollectLoopRiders(
+                request.Committed, request.MemberIndices, request.Tree,
+                request.Settings.LeavesOutStagesNotDrawn ? request.MemberWindowByIndex : null);
+
+        // The engine's rule (GhostPlaybackEngine.IsRiderOutsideShownParent): debris is drawn with the recording it is
+        // linked to, when it came off inside the part of that one the mission shows. One that is not linked yet may
+        // belong to any member that is drawn when it comes off. Where it ends says nothing: a stage let go near the end
+        // falls on past it.
+        private static bool IsNeverDrawn(
+            Recording debris, bool linked, IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows)
+        {
+            if (debris.LoopSyncParentIdx >= 0)
+                return !linked || !memberWindows.TryGetValue(debris.LoopSyncParentIdx, out GhostPlaybackLogic.LoopUnit.MemberWindow parent)
+                    || !ComesOffIn(parent);
+            foreach (GhostPlaybackLogic.LoopUnit.MemberWindow window in memberWindows.Values)
+                if (ComesOffIn(window))
+                    return false;
+            return true;
+
+            bool ComesOffIn(in GhostPlaybackLogic.LoopUnit.MemberWindow w)
+                => debris.StartUT >= w.StartUT - LoopTiming.BoundaryEpsilon && debris.StartUT <= w.EndUT + LoopTiming.BoundaryEpsilon;
         }
 
         private static RecordingTree FindTree(IReadOnlyList<RecordingTree> trees, string treeId)

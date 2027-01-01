@@ -170,7 +170,7 @@ namespace Parsek
                     reason = $"'{committed[m].VesselName}' is in orbit while the ship waits on the ground";
                     return false;
                 }
-            var stages = new HashSet<Recording>(CollectLoopRiders(committed, request.MemberIndices, request.Tree));
+            var stages = new HashSet<Recording>(CollectLoopRiders(request));
             for (int i = 0; i < committed.Count; i++)
                 if (stages.Contains(committed[i]) && IsUp(committed[i]))
                     companions.AddComesDown(i);

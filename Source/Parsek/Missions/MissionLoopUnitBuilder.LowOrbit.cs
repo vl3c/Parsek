@@ -103,7 +103,7 @@ namespace Parsek
             Recording ship = ShipThatDocks(request);
             TrajectoryMath.BoundaryFrame.BodyRotation planet = source.BodyRotationOf(extraction.LaunchBodyName) ?? default;
             double meetingUT = stationLock.Meeting.UT;
-            List<Recording> riders = CollectLoopRiders(request.Committed, request.MemberIndices, request.Tree);
+            List<Recording> riders = CollectLoopRiders(request);
             LowOrbitWait wait = LowOrbitWait.TryFind(
                 MoonTripPieces.DrawnPieces(request.MemberWindowByIndex, request.Committed, riders, fromUT),
                 ship.VesselPersistentId, planet, meetingUT, out reason, first: true);

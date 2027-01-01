@@ -24,7 +24,7 @@ namespace Parsek
             if (!TryReadStationEnds(request, out List<StationEnd> stations, out refusal, out reason))
                 return null;
             string noStation = reason;
-            List<Recording> riders = CollectLoopRiders(request.Committed, request.MemberIndices, request.Tree);
+            List<Recording> riders = CollectLoopRiders(request);
             refusal = LaunchRefusals.NotAPlanetAndItsMoon;
             List<MoonTrip.Piece> pieces = MoonTripPieces.DrawnPieces(request.MemberWindowByIndex, request.Committed, riders);
             if (!MoonTrip.TryRead(pieces, GroundOf(pieces, request.Committed), request.Bodies, out trip, out reason))
@@ -435,6 +435,7 @@ namespace Parsek
                 OutTurnsAlone = leaves && outOrbit == null, HomeTurnsAlone = lands && homeOrbit == null,
                 OutStretches = leaves && (outOrbit == null || outTie.IsStation),
                 HomeStretches = lands && (homeOrbit == null || homeTie.IsStation),
+                KeepsEarlyBurn = request.Settings.KeepsEarlyBurns,
             };
             MoonTrip turned = trip;
             turned.TouchesPlanet = false;
@@ -446,7 +447,8 @@ namespace Parsek
                 return null;
             }
             MoonBends.Ways? aimed = ways.OutStretches || ways.HomeStretches || tilt != null ? ways : (MoonBends.Ways?)null;
-            MoonTurn moon = TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, stops, aimed, tilt, homeStation, limits: request.Limits);
+            MoonTurn moon = TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, stops, aimed, tilt, homeStation,
+                keepsEarlyBurn: request.Settings.KeepsEarlyBurns, limits: request.Limits);
             // The moon's ground turns by itself: before its station or after it the ship waits for that ground in the low
             // orbit it flew there, so the way there and back asks for the moon alone.
             // One that goes on after that ground, or comes back to the station from it, waits before the way down and after the way up.
@@ -473,7 +475,8 @@ namespace Parsek
                 && TryReadMoonGround(trip, pieces, request, metUT, ends.MeetsGroundsAlone, out upOrbit, out downOrbit, out moonGround))
             {
                 turned.TouchesMoon = false;
-                moon = TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, stops, aimed, homeStation: homeStation, limits: request.Limits);
+                moon = TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, stops, aimed, homeStation: homeStation,
+                    keepsEarlyBurn: request.Settings.KeepsEarlyBurns, limits: request.Limits);
             }
             if (moon == null)
                 return null;
