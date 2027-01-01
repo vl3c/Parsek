@@ -587,6 +587,12 @@ namespace Parsek
                 return false;
             StationLeftOrbit.AddTo(ref meeting, candidate, tree, windows, source.BodyRotationOf);
             meeting.Reach = StationReach.Of(candidate, tree, windows, committed, LaunchPlanRequest.LimitsOf(source as IBodyInfo));
+            BodyRotation? body = source.BodyRotationOf(meeting.BodyName);
+            if (body.HasValue)
+            {
+                meeting.BodyGravParameter = body.Value.GravParameter;
+                meeting.BodyRadius = body.Value.Radius;
+            }
             return true;
         }
 

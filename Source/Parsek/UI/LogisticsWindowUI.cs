@@ -470,6 +470,11 @@ namespace Parsek
             public string HoldText;
             public string HoldShort;
             public string HoldCellText;
+            // A station off its orbit: the Status hover (else it is HoldText) and the two lines under
+            // HoldText, the orbit the route expects it on and the one it is on. Null for any other hold.
+            public string HoldHover;
+            public string ExpectedOrbitLine;
+            public string OrbitNowLine;
             // A running route has lost an end (RouteLostEnd.TryGet): the Status cell reads
             // "Broken: destination lost" in red although the route's status stays Active.
             // OriginLost: the lost end is the origin.

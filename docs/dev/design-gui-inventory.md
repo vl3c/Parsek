@@ -8,6 +8,15 @@ SURFACE CHANGE 2027-01-01, the main window while a Supply Route candidate is off
 takes its hover and its red tint; `Open Logistics` and `Dismiss` each bring the launcher back. The cyan tint of
 the launcher, which pointed at the banner, is gone. No new control, text or window.
 
+SURFACE CHANGE 2027-01-01, the orbit a waiting route expects its station on (owner, the Logistics window and 3.14, todo
+ROUTE-HOLD-SAYS-THE-EXPECTED-ORBIT): wording only, no new control or window. The Status cell keeps its short reason. Its
+hover reads `Held: station moved off its orbit (20.0 km off, the ship can follow it up to 6.5 km). Expected orbit: Ap 152.1 km,
+Pe 148.9 km, inclination 0.1 deg. Now: Ap 172.1 km, Pe 150.9 km, inclination 0.1 deg.`, without the `Now` part where the strip has no room
+for it. The route's details have two more yellow lines under the hold, `Expected orbit of <station>: ...` and `Its
+orbit now: ...`. The paused screen message has the expected orbit inside its bracket. `LAN` and `argument of Pe` join
+where they count, and `round <body>` after the Pe for a station that may be at another body. The orbit now is read at each
+refresh of the row. The game prints the degree sign.
+
 SURFACE CHANGE 2026-12-31, a ship that a later flight moves to another orbit (3.9, todo
 WARP-TO-REAL-CARRIES-THE-PLAYER-TO-A-NEW-ORBIT): wording and state only. Its row reads `Leaves` (it read `Ready` for
 some hours that day), and a grey line under a live `Leaves` row says that `Warp` goes to the departure and that the
@@ -1813,7 +1822,7 @@ item is left out, each with its reason; everything greys in a Mission Rewatch), 
 yellow; the date is `Route.LastHoldUT`, the LAST check, so it names the last held run, never
 when the hold began; a short of a resource, or of room for it, that sits in a closed tank names the tank
 while it is closed, `origin's LiquidFuel is in a closed tank ('FL-T400 Fuel Tank') - delivers when you open
-it`, `RouteOrchestrator.ClosedTanks.cs`; a moved station or base says how far off it is; both 2026-12-29) and partial-delivery lines, the capacity line (room in closed tanks is given apart since 2026-12-29) and `Re-scan for endpoint`
+it`, `RouteOrchestrator.ClosedTanks.cs`; a moved station or base says how far off it is; both 2026-12-29; under a moved station's hold two lines name its expected orbit and the one now, 2027-01-01) and partial-delivery lines, the capacity line (room in closed tanks is given apart since 2026-12-29) and `Re-scan for endpoint`
 of a broken route, `Last delivered on <date>: ... Delivered so far: ...` (from the route's
 RouteCargoDelivered rows in the route event log; routes write no ledger rows since 0.10.6, and
 the cost/run line went with route money), `Built from mission 'X'.` and the round-trip note
@@ -2534,7 +2543,7 @@ One has left (107, 2026-12-29): the dock line of a looped mission (`ParsekPlayba
 | Watch mode | 7 (`WatchModeController` 4, `ParsekFlight` 1, `FarWatchController` 1, `WatchWarpCapController` 1) | the 200 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01); the watch-end countdown `Watch ending: back to <ship> in N` (2026-12-01); the watch warp cap message `Cannot warp faster than 100x while ...` (2026-12-13) |
 | Logistics | 10 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `RouteEndpointPartAdoption`, `UI/LogisticsWindowUI.cs` 2) | `RouteEndpointPartAdoption`: the `Add docked modules` press notice, one per confirmed `Update`, changed or not (owner request 2026-12-12) |
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
-| Route station hold | 2 (`Missions/StationLoopCancel.cs`: `ObserveRouteHold` 2) | `Supply route <route> paused: ...` / `resumed: ...` for a loop route held because its station left the recorded orbit, naming the cause, how far off the station or base is (`57 km off, the ship can follow it up to 13 km; recorded orbit 101.9 x 97.6 km`, `2.6 m/s off`, `340 m away`; 2026-12-29, how far the ship can follow it 2026-12-30) and the fix; one per transition, at most one per route every 10 s (a transition inside it is not posted, then or later), none on the first tick after a load or a pause (2026-12-12). A looped mission posts none (2026-12-24) |
+| Route station hold | 2 (`Missions/StationLoopCancel.cs`: `ObserveRouteHold` 2) | `Supply route <route> paused: ...` / `resumed: ...` for a loop route held because its station left the recorded orbit, naming the cause, how far off the station or base is (`57 km off, the ship can follow it up to 13 km; expected orbit Ap 152.1 km, Pe 148.9 km, inclination 0.1 deg`, `2.6 m/s off`, `340 m away`; 2026-12-29, how far the ship can follow it 2026-12-30, the orbit as Ap, Pe and inclination 2027-01-01) and the fix; one per transition, at most one per route every 10 s (a transition inside it is not posted, then or later), none on the first tick after a load or a pause (2026-12-12). A looped mission posts none (2026-12-24) |
 | Recordings table | 4 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09), the refused Stash's with its button (2026-12-26) |
 | Spawning / proximity | 5 (`VesselSpawner` 3, `ParsekFlight` 2) | the missing-parts line waits for a settled scene (2026-12-23); the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast says the same in both modes since 2026-12-31, when Basic got the window; the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |
