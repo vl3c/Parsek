@@ -550,6 +550,85 @@ namespace Parsek.Tests.Logistics
             Assert.Contains(logLines, l => l.Contains("time jump backlog drained"));
         }
 
+        // A station a saved flight holds until ReturnUT, real in the world only from the tick on that
+        // put it back (InWorld): what a run finds now, and what stood there at its own time.
+        private sealed class ReturningStationEnv : IRouteRuntimeEnvironment, IRouteShipAwayProbe
+        {
+            internal double ReturnUT;
+            internal bool InWorld;
+            public bool TryResolveEndpoint(RouteEndpoint endpoint, out string reason)
+            {
+                reason = InWorld ? string.Empty : RouteEndpointChainHold.FormatReason(double.NaN);
+                return InWorld;
+            }
+            public bool TryResolveEndpointVessel(RouteEndpoint endpoint, out Vessel vessel, out string reason)
+            {
+                vessel = null;
+                return TryResolveEndpoint(endpoint, out reason);
+            }
+            public bool WasAwayAt(RouteEndpoint endpoint, double runUT, bool found, out string reason)
+            {
+                bool away = runUT < ReturnUT;
+                reason = away ? RouteEndpointChainHold.FormatReason(ReturnUT) : string.Empty;
+                return away;
+            }
+            public bool OriginHasCargo(Route route, out string lackingResource, out double shortfall)
+            {
+                lackingResource = string.Empty;
+                shortfall = 0.0;
+                return true;
+            }
+            public bool DestinationHasCapacity(Route route, out string fullResource) { fullResource = string.Empty; return true; }
+            public bool RouteHasValidSourcesInErs(Route route) => true;
+        }
+
+        // catches (lane RSC-20): a run that fell due while the station was still a replay delivered
+        // after all, because the tick's budget ended after the run before it and the station was real
+        // by the next frame. Runs 0 to 2 come before the station is back, 3 and 4 after it: with one run a
+        // tick the answer is the same wherever the station turns up between them.
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(3)]
+        public void StationBackBetweenTwoCarriedRuns_EachRunIsCheckedAtItsOwnTime(int ticksBeforeTheStationIsReal)
+        {
+            var env = new ReturningStationEnv { ReturnUT = DockInstant(2) + 10.0 };
+            RouteStore.AddRoute(SingleStop(ksc: false));
+            InstallUnit(Unit());
+            InstallFakeDelivery(null);
+            RouteOrchestrator.CatchUpElapsedMsForTesting = () => 1000.0; // every run spends the whole budget
+            double ut = DockInstant(4) + 1.0;
+
+            for (int tick = 0; tick < 5; tick++)
+            {
+                env.InWorld = tick >= ticksBeforeTheStationIsReal;
+                RouteOrchestrator.Tick(ut, env);
+                Assert.Equal((long)tick, Live("route-warp").LastObservedLoopCycleIndex);
+            }
+
+            Assert.Equal(new[] { DockInstant(3), DockInstant(4) },
+                Rows(RouteEventType.RouteCargoDelivered).Select(e => e.RunUT).ToArray());
+            Assert.Equal(3, Live("route-warp").SkippedCycles);
+            RouteEvent held = Assert.Single(Rows(RouteEventType.RouteHeld));
+            Assert.Equal("stop-0-" + RouteEndpointChainHold.FormatReason(env.ReturnUT), held.RouteEndpointReason);
+        }
+
+        // catches: a jump path that sets the clock without telling the routes (Warp to Real did), so its
+        // runs drain under the ordinary budget, over frames in which the player already acts.
+        [Fact]
+        public void EveryTimeJump_TellsTheRoutes()
+        {
+            string dir = System.IO.Path.GetFullPath(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers"));
+            string code = SourceScanText.ReadCode(System.IO.Path.Combine(dir, "TimeJumpManager.cs"))
+                + SourceScanText.ReadCode(System.IO.Path.Combine(dir, "TimeJumpManager.Placement.cs"));
+            string[] kinds = { "epoch-shift", "forward", "placement" };
+            Assert.Equal(kinds.Length, code.Split(new[] { "ConverterJumpPolicy.Apply(" }, StringSplitOptions.None).Length - 1);
+            foreach (string kind in kinds)
+                Assert.Contains("RouteOrchestrator.NoteTimeJump(\"" + kind + "\"", code);
+        }
+
         // ==================================================================
         // Resets: what is owed after them
         // ==================================================================

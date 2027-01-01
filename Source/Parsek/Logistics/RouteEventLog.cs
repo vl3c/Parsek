@@ -319,6 +319,14 @@ namespace Parsek.Logistics
             runStampUT = runUT;
         }
 
+        /// <summary>The own time of the run <paramref name="routeId"/> flies now, else
+        /// <paramref name="otherwiseUT"/>.</summary>
+        internal static double RunUTOr(string routeId, double otherwiseUT)
+        {
+            return runStampRouteId != null && !double.IsNaN(runStampUT)
+                && string.Equals(routeId, runStampRouteId, StringComparison.Ordinal) ? runStampUT : otherwiseUT;
+        }
+
         /// <summary>Stops the stamping <see cref="BeginRunStamp"/> started.</summary>
         internal static void EndRunStamp()
         {

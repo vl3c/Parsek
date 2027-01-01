@@ -208,6 +208,20 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix: before the unpack `TimeJumpManager.DestroyWheelCollidersOfThePack` destroys at once the colliders of the wheels the pack switched off, and stock makes new ones, as after a warp. The jumps that place ships in orbit and Real Spawn Control's hold the unpack over frames and never had the fault. Every ship on wheels in range was hit, not only the one in focus.
 - Until the fix a save and a load should have cured it (not tried).
 
+## ~~LATE-RUN-SEES-THE-STATION-OF-NOW: after a Warp to Real a supply run that fell due while the station was still a replay delivers anyway~~ [FOUND 2027-01-01 by lane RSC-20, run `2027-01-01_0146`; supply routes, medium; FIXED 2027-01-01, unit tests, lane RSC-20 to fly again]
+
+- What happened: the route came due at 4149 and 4314, its station was real from 7020 on. The first run was left out, the second took 45 Ore from Station A and brought it to the station.
+- Why: the run queue spent its 4 ms on the first run and carried the second to the next frame. By then the station was real, and a run looked for its station as the world is now, not as it was at the run's own time. So the outcome hung on the speed of the PC. The rule (owner, 2026-12-16, warp plan R1; logistics design 10.7): each run is checked at its own time.
+- Also wrong: Warp to Real was the one time jump that did not tell the routes (`NoteTimeJump`), so its runs had the small budget of a normal frame.
+- **Fix:** a ship put back at the end of a saved flight is noted with that time (`RouteEndpointChainHold.NoteReturned`), and a run due before it is held for it, with the same reason as at normal speed (`ResolvesAtRun`, for stops and origin; `AwayAtRun` at a later stop). Warp to Real tells the routes like the other jumps.
+- The other checks of a carried run were read too: tanks, stored parts and a linked route's turn are as the run before left them, because the queue flies all routes in time order. One more case of the same kind was found: RUNS-LOST-WHILE-A-WARP-KEEPS-THE-STATION-AWAY.
+- Tests: `RouteWarpCatchUpTests.StationBackBetweenTwoCarriedRuns_EachRunIsCheckedAtItsOwnTime`, `EveryTimeJump_TellsTheRoutes`, `RouteEndpointChainHoldTests.ReturnedShip_WasAwayOnlyForRunsBeforeItsReturn`.
+
+## RUNS-LOST-WHILE-A-WARP-KEEPS-THE-STATION-AWAY: supply runs due after the station's return are left out while a time warp still holds its return back [FOUND 2027-01-01 by reading, while fixing LATE-RUN-SEES-THE-STATION-OF-NOW; supply routes, medium; not seen in a flight]
+
+- In flight a ship that becomes real during a time warp is put into the world only when the warp ends (`ParsekPlaybackPolicy`, `pendingSpawnRecordingIds`). A run that comes due after the ship's return but before the warp ends finds no ship, is held (`endpoint-chain-ghosted` without a date) and is used up. At normal speed it would have delivered (owner, 2026-12-16, R1). A plain time jump past the return has the same gap in its first frame.
+- **Fix (not built):** while the clock runs fast, a run whose station is due back waits instead of being used up, and is flown at its own time once the ship is there. At 1x a return that stays blocked holds runs as today. It needs a lane: a rewind, then a warp in flight past the station's return and two runs more.
+
 ## LOW-ORBIT-GROUND-CHECK-NOT-FLOWN: no lane leaves a ship in an orbit lower than the highest ground of its body [FOUND 2027-01-01 while fixing lane RSC-12; test lanes only, low]
 
 - The rule (owner, 2026-11-22, ruling Q15; `docs/parsek-recording-finalization-design.md`, edge case 39): a flight left with its low point between the ground and the highest ground of an airless body is checked against the ground at its end, and becomes a real ship when no crash is found (`Recording.GroundScanEndOrbit`, which skips the periapsis floor of the spawn).

@@ -54,6 +54,80 @@ namespace Parsek.Logistics
             return object.ReferenceEquals(flight, null) ? null : flight.ActiveGhostChains?.Values;
         }
 
+        // Live pid -> when the ship came back at the end of a saved flight. Only runs flown late
+        // read it, so the entries go with the routes' other catch-up state at every route load.
+        private static readonly Dictionary<uint, double> returnedAt = new Dictionary<uint, double>();
+
+        /// <summary>
+        /// Parsek put the ship of <paramref name="end"/> back into the world as the vessel
+        /// <paramref name="pid"/>. It is back from the end of its flight on, also when the spawn came
+        /// later (a time warp defers it).
+        /// </summary>
+        internal static void NoteReturned(uint pid, Recording end, double nowUT)
+        {
+            if (pid == 0u || end == null)
+                return;
+            NoteReturnedAt(pid, Math.Min(nowUT, SavedFlightHold.ReturnUTOf(end)));
+        }
+
+        internal static void NoteReturnedAt(uint pid, double returnUT)
+        {
+            returnedAt[pid] = returnUT;
+        }
+
+        internal static void ForgetReturned()
+        {
+            returnedAt.Clear();
+        }
+
+        internal static bool AnyShipReturnedAfter(double runUT)
+        {
+            foreach (double returnUT in returnedAt.Values)
+                if (runUT < returnUT)
+                    return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Was the ship that is the vessel <paramref name="pid"/> now still a replay at
+        /// <paramref name="runUT"/>? A return ahead of <paramref name="nowUT"/> belongs to a clock
+        /// that was turned back since.
+        /// </summary>
+        internal static bool ReturnedAfter(uint pid, double runUT, double nowUT, out double returnUT)
+        {
+            return returnedAt.TryGetValue(pid, out returnUT) && runUT < returnUT && returnUT <= nowUT;
+        }
+
+        /// <summary>
+        /// Does <paramref name="endpoint"/> resolve for a run that docks at <paramref name="runUT"/>?
+        /// The run queue flies a run after its dock (a warp, a time jump, a budget that carried it to a
+        /// later frame), and the ship may have come back in between: a run is checked at its own
+        /// time, so a ship that was a replay then is held for it, whenever the run is flown.
+        /// </summary>
+        internal static bool ResolvesAtRun(
+            IRouteRuntimeEnvironment env, RouteEndpoint endpoint, double runUT, out string reason)
+        {
+            bool found = env.TryResolveEndpoint(endpoint, out reason);
+            if (!found && !IsHold(reason))
+                return false;
+            return !AwayAtRun(env, endpoint, runUT, found, ref reason) && found;
+        }
+
+        /// <summary>The second half of <see cref="ResolvesAtRun"/>, for a caller that resolved the
+        /// endpoint itself. <paramref name="reason"/> changes only when the ship was away.</summary>
+        internal static bool AwayAtRun(
+            IRouteRuntimeEnvironment env, RouteEndpoint endpoint, double runUT, bool found, ref string reason)
+        {
+            if (!(env is IRouteShipAwayProbe probe) || !probe.WasAwayAt(endpoint, runUT, found, out string away))
+                return false;
+            if (found)
+                ParsekLog.VerboseRateLimited(Tag, "endpoint-away-at-run-" + RouteEndpointResolver.EndpointLogKey(endpoint),
+                    "Endpoint was still a replay at the run's own time: pid=" + endpoint.VesselPersistentId.ToString(IC)
+                    + " runUT=" + runUT.ToString("R", IC) + " reason=" + away, 5.0);
+            reason = away;
+            return true;
+        }
+
         /// <summary>The resolver's reason for a held endpoint. <paramref name="untilUT"/> is NaN
         /// when the return is due but has not happened yet. Pure.</summary>
         internal static string FormatReason(double untilUT)

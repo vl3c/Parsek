@@ -129,6 +129,31 @@ namespace Parsek.Tests.Logistics
             Assert.Empty(SavedFlightHold.BuildChainClaims(null, pending: false));
         }
 
+        // A ship put back counts as away for the runs due before the end of its saved flight, also when
+        // the spawn came later than that end; not for one due after it, not for another vessel, not
+        // once the clock was turned back behind the return, and not after the routes were loaded.
+        [Fact]
+        public void ReturnedShip_WasAwayOnlyForRunsBeforeItsReturn()
+        {
+            var end = new Recording { RecordingId = "end", ExplicitStartUT = 1000.0, ExplicitEndUT = 2000.0 };
+            RouteEndpointChainHold.NoteReturned(7u, end, nowUT: 9000.0);
+
+            Assert.True(RouteEndpointChainHold.AnyShipReturnedAfter(1999.0));
+            Assert.False(RouteEndpointChainHold.AnyShipReturnedAfter(2000.0));
+            Assert.True(RouteEndpointChainHold.ReturnedAfter(7u, 1999.0, 9000.0, out double returnUT));
+            Assert.Equal(2000.0, returnUT);
+            Assert.False(RouteEndpointChainHold.ReturnedAfter(7u, 2000.0, 9000.0, out _));
+            Assert.False(RouteEndpointChainHold.ReturnedAfter(8u, 1999.0, 9000.0, out _));
+            Assert.False(RouteEndpointChainHold.ReturnedAfter(7u, 1500.0, 1600.0, out _));
+
+            // A ship Parsek put back for no saved flight was never a replay.
+            RouteEndpointChainHold.NoteReturned(8u, null, nowUT: 9000.0);
+            Assert.False(RouteEndpointChainHold.ReturnedAfter(8u, 1999.0, 9000.0, out _));
+
+            RouteOrchestrator.ResetCatchUpSessionState("test");
+            Assert.False(RouteEndpointChainHold.AnyShipReturnedAfter(0.0));
+        }
+
         // The reason token: stable for the whole wait (a hold episode keeps one row), readable
         // back in every wrapping, and the older undated token still a hold.
         [Fact]
