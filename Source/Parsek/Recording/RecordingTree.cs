@@ -113,6 +113,9 @@ namespace Parsek
             return clone;
         }
 
+        /// <summary>What <see cref="JoinedFlight"/> worked out for this tree; never saved.</summary>
+        [NonSerialized] internal JoinedFlight.Memo JoinedFlightMemo;
+
         // The ship this tree belongs to (ForShip), 0 for every stored one.
         [NonSerialized] internal int Ship;
 

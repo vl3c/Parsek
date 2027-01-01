@@ -88,8 +88,13 @@ namespace Parsek
             MissionTour tour = Read(request, stations, request.Settings.KeepsFarBurns, request.Settings.MeetsMoonsBesideTheGround, request.Settings.CountsLapsAsFlown, request.Limits, request.Settings.WaitsAtAMoonOfHome, out string reason);
             if (tour == null)
                 return reason;
-            if (kind < TourKind.LongWait && (tour.ChangedSince106 || tour.Parted.Any(ship => ship.ChangedSince106)) && request.Mission.LoopRules107FromUT > request.ReferenceUT)
-                tour.AsOf106 = Read(request, stations, false, false, false, default, false, out _);
+            MissionTour WithItsTimingOf106(MissionTour read, in LaunchPlanRequest of, List<TourTie> meets)
+            {
+                if (read != null && kind < TourKind.LongWait && (read.ChangedSince106 || read.Parted.Any(ship => ship.ChangedSince106)) && of.Mission.LoopRules107FromUT > of.ReferenceUT)
+                    read.AsOf106 = Read(of, meets, false, false, false, default, false, out _);
+                return read;
+            }
+            WithItsTimingOf106(tour, request, stations);
             if (tour.Parted.Count > 0 && request.Settings.OneShipAtATime)
                 // A supply route is one ship's; its other readers know no more than that one.
                 return MissionTour.ReasonTwoShips;
@@ -115,7 +120,8 @@ namespace Parsek
                 try
                 {
                     return ReadTourStations(then, out List<TourTie> met, out _, holdsTheRoute: false) != null ? null
-                        : Read(then, met, then.Settings.KeepsFarBurns, then.Settings.MeetsMoonsBesideTheGround, then.Settings.CountsLapsAsFlown, then.Limits, then.Settings.WaitsAtAMoonOfHome, out _);
+                        : WithItsTimingOf106(Read(then, met, then.Settings.KeepsFarBurns, then.Settings.MeetsMoonsBesideTheGround, then.Settings.CountsLapsAsFlown, then.Limits,
+                            then.Settings.WaitsAtAMoonOfHome, out _), then, met);
                 }
                 finally
                 {
@@ -225,7 +231,7 @@ namespace Parsek
             TourLaunches Fresh() => tourLaunches.TryGetValue(digest, out TourLaunches known) ? known : Keep(tourLaunches, digest,
                 !handsOver ? new TourLaunches(tour, referenceUT, spacing, oneShip) { By = by }
                     // Its run under way is finished as it left.
-                    : TourLaunches.HandedOver(tour, referenceUT, spacing, oneShip, new TourLaunches(tour.AsOf106 ?? tour, referenceUT, asked, oneShip), mission.LoopRules107FromUT, by));
+                    : TourLaunches.HandedOver(tour, referenceUT, spacing, oneShip, new TourLaunches(tour.AsItWas, referenceUT, asked, oneShip) { By = by }, mission.LoopRules107FromUT, by));
             if (tour.StationsDigest == 0UL)
                 return Fresh();
             // A station that was pushed moves the launches to come, and none that has left.
@@ -235,7 +241,7 @@ namespace Parsek
                 ulong saved = Of(HashOf(tour));
                 ConfigNode loaded = null;
                 TourLaunches resumed = by == null ? null : TakeUpSavedTour(mission, saved, nowUT, by, (handedOver, changedUT, left)
-                    => TourLaunches.Resumed(tour, referenceUT, spacing, oneShip, handedOver, changedUT, left, readBy), out loaded);
+                    => TourLaunches.Resumed(tour, referenceUT, spacing, asked, oneShip, handedOver, changedUT, left, readBy), out loaded);
                 last = new FlownTour { MissionId = mission.Id, Saved = saved, Launches = resumed ?? Fresh(), Loaded = loaded };
             }
             else if (last.Digest == digest)

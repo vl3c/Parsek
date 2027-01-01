@@ -304,7 +304,8 @@ namespace Parsek
         /// <summary>
         /// #445: maximum game-seconds gap between a <c>TransactionReasons.VesselRollout</c>
         /// deduction and the start of the recording that should claim it. Measured in UT
-        /// (not wall-clock). Kept deliberately broad because players can sit on the
+        /// (not wall-clock). It binds only where the launch guid of either side is unknown: an
+        /// equal launch guid proves the launch at any gap. Kept deliberately broad because players can sit on the
         /// launchpad/runway for several real minutes before pressing Record; the
         /// <see cref="CanRecordingAdoptRolloutAction"/> gate keeps this from spilling
         /// into post-liftoff recordings. The boundary is inclusive: a recording whose

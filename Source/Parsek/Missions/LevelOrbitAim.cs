@@ -68,6 +68,7 @@ namespace Parsek
             public bool Meets(double pathDeg) => inner.Meets(pathDeg);
             public bool Reaches(double pathDeg) => inner.Reaches(pathDeg);
             public double SharpestEdgeStep(double pathDeg) => inner.SharpestEdgeStep(pathDeg);
+            public double OverTheLimit(double pathDeg) => inner.OverTheLimit(pathDeg);
             public TurnedBodies BodiesAt(string planet, double pathDeg) => inner.BodiesAt(planet, pathDeg);
             public bool MissesTheStation(double pathDeg) => inner.MissesTheStation(pathDeg);
 

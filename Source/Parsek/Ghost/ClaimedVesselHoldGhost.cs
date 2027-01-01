@@ -51,7 +51,7 @@ namespace Parsek
         /// <summary>
         /// True when a recording of vessel <paramref name="pid"/>
         /// (<see cref="VesselLaunchIdentity.HeldShipIsRecordedShip"/>) is inside its own
-        /// [StartUT, EndUT] at <paramref name="ut"/>.
+        /// [StartUT, EndUT] at <paramref name="ut"/>. One the player hides draws nothing.
         /// </summary>
         internal static bool CoveredByRecording(
             uint pid, string launchGuid, IReadOnlyList<Recording> recordings, double ut)
@@ -60,7 +60,7 @@ namespace Parsek
             for (int i = 0; i < recordings.Count; i++)
             {
                 Recording rec = recordings[i];
-                if (rec != null && ut >= rec.StartUT && ut <= rec.EndUT
+                if (rec != null && ut >= rec.StartUT && ut <= rec.EndUT && rec.GhostVisible
                     && VesselLaunchIdentity.HeldShipIsRecordedShip(
                         rec.VesselPersistentId, rec.RecordedVesselGuid, pid, launchGuid))
                     return true;

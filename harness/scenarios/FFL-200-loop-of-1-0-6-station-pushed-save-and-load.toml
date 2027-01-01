@@ -1,0 +1,144 @@
+schema = 1
+id = "FFL-200-loop-of-1-0-6-station-pushed-save-and-load"
+tier = "operator"
+# =====================================================================================
+# A LOOPED SHIP THAT LEFT BEFORE THE UPDATE TO 1.0.7 KEEPS ITS PLACE WHEN ITS STATION IS PUSHED AND THE GAME IS SAVED AND LOADED.
+# AUTHORED 2027-01-01, green the same day (run 2027-01-01_0404, 172 s).
+#
+# In gameplay terms: a loop goes by way of a station round the Mun to an orbit of Duna. 1.0.6 sent a ship, and it is on its way round
+# the Sun when the player updates. The player docks with the station, which pushes it, saves and loads: the ship was up to 1,163 km from
+# its place, as the load looked for its launch by the station's new orbit and by the rules of 1.0.7.
+#
+# RULE (owner, 2026-12-23 21:04): a loop takes new timing from its next launch, and a run under way ends on its old times
+# (docs/parsek-missions-design.md 7.5a). Todo TOUR-SHIP-FORGETS-A-PUSH-AFTER-A-LOAD.
+#
+# THE FLIGHT IS MADE UP: `kerbin-mun-station-duna-orbit` of `ForgedFlights`. The preset `forged-old-loop-...` (`LoopRules/ForgedSave.cs`)
+# writes it into `pad-runway-pair` as 1.0.6 saved it, looped since the flight's end and without `loopRules107FromUT`. Its ship left at
+# 19583349 and comes to Duna at 30132737.6.
+#
+# THE DRIVE: watch the ship; push the Mun station (pid 2710512000) by about 4 m/s; save and load; watch the ship again; go with it over
+# the edge of Duna; then over the edge of Kerbin with the next launch.
+#
+# WHAT IT PROVES:
+#   1. The save has the launch of 1.0.6 and the load takes it up (`inTheAir=1 of106=1`).
+#   2. The ship is drawn on after the load and comes to Duna at its own time, with no step at the edge.
+#   3. The next launch is timed by the station as it orbits now: 44443374.0, and 44444126.3 had it not been pushed.
+# The same load in one session kept the ship before too, from memory: what was lost after quitting the game is shown by
+# `PushedStationTests.AShipThatLeftBeforeTheUpdate_KeepsItsPlaceOverALoad`, and here by the line of point 1.
+# A RED MEANS: no `of106=1`, the save does not name the launch or the load refuses it; no clean edge, it is found at another time.
+#
+# STOPS: `OldLoopLaneTests` injects the same save, flies these steps dry over the units the real builder makes of it, forgets all at the
+# load, runs every log pattern below over the lines the code writes, and prints the new stops when they move.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FFL-185 and FFL-186 have no station; one boot and one load.
+#   2 waits: explicit-UT.                      3 dwells: 20 to 30 s at 1x over each edge and watch.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "A save as 1.0.6 wrote it (preset forged-old-loop-kerbin-mun-station-duna-orbit): a loop by way of a Mun station to Duna with a ship on its way. The station is pushed, the game saved and loaded: the ship stays in its place, comes to Duna at its own time, and the next launch follows the station (todo TOUR-SHIP-FORGETS-A-PUSH-AFTER-A-LOAD)."
+instanceProfile = "stock-minimal"
+tags = ["FFL-200", "forged-flight", "player-loop", "loop-playback", "re-aim", "seam-census", "far-watch", "station", "pushed-station", "save-load", "mun", "kerbin", "duna", "map-render", "save-compat"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-old-loop-kerbin-mun-station-duna-orbit"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl200-update" }, expect = "OK" },
+  # The ship of 1.0.6, on its way round the Sun to Duna.
+  { cmd = "TimeJump", args = { ut = "25946700" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "start", rec = "22a6d20b0c1b97f5a31d03a7a96fdb3e", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "25946720", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "CaptureScreenshot", args = { label = "ffl200-before-the-push" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl200-push" }, expect = "OK" },
+  { cmd = "SetVesselOrbit", args = { pid = "2710512000", op = "shift", dSma = "3000", dInc = "0.2" }, label = "p", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "25946740", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "SaveGame", args = { name = "ffl200-on-the-way" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl200-on-the-way" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl200-loaded" }, expect = "OK" },
+  # The ship on the pad settles on its legs after a load, and a watch is refused while it moves (run 2027-01-01_0329).
+  { cmd = "WarpToUT", args = { ut = "25946760", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "25946800" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "start", rec = "22a6d20b0c1b97f5a31d03a7a96fdb3e", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "25946820", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "CaptureScreenshot", args = { label = "ffl200-after-the-load" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # Over the edge Sun to Duna, 30132737.6, at 1x.
+  { cmd = "TimeJump", args = { ut = "30132727" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "30132747", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "CaptureScreenshot", args = { label = "ffl200-at-duna" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl200-arrived" }, expect = "OK" },
+  # "Warp to...": the first launch on the timing of 1.0.7.
+  { cmd = "StartLoopPlayback", args = { tree = "c3d59fa0f87efb496484f8e03cc00bf0" }, label = "s0", expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+60}" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "ffl200-new-launch" }, expect = "OK" },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["reaim-lambert"]
+D14 = ["kerbin", "duna", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 8, max = 8 }
+
+[expectations.logContracts]
+required = [
+  "the 1\\.0\\.7 timing rules hold for '[^']*' \\(tree=c3d59fa0f87efb496484f8e03cc00bf0\\) from 25946374 on \\(was NaN\\)",
+  "(?s)MISSIONMARK label=ffl200-update (?:(?!MISSIONMARK ).)*?\\[FarWatch\\] follow body=Sun recordingBody=Sun match=True rec=#3 ",
+  "setvesselorbit applied: op=shift pid=2710512000 [^\\r\\n]*dSma=3000\\.0 dInc=0\\.200 ",
+  # THE SAVE AND THE LOAD.
+  "(?s)MISSIONMARK label=ffl200-push (?:(?!MISSIONMARK label=ffl200-loaded ).)*?loop runs saved: [^\\r\\n]* tours=1 ",
+  "(?s)MISSIONMARK label=ffl200-push (?:(?!MISSIONMARK label=ffl200-loaded ).)*?loop runs loaded: [^\\r\\n]* tours=1 ",
+  "(?s)MISSIONMARK label=ffl200-push .*?saved launches past its stops taken up: left=1 inTheAir=1 of106=1 savedUT=259467",
+  "(?s)MISSIONMARK label=ffl200-loaded (?:(?!MISSIONMARK ).)*?\\[FarWatch\\] follow body=Sun recordingBody=Sun match=True rec=#3 ",
+  "(?s)MISSIONMARK label=ffl200-loaded (?:(?!MISSIONMARK ).)*?seam-crossing pid=\\d+ recId=[0-9a-f]{32} cycle=[uo]\\d+ from=Sun to=Duna verdict=clean ",
+  "(?s)MISSIONMARK label=ffl200-arrived .*?startloopplayback initiated: [^\\r\\n]*relaunchUt=444433(?:6|7|8)[0-9]\\.",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "startloopplayback (?:rejected|error|timeout)",
+  "timejump refused reason=",
+  "warptout refused",
+  "setvesselorbit rejected",
+  "farwatch rejected reason=",
+  "ghost deviation over the watch samples=0 ",
+  "saved launches past its stops not taken up",
+  "(?s)MISSIONMARK label=ffl200-loaded .*?seam-crossing pid=\\d+ recId=[0-9a-f]{32} cycle=[uo]\\d+ from=Sun to=Duna verdict=(?:jump|unmeasured)",
+]
+
+[expectations.rewind]
+# Reported, not gated.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

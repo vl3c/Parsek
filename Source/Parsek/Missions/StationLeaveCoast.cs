@@ -18,7 +18,7 @@ namespace Parsek
     /// Frame: the stored element frame about the UNTURNED planet, as the recording has it. A list of orbits that a
     /// launch already hands out turned is told by its first coast, and gets the aimed ones turned alike. Pure.
     /// </summary>
-    internal sealed class StationLeaveCoast : LaunchPathChange
+    internal sealed partial class StationLeaveCoast : LaunchPathChange
     {
         // An orbit that is the recorded one turned, up to rounding.
         private const double SameShapeMeters = 5.0;
@@ -40,6 +40,17 @@ namespace Parsek
         internal struct LeaveAsk
         {
             internal Recording Ship;
+            /// <summary>The orbits recorded of the ship over several recordings, and when the last of them ends; null for those of
+            /// <see cref="Ship"/> alone.</summary>
+            internal List<OrbitSegment> RecordedOrbits;
+            internal double RecordedUntilUT;
+            /// <summary>The turn the launch hands out the samples beside the station with. Those of the recordings the ship goes on in
+            /// have it too; there it is not read off their samples, as one of them may lie on a turn of its own after a wait, or be
+            /// moved onto the next station.</summary>
+            internal TrajectoryMath.AxisTurn SampleTurn;
+
+            internal List<OrbitSegment> Recorded => RecordedOrbits ?? Ship.OrbitSegments;
+            internal double ShipEndUT => RecordedOrbits != null ? RecordedUntilUT : Ship.EndUT;
             /// <summary>The orbits the launch flies without this.</summary>
             internal List<OrbitSegment> Orbits;
             internal BodyRotation Body;
@@ -48,6 +59,9 @@ namespace Parsek
             internal double StartUT, EndUT;
             /// <summary>The last recorded time the path may be joined at.</summary>
             internal double UntilUT;
+            /// <summary>The last recorded time it may slide to, in this recording or in those of the same ship that follow it. Zero for
+            /// <see cref="UntilUT"/>.</summary>
+            internal double SlidesUntilUT;
             /// <summary>Whether nothing is flown after the ship's recording.</summary>
             internal bool EndsThere;
             /// <summary>The station now and as the recording had it, at recorded times.</summary>
@@ -135,6 +149,44 @@ namespace Parsek
             }
         }
 
+        private StationLeaveCoast(StationLeaveCoast whole, Recording ship, double untilUT)
+        {
+            ask = whole.ask;
+            ask.Ship = ship;
+            ask.RecordedOrbits = null;
+            legs = new List<LeaveLeg>();
+            foreach (LeaveLeg of in whole.legs)
+            {
+                LeaveLeg leg = of;
+                leg.StartUT = Math.Max(leg.StartUT, ship.StartUT);
+                leg.EndUT = Math.Min(leg.EndUT, untilUT);
+                if (leg.EndUT > leg.StartUT)
+                    legs.Add(leg);
+            }
+            slidesUntilUT = whole.slidesUntilUT;
+            beforeWait = whole.beforeWait;
+            afterWait = whole.afterWait;
+            wayRound = whole.wayRound;
+            FliesFree = whole.FliesFree && legs.Count > 0 && legs[legs.Count - 1].EndUT == whole.legs[whole.legs.Count - 1].EndUT;
+            JoinUT = whole.JoinUT;
+            CostMetersPerSecond = whole.CostMetersPerSecond;
+            GapMeters = whole.GapMeters;
+            pathKey = whole.pathKey;
+            movesSamplesAlone = OwnRecorded().Count == 0;
+        }
+
+        /// <summary>This leave as <paramref name="ship"/> flies it, one of the recordings it goes over, drawn until
+        /// <paramref name="untilUT"/>.</summary>
+        internal StationLeaveCoast In(Recording ship, double untilUT) => new StationLeaveCoast(this, ship, untilUT);
+
+        // A recording that ends beside the station has no orbit of its own.
+        private readonly bool movesSamplesAlone;
+
+        protected override bool MovesSamplesAlone => movesSamplesAlone;
+
+        private List<ShipCoast> OwnRecorded()
+            => ShipCoast.ReadCoasts(ask.Recorded, ask.Body.BodyName, ask.Body.GravParameter, ask.EndUT, ask.UntilUT);
+
         // How far the station stands from its recorded place when the ship is drawn at recorded time ut.
         private static Vector3d Shift(in LeaveAsk ask, double ut) => ask.Now.GetPositionAtUT(ut) - ask.Then.GetPositionAtUT(ut);
 
@@ -155,7 +207,7 @@ namespace Parsek
         {
             double mu = ask.Body.GravParameter, gap = Shift(ask, ask.EndUT).magnitude;
             double until = Math.Min(LastRoundTheBody(ask), ask.StandsAtUT + StationApproachCoast.SlideSecondsFor(gap));
-            List<ShipCoast> recorded = ShipCoast.ReadCoasts(ask.Ship.OrbitSegments, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
+            List<ShipCoast> recorded = ShipCoast.ReadCoasts(ask.Recorded, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
             List<ShipCoast> coasts = ShipCoast.ReadCoasts(ask.Orbits, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
             if (!(ask.StandsAtUT > ask.EndUT) || !(until - ask.StandsAtUT >= StationApproachCoast.ShortestCoastSeconds))
                 return Refuse("too little time after its wait", out reason);
@@ -236,7 +288,7 @@ namespace Parsek
                 return Refuse("the station stands where it was recorded", out reason);
             double mu = ask.Body.GravParameter;
             List<ShipCoast> recorded =
-                ShipCoast.ReadCoasts(ask.Ship.OrbitSegments, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
+                ShipCoast.ReadCoasts(ask.Recorded, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
             List<ShipCoast> coasts =
                 ShipCoast.ReadCoasts(ask.Orbits, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
             if (recorded.Count == 0 || coasts.Count == 0)
@@ -252,7 +304,7 @@ namespace Parsek
             bool free = false;
             for (int last = 0; last < coasts.Count && last < StationApproachCoast.MostCoasts; last++)
             {
-                bool ends = ask.EndsThere && last == coasts.Count - 1 && coasts[last].EndUT >= ask.Ship.EndUT - 1.0;
+                bool ends = ask.EndsThere && last == coasts.Count - 1 && coasts[last].EndUT >= ask.ShipEndUT - 1.0;
                 for (int k = StationApproachCoast.StartsPerCoast; k >= 1; k--)
                 {
                     double end = coasts[last].StartUT
@@ -286,7 +338,10 @@ namespace Parsek
         {
             slide = null;
             why = "something leaves it, or it waits, too soon";
-            double until = Math.Min(LastRoundTheBody(ask), ask.EndUT + StationApproachCoast.SlideSecondsFor(gap));
+            double last = LastRoundTheBody(ask);
+            if (ask.SlidesUntilUT > 0.0)
+                last = last < ask.UntilUT ? Math.Min(last, ask.SlidesUntilUT) : ask.SlidesUntilUT;
+            double until = Math.Min(last, ask.EndUT + StationApproachCoast.SlideSecondsFor(gap));
             if (!(until - ask.EndUT >= StationApproachCoast.ShortestCoastSeconds))
                 return false;
             LeaveAsk of = ask;
@@ -296,17 +351,22 @@ namespace Parsek
                 ask.Orbits, ask.EndUT, until, ask.Body.BodyName, ask.Body.GravParameter,
                 (place, ut) => Moved(of, until, round, turn.Rotate(place), ut));
             why = "no arcs between its places";
-            if (arcs == null)
+            if (!TryLegs(ask, arcs, out List<LeaveLeg> legs))
                 return false;
-            var legs = new List<LeaveLeg>();
-            foreach (OrbitSegment arc in arcs)
+            slide = new StationLeaveCoast(ask, legs, false, StationApproachCoast.SlideSpeed(gap, until - ask.EndUT), until) { wayRound = round };
+            return true;
+        }
+
+        private static bool TryLegs(in LeaveAsk ask, List<OrbitSegment> arcs, out List<LeaveLeg> legs)
+        {
+            legs = new List<LeaveLeg>();
+            foreach (OrbitSegment arc in arcs ?? new List<OrbitSegment>())
             {
                 if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(arc, ask.Body.GravParameter, out TwoBodyOrbit orbit))
                     return false;
                 legs.Add(new LeaveLeg { StartUT = arc.startUT, EndUT = arc.endUT, Orbit = orbit });
             }
-            slide = new StationLeaveCoast(ask, legs, false, StationApproachCoast.SlideSpeed(gap, until - ask.EndUT), until) { wayRound = round };
-            return true;
+            return arcs != null;
         }
 
         // The path is slid round the body the station goes round, so the ship is back on it before it leaves that body.
@@ -423,7 +483,7 @@ namespace Parsek
             drawn.First.GetStateAtUT(at, out Vector3d q, out Vector3d w);
             double best = Mismatch(p, v, q, w);
             Vector3d from = p, going = v;
-            foreach (OrbitSegment piece in ask.Ship.OrbitSegments)
+            foreach (OrbitSegment piece in ask.Recorded)
                 if (piece.startUT < recorded.EndUT && piece.endUT > recorded.StartUT
                     && string.Equals(piece.bodyName, ask.Body.BodyName, StringComparison.Ordinal)
                     && TwoBodyOrbit.TryCreateFromSegmentStoredFrame(piece, ask.Body.GravParameter, out TwoBodyOrbit orbit))
@@ -469,8 +529,7 @@ namespace Parsek
             double mu = ask.Body.GravParameter;
             List<ShipCoast> theirs =
                 ShipCoast.ReadCoasts(drawn, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
-            List<ShipCoast> own =
-                ShipCoast.ReadCoasts(ask.Ship.OrbitSegments, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
+            List<ShipCoast> own = OwnRecorded();
             return theirs.Count > 0 && own.Count > 0 && TryTurnBetween(ask, own[0], theirs[0], out turn, out _);
         }
 
@@ -559,7 +618,9 @@ namespace Parsek
         }
 
         private TrajectoryMath.AxisTurn SampleTurnOf(List<TrackSection> flown)
-            => SampleTurnBetween(ask.Ship.TrackSections, flown, ask.StartUT, ask.EndUT, ask.Body);
+            => ask.Ship.StartUT > ask.EndUT - TrajectoryMath.EdgeHoleSeconds
+                ? ask.SampleTurn
+                : SampleTurnBetween(ask.Ship.TrackSections, flown, ask.StartUT, ask.EndUT, ask.Body);
 
         /// <summary>The turn a launch hands out the samples of a recording with, between the two times: read off two of them
         /// that the recording, <paramref name="own"/>, has too.</summary>
@@ -591,7 +652,11 @@ namespace Parsek
             p.latitude, p.longitude + TrajectoryMath.BoundaryFrame.RotationAngleDegAt(body, p.ut), p.altitude, body.Radius);
 
         private List<TrajectoryPoint> Place(
-            List<TrajectoryPoint> flown, List<TrackSection> flatSections, in TrajectoryMath.AxisTurn turn)
+            List<TrajectoryPoint> flown, List<TrackSection> flatSections, TrajectoryMath.AxisTurn turn)
+            => Place(flown, flatSections, p => PlaceAt(p, turn));
+
+        private List<TrajectoryPoint> Place(
+            List<TrajectoryPoint> flown, List<TrackSection> flatSections, Func<TrajectoryPoint, Vector3d> placeAt)
         {
             List<TrajectoryPoint> result = null;
             for (int i = 0; flown != null && i < flown.Count; i++)
@@ -602,7 +667,7 @@ namespace Parsek
                     || !string.Equals(p.bodyName, ask.Body.BodyName, StringComparison.Ordinal)
                     || FlatPointFrameDispatch.Classify(flatSections, p, out _) != FlatPointFrame.BodyFixed
                     || !TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
-                        PlaceAt(p, turn), ask.Body, p.ut, out double lat, out double lon, out double alt))
+                        placeAt(p), ask.Body, p.ut, out double lat, out double lon, out double alt))
                     continue;
                 p.latitude = lat;
                 p.longitude = lon;
@@ -630,7 +695,7 @@ namespace Parsek
             if (!double.IsNaN(slidesUntilUT))
                 return "no coast joins its own path, " + (ask.StandsAtUT > 0.0 ? "circles aside at ut=" + ask.StandsAtUT.ToString("F1", ic) + ", " : "")
                     + "slides over to it until ut=" + slidesUntilUT.ToString("F1", ic)
-                    + ", " + CostMetersPerSecond.ToString("F1", ic) + "m/s at most";
+                    + ", " + CostMetersPerSecond.ToString("F1", ic) + "m/s at most" + (slidesUntilUT > ask.Ship.EndUT ? ", on in its next recordings" : "");
             return (FliesFree ? "flies on beside it, nothing follows" : "joins its own path at ut=" + JoinUT.ToString("F1", ic))
                 + " after " + legs.Count.ToString(ic) + " coast(s), " + CostMetersPerSecond.ToString("F1", ic) + "m/s";
         }

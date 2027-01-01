@@ -41,6 +41,9 @@ namespace Parsek.Tests.SaveRoundTrip
                 .NotPersisted("in-memory undo slot of the #266 vessel-switch stash, never serialized",
                     "VesselSwitchPreTransitionActiveRecordingId", "VesselSwitchPreTransitionVesselPid")
                 .NotPersisted("which ship a tree made by ForShip belongs to; such a tree is built, never stored", "Ship")
+                .NotPersisted("the joined flight worked out for this tree, a cache over the committed list", "JoinedFlightMemo")
+                // It holds whole trees, so a filled one would fill trees in trees.
+                .Fill("JoinedFlightMemo", () => null)
                 .Derived("rebuilt from Recordings by RebuildBackgroundMap at the end of Load",
                     "BackgroundMap", "RecordedVesselPids")
                 // Load keys recordings by their own RecordingId, so the dictionary key must be it.

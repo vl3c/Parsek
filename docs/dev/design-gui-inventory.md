@@ -1215,7 +1215,9 @@ title bar is at the top of the view when its rows do not all fit (owner request 
 over a close and a reopen; a Go to that opens the window wins. The Recordings tab opens at its top.
 
 Only the rows in view are drawn, with an empty space of the exact height for the rest
-(`VisibleRowWindow`, 2026-12-26); a GUI tree dump still lists every row. A new row method asks
+(`VisibleRowWindow`, 2026-12-26); a GUI tree dump still lists every row. When the list opens, the
+rows below the view are measured 16 a frame, so for about a second the scroll bar can grow a
+little; the rows in view do not move (2026-12-31). A new row method asks
 `BeginRow` first and ends with `EndRow` (gate `VisibleRowWindowTests`). The Recordings tab, the
 Timeline's list and the Kerbals window's Flights tab do the same (`VisibleRowList`).
 

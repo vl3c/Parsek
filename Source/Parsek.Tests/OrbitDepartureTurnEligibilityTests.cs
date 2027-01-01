@@ -112,7 +112,7 @@ namespace Parsek.Tests
                     LaunchBody = "Kerbin", MissionLaunchBody = "Kerbin", CommonAncestor = "Sun",
                     RecordedSoiExitUT = Exit, RecordedArrivalUT = Arrival, SpanStartUT = 0.0,
                     LaunchDaySeconds = KerbinDay, TransferMember = Transfer, Members = Members, LoopRiders = Riders,
-                    MemberIndices = new[] { 0, 1, 2 }, BranchPoints = Branches, ReferenceBodyOf = Parent,
+                    MemberIndices = new[] { 0, 1, 2 }, BranchPoints = Branches, LeavesAFallBehind = true, ReferenceBodyOf = Parent,
                 };
             }
 
@@ -357,7 +357,10 @@ namespace Parsek.Tests
             Row("not-heliocentric", c => c.In.CommonAncestor = "Jool");
             Row("no-transfer-member", c => c.In.TransferMember = null);
             Row("loop-anchor", c => c.Probe.LoopAnchorVesselId = 42u, "probe");
+            // A fall past the mission's end stands in the way of a launch that waits before the exit, and of no other.
             Row("fall-past-span", c => c.In.FallsPastSpan = true);
+            Row(null, c => { c.In.FallsPastSpan = true; c.In.LaunchTimeTurns = true; });
+            Row("fall-past-span", c => { c.In.FallsPastSpan = true; c.In.LaunchTimeTurns = true; c.In.LeavesAFallBehind = false; });
             foreach (double day in new[] { 0.0, double.NaN, double.PositiveInfinity, 1210000.0, 100000.5 })
                 Row("launch-day", c => c.In.LaunchDaySeconds = day);
             // A longer day passes for a ship that coasts out to the exit for as long (Plock: a day of 106,310 s, four days
@@ -407,8 +410,9 @@ namespace Parsek.Tests
             Kept(KeptFirstLeg.ReasonOtherAtSun, c => c.Riders.Add(AtSun("early", true, Arrival - 10.0)), "early");
             Kept(KeptFirstLeg.ReasonOtherAtSun, c => c.Members.Add(AtSun("home", false, Arrival + 10.0)), "home");
             Kept(null, c => c.In.FallsPastSpan = true);
-            // Turned in place there is no hold, so the clock has no wait to draw the fall in.
-            Kept("fall-past-span", c => { c.In.LaunchOrbitOnly = true; c.In.FallsPastSpan = true; });
+            Kept(null, c => { c.In.LaunchOrbitOnly = true; c.In.FallsPastSpan = true; });
+            Kept("fall-past-span", c => { c.In.LaunchOrbitOnly = true; c.In.FallsPastSpan = true; c.In.LeavesAFallBehind = false; });
+            Kept(null, c => { c.In.LaunchTimeTurns = true; c.In.FallsPastSpan = true; });
         }
 
         // catches: a launch that turns where it stands refused for a wait it does not have.
@@ -420,7 +424,7 @@ namespace Parsek.Tests
                 c => c.Probe.TrackSections.Add(Frames(ReferenceFrame.Absolute, "Kerbin", 990.0, Exit));
             Row("no-coast-before-exit", samplesUpToTheExit, "probe");
             Row(null, c => { c.In.LaunchOrbitOnly = true; samplesUpToTheExit(c); });
-            Row("fall-past-span", c => { c.In.LaunchOrbitOnly = true; c.In.FallsPastSpan = true; });
+            Row(null, c => { c.In.LaunchOrbitOnly = true; c.In.FallsPastSpan = true; });
         }
 
         private static Recording AtSun(string id, bool debris, double startUT)
@@ -536,7 +540,7 @@ namespace Parsek.Tests
             "minmus-ground-duna-recorded 6a3e28e5 launch-moon", // from the ground of Minmus
             "minmus-kpark-duna-recorded 3f264913 launch-moon", // started at Minmus, went by a Kerbin park
             "moho-orbit-recorded da917056 launch-time-turns",
-            "moho2-landing-stock c173a690 ELIGIBLE", // a stage falls on past the mission's end: keeps whole days
+            "moho2-landing-stock c173a690 launch-time-turns", // a stage falls on past the mission's end
             "mun-duna-recorded 8ce4f418 launch-moon", // straight from the Mun
         };
 

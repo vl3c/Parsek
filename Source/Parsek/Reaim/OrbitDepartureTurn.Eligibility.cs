@@ -41,8 +41,9 @@ namespace Parsek.Reaim
         internal const string ReasonPieceNotTurnable = "piece-not-turnable";
         /// <summary>The same for a dropped stage, or one not drawn on this unit's clock.</summary>
         internal const string ReasonDebrisNotTurnable = OrbitArrivalTurn.ReasonDebrisNotTurnable;
-        /// <summary>A member or dropped stage falls on past the loop's span: its separate falling
-        /// copies need uniform cycles, which the launch hold ends.</summary>
+        /// <summary>A member or dropped stage falls on past the loop's span, and the launch would wait before the
+        /// exit: its separate falling copies are not drawn while a launch is held. A launch that waits nowhere (its
+        /// hour is the turn, or it turns where it stands) is not asked.</summary>
         internal const string ReasonFallPastSpan = "fall-past-span";
 
         /// <summary>The longest launch-planet day a departure always turns on (Kerbin 21,549 s, Duna 65,518 s
@@ -154,6 +155,9 @@ namespace Parsek.Reaim
             public ReaimFlightRows FlightRows;
             /// <summary>A member or loop rider is drawn past the timing span.</summary>
             public bool FallsPastSpan;
+            /// <summary>Such a fall stands in the way only of a launch that waits before the exit
+            /// (<see cref="LaunchSettings.LeavesItsStagesFalling"/>). Off, also of one that waits nowhere.</summary>
+            public bool LeavesAFallBehind;
             public Recording TransferMember;
             public IReadOnlyList<Recording> Members;
             public IReadOnlyList<Recording> LoopRiders;
@@ -182,7 +186,7 @@ namespace Parsek.Reaim
         /// station there; a loop anchor on any member; the launch day; no recorded orbit reaching a
         /// valid SOI exit; launch-side data the repaid clock would misplace; no orbit left to wait on before
         /// the exit; a recording, then a
-        /// dropped stage, the turn cannot carry; a fall past the span. <paramref name="detail"/> names
+        /// dropped stage, the turn cannot carry; a fall past the span of a launch that waits. <paramref name="detail"/> names
         /// the recording or branch point that declined, for the log. Pure.
         /// </summary>
         internal static string DecideEligibility(in EligibilityInputs i, out string detail)
@@ -259,10 +263,14 @@ namespace Parsek.Reaim
                     return ReasonDebrisNotTurnable;
                 }
             }
-            // A loop aimed from its burn flies as recorded when refused, so it has no aimed look with a falling
-            // copy per launch to keep: with the hold on, each launch's fall plays on in the wait
-            // (TryComputeFallLoopUT). A launch turned in place has no hold.
-            return i.FallsPastSpan && (!i.KeepsFirstLeg || i.LaunchOrbitOnly || i.LaunchTimeTurns) ? ReasonFallPastSpan : null;
+            // Only a launch that is waited out before the exit holds the clock, and a held clock draws no older launch of a
+            // falling ship. Every other turned launch does (GhostPlaybackLogic.DrawsOlderLaunches); a dropped stage is drawn
+            // until the next launch on all of them. A loop aimed from its burn
+            // flies as recorded when refused, and with the hold on each launch's fall plays on in the wait
+            // (TryComputeFallLoopUT).
+            bool inTheWay = i.LeavesAFallBehind ? waits && !i.LaunchOrbitOnly && !i.KeepsFirstLeg
+                : !i.KeepsFirstLeg || i.LaunchOrbitOnly || i.LaunchTimeTurns;
+            return i.FallsPastSpan && inTheWay ? ReasonFallPastSpan : null;
         }
 
         private static bool AnyRecording(in EligibilityInputs i, Func<Recording, bool> test, out string id)
