@@ -6565,9 +6565,10 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
     # `DKN-15-events-of-one-frame` was here on 2026-12-31 until its reading run
     # (`2026-12-31_1617`) measured 7/7/0/0; the spec pins it whole.
     # NON-EMPTY AGAIN 2027-01-01 for `H60-route-escrow-contention`: the never-flown priority cell
-    # (ROUTE-PRIORITY-AT-A-SHARED-DEPOT) moved its total 6 -> 7. Owed: the reading run, predicted
-    # 7/7/0/0; the spec then pins it whole and the id leaves this set.
-    INTERIM_PIN_IDS: set = {"H60-route-escrow-contention"}
+    # (ROUTE-PRIORITY-AT-A-SHARED-DEPOT) moved its total 6 -> 7.
+    # EMPTY AGAIN 2027-01-01: the reading run (`2027-01-01_2254`) measured 7/7/0/0; the spec
+    # pins it whole and the id left this set.
+    INTERIM_PIN_IDS: set = set()
 
     # id -> measured `skipped=` for members whose RUN-TIME InGameAssert.Skip guards
     # push the split above the attribute-derived floor. The attributes give a FLOOR

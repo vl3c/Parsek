@@ -105,7 +105,8 @@ but important route that never gets to run.. i think priority is needed". Decide
 2. The depot keeps one full load of each more important route; a less important ship leaves only when its load fits in what is above that. Each resource and each
    kind of stored part on its own. A ship that has left keeps its cargo.
 3. Free in the first half of the wait for the next important launch: the whole depot, when its tanks cannot hold everything at once or that route's stations are
-   full. Not after an important ship had to stay home because this depot had too little: then the load is kept until one has left.
+   full. When an important ship had to stay home because this depot had too little of something, that,
+   and whatever there is still too little of, is kept until one has left.
 4. Nothing is kept for a route that will not fly (paused, broken, a station lost or moved, no further launch), nor from a route that brings the depot more of that
    resource than it takes. Of a load larger than the tanks, what its stations have room for is kept, or nothing when that does not fit either.
 5. The route that waits names the depot, the resource and the more important route.

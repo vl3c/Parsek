@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Parsek.Logistics
 {
@@ -25,7 +26,35 @@ namespace Parsek.Logistics
             /// <summary>The stored parts by their key, to count and to name them.</summary>
             internal readonly Dictionary<string, InventoryPayloadItem> Parts =
                 new Dictionary<string, InventoryPayloadItem>(StringComparer.Ordinal);
+
+            internal string NameOf(string key) =>
+                Parts.TryGetValue(key, out InventoryPayloadItem part) ? part.PartName ?? part.IdentityHash : key;
         }
+
+        /// <summary>The next ship of a more important route.</summary>
+        private sealed class NextShip
+        {
+            internal LoopRouteRun Run;
+            /// <summary>Why it sends none; null when it does.</summary>
+            internal string None;
+            internal long Cycle = -1L;
+            internal double LaunchUT = double.NaN;
+            internal double WaitFromUT = double.NaN;
+            internal RouteRunCargo Cargo;
+            internal RouteRunForecast Whole;
+        }
+
+        // What one check of a run has read already: every ship under way may ask for the same routes and stations, which
+        // is a forecast of every ship each time. Only while the check lasts, and all of it is read before the check
+        // reserves anything, so the answers cannot differ.
+        private sealed class KeptReadings
+        {
+            internal readonly Dictionary<Route, NextShip> Ships = new Dictionary<Route, NextShip>();
+            internal readonly Dictionary<string, RouteRoomClaims> Claims =
+                new Dictionary<string, RouteRoomClaims>(StringComparer.Ordinal);
+        }
+
+        private static KeptReadings keptReadings;
 
         // More stored parts than any depot holds: how many of a kind still fit is asked up to this.
         private const int MostPartsAsked = 1000;
@@ -134,10 +163,17 @@ namespace Parsek.Logistics
                 : read.Parts.TryGetValue(key, out InventoryPayloadItem part) ? parts.CountStored(part.IdentityHash) : 0.0;
             read.Cargo.Capacity = key => capacityOf.TryGetValue(key, out double had) ? had : capacityOf[key] =
                 read.Cargo.Stored(key) + (!IsPartEscrowKey(key) ? room.ProbeResourceFreeCapacity(key)
-                : read.Parts.TryGetValue(key, out InventoryPayloadItem part) ? room.ProbeInventoryUnitsThatFit(part, MostPartsAsked) : 0.0);
+                : read.Parts.TryGetValue(key, out InventoryPayloadItem part) ? PartsThatFit(part, vessel, isLoaded, scope) : 0.0);
             depot = read;
             return true;
         }
+
+        // Placed as a delivery would place them: a container can be out of slots with volume to spare. The plan uses up
+        // what its probe reports, so each kind gets a probe of its own.
+        private static double PartsThatFit(InventoryPayloadItem part, Vessel vessel, bool isLoaded, EndpointPartScope scope) =>
+            RouteDeliveryPlanner.PlacedParts(RouteDeliveryPlanner.ClaimRoomForParts(
+                new List<InventoryPayloadItem> { RouteProvenanceClamp.WithQuantity(part, MostPartsAsked) },
+                new LiveDeliveryCapacityProbe(vessel, isLoaded, scope))).Values.Sum();
 
         // Docked depots share one vessel id: a route is at this one when its own parts are among them.
         private static bool IsAt(Route route, RouteEndpoint endpoint, KeptDepot depot, IRouteRuntimeEnvironment env) =>
@@ -178,57 +214,87 @@ namespace Parsek.Logistics
         private static bool AddKeptLoads(
             Route route, List<KeptDepot> depots, LoopRouteRun asking, long askingCycle, double ut, IRouteRuntimeEnvironment env)
         {
-            LoopRouteRun run = RunOfRoute(route, ut);
+            NextShip next = NextShipOf(route, ut, env);
+            LoopRouteRun run = next.Run;
             HashSet<uint> sources = run == null ? null : SourceVessels(run, env);
             if (sources != null && !depots.Exists(d => sources.Contains(d.Pid)))
                 return false;
-            double nextUT = double.NaN, fromUT = double.NaN;
-            long cycle = -1L;
-            string why = run == null ? "it has no launches"
-                : SendsNoFurtherShip(run, ut) ? "its last ship is on its way"
-                : !TryFindNextLaunch(run, ut, out cycle, out nextUT, out fromUT) ? "no launch is to come"
-                : RouteDispatchEvaluator.CheckEnds(route, ut, env) is RouteDispatchEvaluator.EligibilityResult ends && !ends.Eligible
-                    ? ends.Reason : null;
-            if (why != null)
+            if (next.None != null)
             {
                 ParsekLog.VerboseRateLimited(Tag, "kept-cargo-none-" + route.Id,
-                    $"KeptCargo: nothing kept for route {ShortIdForLog(route)}: {why} at ut={ut.ToString("R", IC)}", 30.0);
+                    $"KeptCargo: nothing kept for route {ShortIdForLog(route)}: {next.None} at ut={ut.ToString("R", IC)}", 30.0);
                 return false;
             }
 
             bool any = false;
-            RouteRunCargo cargo = RouteRunCargo.NewRun(route);
-            RouteRunForecast whole = cargo.Forecast(0, null);
             RouteRunForecast now = null;
             foreach (KeptDepot depot in depots)
             {
-                Dictionary<string, double> load = LoadAt(route, whole, depot, env, start: true, pickups: true);
+                Dictionary<string, double> load = LoadAt(route, next.Whole, depot, env, start: true, pickups: true);
                 if (load.Count == 0)
                     continue;
                 bool isStart = RouteRunCargo.OriginPays(route) && IsAt(route, route.Origin, depot, env);
-                Dictionary<string, double> fuel = isStart && cycle >= 0L
-                    ? RouteCirclingFuel.OfTanks(RouteCirclingFuel.ForRun(route, run.Unit, cycle, ahead: true), depot.HasTankFor) : null;
+                Dictionary<string, double> fuel = isStart && next.Cycle >= 0L
+                    ? RouteCirclingFuel.OfTanks(RouteCirclingFuel.ForRun(route, run.Unit, next.Cycle, ahead: true), depot.HasTankFor) : null;
                 var claim = new RouteKeptCargo.ImportantLoad
                 {
                     RouteId = route.Id,
                     RouteName = string.IsNullOrEmpty(route.Name) ? RouteIds.Short(route.Id) : route.Name,
                     Load = Sum(load, fuel),
-                    WaitFromUT = fromUT,
-                    NextLaunchUT = nextUT,
+                    WaitFromUT = next.WaitFromUT,
+                    NextLaunchUT = next.LaunchUT,
                     WasShort = route.LastHoldKind == RouteDispatchEvaluator.EligibilityFailureKind.OriginLacksCargo
-                        && RouteKeptCargo.IsAbout(route.LastHoldDetail, depot.Pid, isStart),
+                        && RouteKeptCargo.IsAbout(route.LastHoldDetail, depot.Pid, isStart, sources.Contains),
                 };
+                if (claim.WasShort)
+                    claim.WasShortOf = RouteKeptCargo.CargoNamed(route.LastHoldDetail,
+                        claim.Load.Keys.Select(key => new KeyValuePair<string, string>(key, depot.NameOf(key))));
                 if (RouteKeptCargo.NeedsRoomNow(claim, ut, depot.Cargo.Capacity))
                 {
-                    now = now ?? RouteRunRoomReader.Forecast(route, cargo, 0, env, "kept-cargo",
-                        ClaimsToward(DeliveryVessels(run, env), asking, askingCycle, ut, env, askKept: false, out _));
+                    now = now ?? RouteRunRoomReader.Forecast(route, next.Cargo, 0, env, "kept-cargo",
+                        ClaimsTowardStationsOf(run, asking, askingCycle, ut, env));
                     claim.CargoNow = LoadAt(route, now, depot, env, start: true, pickups: true);
-                    claim.LoadNow = Sum(claim.CargoNow, fuel);
+                    claim.LoadNow = Sum(claim.CargoNow, now.AnythingLands ? fuel : null);
                 }
                 depot.Claims.Add(claim);
                 any = true;
             }
             return any;
+        }
+
+        private static NextShip NextShipOf(Route route, double ut, IRouteRuntimeEnvironment env)
+        {
+            if (keptReadings != null && keptReadings.Ships.TryGetValue(route, out NextShip read))
+                return read;
+            var next = new NextShip { Run = RunOfRoute(route, ut) };
+            next.None = next.Run == null ? "it has no launches"
+                : SendsNoFurtherShip(next.Run, ut) ? "its last ship is on its way"
+                : !TryFindNextLaunch(next.Run, ut, out next.Cycle, out next.LaunchUT, out next.WaitFromUT) ? "no launch is to come"
+                : RouteDispatchEvaluator.CheckEnds(route, ut, env) is RouteDispatchEvaluator.EligibilityResult ends && !ends.Eligible
+                    ? ends.Reason : null;
+            if (next.None == null)
+            {
+                next.Cargo = RouteRunCargo.NewRun(route);
+                next.Whole = next.Cargo.Forecast(0, null);
+            }
+            if (keptReadings != null)
+                keptReadings.Ships[route] = next;
+            return next;
+        }
+
+        // The ships on their way to the stations of run, without the one that asks.
+        private static RouteRoomClaims ClaimsTowardStationsOf(
+            LoopRouteRun run, LoopRouteRun asking, long askingCycle, double ut, IRouteRuntimeEnvironment env)
+        {
+            HashSet<uint> stations = DeliveryVessels(run, env);
+            string key = string.Join(",", stations.OrderBy(pid => pid)) + (DeliveryVessels(asking, env).Overlaps(stations)
+                ? "/" + asking.Route.Id + "/" + askingCycle.ToString(IC) : string.Empty);
+            if (keptReadings != null && keptReadings.Claims.TryGetValue(key, out RouteRoomClaims read))
+                return read;
+            RouteRoomClaims claims = ClaimsToward(stations, asking, askingCycle, ut, env, askKept: false, out _);
+            if (keptReadings != null)
+                keptReadings.Claims[key] = claims;
+            return claims;
         }
 
         private static Dictionary<string, double> Sum(Dictionary<string, double> a, Dictionary<string, double> b)

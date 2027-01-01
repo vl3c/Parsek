@@ -416,11 +416,12 @@ namespace Parsek.Logistics
             LoopRouteRun run, long cycle, double launchUT, IRouteRuntimeEnvironment env, out int ships)
         {
             Route route = run.Route;
-            List<KeptDepot> kept = ReadKeptCargo(run, cycle, launchUT, env, atLaunch: true);
-            RouteRoomClaims claims = ClaimsUnderWay(run, cycle, launchUT, env, out ships);
             var earlier = new List<KeyValuePair<string, string>>();
             try
             {
+                keptReadings = new KeptReadings();
+                List<KeptDepot> kept = ReadKeptCargo(run, cycle, launchUT, env, atLaunch: true);
+                RouteRoomClaims claims = ClaimsUnderWay(run, cycle, launchUT, env, out ships);
                 ReserveForEarlierShips(run, cycle, launchUT, env, earlier);
                 route.PendingRoomClaims = claims.IsEmpty ? null : claims;
                 route.PendingCirclingFuel = RouteCirclingFuel.ForRun(route, run.Unit, cycle, ahead: true);
@@ -450,6 +451,7 @@ namespace Parsek.Logistics
                 route.JudgesLaunch = false;
                 route.PendingRoomClaims = null;
                 route.PendingCirclingFuel = null;
+                keptReadings = null;
                 DropEarlierShips(earlier);
             }
         }

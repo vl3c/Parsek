@@ -327,7 +327,7 @@ namespace Parsek
         /// load ({1}) for a route with a higher priority ({2}).</summary>
         internal const string DepotKeepsLoadForRoute =
             "{0} keeps one load of {1} for '{2}', the more important route"
-            + " - delivers when it holds more";
+            + " - delivers when it holds more than that";
 
         /// <summary>Escrow hold naming the source but no resource, the reserving route unnamed.</summary>
         internal const string NamedSourceCargoReservedByAnotherRoute =

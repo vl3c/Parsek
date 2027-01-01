@@ -1165,6 +1165,16 @@ namespace Parsek.Logistics
             }
         }
 
+        /// <summary>Takes the hold of the save that was loaded, which goes with its loop cursors: whether the last
+        /// ship stayed home for want of cargo decides what a depot keeps (<see cref="RouteKeptCargo"/>).</summary>
+        internal void CopyHoldFrom(Route other)
+        {
+            LastHoldKind = other.LastHoldKind;
+            LastHoldDetail = other.LastHoldDetail;
+            LastHoldShortfall = other.LastHoldShortfall;
+            LastHoldUT = other.LastHoldUT;
+        }
+
         /// <summary>
         /// Clears the last hold reason back to the "no hold recorded" defaults
         /// (None / null / 0 / -1). Logs Verbose only when something was actually

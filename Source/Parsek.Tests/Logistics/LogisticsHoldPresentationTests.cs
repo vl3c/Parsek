@@ -228,10 +228,10 @@ namespace Parsek.Tests.Logistics
         // three places (Status hover, Status cell, a stored part's title), and a malformed token throwing.
         [Theory]
         [InlineData("LiquidFuel", false,
-            "Depot_A keeps one load of LiquidFuel for 'Duna supply', the more important route - delivers when it holds more",
+            "Depot_A keeps one load of LiquidFuel for 'Duna supply', the more important route - delivers when it holds more than that",
             "LiquidFuel kept for 'Duna supply'")]
         [InlineData("fuelTankSmall", true,
-            "Depot_A keeps one load of 'FL-T200' for 'Duna supply', the more important route - delivers when it holds more",
+            "Depot_A keeps one load of 'FL-T200' for 'Duna supply', the more important route - delivers when it holds more than that",
             "'FL-T200' kept for 'Duna supply'")]
         public void AKeptLoad_NamesDepotCargoAndRoute(string cargo, bool isPart, string full, string compact)
         {

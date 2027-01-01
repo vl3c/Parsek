@@ -23,17 +23,24 @@ namespace Parsek.Logistics
             /// <summary>The same with the room its stations have now, less what ships on their way bring
             /// there; null = not read, as <see cref="NeedsRoomNow"/> said it was not needed.</summary>
             internal Dictionary<string, double> LoadNow;
-            /// <summary>The cargo alone of <see cref="LoadNow"/>: nothing of it = its stations are full.</summary>
+            /// <summary>The cargo alone of <see cref="LoadNow"/>: nothing of it = its stations are full of it. The
+            /// propellant of <see cref="LoadNow"/> is burned while anything at all is brought.</summary>
             internal Dictionary<string, double> CargoNow;
             /// <summary>The wait for its next launch. NaN = not known, so it counts as soon.</summary>
             internal double WaitFromUT = double.NaN;
             internal double NextLaunchUT = double.NaN;
             /// <summary>Its last ship stayed home because this depot had too little.</summary>
             internal bool WasShort;
+            /// <summary>The cargo that was too little then; null = not known, so all of it. A hold names one only.</summary>
+            internal string WasShortOf;
 
-            /// <summary>The first half of the wait, in which a depot may be used whole.</summary>
-            internal bool IsEarly(double ut) => !WasShort
-                && (ut - WaitFromUT) / (NextLaunchUT - WaitFromUT) < 0.5;
+            internal bool IsFirstHalf(double ut) => (ut - WaitFromUT) / (NextLaunchUT - WaitFromUT) < 0.5;
+
+            /// <summary>Whether the depot may be used whole for <paramref name="cargo"/>: in the first half of the
+            /// wait, but after a shortage not of the cargo that was short, nor of one that is still
+            /// <paramref name="tooLittle"/>.</summary>
+            internal bool IsFree(double ut, string cargo, bool tooLittle) => IsFirstHalf(ut)
+                && !(WasShort && (tooLittle || WasShortOf == null || WasShortOf == cargo));
         }
 
         /// <summary>The depot as the asking run finds it, per cargo.</summary>
@@ -60,7 +67,7 @@ namespace Parsek.Logistics
 
         /// <summary>Whether <see cref="ImportantLoad.LoadNow"/> decides anything for this claim at <paramref name="ut"/>.</summary>
         internal static bool NeedsRoomNow(ImportantLoad claim, double ut, Func<string, double> capacity) =>
-            claim.IsEarly(ut) || !Fits(claim.Load, capacity);
+            claim.IsFirstHalf(ut) || !Fits(claim.Load, capacity);
 
         /// <summary>
         /// Whether the depot keeps something from a run that wants <paramref name="wants"/> there. Each
@@ -95,6 +102,7 @@ namespace Parsek.Logistics
                     continue;
 
                 double promised = depot.Promised(cargo);
+                double there = depot.Stored(cargo) - promised;
                 bool tight = promised + all + want > depot.Capacity(cargo) + RouteRunCargo.Epsilon;
                 double kept = 0.0;
                 double most = 0.0;
@@ -102,8 +110,10 @@ namespace Parsek.Logistics
                 for (int i = 0; i < above.Count; i++)
                 {
                     double load = Amount(whole[i], cargo);
-                    if (!(load > RouteRunCargo.Epsilon) || (above[i].IsEarly(ut)
-                            && (tight || !(Amount(above[i].CargoNow, cargo) > RouteRunCargo.Epsilon))))
+                    if (load > RouteRunCargo.Epsilon && above[i].IsFree(ut, cargo, there < load - RouteRunCargo.Epsilon))
+                        load = tight ? 0.0 : Amount(above[i].CargoNow, cargo) > RouteRunCargo.Epsilon ? load
+                            : Math.Min(load, Amount(above[i].LoadNow, cargo));
+                    if (!(load > RouteRunCargo.Epsilon))
                         continue;
                     kept += load;
                     if (load > most)
@@ -112,7 +122,7 @@ namespace Parsek.Logistics
                         keeper = above[i];
                     }
                 }
-                double free = Math.Max(0.0, depot.Stored(cargo) - promised - kept);
+                double free = Math.Max(0.0, there - kept);
                 if (keeper == null || free >= want - RouteRunCargo.Epsilon)
                     continue;
                 hold = new KeptHold { Cargo = cargo, For = keeper, Wants = want, Free = free, Kept = kept };
@@ -127,11 +137,7 @@ namespace Parsek.Logistics
         {
             if (Fits(claim.Load, capacity))
                 return claim.Load;
-            bool anyCargo = false;
-            if (claim.CargoNow != null)
-                foreach (KeyValuePair<string, double> kv in claim.CargoNow)
-                    anyCargo |= kv.Value > RouteRunCargo.Epsilon;
-            return anyCargo && Fits(claim.LoadNow, capacity) ? claim.LoadNow : null;
+            return Fits(claim.LoadNow, capacity) ? claim.LoadNow : null;
         }
 
         private static bool Fits(Dictionary<string, double> load, Func<string, double> capacity)
@@ -199,15 +205,29 @@ namespace Parsek.Logistics
         /// <summary>
         /// Whether a hold of a route that lacks cargo is about the depot <paramref name="pid"/>: a token of a
         /// source names its vessel, every other one is about the route's start (<paramref name="isStart"/>).
+        /// A source that is none of the route's vessels now (<paramref name="isASource"/>) got another id when a
+        /// ship docked there, so the token counts for each depot on the way.
         /// </summary>
-        internal static bool IsAbout(string token, uint pid, bool isStart)
+        internal static bool IsAbout(string token, uint pid, bool isStart, Func<uint, bool> isASource)
         {
             if (string.IsNullOrEmpty(token))
                 return isStart;
             if (!token.StartsWith("source", StringComparison.Ordinal) || token.IndexOf(':') < 0)
                 return isStart && !token.StartsWith("pickup-source", StringComparison.Ordinal);
             return uint.TryParse(token.Split(':')[1], NumberStyles.None, CultureInfo.InvariantCulture, out uint named)
-                && named == pid;
+                && (named == pid || (!isStart && !isASource(named)));
+        }
+
+        /// <summary>The one of <paramref name="cargoes"/>, key and name, that a hold names; null when it names none.</summary>
+        internal static string CargoNamed(string token, IEnumerable<KeyValuePair<string, string>> cargoes)
+        {
+            string[] words = (token ?? string.Empty).Split(':');
+            // The cargo stands behind the vessel's name, which may be the same word.
+            int first = token != null && token.StartsWith("source", StringComparison.Ordinal) ? 3 : 0;
+            foreach (KeyValuePair<string, string> cargo in cargoes)
+                if (first < words.Length && Array.IndexOf(words, Plain(cargo.Value), first) >= 0)
+                    return cargo.Key;
+            return null;
         }
     }
 }

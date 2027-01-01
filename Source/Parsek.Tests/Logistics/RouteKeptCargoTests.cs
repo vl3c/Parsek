@@ -634,6 +634,89 @@ namespace Parsek.Tests.Logistics
             Assert.Equal("31 / 31", a.CompletedCycles + " / " + b.CompletedCycles);
         }
 
+        // catches: an F9 or a rewind forgetting that the important ship had to stay home. The depot's whole first half was
+        // then free again, and the ship lost its next launch too, which it did not after a cold load of the same save.
+        [Theory]
+        [InlineData("no load")]
+        [InlineData("F9")]
+        [InlineData("rewind")]
+        [InlineData("cold load")]
+        public void AShortageIsStillKnownAfterALoad(string load)
+        {
+            PlaceDepot(0.0, 2000.0);
+            Add("Tanker", 0, 1.5, 3.0, null, Stop(Depot, 0.5, drop: 30.0));
+            Route hop = Hop();
+            Add("Duna supply", 1, 100.0, 200.0, 2000.0, Stop(DunaStation, 50.0, drop: 2000.0));
+            Play(110.0);
+            if (load != "no load")
+            {
+                var save = new ConfigNode("SCENARIO");
+                RouteStore.SaveRoutesTo(save);
+                uint[] vessels = { Depot, HopStation, DunaStation };
+                double[] tanks = vessels.Select(pid => world[pid]).ToArray();
+                double ut = At(110.0) + 0.01;
+                Play(310.0);
+                for (int i = 0; i < vessels.Length; i++)
+                    world[vessels[i]] = tanks[i];
+                if (load == "F9")
+                    RouteLoadReconcile.ReconcileAtInSessionLoad(LoadKind.QuickloadFlight, ut, ut, save);
+                else if (load == "rewind")
+                    RouteLoadReconcile.ReconcileAtGoBackRewind(ut - 1.0, RouteStore.ReadSavedCommittedRoutes(save), ut, ut,
+                        RouteEventLog.ReadSavedEvents(save));
+                else
+                    RouteStore.LoadRoutesFrom(save);
+                lastDay = 110.0;
+            }
+            Route Now(string id) => RouteStore.CommittedRoutes.First(route => route.Id == id);
+            Assert.Equal(LF, Now("Duna supply").LastHoldDetail);
+            int hops = Now(hop.Id).CompletedCycles;
+            Play(299.0);
+            Assert.Equal(hops, Now(hop.Id).CompletedCycles);
+            Play(400.0);
+            Assert.Equal(1, Now("Duna supply").CompletedCycles);
+        }
+
+        // catches: the shortage forgotten when the depot's vessel gets another id, as when a larger ship docks there.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AShortageIsStillKnownWhenTheDepotGetsAnotherId(bool docks)
+        {
+            PlaceDepot(2500.0, 3000.0);
+            Route hop = Add("Mun hop", 0, 410.0, 1.0, 300.0, Stop(HopStation, 0.5, drop: 300.0));
+            Route tour = Add("Tour", 1, 400.0, 400.0, null, Stop(Depot, 5.0, load: 3000.0), Stop(DunaStation, 6.0, drop: 3000.0));
+            Play(409.0);
+            Assert.Equal("source:10:source:LiquidFuel", tour.LastHoldDetail);
+            world.TryResolveEndpointVessel(new RouteEndpoint { VesselPersistentId = Depot }, out Vessel vessel, out _);
+            if (docks)
+                vessel.persistentId = 11u;
+            Play(415.0);
+            Assert.Equal(0, hop.CompletedCycles);
+        }
+
+        // catches: each ship under way asking for each important route, and each of those for every ship again: thirty
+        // routes that load at one depot on their way froze the game for half a second (77,000 forecasts, now 3,800).
+        [Fact]
+        public void ManyRoutesAtOneDepot_AreReadOnceForACheck()
+        {
+            const int Routes = 30;
+            PlaceDepot(1e8, 1e9);
+            for (int i = 0; i < Routes; i++)
+                Add("r" + i, i, 1.0 + i * 0.01, 10.0, null, Stop(Depot, 8.0, load: 10.0), Stop(DunaStation, 9.0, drop: 10.0));
+            Play(11.285);
+            int forecasts = 0;
+            RouteOrchestrator.RunRoomForTesting = (route, cargo, stop) => { forecasts++; return null; };
+            try
+            {
+                Play(11.29);
+            }
+            finally
+            {
+                RouteOrchestrator.RunRoomForTesting = null;
+            }
+            Assert.InRange(forecasts, 1, 8000);
+        }
+
         // ------------------------------------------------------------------
         // The rule alone: what the flown depots above have no tanks for
         // ------------------------------------------------------------------
@@ -680,16 +763,62 @@ namespace Parsek.Tests.Logistics
         public void TheFirstHalfOfTheWaitIsFree_OnlyInTanksTooSmallForAll(double ut, double size, bool held) =>
             Assert.Equal(held, Holds(Load(LF, 200), Load(LF, 500), Load(LF, 600), size, out _, ut));
 
+        private static bool HoldsShort(string cargo, double wants, double lf, double ox, string shortOf) =>
+            RouteKeptCargo.TryFindHold(10.0, Load(cargo, wants), Load(cargo, wants), null,
+                new[] { new RouteKeptCargo.ImportantLoad { RouteId = "d", RouteName = "D", Load = Load(LF, 1000, "Oxidizer", 1000),
+                    CargoNow = Load(LF, 1000, "Oxidizer", 1000), LoadNow = Load(LF, 1000, "Oxidizer", 1000),
+                    WaitFromUT = 0.0, NextLaunchUT = 100.0, WasShort = true, WasShortOf = shortOf } },
+                new RouteKeptCargo.DepotCargo
+                {
+                    Stored = key => key == LF ? lf : ox, Capacity = key => 1000.0, Promised = key => 0.0,
+                }, out _);
+
+        // catches: a shortage of Oxidizer that keeps the LiquidFuel for good, also from the ship that brings the Oxidizer;
+        // and the two cargoes running short in turn, because a hold names only the first that was short.
+        [Theory]
+        [InlineData(LF, 1000.0, 200.0, "Oxidizer", false)]
+        [InlineData(LF, 900.0, 200.0, "Oxidizer", true)]
+        [InlineData("Oxidizer", 1000.0, 1000.0, "Oxidizer", true)]
+        [InlineData(LF, 1000.0, 1000.0, null, true)]
+        public void AShortageCountsForTheCargoThatWasShort(string cargo, double lf, double ox, string shortOf, bool held) =>
+            Assert.Equal(held, HoldsShort(cargo, 100.0, lf, ox, shortOf));
+
+        // catches: the propellant for circling given away because the route brings none of it, as if its stations were full.
+        [Theory]
+        [InlineData(true, 60.0, true)]
+        [InlineData(true, 30.0, false)]
+        [InlineData(false, 60.0, false)]
+        public void TheFuelForCirclingIsKept_WhileTheRouteBringsAnything(bool brings, double wants, bool held) =>
+            Assert.Equal(held, RouteKeptCargo.TryFindHold(10.0, Load(LF, wants), Load(LF, wants), null,
+                new[] { new RouteKeptCargo.ImportantLoad { RouteId = "d", RouteName = "D", Load = Load("Oxidizer", 500, LF, 50),
+                    CargoNow = brings ? Load("Oxidizer", 500) : Load(), LoadNow = brings ? Load("Oxidizer", 500, LF, 50) : Load(),
+                    WaitFromUT = 0.0, NextLaunchUT = 100.0 } },
+                new RouteKeptCargo.DepotCargo { Stored = key => 100.0, Capacity = key => 6000.0, Promised = key => 0.0 }, out _));
+
+        [Theory]
+        [InlineData("LiquidFuel", LF)]
+        [InlineData("source:10:Oxidizer:LiquidFuel", LF)]
+        [InlineData("source-reserved:10:Depot:Oxidizer:LiquidFuel", "Oxidizer")]
+        [InlineData("source:10:Depot:inventory:drill", "key")]
+        [InlineData("inventory:null-stored-counter", null)]
+        [InlineData(null, null)]
+        public void AHoldNamesItsCargo(string token, string cargo) => Assert.Equal(cargo, RouteKeptCargo.CargoNamed(token, new[]
+        {
+            new KeyValuePair<string, string>("Oxidizer", "Oxidizer"), new KeyValuePair<string, string>(LF, LF),
+            new KeyValuePair<string, string>("key", "drill"),
+        }));
+
         [Fact]
         public void TheTokenReadsBack()
         {
             string token = RouteKeptCargo.BuildToken(7u, "Depot: one", "drill", true, "Duna: supply");
             Assert.True(RouteKeptCargo.TryReadToken(token, out RouteKeptCargo.KeptToken told));
             Assert.Equal((7u, "Depot_ one", "drill", true, "Duna_ supply"), (told.DepotPid, told.Depot, told.Cargo, told.IsPart, told.Route));
-            Assert.True(RouteKeptCargo.IsAbout(token, 7u, isStart: false));
-            Assert.False(RouteKeptCargo.IsAbout(token, 8u, isStart: true));
-            Assert.True(RouteKeptCargo.IsAbout("LiquidFuel", 7u, isStart: true));
-            Assert.False(RouteKeptCargo.IsAbout("LiquidFuel", 7u, isStart: false));
+            Assert.True(RouteKeptCargo.IsAbout(token, 7u, isStart: false, pid => pid == 7u));
+            Assert.False(RouteKeptCargo.IsAbout(token, 8u, isStart: true, pid => pid == 7u));
+            Assert.True(RouteKeptCargo.IsAbout("LiquidFuel", 7u, isStart: true, pid => pid == 7u));
+            Assert.False(RouteKeptCargo.IsAbout("LiquidFuel", 7u, isStart: false, pid => pid == 7u));
+            Assert.True(RouteKeptCargo.IsAbout(token, 8u, isStart: false, pid => pid == 8u));
         }
     }
 }

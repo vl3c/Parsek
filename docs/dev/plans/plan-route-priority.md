@@ -29,7 +29,7 @@ cadence but important route that never gets to run.. i think priority is needed;
    depot on its way is asked when it first docks, as today, so until then it holds nothing there against a more important route.
 5. **Not needed yet, so free:** in the first half of the wait for the next important ship the less important routes may use the whole depot when its tanks cannot
    hold everything at once (the cargo promised to ships on their way, every load kept there and the load that asks), or when the important route's stations
-   are full. In the second half the load is kept. When the last important ship had to stay home because this depot had too little, it is kept all the time until one
+   are full. In the second half the load is kept. When the last important ship had to stay home because this depot had too little of something, that, and whatever there is still too little of, is kept all the time until one
    has left. The wait runs from that route's last launch, or from its last loading when that came later, to its next launch.
 6. Nothing is kept for a route that will not fly: paused, broken, an end lost, a station moved, or no further launch after "Send once" or "Pause after this run".
    When the full load is larger than the tanks, what its stations have room for now is kept instead, and nothing when that does not fit either.
@@ -53,7 +53,7 @@ or late. Saving early cannot miss the launch; saving late can, and then costs a 
 | **Decided: always** | 97% / 54% | 91% / 50% |
 | Kept only from half-way to the launch on | 86% / 66% | 80% / 60% |
 
-No important route is shut out for good by the rule; the frequent one never flies in about 1%, where the tanks or the refill are too small.
+In these depots, one cargo and a frequent and a rare route, the rule shuts no important route out for good (two set-ups outside them that do: section 5); the frequent one never flies in about 1%, where the tanks or the refill are too small.
 The price: when the depot is nearly empty and the important launch is far off, the frequent route waits until the depot has filled up once. Then it runs as before.
 
 ## 4. Examples, played step by step
@@ -94,6 +94,9 @@ Hop waits up to 15 days for that. The 66 trips Hop loses are the 20,000 that Dun
 | The player takes fuel out himself | Allowed, as today |
 | The frequent route is the important one | It keeps its 300; the rare one leaves when there is room for both loads. With a tight depot it may never fly, and its row says why |
 | A less important route fills a second depot of the important one out of this one | It may wait for the kept load. With tanks for both it goes on once the depot holds both |
+| The important ship lacks Oxidizer, the depot is full of LiquidFuel | The LiquidFuel is free in the first half of the wait, so the ship that fetches the Oxidizer can leave |
+| Both routes have the same interval, in tanks too small for both | The less important ship always leaves in the same half of the wait. In the second half it never leaves, also when the other one's station is always full. Its row says why; todo ROUTE-PRIORITY-SAME-INTERVAL-STANDSTILL |
+| The same, and the less important route fills a second depot of the important one | Both stop for good, until the player gives them the same number. Same todo |
 | Two depots docked together | Each route counts only its own depot's tanks |
 
 ## 6. Plan
@@ -143,3 +146,15 @@ no free half at all. That would shut it out for good, while today's wording lets
 
 A second agent reviewed the code: two faults, both repaired with a test that failed before (the promised cargo of a ship whose later depot keeps a load; the asking ship counted as filling the important station).
 It also named a case that follows the rule as written: a mining route that takes some fuel at the depot and brings ore, which the depot turns into fuel, is held like any other. The player gives it the same or a higher number.
+
+Three more agents reviewed it from other sides (2027-01-01: routes that block each other for good; saves, rewinds, warp and older careers; depots as the game has them). Six faults, each repaired with a test that failed before:
+
+- After an F9 or a rewind the depot forgot that the important ship had stayed home for want of cargo, so it lost its next window too. A cold load of the same save did not.
+- That shortage counted for every cargo of the depot, not only for the one that was short.
+- It was also forgotten when a larger ship docked at the depot and gave it another vessel id.
+- A container with no free slot counted as having room by its volume, so the free first half never came, and a load that can never fit was kept.
+- The fuel for circling was given away in the first half when the route brings none of it as cargo.
+- Thirty routes with different numbers that load at one depot on their way: one check took half a second, now about 25 ms.
+
+Held: 1,100 random depots with equal numbers play exactly as before the change; 1,100 with mixed numbers play as before these repairs, but for 7 where a shortage of one cargo no longer holds the other; 400 with an F9 at a random moment, 60 with cold loads and 120 in steps of 30 days send the same ships as played through; a career's old numbers
+keep their order. Left for the owner: the two standstills of section 5, which follow the rule as written.
