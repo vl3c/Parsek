@@ -124,11 +124,9 @@ namespace Parsek
         /// (<see cref="StationReach.FarthestShare"/>) or as far as a push may bring it. NaN when no ship was asked.</summary>
         public double FarthestMeters;
         public bool IsFollowed => Class == StationOrbitClass.Match && FollowsForMetersPerSecond > 0.0;
-        /// <summary>The orbit to put the station back on, from the recorded place and velocity
-        /// (<see cref="StationOrbitMatch.TryRecordedAltitudes"/>), metres above the surface; 0 when
-        /// not known. For the player's text only: no rule reads them.</summary>
-        public double RecordedApoapsisMeters;
-        public double RecordedPeriapsisMeters;
+        /// <summary>For a live station that does not match: the orbit to put it back on, and the one it is on. For the
+        /// player's text and the log only: no rule reads them.</summary>
+        public StationOrbitShape ExpectedOrbit, OrbitNow;
         /// <summary>Why the class is not Match, for the log; null on Match.</summary>
         public string Reason;
     }
@@ -267,6 +265,21 @@ namespace Parsek
         internal static StationOrbitMatchResult Classify(
             in StationMeetingPoint meeting, string recordedGuid, in StationLiveOrbit live)
         {
+            StationOrbitMatchResult result = ClassifyCore(meeting, recordedGuid, live);
+            if (result.Class == StationOrbitClass.Match || result.Class == StationOrbitClass.Gone)
+                return result;
+            // A station at another body says nothing of the one it belongs to.
+            bool sameBody = string.Equals(live.Elements.bodyName, meeting.BodyName, StringComparison.Ordinal);
+            result.ExpectedOrbit = meeting.BodyGravParameter > 0.0
+                ? StationOrbitShape.Recorded(meeting, meeting.BodyGravParameter, meeting.BodyRadius)
+                : sameBody ? StationOrbitShape.Recorded(meeting, live.BodyGravParameter, live.BodyRadius) : default(StationOrbitShape);
+            result.OrbitNow = StationOrbitShape.Live(live);
+            return result;
+        }
+
+        private static StationOrbitMatchResult ClassifyCore(
+            in StationMeetingPoint meeting, string recordedGuid, in StationLiveOrbit live)
+        {
             var result = new StationOrbitMatchResult
             {
                 PeriodSeconds = double.NaN,
@@ -363,8 +376,6 @@ namespace Parsek
             if (meeting.Reach != null && !(missDistance <= result.MoveLimitMeters))
                 result.FarthestMeters = Math.Max(
                     result.MoveLimitMeters, meeting.Reach.FarthestShare(meeting, live, orbit, result.PassUT) * missDistance);
-            TryRecordedAltitudes(meeting, live.BodyGravParameter, live.BodyRadius,
-                out result.RecordedApoapsisMeters, out result.RecordedPeriapsisMeters);
             if (!(missDistance <= result.MoveLimitMeters))
                 return Fail(result, StationOrbitClass.Moved,
                     "orbit passes " + missDistance.ToString("F0", CultureInfo.InvariantCulture)
@@ -383,37 +394,6 @@ namespace Parsek
 
             result.Class = StationOrbitClass.Match;
             return result;
-        }
-
-        /// <summary>
-        /// The altitudes of the recorded orbit: the one the recordings leave the station on when
-        /// that is known, else the one at the meeting. False (zeros) without a recorded velocity
-        /// or when it is not a closed orbit clear of the surface. Pure.
-        /// </summary>
-        internal static bool TryRecordedAltitudes(
-            in StationMeetingPoint meeting, double gravParameter, double bodyRadius,
-            out double apoapsisMeters, out double periapsisMeters)
-        {
-            apoapsisMeters = periapsisMeters = 0.0;
-            if (!meeting.HasLeft && !meeting.HasVelocity)
-                return false;
-            Vector3d r = meeting.HasLeft ? meeting.LeftInertial : meeting.Inertial;
-            Vector3d v = meeting.HasLeft ? meeting.LeftVelocity
-                : meeting.HasSettledVelocity ? meeting.SettledVelocity : meeting.InertialVelocity;
-            double radius = r.magnitude;
-            double energy = v.sqrMagnitude / 2.0 - gravParameter / radius;
-            if (!(gravParameter > 0.0) || !(radius > 0.0) || !(energy < 0.0))
-                return false;
-            double semiMajorAxis = -gravParameter / (2.0 * energy);
-            double p = Vector3d.Cross(r, v).sqrMagnitude / gravParameter;
-            double eccentricity = Math.Sqrt(Math.Max(0.0, 1.0 - p / semiMajorAxis));
-            double pe = semiMajorAxis * (1.0 - eccentricity) - bodyRadius;
-            double ap = semiMajorAxis * (1.0 + eccentricity) - bodyRadius;
-            if (!(pe > 0.0) || !IsFinite(ap))
-                return false;
-            apoapsisMeters = ap;
-            periapsisMeters = pe;
-            return true;
         }
 
         // Whether the live orbit is the one on which the recordings leave the station.

@@ -31,6 +31,9 @@ namespace Parsek.Tests.LoopRules
         }
 
         // Every station the flight meets is pushed once its recordings are over.
+        // The stations' orbits before Pushed burned them, by vessel id.
+        private readonly Dictionary<uint, OrbitSegment> beforeThePush = new Dictionary<uint, OrbitSegment>();
+
         private LoopFlight Pushed(string name, bool route, double metersPerSecond, bool across)
         {
             LoopFlight f = ForgedFlights.Play(world, name, route);
@@ -39,6 +42,7 @@ namespace Parsek.Tests.LoopRules
             {
                 if (world.StationOnSurface(pid))
                     continue;
+                beforeThePush[pid] = world.StationOrbit(pid);
                 double most = Math.Sign(metersPerSecond) * Most(pid, Math.Abs(metersPerSecond));
                 world.BurnStation(pid, f.NowUT, across ? 0.0 : most, 0.0, across ? most : 0.0);
             }
@@ -1133,7 +1137,24 @@ namespace Parsek.Tests.LoopRules
         {
             LoopFlight f = Pushed(name, true, metersPerSecond, across: false);
             Assert.True(RouteStationOrbitGate.TryGetHold(f.Route, out _, out _, out StationLoopReading reading));
-            output.WriteLine(reading.HowFarOff);
+            output.WriteLine(reading.HowFarOff + "; expected " + reading.ExpectedOrbit + "; now " + reading.OrbitNow);
+
+            // catches: an orbit to put the station back on that is not the one it was on before it was pushed (owner, 2027-01-01).
+            OrbitSegment was = beforeThePush[reading.StationPid];
+            string body = was.bodyName;
+            string expected = "Ap " + StationLoopCancel.FormatKm(was.semiMajorAxis * (1.0 + was.eccentricity) - world[body].Radius)
+                + " km, Pe " + StationLoopCancel.FormatKm(was.semiMajorAxis * (1.0 - was.eccentricity) - world[body].Radius)
+                + " km, inclination " + was.inclination.ToString("F1", CultureInfo.InvariantCulture) + "\u00B0";
+            Assert.StartsWith(expected, reading.ExpectedOrbit);
+            Assert.NotNull(reading.OrbitNow);
+            Assert.NotEqual(reading.ExpectedOrbit, reading.OrbitNow);
+
+            var leg = new LogisticsWindowUI.RouteLegibility();
+            LogisticsWindowUI.ApplyStandingEndpointHold(f.Route, ref leg, f.NowUT,
+                (RouteEndpoint e, out string reason) => { reason = string.Empty; return true; }, null);
+            Assert.Contains(expected, leg.ExpectedOrbitLine);
+            Assert.Contains(reading.OrbitNow, leg.OrbitNowLine);
+            Assert.StartsWith(leg.HoldCellText + " (" + reading.HowFarOff + "). Expected orbit: " + expected, leg.HoldHover);
         }
 
         // Launches between planets and to a moon time one dock of each stay. Over a long one the pushed station gains so much that the ship
