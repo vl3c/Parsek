@@ -4,7 +4,8 @@ tier = "operator"
 # =====================================================================================
 # WTT-3: "WARP TO TIME" PRESSED IN FLIGHT: REFUSED IN THE AIR, KEEPS THE FLIGHT IN ORBIT.
 # LIVE-PROVEN 2026-12-22 on its first flight (build d18f8d5a9) with the press in the air, which is
-# refused since 2027-01-01. STATUS of the steps below: not flown yet.
+# refused since 2027-01-01. The steps below flew once, 2027-01-01_2102: every step met and the product right,
+# red because three patterns asked for a press from UT 630 on and it comes at 628. STATUS: re-flight owed.
 # =====================================================================================
 #
 # WHAT IT PROVES. (a) Todo LIVE-FLIGHT-AT-A-REWIND: where stock refuses to switch ships, the warp is
@@ -21,8 +22,10 @@ tier = "operator"
 # THE THREE READS.
 #   (1) in the air: stock's status and sentence, and no question.
 #   (2) in orbit: the question names no loss, and the clock on arrival is the press's
-#       (`ExecuteAtKsc: ... currentUT=63x` or later). Before the older fix it read ~600.
-#   (3) the jump follows the ship on its orbit, so the save held it there, not on the pad.
+#       (`ExecuteAtKsc: ... currentUT=628`, 28 s after the booster). Before the older fix it read ~600.
+#   (3) the jump counts the ship in space (`holding=1`: a closed low orbit that no path has to be searched
+#       for), so the save held it there. A ship on the pad is not counted, and the save's asteroids, on
+#       orbits around the Sun, are the `followed` ones.
 #
 # NOT COVERED: a recorded flight, which the scene exit saves (LVF-1 and LVF-2 have the same rule with a
 # recording), and a save that fails (unit tests, WarpToTimeRequestTests).
@@ -85,13 +88,14 @@ required = [
   # ---- in the air: stock's own sentence, and the game stays in flight ----
   "MISSIONMARK label=wtt3-in-the-air (?:(?!MISSIONMARK label=wtt3-refused )[\\s\\S])*?\\[LeaveFlight\\] Leaving the flight refused: trigger=Warp to time reason=(?:NOT_IN_ATMOSPHERE|NOT_WHILE_ABOUT_TO_CRASH) text='[^'\\r\\n]*\\bwarp\\b[^'\\r\\n]*'(?:(?!MISSIONMARK label=wtt3-refused )[\\s\\S])*?uiaction error reason=warp-confirm-not-shown ",
   # ---- in orbit ----
-  "MISSIONMARK label=wtt3-before-press ut=6[3-9][0-9]\\.",
+  "MISSIONMARK label=wtt3-before-press ut=6[2-9][0-9]\\.",
   "uiaction warp pressed window=timeline date=Y1 D1 1:00 targetUT=3600\\.0 plan=forward rewindKind=[a-z-]+ inFlight=true",
-  "Time jump \\(preview\\): target=3600\\.0 atSpaceCenter=True followed=[1-9][0-9]* willBeLost=0 warned=False",
+  "Time jump \\(preview\\): target=3600\\.0 atSpaceCenter=True followed=[0-9]+ willBeLost=0 warned=False",
   "uiaction warp window=timeline date=Y1 D1 1:00 targetUT=3600\\.0 plan=forward rewindKind=[a-z-]+ confirm=warp pending=false deferredKsc=true",
   # The write, then the load, then the warp from the press UT (~600 before the fix).
-  "MISSIONMARK label=wtt3-before-press ut=[\\s\\S]*SafeWritePersistent: persistent\\.sfs written dest=SPACECENTER[\\s\\S]*Flight warp: persistent\\.sfs written, loading the Space Center clearToSave=[A-Z_]+[\\s\\S]*ExecuteAtKsc: Y1 D1 1:00 -> targetUT=3600\\.0 currentUT=6[3-9][0-9]\\.[0-9] plan=ForwardOnly",
-  "Time jump \\(forward\\): other ships T0=6[3-9][0-9]\\.[0-9] target=3600\\.0 unloaded=[1-9][0-9]* holding=[0-9]+ followed=[1-9]",
+  "MISSIONMARK label=wtt3-before-press ut=[\\s\\S]*SafeWritePersistent: persistent\\.sfs written dest=SPACECENTER[\\s\\S]*Flight warp: persistent\\.sfs written, loading the Space Center clearToSave=[A-Z_]+[\\s\\S]*ExecuteAtKsc: Y1 D1 1:00 -> targetUT=3600\\.0 currentUT=6[2-9][0-9]\\.[0-9] plan=ForwardOnly",
+  # holding=1 is the ship (read 3).
+  "Time jump \\(forward\\): other ships T0=6[2-9][0-9]\\.[0-9] target=3600\\.0 unloaded=[1-9][0-9]* holding=1 followed=",
   "MISSIONMARK label=wtt3-warped ut=36[0-9]{2}\\.",
 ]
 forbidden = [

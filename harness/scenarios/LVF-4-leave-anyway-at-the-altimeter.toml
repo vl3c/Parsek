@@ -16,13 +16,13 @@ id = "LVF-4-leave-anyway-at-the-altimeter"
 #
 # FAST-LANE CHECKLIST: (1) QWS-1's exit ends its flight, and its ship has nobody outside. (2)(4)(5)
 # nothing waits, burns or coasts. (3) EVA-2's 10 s on the ladder, so that the recorder runs. (6) retry
-# once. (7) 0. (8) operator until flown. (9) owed.
+# once. (7) 0. (8) operator until flown. (9) 53 s.
 # =============================================================================
-# STATUS: never flown.
+# STATUS: LIVE-PROVEN 2027-01-01 (`2027-01-01_2100`, 53 s), attempt 1.
 tier = "operator"
 description = "The altimeter's Space Center button pressed with a recorded kerbal on the ladder, then stock's Leave Anyway: no merge dialog, no commit, the Space Center's reload is a Cold load and the flight since the last save is gone from the recordings with its files."
 instanceProfile = "stock-minimal"
-tags = ["LVF-4", "scene-exit", "auto-merge", "live-recording", "quit-without-saving", "altimeter", "eva", "reading-run"]
+tags = ["LVF-4", "scene-exit", "auto-merge", "live-recording", "quit-without-saving", "altimeter", "eva", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"

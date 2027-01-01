@@ -27,15 +27,15 @@ id = "LVF-2-rewind-and-forward-from-a-running-flight"
 #
 # FAST-LANE CHECKLIST: (1) no lane presses either button with a recording running. (2) explicit-UT
 # waits. (3) 8 s after the teleport, which holds the ship on rails for some 3 s. (4)(5) no burn to
-# steer, no coast. (6) seam steps, each budgeted, retry once. (7) 3 to 5 until read. (8) operator.
-# (9) owed.
+# steer, no coast. (6) seam steps, each budgeted, retry once. (7) 4, as read: B is cut in two. (8) operator.
+# (9) 214 s, most of it the boot and the replay of B.
 # =============================================================================
-# STATUS: never flown.
+# STATUS: LIVE-PROVEN 2027-01-01 (`2027-01-01_2054`, 214 s), attempt 1.
 tier = "operator"
 description = "Rewind and Forward pressed while a ship is flown and recorded: in the air the rewind is refused with KSP's own sentence, in orbit the flight is saved first and plays again after the rewind, and Forward from another running flight moves the clock to it while that flight goes on being recorded."
 instanceProfile = "stock-minimal"
 tags = ["LVF-2", "sandbox", "rewind", "rewind-to-launch", "fast-forward", "time-jump", "live-recording", "end-spawn",
-        "editor-route", "timeline-ops", "reading-run"]
+        "editor-route", "timeline-ops", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/fresh-sandbox"
@@ -121,7 +121,7 @@ D14 = ["kerbin", "sandbox", "scene-ksc", "scene-editor", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 3, max = 5 }
+count = { min = 4, max = 4 }
 
 [expectations.logContracts]
 required = [
