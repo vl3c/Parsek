@@ -94,7 +94,7 @@ The launcher, opened by the stock ApplicationLauncher toolbar button in FLIGHT /
 | `Timeline` | always | `MainButtonTimeline` |
 | `Missions` | always | `MainButtonRecordings` |
 | Supply Route candidate banner (`Open Logistics`, `Dismiss`) | when `RouteRunPrompt.HasPendingPrompt` | none |
-| `Logistics` | always, red tint when a route is hard-broken, cyan while a candidate banner is pending | `MainButtonLogistics` |
+| `Logistics` | while no candidate banner is drawn (its `Open Logistics` opens the same window), red tint when a route is hard-broken | `MainButtonLogistics` |
 | `Kerbals` | always | `MainButtonKerbals` |
 | `Settings` | always | `MainButtonSettings` |
 | Tooltip strip, version label + `Close` | always | none |
