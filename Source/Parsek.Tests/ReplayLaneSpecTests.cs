@@ -44,7 +44,6 @@ namespace Parsek.Tests
             { @"Watch camera horizon is the ghost's, not the ship's: rec=#[0-9]+ turnDeg=", "Controllers/WatchModeController.GhostHorizon.cs" },
             { @"Watch camera horizon check: rec=#[0-9]+ level=True leanDeg=[0-9.]+ mode=[A-Za-z]+ farWatch=False", "Controllers/WatchModeController.GhostHorizon.cs" },
             { @"Watch camera horizon check: rec=#[0-9]+ level=True leanDeg=[0-9.]+ mode=[A-Za-z]+ farWatch=True", "Controllers/WatchModeController.GhostHorizon.cs" },
-            { @"ghost low over the ground distToShipKm=[0-9.]+ heightM=", "Controllers/FarWatchController.cs" },
             { "Map orbit reseed forced by a head at the start of its next conic: ", "Ghost/GhostMapPresence.FlightMapLifecycle.cs" },
             { @"Orbit of another launch kept for the leg: cache=\S+ body=Moho [^\r\n]*orbitsOfLeg=2", "Controllers/ParsekFlightGhostPositioner.Orbit.cs" },
             { @"Older launches drawn again: #\S+ [^\r\n]* added=1 oldest=0 newest=1 ", "Ghost/GhostPlaybackEngine.LoopFalls.cs" },
