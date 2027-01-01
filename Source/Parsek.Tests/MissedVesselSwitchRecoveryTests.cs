@@ -393,6 +393,46 @@ namespace Parsek.Tests
                 nextRetryAt: 11f));
         }
 
+        // SPLIT-RIGHT-AFTER-A-BRACKET-SWITCH-STARTS-A-MISSION: [ or ] arms no switch intent, so the
+        // restore of the next ship's saved mission waited for the rest of the last try's second.
+        [Fact]
+        public void NoteShipChanged_MakesTheCommittedRestoreDueAtOnce()
+        {
+            var logs = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logs.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            var continuation = new ParsekFlightSwitchContinuation(null) { nextCommittedSpawnedRestoreRetryAt = 11f };
+            bool Due() => ParsekFlight.ShouldAttemptCommittedSpawnedRestoreInUpdate(
+                hasActiveTree: false, hasRecorder: false, isRestoringActiveTree: false, hasPendingTree: false,
+                restoreMode: ParsekScenario.ActiveTreeRestoreMode.None,
+                currentUnscaledTime: 10.1f, nextRetryAt: continuation.nextCommittedSpawnedRestoreRetryAt);
+
+            // The stuck missed switch names the same ship every frame: the second stays.
+            Assert.False(continuation.NoteShipChanged(200u, 200u));
+            Assert.False(continuation.NoteShipChanged(200u, 0u));
+            Assert.False(Due());
+
+            Assert.True(continuation.NoteShipChanged(100u, 200u));
+            Assert.True(Due());
+            Assert.Contains(logs, l => l.Contains("[Flight]") && l.Contains("ship changed pid=100 -> 200"));
+            Assert.False(continuation.NoteShipChanged(200u, 100u));
+        }
+
+        // catches: the handler no longer telling the restore, or telling it with the new ship as
+        // the previous one (the handler overwrites lastVesselChangePid at its top).
+        [Fact]
+        public void TheVesselSwitchTellsTheCommittedRestoreTheShipItLeft()
+        {
+            string src = SourceScanText.StripCommentsAndMaskLiterals(
+                ParsekFlightSourceFiles.ReadText(LocateParsekFlightSource()));
+            string body = ExtractMethodBody(src, "void OnVesselSwitchComplete(Vessel newVessel)");
+            int kept = body.IndexOf("uint previousChangePid = lastVesselChangePid;", StringComparison.Ordinal);
+            int written = body.IndexOf("lastVesselChangePid = newVessel", StringComparison.Ordinal);
+            int told = body.IndexOf("SwitchContinuation.NoteShipChanged(previousChangePid, newVessel.persistentId);",
+                StringComparison.Ordinal);
+            Assert.True(kept >= 0 && written > kept && told > written, $"kept={kept} written={written} told={told}");
+        }
+
         [Fact]
         public void Update_CallsMissedVesselSwitchRecoveryBeforeTreeHandlers()
         {

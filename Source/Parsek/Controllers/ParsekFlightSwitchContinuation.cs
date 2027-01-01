@@ -28,7 +28,27 @@ namespace Parsek
 
         private const float CommittedSpawnedRestoreRetryIntervalSeconds = 1.0f;
 
-        private float nextCommittedSpawnedRestoreRetryAt;
+        // Internal for the tests of NoteShipChanged.
+        internal float nextCommittedSpawnedRestoreRetryAt;
+
+        /// <summary>
+        /// The player is on another ship: the committed-tree restore asks on the next frame instead
+        /// of up to <see cref="CommittedSpawnedRestoreRetryIntervalSeconds"/> later. In that gap
+        /// nothing recorded the ship, so a separation started a second mission for it (todo
+        /// SPLIT-RIGHT-AFTER-A-BRACKET-SWITCH-STARTS-A-MISSION). A call that names the ship already
+        /// flown changes nothing: the missed-switch recovery repeats
+        /// <see cref="ParsekFlight.OnVesselSwitchComplete"/> every frame while it is stuck. Returns
+        /// whether a wait was cut short.
+        /// </summary>
+        internal bool NoteShipChanged(uint previousPid, uint newPid)
+        {
+            if (newPid == 0u || newPid == previousPid || nextCommittedSpawnedRestoreRetryAt <= 0f)
+                return false;
+            nextCommittedSpawnedRestoreRetryAt = 0f;
+            ParsekLog.Verbose("Flight", string.Format(CultureInfo.InvariantCulture,
+                "Committed-tree restore due on the next frame: ship changed pid={0} -> {1}", previousPid, newPid));
+            return true;
+        }
 
         /// <summary>
         /// Evaluates whether the armed <see cref="SwitchSegmentSession"/>'s
@@ -89,6 +109,7 @@ namespace Parsek
             // click, so fail closed: log and return keep (no auto-discard).
             try
             {
+                host.scienceHoldings?.CheckBeforeTheVisitIsJudged(host.activeTree, host.recorder);
                 host.FlushRecorderIntoActiveTreeForSerialization();
                 // A committed-restore clone is discarded whole on a no-op, so the
                 // classifier also tail-checks every other member. Close the on-rails
@@ -289,6 +310,7 @@ namespace Parsek
                 // tree recordings — so the tail check below sees a background
                 // member's real trajectory change (e.g. an SOI crossing flushes a
                 // body-changed segment) instead of missing it.
+                host.scienceHoldings?.CheckBeforeTheVisitIsJudged(host.activeTree, host.recorder);
                 host.FlushRecorderIntoActiveTreeForSerialization();
                 if (host.backgroundRecorder != null)
                 {

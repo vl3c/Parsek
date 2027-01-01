@@ -10,6 +10,10 @@ Not released yet.
 
 - **A kerbal who leaves an outside seat is shown once on replays:** he could stand there twice when
   you had just switched to his rover. (SEAT-LEFT-UNRECORDED-KERBAL-TWICE)
+- **A short visit to a parked ship is kept when you only took, sent or processed science there:**
+  a rewind no longer undoes it. (EXPERIMENT-OF-A-DROPPED-VISIT-LOST-AT-A-REWIND)
+- **Undocking right after switching with [ or ] no longer starts a second mission** for a ship of
+  a saved flight. (SPLIT-RIGHT-AFTER-A-BRACKET-SWITCH-STARTS-A-MISSION)
 - **A crashed flight is no longer lost when you go on with another ship:** it is saved as soon as
   you do something, and that ship continues its own mission. (CRASHED-FLIGHT-LOST-BY-THE-NEXT-SHIP)
 - **A ship left docked and undocked in a later visit makes a supply route:** leaving it at the
