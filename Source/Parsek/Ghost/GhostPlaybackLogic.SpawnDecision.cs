@@ -1070,7 +1070,8 @@ namespace Parsek
         internal static bool IsNearbySpawnCandidateEligible(
             Recording rec, double currentUT, Dictionary<uint, GhostChain> chains)
         {
-            if (rec == null || rec.EndUT <= currentUT)
+            double realAtUT = rec != null ? BecomesRealAtUT(rec) : double.NaN;
+            if (!(realAtUT > currentUT))
                 return false;
             if (rec.IsDebris)
                 return false;
@@ -1080,7 +1081,7 @@ namespace Parsek
                 return false;
             var (needsSpawn, _) = ShouldSpawnAtRecordingEnd(
                 rec, isActiveChainMember: false, treeContext: null,
-                ResolveRewindSuppressionLiveLaunchPresence(rec), nowUT: rec.EndUT);
+                ResolveRewindSuppressionLiveLaunchPresence(rec), nowUT: realAtUT);
             if (!needsSpawn)
                 return false;
             // Held for missing parts (VesselSpawner.TryHoldEndSpawnForMissingParts): same reason.
@@ -1445,6 +1446,16 @@ namespace Parsek
                 || GhostChainWalker.LiveChainHoldingTheEndOf(rec)?.IsTerminated == false)
                 return double.NaN;
             return ut;
+        }
+
+        /// <summary>
+        /// When the end spawn of <paramref name="rec"/> puts its ship into the world: its end, or the last hit another
+        /// flight does to the ship after that (<see cref="DamagedLaterAtUT"/>). The date a Warp to Real goes to.
+        /// </summary>
+        internal static double BecomesRealAtUT(Recording rec)
+        {
+            double hitUT = DamagedLaterAtUT(rec);
+            return double.IsNaN(hitUT) ? rec.EndUT : hitUT;
         }
 
         /// <summary>

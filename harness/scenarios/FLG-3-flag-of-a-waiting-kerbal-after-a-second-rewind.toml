@@ -1,0 +1,206 @@
+schema = 1
+id = "FLG-3-flag-of-a-waiting-kerbal-after-a-second-rewind"
+# =====================================================================================
+# FLG-3: A FLAG PLANTED BY A KERBAL WHO WAITS AS A GHOST IS STILL THERE AFTER A SECOND REWIND.
+#
+# THE STORY. The player has launched a probe at UT 600. He goes back in time: a kerbal
+# steps out of a Flea at 200, plants a flag and stays out. He launches another probe at 400, and at
+# 900 he takes the kerbal from the Tracking Station and records him again. Then he rewinds to the
+# probe of 400 (the kerbal waits as a ghost for 900, the flag stands), flies on, and rewinds to the
+# probe of 600. That save is older than the kerbal's whole story.
+#
+# WHAT COULD BREAK. The kerbal comes over as a hold, so his first flight must not put him back as
+# well, and the rewind leaves it alone (RewindSpawnScope.HoldBringsVesselOf). His flag went with it:
+# planted in a flight the landed save never knew, and nothing planted it again (todo
+# SECOND-REWIND-LOSES-HELD-SHIPS, what it left). Now the flight owes its flags and nothing else
+# (RewindMaterializePlan.FlagsOwedIds, PlaybackScopeTracker.OwesFlags). Wrong ends: no flag, or a
+# second kerbal because the whole flight replays.
+#
+# WHY A NEW LANE. WSH-10 rewinds twice but to saves that knew the held ship's flight; RLH-1's save
+# did not, but its kerbal is back aboard, so its flag comes back with the replay. No lane has a held
+# ship that planted a flag.
+#
+# HOST: `fresh-sandbox` (RLH-1), at the Space Center at UT 0. The probes are `Settings Probe` from
+# the runway: uncrewed, so Jebediah is booked by nobody else, and the pad stays the Flea's. The
+# kerbal's steps are RLH-1's (its header: stock leaves an active kerbal in ragdoll, so the focus goes
+# to the Flea for some 25 s). The Flea is recovered, the kerbal stays beside the pad.
+#   W 100-112.  X 600-612.  Rewind to W (about 85).  P 200-245: the flag.  Y 400-412.
+#   K 900-912: the kerbal again.  Rewind to Y (about 385), on to 650.  Rewind to X (about 585).
+# The last press comes at 650 because a rewind goes to a launch in the past.
+#
+# COUNTS: W 1, X 1, P 4 or fewer (the Flea before and after the exit, and the kerbal; RLH-1's fourth
+# was the boarding), Y 1, K 1. Read on the first flight, then pinned.
+#
+# FAST-LANE CHECKLIST: (1) above. (2) explicit-UT waits. (3) 1x: 12 s in each recording, 35 s for the
+# kerbal to stand up, 7 s in the last look. (4)(5) none. (6) retry once (the EVA verbs). (7) window
+# until read. (8) operator until measured. (9) 266 s. No mouse, no focus.
+# =====================================================================================
+# STATUS: LIVE-PROVEN 2027-01-01 on its first flight: `2027-01-01_0250` PASS attempt 1, 266 s.
+tier = "operator"
+description = "A flag planted by a kerbal who waits as a ghost stands again after a second rewind: on fresh-sandbox a kerbal plants a flag in a flight made after a later launch's rewind save was written and is recorded again after that launch; the rewind to a launch in between holds him, the rewind to the older save carries the hold over, and the flag is planted again without a second kerbal."
+instanceProfile = "stock-minimal"
+tags = ["FLG-3", "eva", "flag-plant", "rewind-to-launch", "second-rewind", "rewind-hold", "restored-world-reconcile", "tracking-station", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-sandbox"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ---- W: the launch the player goes back to ----
+  { cmd = "WarpToUT", args = { ut = "100", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "GoToEditor", args = { facility = "SPH", craft = "Settings Probe" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "w", expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "wr", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "112", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${w.pid}" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "flg3-w-flown" }, expect = "OK" },
+  # ---- X: its save is written now, before the kerbal has done anything ----
+  { cmd = "WarpToUT", args = { ut = "600", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "GoToEditor", args = { facility = "SPH", craft = "Settings Probe" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "x", expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "xr", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "612", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${x.pid}" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "flg3-x-flown" }, expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${wr.tree}" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "flg3-back" }, expect = "OK" },
+  # ---- P: a kerbal steps out of the Flea on the pad, plants a flag and stays out ----
+  { cmd = "WarpToUT", args = { ut = "200", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "p", expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "EvaExit", args = { release = "true", settleSeconds = "10" }, label = "eva", expect = "OK", budget = 120 },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "${p.pid}" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "235", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "${eva.evaPid}" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "flg3-before-plant" }, expect = "OK" },
+  { cmd = "PlantFlag", expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "flg3-planted" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "245", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${p.pid}" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "flg3-p-flown" }, expect = "OK" },
+  # ---- Y: a launch while the kerbal stands there ----
+  { cmd = "WarpToUT", args = { ut = "400", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "GoToEditor", args = { facility = "SPH", craft = "Settings Probe" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "y", expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "yr", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "412", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${y.pid}" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "flg3-y-flown" }, expect = "OK" },
+  # ---- K: the kerbal is recorded again, after X's launch ----
+  { cmd = "WarpToUT", args = { ut = "900", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "${eva.evaPid}" }, expect = "OK", budget = 300 },
+  # Clears whatever the switch resumed (RLH-6).
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "915", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "flg3-k-flown" }, expect = "OK" },
+  # ---- the first rewind: the kerbal waits for K, his flag stands in this save ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${yr.tree}" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "flg3-held" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "650", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "flg3-01-before-second-rewind" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "flg3-before-again" }, expect = "OK" },
+  # ---- THE SUBJECT: the save of X knows neither the kerbal's flights nor his flag ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${xr.tree}" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "593", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "flg3-again" }, expect = "OK" },
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["eva-branch"]
+D7  = ["flag-plant"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-ksc", "scene-ts", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 7, max = 9 }
+
+[expectations.recordings.structure]
+committedTrees = { min = 4, max = 5 }
+
+[expectations.logContracts]
+required = [
+  "MISSIONMARK label=flg3-before-plant [\\s\\S]*?Flag event captured \\([^\\r\\n]*\\)[\\s\\S]*?MISSIONMARK label=flg3-planted ",
+  # ---- the first rewind holds the kerbal for his next recording ----
+  "MISSIONMARK label=flg3-k-flown (?:(?!MISSIONMARK label=flg3-held )[\\s\\S])*?Rewind held vessel for its committed future: pid=[0-9]+ name='Jebediah Kerman' [^\\r\\n]* firstClaimUT=9[0-9]{2}\\.[0-9] evidence=flies ",
+  # ---- the second lands in a save without him: the hold comes over ----
+  "MISSIONMARK label=flg3-before-again (?:(?!MISSIONMARK label=flg3-again )[\\s\\S])*?Load \\(PlainRewind\\): holds of ships the landed world lacks carried=1 landingUT=5[89][0-9]\\.[0-9]",
+  "MISSIONMARK label=flg3-before-again (?:(?!MISSIONMARK label=flg3-again )[\\s\\S])*?Carried hold kept: pid=[0-9]+ name='Jebediah Kerman' [^\\r\\n]* firstClaimUT=9[0-9]{2}\\.[0-9] was=9[0-9]{2}\\.[0-9] evidence=flies ",
+  # ---- THE CLAIM: his first flight owes its flag, and the flag is planted ----
+  "MISSIONMARK label=flg3-before-again (?:(?!MISSIONMARK label=flg3-again )[\\s\\S])*?Rewind materialize: re-plant only the flags of 'Jebediah Kerman' \\(id=([0-9a-f-]{32,36})\\) flagEvents=1 landingUT=5[89][0-9]\\.[0-9]: (?:(?!MISSIONMARK label=flg3-again )[\\s\\S])*?Flag catch-up: rec=\\1 host=\\S+ currentUT=5[89][0-9](?:\\.[0-9]+)? endUT=2[0-9]{2}(?:\\.[0-9]+)? eligible=1 planted=1 ",
+  "MISSIONMARK label=flg3-before-again (?:(?!MISSIONMARK label=flg3-again )[\\s\\S])*?Restored-world reconcile \\(plain-rewind\\): flags owed by 1 recording\\(s\\), new=1",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "invokerewindtolaunch refused",
+  "switchclick (?:rejected|refused|failed)",
+  "plantflag (?:refused|failed)",
+  # ---- the flag stood in the first rewind's save: nothing plants a second one there ----
+  "MISSIONMARK label=flg3-k-flown (?:(?!MISSIONMARK label=flg3-before-again )[\\s\\S])*?Flag catch-up: rec=\\S+ [^\\r\\n]* planted=[1-9]",
+  # ---- one flag and no second kerbal after the last rewind ----
+  "MISSIONMARK label=flg3-before-again [\\s\\S]*?Flag catch-up: rec=\\S+ [^\\r\\n]* planted=[1-9][\\s\\S]*?Flag catch-up: rec=\\S+ [^\\r\\n]* planted=[1-9]",
+  "MISSIONMARK label=flg3-before-again [\\s\\S]*?essel spawned for #[0-9]+ \\\"Jebediah Kerman\\\"",
+  "Flag catch-up gave up in this scene",
+]
+
+[runtime]
+budgetSeconds = 7200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

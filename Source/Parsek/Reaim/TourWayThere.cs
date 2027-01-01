@@ -137,11 +137,12 @@ namespace Parsek.Reaim
                 // Past another moon first, or back at one: only one of them would be in place.
                 int comes = flown.FindIndex(s => s.bodyName != whole.Planet);
                 string moon = way.Moon ?? before?.Moon;
-                if (flown.Exists(s => s.bodyName != whole.Planet && s.bodyName != moon)
+                bool goesToAnother = before?.Moon != null && way.Moon != null && way.Moon != before.Moon;
+                if (!goesToAnother && (flown.Exists(s => s.bodyName != whole.Planet && s.bodyName != moon)
                     || way.Moon == null && moon != null && (comes != 0 || flown.FindLastIndex(s => s.bodyName == moon) > flown.FindIndex(s => s.bodyName == whole.Planet))
-                    || way.Moon != null && (flown.Count == 0 || flown[flown.Count - 1].bodyName != way.Moon || flown.FindLastIndex(s => s.bodyName == whole.Planet) > comes))
+                    || way.Moon != null && (flown.Count == 0 || flown[flown.Count - 1].bodyName != way.Moon || flown.FindLastIndex(s => s.bodyName == whole.Planet) > comes)))
                     return false;
-                TourPlan there = Between(flown, before, way.Stay.AtUT, moon);
+                TourPlan there = goesToAnother ? BetweenMoons(flown, before, way.Stay.AtUT, way.Moon) : Between(flown, before, way.Stay.AtUT, moon);
                 way.side = there != null ? TourSide.Read(there, way.Stay.AtUT, bodies) : null;
                 // The stop is made shorter as a whole: laps left out of the first half of it would go twice.
                 way.side?.Piece.Cuts.RemoveAll(cut => cut.StartUT + cut.LengthSeconds > way.Stay.FromUT);
@@ -155,7 +156,9 @@ namespace Parsek.Reaim
             internal TourPlan WayFrom(TourWayThere last)
             {
                 List<OrbitSegment> flown = run.FindAll(s => s.endUT > last.Stay.AtUT);
-                string moon = flown.Find(s => s.bodyName != whole.Planet).bodyName;
+                string moon = flown.Find(s => s.bodyName != whole.Planet).bodyName, other = last.Moon == null ? null : flown.Find(s => s.bodyName != whole.Planet && s.bodyName != last.Moon).bodyName;
+                if (other != null)
+                    return BetweenMoons(flown, last, plan.EndUT, other) is TourPlan there && there.GoesOnFrom(last, plan, bodies) ? there : null;
                 if (flown.Exists(s => s.bodyName != whole.Planet && s.bodyName != moon) || last.Moon != null && moon != last.Moon
                     // Back at the moon it left: only one of the two times it would be in place.
                     || moon != null && flown.FindLastIndex(s => s.bodyName == moon) - flown.FindIndex(s => s.bodyName == moon) + 1 != flown.Count(s => s.bodyName == moon))
@@ -163,6 +166,9 @@ namespace Parsek.Reaim
                 TourPlan on = Between(flown, last, plan.EndUT, moon);
                 return on != null && on.GoesOnFrom(last, plan, bodies) ? on : null;
             }
+
+            private TourPlan BetweenMoons(List<OrbitSegment> flown, TourWayThere before, double untilUT, string to)
+                => TourPlan.BetweenTwoMoons(plan, whole, flown, untilUT, before, to, groundTouches, moonsMetByOthers, stations, bodies);
 
             private TourPlan Between(List<OrbitSegment> flown, TourWayThere before, double untilUT, string moon)
                 => TourPlan.OfAWayThere(plan, whole, flown, untilUT, moon, moon != null && KeepsItsSide(bodies.Find(moon)), groundTouches,
@@ -261,17 +267,18 @@ namespace Parsek.Reaim
                 + (Before != null ? Before.MostLeadSeconds(new TourAimer(Before.Plan, aimer.Bodies)) - Before.Stay.MostCutSeconds : 0.0);
 
         /// <summary>The last way there that comes to the stop no later than <paramref name="latestUT"/> and launches no sooner than
-        /// <paramref name="notBeforeUT"/>; null when there is none (<see cref="TourSide.Last"/>). Pure.</summary>
-        internal FlownWay Find(TourAimer aimer, double latestUT, double notBeforeUT)
+        /// <paramref name="notBeforeUT"/>; null when there is none (<see cref="TourSide.Last"/>). A flight that stays near home falls back on its own
+        /// search instead of <paramref name="orNearest"/>. Pure.</summary>
+        internal FlownWay Find(TourAimer aimer, double latestUT, double notBeforeUT, bool orNearest = true)
         {
-            TourAim aim = side.Last(aimer, latestUT, notBeforeUT);
+            TourAim aim = side.Last(aimer, latestUT, notBeforeUT, orNearest);
             if (aim == null)
                 return null;
             if (Before?.Stay.IsLaps == true)
-                return FindOverLaps(aimer, aim, latestUT, notBeforeUT);
+                return FindOverLaps(aimer, aim, latestUT, notBeforeUT, orNearest);
             if (Before != null)
             {
-                aim.WayThere = Before.Find(new TourAimer(Before.Plan, aimer.Bodies), side.LaunchUT(aim) + Before.Stay.MostCutSeconds, notBeforeUT);
+                aim.WayThere = Before.Find(new TourAimer(Before.Plan, aimer.Bodies), side.LaunchUT(aim) + Before.Stay.MostCutSeconds, notBeforeUT, orNearest);
                 if (aim.WayThere == null)
                     return null;
                 aim.CornerDeg = Math.Max(aim.CornerDeg, aim.WayThere.Aim.CornerDeg);
@@ -280,13 +287,13 @@ namespace Parsek.Reaim
         }
 
         // The same from laps in an orbit, which end where they end: the way here moves to where they do.
-        private FlownWay FindOverLaps(TourAimer aimer, TourAim latest, double latestUT, double notBeforeUT)
+        private FlownWay FindOverLaps(TourAimer aimer, TourAim latest, double latestUT, double notBeforeUT, bool orNearest)
         {
             var before = new TourAimer(Before.Plan, aimer.Bodies);
             double comesUT = side.LaunchUT(latest) + Before.Stay.MostCutSeconds;
             for (int tried = 0; tried < MostTriesRound; tried++)
             {
-                FlownWay there = Before.Find(before, comesUT, notBeforeUT);
+                FlownWay there = Before.Find(before, comesUT, notBeforeUT, orNearest);
                 if (there == null)
                     return null;
                 TourAim from = there.Aim;
@@ -336,7 +343,7 @@ namespace Parsek.Reaim
                 return null;
             // The ship waits no longer at the stops before this one than it has to.
             if (Stay.IsLaps && Before != null)
-                first = Find(thereAimer, side.StopUT(first), notBeforeUT)?.Aim ?? first;
+                first = Find(thereAimer, side.StopUT(first), notBeforeUT, false)?.Aim ?? first;
             double leavesFromUT = side.StopUT(first) - Stay.MostCutSeconds;
             TourAim pastItsMoon = null;
             for (int tried = 0; tried < (pastItsMoon != null ? MostTriesPastAMoon : MostTries); tried++)
@@ -348,7 +355,10 @@ namespace Parsek.Reaim
                 if (!Stay.IsLaps)
                     // The last way to this stop may begin before the ship can be at the one before it.
                 {
-                    there = Find(thereAimer, wayOn.StopUT(on) + Stay.MostCutSeconds, notBeforeUT)?.Aim ?? first;
+                    there = Find(thereAimer, wayOn.StopUT(on) + Stay.MostCutSeconds, notBeforeUT, false)?.Aim ?? first;
+                    // Of two moons one may then be out of reach, which the first way there waited for.
+                    if (wayOn.Plan.TurnsFreelyAtItsMoon && there.CornerDeg >= TourSearch.OutOfReachDeg && first.CornerDeg < TourSearch.OutOfReachDeg)
+                        there = first;
                     // That one may be here sooner than the first: with other laps before it.
                     if (wayOn.AnyTimeWillDo && wayOn.First(onAimer, side.StopUT(there) - Stay.MostCutSeconds, untilUT, true) is TourAim sooner && wayOn.StopUT(sooner) < wayOn.StopUT(on))
                         on = sooner;
@@ -361,7 +371,7 @@ namespace Parsek.Reaim
                 }
                 else
                 {
-                    there = side.Last(thereAimer, wayOn.StopUT(on) + Stay.MostCutSeconds, notBeforeUT);
+                    there = side.Last(thereAimer, wayOn.StopUT(on) + Stay.MostCutSeconds, notBeforeUT, false);
                     if (there != null && !TryEndTheLap(wayOn, false, thereAimer, ref there, ref on))
                         there = null;
                 }
@@ -526,7 +536,7 @@ namespace Parsek.Reaim
                 for (int steps = 0; steps < MostTries && !(later != null && side.StopUT(later) > side.StopUT(there) + 1.0); steps++)
                 {
                     latestUT += side.StepSeconds(thereAimer.Bodies);
-                    later = Find(thereAimer, latestUT, notBeforeUT)?.Aim;
+                    later = Find(thereAimer, latestUT, notBeforeUT, false)?.Aim;
                 }
                 if (later == null || (on = wayOn.First(onAimer, side.StopUT(there = later) - Stay.MostCutSeconds, untilUT, fromTheStop)) == null)
                     return false;

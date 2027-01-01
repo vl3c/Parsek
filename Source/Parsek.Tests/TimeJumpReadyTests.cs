@@ -155,6 +155,66 @@ namespace Parsek.Tests
             Assert.Equal(expected, TimeJumpPlacement.NormalizeDegrees(input), 9);
         }
 
+        // ---------------- an alarm that rings during a docking ----------------
+
+        private static TrackSection Flown(SegmentEnvironment how, double from, double to, params TrajectoryPoint[] frames)
+        {
+            TrackSection section = Coast(from, to, frames);
+            section.environment = how;
+            return section;
+        }
+
+        // catches: a Warp refused because its alarm rings while the ship works its RCS (todo WARP-TO-REAL-LEFTOVERS).
+        [Fact]
+        public void ManeuverPair_TheTwoPlacesAroundTheMoment_AlsoUnderThrustAndBetweenSections()
+        {
+            TrackSection docking = Flown(SegmentEnvironment.ExoPropulsive, 20.0, 30.0, Pt(20.0), Pt(21.0), Pt(22.5), Pt(29.0));
+            docking.referenceFrame = ReferenceFrame.Relative;
+            docking.bodyFixedFrames = new List<TrajectoryPoint> { Pt(20.0), Pt(21.0), Pt(22.5), Pt(29.0) };
+            var sections = new List<TrackSection>
+            {
+                Coast(0.0, 20.0, Pt(0.0), Pt(18.5)),
+                docking,
+                Coast(30.0, 60.0, Pt(31.0), Pt(60.0)),
+            };
+            Assert.True(TimeJumpPlacement.TryFindManeuverPair(sections, 21.5, out TrajectoryPoint a, out TrajectoryPoint b, out string reason));
+            Assert.Null(reason);
+            Assert.Equal(21.0, a.ut);
+            Assert.Equal(22.5, b.ut);
+            Assert.True(TimeJumpPlacement.TryFindManeuverPair(sections, 19.0, out a, out b, out _));
+            Assert.Equal(18.5, a.ut);
+            Assert.Equal(20.0, b.ut);
+            Assert.True(TimeJumpPlacement.TryFindManeuverPair(sections, 30.5, out a, out b, out _));
+            Assert.Equal(29.0, a.ut);
+            Assert.Equal(31.0, b.ut);
+        }
+
+        // catches: a made-up path: across a long hole, from a place on the ground or in the air, from the anchor's
+        // own offsets, or over a change of body.
+        [Fact]
+        public void ManeuverPair_RefusesWhatIsNotAShortStretchInFlight()
+        {
+            bool Find(double ut, out string why, params TrackSection[] sections)
+                => TimeJumpPlacement.TryFindManeuverPair(new List<TrackSection>(sections), ut, out _, out _, out why);
+
+            Assert.False(Find(25.0, out string reason, Flown(SegmentEnvironment.ExoPropulsive, 20.0, 30.0, Pt(22.0), Pt(25.5))));
+            Assert.Equal("places-too-far-apart", reason);
+            Assert.False(Find(31.0, out reason, Flown(SegmentEnvironment.ExoPropulsive, 20.0, 30.0, Pt(20.0), Pt(30.0))));
+            Assert.Equal("no-place-recorded", reason);
+            Assert.False(Find(21.0, out reason, Flown(SegmentEnvironment.Atmospheric, 20.0, 30.0, Pt(20.0), Pt(22.0))));
+            Assert.Equal("no-place-recorded", reason);
+            Assert.False(Find(21.0, out reason, Flown(SegmentEnvironment.SurfaceMobile, 20.0, 30.0, Pt(20.0), Pt(22.0))));
+            Assert.Equal("no-place-recorded", reason);
+            TrackSection relative = Flown(SegmentEnvironment.ExoPropulsive, 20.0, 30.0, Pt(20.0), Pt(22.0));
+            relative.referenceFrame = ReferenceFrame.Relative;
+            Assert.False(Find(21.0, out reason, relative));
+            Assert.Equal("no-place-recorded", reason);
+            Assert.False(Find(21.0, out reason,
+                Flown(SegmentEnvironment.ExoPropulsive, 20.0, 30.0, Pt(20.0, "Kerbin"), Pt(22.0, "Mun"))));
+            Assert.Equal("pair-body-mismatch", reason);
+            Assert.False(TimeJumpPlacement.TryFindManeuverPair(null, 21.0, out _, out _, out _));
+        }
+
         // ---------------- T0 from a recorded pair ----------------
 
         [Fact]

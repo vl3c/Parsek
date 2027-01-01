@@ -37,7 +37,7 @@ namespace Parsek.Logistics
     ///     stop vessels fail OPEN (the endpoint gate owns that failure).</item>
     /// </list>
     /// </remarks>
-    internal sealed class LiveRouteRuntimeEnvironment : IRouteRuntimeEnvironment, IRouteOwnShipProbe
+    internal sealed class LiveRouteRuntimeEnvironment : IRouteRuntimeEnvironment, IRouteOwnShipProbe, IRouteShipAwayProbe
     {
         private const string Tag = RouteOrchestrator.Tag;
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
@@ -72,6 +72,25 @@ namespace Parsek.Logistics
         public bool OwnShipIsBack(RouteEndpoint endpoint)
             => RouteEndpointResolver.TryResolveEndpoint(endpoint, out _, out string reason, ownShipOnly: true)
                 || RouteEndpointChainHold.IsHold(reason);
+
+        public bool WasAwayAt(RouteEndpoint endpoint, double runUT, bool found, out string reason)
+        {
+            reason = string.Empty;
+            if (!found)
+            {
+                if (!RouteEndpointChainHold.IsEndpointHeldLive(endpoint, runUT, out SavedFlightHold.Answer hold))
+                    return false;
+                reason = RouteEndpointChainHold.FormatReason(hold.UntilUT);
+                return true;
+            }
+            if (!RouteEndpointChainHold.AnyShipReturnedAfter(runUT)
+                || !RouteEndpointResolver.TryResolveEndpoint(endpoint, out Vessel vessel, out _) || vessel == null
+                || !RouteEndpointChainHold.ReturnedAfter(
+                    vessel.persistentId, runUT, Planetarium.GetUniversalTime(), out double returnUT))
+                return false;
+            reason = RouteEndpointChainHold.FormatReason(returnUT);
+            return true;
+        }
 
         public bool TryResolveEndpointVessel(RouteEndpoint endpoint, out Vessel vessel, out string reason)
         {

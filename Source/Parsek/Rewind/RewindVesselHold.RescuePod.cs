@@ -754,5 +754,42 @@ namespace Parsek
             if (double.IsNaN(landingUT) || double.IsInfinity(landingUT)) return true;
             return hold.Entry.FirstClaimUT > landingUT;
         }
+
+        /// <summary>
+        /// Pure: when <paramref name="hold"/> puts its ship back. A pod more than one kerbal is taken out of comes
+        /// back at the last pickup (<see cref="FindNextPickup"/>). NaN when it puts none back:
+        /// another kind of hold, or a flight uses the ship itself next (<paramref name="usedItselfNext"/>), which is
+        /// then held on for that flight.
+        /// </summary>
+        internal static double ReleaseUT(
+            Hold hold, IReadOnlyList<GameAction> ledgerActions, Func<Hold, bool> usedItselfNext)
+        {
+            if (!IsRescueHold(hold) || hold.Snapshot == null || double.IsNaN(hold.Entry.FirstClaimUT))
+                return double.NaN;
+            double ut = hold.Entry.FirstClaimUT;
+            while (FindNextPickup(hold.Snapshot, ledgerActions,
+                       CollectRescuedByUT(ledgerActions, ut), ut) is GameAction next)
+                ut = next.UT;
+            return usedItselfNext(hold) ? double.NaN : ut;
+        }
+
+        /// <summary>
+        /// A recording in name only for what the warp reads of one: the ship's name, its copy for its size, and its
+        /// end, the moment of the release. It is in no list and never saved.
+        /// </summary>
+        internal static Recording BuildReleaseStandIn(string key, string vesselName, Hold hold, double releaseUT)
+        {
+            return new Recording
+            {
+                RecordingId = key,
+                VesselName = vesselName,
+                RecordedVesselName = vesselName,
+                VesselPersistentId = hold.Entry.Pid,
+                RecordedVesselGuid = hold.Entry.LaunchGuid,
+                VesselSnapshot = hold.Snapshot,
+                ExplicitStartUT = releaseUT,
+                ExplicitEndUT = releaseUT,
+            };
+        }
     }
 }

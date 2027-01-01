@@ -4154,7 +4154,7 @@ contracts), and refuses without pressing on `warp-no-candidate-row`, on
 its UT, or never real - and a greyed button cannot be clicked; the refusal carries the button's own
 disabled-hover text), and on `warp-unsupported-window` for any other window
 (`TestCommandUiAction.WindowHasWarpButton`, mirrored by `hlib.UIACTION_WARP_WINDOWS`).
-The spawncontrol form adds no arg key (a Timeline-only arg on it is REJECTED `warp-arg-unsupported`). First consumer: `RSC-1-real-spawn-control-warp`.
+The spawncontrol form takes one optional arg, `slow=` (below); a Timeline-only arg on it is REJECTED `warp-arg-unsupported`, and so is `slow=` on the timeline form. First consumer: `RSC-1-real-spawn-control-warp`.
 
 **When it is pressed (2026-12-31).** The `spawncontrol` form presses right after the next physics step
 and answers in the `Update` after it, because a player's click comes there too: Unity hands a window its
@@ -4163,6 +4163,14 @@ stock measured. Pressed in the seam's own `Update`, the two agree, and a jump th
 every lane while it was 43 m off in the owner's game (todo WARP-TO-REAL-ONE-STEP-OFF). With no physics step
 within the verb's budget (a paused game) the answer is `ERROR ui-action-not-settled`. The `timeline` form and
 `RealSpawn` still press in `Update`.
+
+**`slow=<ms>`, 40 to 250 (2026-12-31).** The game runs at a low frame rate for 5 s, every frame held for that
+long (so the window's scans run at it too), and the press comes in a frame of several physics steps, after all
+of them: stock's `TimingManager` stage `ObscenelyEarly`, the first `Update` of the frame, before
+`VesselPrecalculate` measures the ships again. The most physics time of one frame is 0.12 s meanwhile, the upper
+end of stock's own setting, so 100 ms gives about 5 steps and 250 ms 6. A bad value is REJECTED
+`warp-slow-arg-invalid`. Line: `uiaction warp slow=<n>ms frames=<n> physicsStepsInFrame=<n> pressUT= lastUpdateUT=`.
+Pure half `TestCommandUiWarpSlow`; first consumer `RSC-10-three-warps-in-a-row`.
 
 **`op=warp window=timeline` - the Timeline "Warp to time" button (2026-11-20).** `UiAction op=warp
 window=timeline year=<n> day=<n> hour=<n> minute=<n> confirm=warp|cancel` commits the four warp

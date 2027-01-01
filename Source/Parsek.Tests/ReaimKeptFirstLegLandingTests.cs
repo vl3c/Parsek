@@ -246,7 +246,7 @@ namespace Parsek.Tests
                 Listen();
                 Loaded u = ReaimKeptFirstLegTests.Load(Moho2);
                 string built = Assert.Single(lines, l => l.Contains("kept first leg: mission='" + Moho2 + "' "));
-                Assert.EndsWith(" arrival=turned launch=early refusedLaunches=0/11", built);
+                Assert.EndsWith(" arrival=turned launch=hour refusedLaunches=0/11", built);
                 Assert.Equal(3, (int)Math.Round(u.Schedule.CadenceSeconds / u.Schedule.SynodicPeriodSeconds));
                 Gaps g = MeasureAimed(stock, u, out List<double> burns, out List<double> dvs, out _, out List<double> arrives);
                 output.WriteLine(Say(g) + string.Format(IC, " burn {0:F1} dv {1:F0} arrive {2:F1}", burns.Max(), dvs.Max(), arrives.Max()));

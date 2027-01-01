@@ -377,7 +377,7 @@ The window says at the top what a Warp needs: come within **100 m** of the craft
   - **Too far** - farther than 100 m; come closer.
   - **Too fast** - passing faster than 1 m/s relative to you; match its speed first.
   - **Passed** - its spawn time is already behind the clock.
-  - **Later** - it becomes real only after another ship's flight has reached it (to take a kerbal off, or to hit it); Warp cannot go there yet.
+  - **Later** - it becomes real only after another ship's flight has reached it, and when is not known yet; Warp cannot go there. This is rare: where the date is known, Warp goes to it.
   - **Never** - it does not become real: it is recovered or lost later, it is a looped mission's or supply route's replay, or it needs parts you do not have.
 - **Actions** - the **Warp** button; its hover says where it goes. If another of your ships would crash on the way, the hover names it ("Lost on the way: Probe 3 (hits Mun)"), because this window asks no question before it warps. The hover of Warp to Next Spawn does the same.
 

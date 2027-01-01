@@ -16,8 +16,8 @@ Read on the first flight: the distance between the probe and the ghost (about 23
 that the probe still stands on the runway while the mission in between plays on the pad, and the release
 reason when the second flight starts. The `structure` block is report-only.
 
-Not covered: a waiting ship on the ground (MRW-27 flew the hold ghost of a landed ship),
-and a ship whose first flight was never recorded, which is still stripped and drawn by nothing.
+Not covered: a waiting ship on the ground (MRW-27 flew the hold ghost of a landed ship).
+A ship whose first flight was never recorded is lane RW-31.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |

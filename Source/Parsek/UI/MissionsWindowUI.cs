@@ -1260,7 +1260,7 @@ namespace Parsek
         /// the recordings tab's own header-plus-scroll structure (no outer vertical, no Close,
         /// no resize/drag of its own).
         /// </summary>
-        internal void DrawMissionsTabContent(WideWindowScroll wideScroll)
+        internal void DrawMissionsTabContent(WideWindowScroll wideScroll, float windowHeight)
         {
             EnsureStyles();
             rowList.BeginTiming();
@@ -1412,7 +1412,7 @@ namespace Parsek
 
             // Only the rows in view are drawn; each row asks BeginRow first.
             // A reveal and the first draw measure real rects, so they draw them all.
-            rowList.BeginRows(scrollPos.y, (int)ParsekUI.AppliedUiComplexityMode,
+            rowList.BeginRows(scrollPos.y, windowHeight, (int)ParsekUI.AppliedUiComplexityMode,
                 pendingRevealMissionId != null || openAtNewest.Pending, OpenEditFieldName());
 
             // Snapshot + sort for display, so a store change made from inside the draw loop

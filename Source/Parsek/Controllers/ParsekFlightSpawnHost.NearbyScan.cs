@@ -340,7 +340,7 @@ namespace Parsek
                 recordingIndex = rec != null
                     ? IndexOfCommittedRecordingId(RecordingStore.CommittedRecordings, rec.RecordingId)
                     : -1,
-                endUT = rec != null ? rec.EndUT : double.NaN,
+                endUT = rec != null ? GhostPlaybackLogic.BecomesRealAtUT(rec) : double.NaN,
                 neverReal = target.NeverReal,
             };
             if (target.NeverReal != NeverRealReason.None || rec == null)
@@ -348,9 +348,9 @@ namespace Parsek
 
             // A ship that leaves its orbit before it becomes real takes the player to just before that
             // (owner, 2026-12-31): the player sees it go and has to follow it.
-            PlacementReferencePath path = BuildReferencePath(ghost, rec, relSpeed, relativeVelocity);
+            PlacementReferencePath path = BuildReferencePath(ghost, target, relSpeed, relativeVelocity);
             MoveGateVerdict gate = MoveGateVerdict.Pass;
-            if (rec.EndUT > currentUT && TimeJumpManager.TryFindDeparture(
+            if (cand.endUT > currentUT && TimeJumpManager.TryFindDeparture(
                     rec, path, currentUT, BorrowedFocus.FlownVessel(), out ShipDeparture departure))
             {
                 cand.willDepart = true;
@@ -361,7 +361,7 @@ namespace Parsek
                 if (!JumpLead.IsWithin(departure.DepartureUT, currentUT))
                     gate = EvaluateLeavesMoveGateForScan(rec, path, currentUT, departure);
             }
-            else if (rec.EndUT > currentUT)
+            else if (cand.endUT > currentUT)
             {
                 gate = EvaluateReadyMoveGateForScan(rec, path, currentUT);
             }
@@ -385,10 +385,75 @@ namespace Parsek
                 start, ChainHoldingTheEnd, RecordingStore.TryFindCommittedRecordingById,
                 r => GhostPlaybackLogic.IsNearbySpawnCandidateEligible(r, currentUT, host.activeGhostChains),
                 FindSuccessor, r => ClassifyEndLive(r, currentUT));
-            if (ghost.HoldPid != 0 && ghost.HoldChain == null)
-                target.NeverReal = WithHoldEvidence(
-                    target.NeverReal, FindHoldEvidence(ghost.HoldPid, ghost.HoldLaunchGuid));
+            if (ghost.HoldPid == 0 || ghost.HoldChain != null)
+                return target;
+            target.NeverReal = WithHoldEvidence(
+                target.NeverReal, FindHoldEvidence(ghost.HoldPid, ghost.HoldLaunchGuid));
+            if (target.NeverReal == NeverRealReason.AfterAnotherFlight && ghost.Recording == null)
+                ResolveHeldShipRelease(ghost, ref target);
             return target;
+        }
+
+        /// <summary>A ship with no flight of its own ahead, which its hold puts back after another flight has hit it or
+        /// taken a kerbal out of it: real at that date. Left as it is when the hold puts none back then.</summary>
+        private void ResolveHeldShipRelease(DrawnShipGhost ghost, ref NearbySpawnTarget target)
+        {
+            RewindVesselHold.Hold hold = FindRewindHold(ghost.HoldPid, ghost.HoldLaunchGuid);
+            double releaseUT = RewindVesselHold.ReleaseUT(
+                hold, EffectiveState.ComputeELS(), IsUsedItselfNextCached);
+            if (double.IsNaN(releaseUT))
+                return;
+            OrbitSegment? orbit = null;
+            if (ghost.WaitsOn.HasValue && !TryReadHoldOrbit(hold, ghost.WaitsOn.Value.bodyName, out orbit))
+                return;
+            target.Recording = RewindVesselHold.BuildReleaseStandIn(ghost.Key, ghost.VesselName, hold, releaseUT);
+            target.Release = new HeldShipRelease { Pid = ghost.HoldPid, UT = releaseUT, Orbit = orbit };
+            target.NeverReal = RewindInvoker.PartLoaderPrecondition.TryFindMissingParts(hold.Snapshot, out _)
+                ? NeverRealReason.MissingParts
+                : NeverRealReason.None;
+        }
+
+        private RewindVesselHold.Hold usedNextHold;
+        private double usedNextFromUT;
+        private int usedNextVersion;
+        private bool usedNext;
+
+        // The question walks every chain, and the scan asks it each 1.5 s beside such a ship.
+        private bool IsUsedItselfNextCached(RewindVesselHold.Hold hold)
+        {
+            int version = RecordingStore.StateVersion;
+            if (!ReferenceEquals(hold, usedNextHold) || version != usedNextVersion
+                || hold.Entry.FirstClaimUT != usedNextFromUT)
+            {
+                usedNext = ParsekScenario.IsHeldShipUsedItselfNext(hold);
+                usedNextHold = hold;
+                usedNextFromUT = hold.Entry.FirstClaimUT;
+                usedNextVersion = version;
+            }
+            return usedNext;
+        }
+
+        private static bool TryReadHoldOrbit(RewindVesselHold.Hold hold, string bodyName, out OrbitSegment? orbit)
+        {
+            orbit = null;
+            ConfigNode node = hold.Snapshot.GetNode("ORBIT");
+            if (node == null)
+                return false;
+            Orbit own = new OrbitSnapshot(node).Load();
+            if (OrbitReseed.HasNonFiniteOrbitElement(own, out _) || own.referenceBody == null
+                || own.referenceBody.bodyName != bodyName)
+                return false;
+            orbit = TimeJumpReference.SegmentFromOrbit(own, bodyName, 0.0, own.epoch, double.PositiveInfinity);
+            return true;
+        }
+
+        private static RewindVesselHold.Hold FindRewindHold(uint pid, string launchGuid)
+        {
+            IReadOnlyList<RewindVesselHold.Hold> holds = RewindVesselHold.Holds;
+            for (int i = 0; i < holds.Count; i++)
+                if (IsHoldOf(holds[i]?.Entry, pid, launchGuid))
+                    return holds[i];
+            return null;
         }
 
         /// <summary>
@@ -413,10 +478,9 @@ namespace Parsek
         /// Re-Fly session's; null for neither.</summary>
         private static string FindHoldEvidence(uint pid, string launchGuid)
         {
-            IReadOnlyList<RewindVesselHold.Hold> holds = RewindVesselHold.Holds;
-            for (int i = 0; i < holds.Count; i++)
-                if (IsHoldOf(holds[i]?.Entry, pid, launchGuid))
-                    return holds[i].Entry.Evidence;
+            RewindVesselHold.Hold hold = FindRewindHold(pid, launchGuid);
+            if (hold != null)
+                return hold.Entry.Evidence;
             ParsekScenario scenario = ParsekScenario.Instance;
             List<ReFlyHoldEntry> invoke = object.ReferenceEquals(null, scenario)
                 ? null : scenario.ActiveReFlySessionMarker?.InvokeHolds;
@@ -453,7 +517,7 @@ namespace Parsek
             return NearbySpawnTargetResolver.ClassifyEnd(rec, currentUT,
                 EffectiveState.IsRecoveredByLedgerRowLive(rec),
                 EffectiveState.IsTerminatedByLedgerRowLive(rec),
-                !double.IsNaN(GhostPlaybackLogic.DamagedLaterAtUT(rec)),
+                GhostPlaybackLogic.TryRejectSpawnBeforeDamage(rec, currentUT, out _),
                 RewindInvoker.PartLoaderPrecondition.TryFindMissingParts(rec.VesselSnapshot, out _),
                 GhostPlaybackLogic.HasSpawnableTerminal(rec));
         }
@@ -479,20 +543,21 @@ namespace Parsek
                 string.Format(CultureInfo.InvariantCulture,
                     "Nearby ghost: '{0}' drawn={1} waits={2} -> {3} rec={4} endUT={5:F1} hops={6}",
                     ghost.VesselName, ghost.Key, ghost.WaitsOn.HasValue, outcome, targetId,
-                    target.Recording != null ? target.Recording.EndUT : double.NaN, target.Hops));
+                    target.Recording != null ? GhostPlaybackLogic.BecomesRealAtUT(target.Recording) : double.NaN, target.Hops));
         }
 
         // ---------- where the jump starts from ----------
 
         private PlacementReferencePath BuildReferencePath(
-            DrawnShipGhost ghost, Recording target, double relSpeed, Vector3d relativeVelocity)
+            DrawnShipGhost ghost, NearbySpawnTarget target, double relSpeed, Vector3d relativeVelocity)
         {
             Recording drawn = ghost.Recording;
             return new PlacementReferencePath
             {
                 DrawnKey = ghost.Key,
                 WaitsOn = ghost.WaitsOn,
-                WaitsUntilUT = ghost.WaitsUntilUT,
+                WaitsUntilUT = target.Release?.UT ?? ghost.WaitsUntilUT,
+                Release = target.Release,
                 HasMeasuredState = !double.IsInfinity(relSpeed),
                 MeasuredPosition = ghost.Position,
                 MeasuredRelativeVelocity = relativeVelocity,
@@ -503,24 +568,39 @@ namespace Parsek
                     PastItsEnd = past,
                 },
                 Flights = () => NearbySpawnTargetResolver.ListFlights(
-                    drawn, target, ChainHoldingTheEnd, FindSuccessor),
+                    drawn, target.Recording, ChainHoldingTheEnd, FindSuccessor),
             };
         }
 
         /// <summary>The path of the ghost a pressed row stands for, or null when the recording's own ghost is
         /// all there is (a caller with no row).</summary>
         private PlacementReferencePath BuildReferencePathFor(int recordingIndex, string drawnKey)
+            => BuildReferencePathFor(recordingIndex, drawnKey, out _);
+
+        /// <param name="heldShip">The stand-in recording of a ship its hold puts back, when the row is one's
+        /// (<see cref="HeldShipRelease"/>: its row names no recording); else null.</param>
+        private PlacementReferencePath BuildReferencePathFor(
+            int recordingIndex, string drawnKey, out Recording heldShip)
         {
+            heldShip = null;
             NearbySpawnCandidate? row = FindRow(recordingIndex, drawnKey);
             if (!row.HasValue)
                 return null;
-            CollectDrawnShipGhosts(Planetarium.GetUniversalTime(), drawnShipGhostScratch);
+            double currentUT = Planetarium.GetUniversalTime();
+            CollectDrawnShipGhosts(currentUT, drawnShipGhostScratch);
             PlacementReferencePath path = null;
             for (int g = 0; g < drawnShipGhostScratch.Count && path == null; g++)
-                if (drawnShipGhostScratch[g].Key == row.Value.drawnKey)
-                    path = BuildReferencePath(drawnShipGhostScratch[g],
-                        RecordingStore.TryFindCommittedRecordingById(row.Value.recordingId),
-                        row.Value.relativeSpeed, row.Value.relativeVelocity);
+            {
+                DrawnShipGhost ghost = drawnShipGhostScratch[g];
+                if (ghost.Key != row.Value.drawnKey)
+                    continue;
+                NearbySpawnTarget target = recordingIndex < 0
+                    ? ResolveSpawnTarget(ghost, currentUT)
+                    : new NearbySpawnTarget { Recording = RecordingStore.TryFindCommittedRecordingById(row.Value.recordingId) };
+                if (target.Release != null && target.NeverReal == NeverRealReason.None)
+                    heldShip = target.Recording;
+                path = BuildReferencePath(ghost, target, row.Value.relativeSpeed, row.Value.relativeVelocity);
+            }
             drawnShipGhostScratch.Clear();
             return path;
         }

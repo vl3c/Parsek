@@ -533,7 +533,8 @@ namespace Parsek.Logistics
             bool resolved = false;
             try
             {
-                resolved = env.TryResolveEndpointVessel(route.Origin, out originVessel, out resolveReason);
+                resolved = RouteEndpointChainHold.ResolveVesselAtRun(
+                    env, route.Origin, route.Id, out originVessel, out resolveReason);
             }
             catch (Exception ex)
             {
@@ -749,7 +750,8 @@ namespace Parsek.Logistics
             bool resolved = false;
             try
             {
-                resolved = env.TryResolveEndpointVessel(endpoint, out endpointVessel, out resolveReason);
+                resolved = RouteEndpointChainHold.ResolveVesselAtRun(
+                    env, endpoint, routeIdForLog, out endpointVessel, out resolveReason);
             }
             catch (Exception ex)
             {
@@ -914,7 +916,8 @@ namespace Parsek.Logistics
             bool resolved = false;
             try
             {
-                resolved = env.TryResolveEndpointVessel(endpoint, out endpointVessel, out resolveReason);
+                resolved = RouteEndpointChainHold.ResolveVesselAtRun(
+                    env, endpoint, routeIdForLog, out endpointVessel, out resolveReason);
             }
             catch (Exception ex)
             {

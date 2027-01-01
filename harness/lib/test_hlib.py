@@ -7359,6 +7359,7 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # The orbit cell moves the flown ship beside the replay it orbits with; the landed one
         # reads where the flown ship stands.
         "JumpAlarmOrbit": "orbiting",
+        "JumpAlarmDocking": "orbiting",
         "JumpAlarmLanded": "loaded-vessel",
         "JumpWheels": "loaded-vessel",
         "JumpLossSpawnControl": "loaded-vessel",
@@ -26595,6 +26596,38 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
 
     # ---- op=warp window=timeline: the "Warp to time" button ----
 
+    def test_a_lane_opens_the_main_window_before_the_spawn_window(self):
+        # In flight every other window draws only while the main one is open; a load closes it.
+        for path in sorted(glob.glob(os.path.join(SCENARIOS_DIR, "*.toml"))):
+            steps = (load_toml(path).get("driver") or {}).get("steps") or []
+            shown = False
+            for i, step in enumerate(steps):
+                cmd, args = step.get("cmd") or "", step.get("args") or {}
+                if cmd in ("LoadGame", "InvokeRewindToLaunch"):
+                    shown = False
+                elif cmd == "UiAction" and args.get("op") in ("open", "close"):
+                    if args.get("window") == "main":
+                        shown = args["op"] == "open"
+                    elif args.get("window") == "spawncontrol" and args["op"] == "open":
+                        self.assertTrue(shown, "%s step %d opens spawncontrol with the main window closed"
+                                        % (os.path.basename(path), i))
+
+    def test_the_slow_press_mirrors_the_c_sharp_and_is_the_spawn_window_s_alone(self):
+        """Reads OUTSIDE harness/: TestCommandUiWarpSlow's key and range."""
+        path = os.path.join(PARSEK_SOURCE_DIR, "TestCommands", "TestCommandUiWarpSlow.cs")
+        with open(path, encoding="utf-8-sig") as fh:
+            text = fh.read()
+        self.assertIn('SlowArg = "%s"' % hlib.UIWARP_SLOW_KEY, text)
+        self.assertIn("MinMs = %d;" % hlib.UIWARP_SLOW_RANGE[0], text)
+        self.assertIn("MaxMs = %d;" % hlib.UIWARP_SLOW_RANGE[1], text)
+        for args, bad in (
+                ({"op": "warp", "window": "spawncontrol", "slow": "100"}, 0),
+                ({"op": "warp", "window": "spawncontrol", "slow": "10"}, 1),
+                ({"op": "warp", "window": "spawncontrol", "slow": "a"}, 1),
+                ({"op": "open", "window": "spawncontrol", "slow": "100"}, 1)):
+            errors = hlib.validate_ui_action_step(0, args)
+            self.assertEqual(bad, len([e for e in errors if "args.slow" in e]), args)
+
     def test_the_timeline_warp_vocabulary_mirrors_the_c_sharp(self):
         """Reads OUTSIDE harness/. The four date keys, the confirm key and its two tokens,
         and every refusal reason of TestCommandUiWarpTime, read off its const declarations
@@ -28376,6 +28409,9 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         # SGH-2, 2026-12-16. The same local fixture; its subject is the ghost handed over at a
         # piece change, compared in game with a fresh build.
         "SGH-2-seam-ghost-handover-career.toml",
+        # RSC-19, 2026-12-31. The host is the owner's whole career (`warp-to-real-station`); its
+        # subject is where a Warp to Real puts his ship, and it adds no recording.
+        "RSC-19-heavy-station-from-the-owners-game.toml",
         # CLG-1, 2026-12-27. The host is the owner's whole career (`career-loops`); its subject is
         # the ghosts of a loop and a rewatch, and it adds no recording.
         "CLG-1-career-mun-landing-loop-and-rewatch.toml",

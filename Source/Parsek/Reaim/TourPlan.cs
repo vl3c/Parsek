@@ -819,7 +819,7 @@ namespace Parsek.Reaim
             if (!pieces[0].HasExit)
                 return Refuse(ReasonNeverLeft, out reason);
             for (int i = 0; stations != null && i < stations.Count; i++)
-                if (stations[i].Station.Body == null && !pieces.Exists(p => HasTheDock(p, stations[i])) && !plan.WaysThere.Any(way => HasTheDock(way.Piece, stations[i])))
+                if (stations[i].Station.Body == null && !pieces.Exists(p => HasTheDock(p, stations[i])) && !plan.WaysThere.Any(way => HasTheDock(way.Piece, stations[i]) || way.Plan.ReadBetweenMoons(stations[i])))
                     return Refuse(ReasonStationFarOut, out reason);
             plan.Pieces = pieces;
             plan.Arcs = arcs;
@@ -868,7 +868,7 @@ namespace Parsek.Reaim
                 piece.FromUT = before.Stay.AtUT;
             var plan = new TourPlan
             {
-                waitsBetweenGroundAndStation = moon == null || betweenStations, WaitsBetweenStations = betweenStations, MayTurnALittle = flight.MayTurnALittle, WayThere = before,
+                waitsBetweenGroundAndStation = moon == null || betweenStations, WaitsBetweenStations = betweenStations, MayTurnALittle = flight.MayTurnALittle, WayThere = before, TurnsFreelyAtItsMoon = flight.TurnsFreelyAtItsMoon,
                 LeftOut = new List<string>(), Limits = flight.Limits, Root = flight.Root, RootMu = flight.RootMu, StartUT = before != null ? piece.FromUT : flight.StartUT, EndUT = untilUT,
                 lapsAsFlown = flight.lapsAsFlown, Recorded = Between(flown, piece), Pieces = new[] { piece }, Arcs = new TourArc[0],
                 FreeStart = new List<OrbitSegment>(), FreeEnd = new List<OrbitSegment>(), moonAims = new TourMoonAim[1], PassesAMoonAtHome = moon != null,
@@ -919,6 +919,9 @@ namespace Parsek.Reaim
                 piece.MoonAxis = null;
                 piece.MoonOfTheAxis = null;
             }
+            // The same from a station of the planet down to the ground there.
+            if (before != null && moon == null && piece.Ties.Exists(tie => tie.Ground))
+                piece.Axis = null;
             // Turned about the axis of the station it leaves, it leaves right beside that one, however little the pole is off it.
             if ((before != null && !before.Stay.IsLaps || staysThere && piece.Ties.Count > 0) && piece.Ties.TrueForAll(tie => tie.Station != null && tie.Body == piece.Ties[0].Body))
             {
@@ -1472,7 +1475,7 @@ namespace Parsek.Reaim
                 TourBody body = bodies.Find(touch.Key);
                 if (body == null)
                     continue;
-                if (ground != null && ground != body.Name)
+                if (ground != null && ground != body.Name && !(plan.TurnsFreelyAtItsMoon && (ground == piece.Planet || body.Name == piece.Planet)))
                     return ReasonTwoGrounds;
                 if (!(Math.Abs(body.DaySeconds) > 0.0))
                     return ReasonStillGround;
@@ -1506,7 +1509,7 @@ namespace Parsek.Reaim
             if (at != null && !piece.Ties.Exists(tie => !tie.IsExact && tie.Body == at))
                 piece.Ties.Add(new TourTie { Body = at, RecordedUT = piece.Ties.Find(tie => tie.IsExact && tie.Body == at).RecordedUT });
             // A moon comes back in place round the pole, which does not bring a tilted station back.
-            if (piece.Axis.HasValue && piece.Ties.Exists(tie => !tie.IsExact))
+            if (piece.Axis.HasValue && !plan.TurnsFreelyAtItsMoon && piece.Ties.Exists(tie => !tie.IsExact))
                 return ReasonStationAndMore;
             piece.Ties.Sort((a, b) => a.RecordedUT.CompareTo(b.RecordedUT));
 

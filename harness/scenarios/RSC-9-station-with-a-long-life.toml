@@ -1,0 +1,101 @@
+# RSC-9-station-with-a-long-life
+#
+# A Warp over 40 days beside a station with a long history ahead (V, 2026-12-31: "we will need more flight tests
+# to stress and verify the Warp to Real feature"). RSC-5 has one later flight and 90 s.
+#
+# Host: `eva2-lko-crewed` (Kerbal X in a 100 km orbit, UT 421.19) and the preset `station-long-life`: "Old
+# Station", 78 m ahead, drawn for 30 s, then used by six flights, three of which push it by 1.5, 1.5 and 1.0
+# m/s: together under the limit of 5 m/s, so it stays `Ready`. It is real at UT 864421.19. "Old Tug", 95 m
+# behind, is pushed by 6 m/s in one flight after a day: `Leaves`. The Warp goes to the station, the nearer one,
+# and keeps the distance to 5 m. After a save and a load the station is still there, once.
+#
+# FAST LANE: explicit-UT waits; 428 two proximity sightings, 864431 ten seconds past the spawn.
+
+schema = 1
+id = "RSC-9-station-with-a-long-life"
+tier = "operator"
+description = "Real Spawn Control over 40 days: over eva2-lko-crewed plus the station-long-life preset, beside a station that six later flights use and push by 4 m/s in all and a tug that one flight pushes by 6 m/s, require a Ready and a Leaves row, press the station's Warp, and require the same distance to the one real station, also after a save and a load."
+instanceProfile = "stock-minimal"
+tags = ["RSC-9", "real-spawn-control", "ghost-chain", "time-jump", "ui-seam", "injected-recordings",
+        "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "station-long-life"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "428", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction", args = { op = "open", window = "main" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "open", window = "spawncontrol" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "find", window = "spawncontrol", text = "Leaves" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "find", window = "spawncontrol", text = "follow it there to warp to its spawn" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rsc9-before" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "warp", window = "spawncontrol" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "864431", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "rsc9-after" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "rsc9-after" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "rsc9-after" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "864445", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "PlaceBeside", args = { targetPid = "3246441666", distance = "60" }, label = "pb", expect = "OK", budget = 60 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c1", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+# A further witness of D13 real-spawn-control: many flights ahead, and the station after a load.
+D13 = ["real-spawn-control"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+# The injected recordings alone: nothing records (auto-record off, no StartRecording).
+[expectations.recordings]
+count = { min = 18, max = 18 }
+
+[expectations.logContracts]
+required = [
+  "\\[ChainWalker\\] Chain built: vessel=3246441666 links=7 tip=rsc9-station-6 spawnUT=864421\\.2 terminated=False",
+  "\\[ChainWalker\\] Chain built: vessel=4143178910 links=2 tip=rsc9-tug-1 spawnUT=1296421\\.2 terminated=False",
+  "Nearby ghost: 'Old Station' drawn=rsc9-station-0 waits=False -> becomes-real rec=rsc9-station-6 endUT=864421\\.2 hops=1",
+  "Nearby ghost: 'Old Tug' drawn=rsc9-tug-0 waits=False -> becomes-real rec=rsc9-tug-1 ",
+  "\\[TimeJump\\] Placement capture: pid=3620499050 name=Kerbal X captured=[0-9]+\\.[0-9]m drawn=[0-9]+\\.[0-9]m off=[0-4]\\.[0-9]m refGapToDrawn=[0-9]{1,2}\\.[0-9]m orbitBehind=0\\.0[1-9][0-9]s ",
+  "\\[Parsek\\]\\[INFO\\]\\[UI\\] Real Spawn Control: warp to 'Old Station' recording #[0-9]+ ",
+  "WarpToRecordingEnd: jumping to UT=864421\\.2 for 'Old Station' \\(delta=[0-9]+\\.[0-9]s, mode=placement\\)",
+  "\\[TimeJump\\] Placement jump: ref=rsc9-station-6 kind=Ready T0=[0-9]+\\.[0-9] T1=864421\\.2 placeUT=[0-9.]+ group=[0-9]+ moved=3620499050[0-9,]* refGapToDrawn=[0-9]{1,2}\\.[0-9]m slide=0\\.0m ",
+  "\\[Ghoster\\] Chain tip spawn: pid=3246441666 vessel=Old Station preserveIdentity=true",
+  "\\[TimeJump\\] Placement spawn check: ref=rsc9-station-6 pid=3246441666 ut=[0-9.]+ toActive=[78][0-9]\\.[0-9]m expected=[78][0-9]\\.[0-9]m drift=[0-4]\\.[0-9]m ",
+  "placebeside applied: vessel=Kerbal X pid=3620499050 target=Old Station targetPid=3246441666 targetSit=ORBITING distance=60\\.0",
+  "(?m)listhandles kind=committed count=18 truncated=false$",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "warp-button-disabled",
+  "warp-no-candidate-row",
+  "window-self-closed",
+  "the jump changes this distance",
+  "Placement jump refused",
+  "Placement jump dropped",
+  "outcome=no-spawn",
+  # One station, also after the load; and the tug is not real for another 20 days.
+  "Chain tip spawn: pid=3246441666[\\s\\S]*Chain tip spawn: pid=3246441666",
+  "Chain tip spawn: pid=4143178910",
+]
+
+[runtime]
+# The deferred worst case run.py waits: 2 LoadGame at max(300,600)+60 = 660, 3 WarpToUT at
+# max(budget,600)+60 = 660, plus 480 for the non-deferred steps -> 3780.
+budgetSeconds = 3780
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

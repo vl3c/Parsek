@@ -353,7 +353,7 @@ namespace Parsek
         }
 
         // A ship another flight damages after its end is a ghost until the last hit, then put back.
-        private static double ReturnUTOf(Recording end)
+        internal static double ReturnUTOf(Recording end)
         {
             double hitUT = GhostPlaybackLogic.DamagedLaterAtUT(end);
             return double.IsNaN(hitUT) ? end.EndUT : hitUT;
