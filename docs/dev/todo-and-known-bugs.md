@@ -60,6 +60,18 @@ An entry that is only partly done stays here with what is left, and its full tex
 - It is the periodic whole-ship snapshot. Another cause than RECORDER-SNAPSHOT-BACKUP-SPIKES (`done/todo-and-known-bugs-v12.md`), which was garbage collection: none ran in these frames.
 - Fix idea: none decided. Stock's `Vessel.BackupVessel` is one call on the main thread, so only taking it less often on large ships helps.
 
+## ~~REWIND-STRIPS-AN-EARLIER-LAUNCH: a rewind takes a real ship out of the world because the same craft was launched again later~~ [FOUND 2027-01-01 in the owner's Mission Rewatch of a Minmus miner (Steam, main 74dfce2f6a; log on the PC, `logs\steam-playtest-2027-01-01_1705`); rewind, high; FIXED 2027-01-01, lane RLH-12 green]
+
+- Should: the rewound world holds every ship that stood in it then. A station a later flight docks with is held and drawn until that docking (recorder design, ghost chains).
+- Was: the launch save held the depot in orbit, pid 4128370813. The strip removed it "via holder-replays" on account of a transporter launched 2,000,000 s later from the same craft file, which carries the same pid. The miner flew up to an empty place; the chain logged `not loaded in scene - nothing to ghost`.
+- Cause: KSP bakes the pid into the craft file and gives a new launch another one only while a ship in the world has it. The depot had got a new pid at an undock. `ResolveRewindSpawnStripScope` put the later flight's stamp in the strip set by the number alone; its save-stamp pass and the owner strip already asked for the launch.
+- When: (1) an earlier launch stands in the launch save, (2) it later left its number (recovered, terminated, destroyed, docked or undocked under a new pid), (3) the same craft was launched again after that and its flight is committed, (4) a rewind to a launch between. Every plain rewind, Warp to a date and Mission Rewatch goes this way.
+- What it cost: after a Mission Rewatch nothing, the save comes back whole. After a plain rewind the ship was gone for good when no later flight uses it, else until the end of that flight's replay, which puts it back.
+- Fix: such a stamp strips the save's vessel only when it can be that recording's launch (`RewindSpawnScope.SaveVesselIsAnotherLaunch`: launch guid, link rows, end snapshot; unknown keeps the strip, so no second copy is left). A recording of the earlier launch itself now also keeps its spawn state.
+- The owner's career lost none: 13 craft numbers in it were flown by more than one launch, and every such ship that is not in the world was recovered, terminated or docked.
+- Checked the other way: the keep side already asks for the launch (`SaveHoldsVesselOf`), and so do the vessel holds and the ghost chains.
+- Tests: `RewindStripOtherLaunchTests`. Lane RLH-12 green 2027-01-01_1621; WSH-12 green on the same build, 2027-01-01_1628.
+
 ## ~~ROUTE-HOLD-SAYS-THE-EXPECTED-ORBIT: a route that waits for a moved station does not say which orbit to put it back on~~ [ASKED 2027-01-01 by the owner, after a docking raised his station by 3 km; supply routes, text only; DONE 2027-01-01, unit tests; the message read in game in LSD-5 `2027-01-01_1645` (green) and LSD-6 `2027-01-01_1658` (its one red line was a fault of the spec, corrected)]
 
 Before: the Status cell said "station moved off its orbit", the hover, the details and the message how far off it was, and apoapsis and periapsis were named
