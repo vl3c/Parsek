@@ -328,6 +328,11 @@ invariant is unchanged: the events become durable only through the attempt's mer
 also carries the contract snapshots of the held-back contract accepts. Unit cells pin both
 branches.
 
+An event the stores already held when the attempt was armed is not one of the attempt's, even
+when its UT lies past the end of the recording it is tagged to (a flight cut into pieces after a
+save bundled its events leaves such tags). `CommittedTreeRestoreAttempt.IsStoredBeforeAttempt`
+names those: the writer keeps them in the file, and a discard leaves them alone.
+
 VERIFY V8 outcome (Phase 2, open question 3 closed): the cold active-tree restore re-arms the
 attempt. In `TryRestoreActiveTreeNode`, on a Cold load whose save names an attempt for the
 restored tree id, `TryRearmSaveAttemptForRestoredTree` arms it from the save's committed copy of

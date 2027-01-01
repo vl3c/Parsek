@@ -112,6 +112,18 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Not as small as the way home: `MoonBend.EarlyBurn`, `TryAim` and the drawn segments all run forward from the moon's edge, so this one has to be flown backward from it.
 - The same gap just under the limit, on both ways: a burn of some 100 to 143 m/s within an hour of the edge is not kept, and such a flight leaves every 25 days or more rarely where 11 to 17 would do.
 
+## ~~DISCARD-DELETES-OLDER-BUNDLED-EVENTS: discarding a visit in which nothing happened also deletes older career events of that mission~~ [FOUND 2027-01-01 in the log of the owner's playtest (18:19:11); career record, medium, nothing lost in the game; FIXED 2027-01-01, unit tests, not flown]
+
+- Should: a discard removes what the discarded flight captured and nothing older (recorder design: committed value only grows).
+- Was: V looked at his station for 36 s. The discard of that visit deleted two events of an earlier flight (Kerbin/StationConstruction and Kerbin/Docking, manned) and the milestone bundle that held them.
+- Cause, two halves. (1) A save bundles a flight's events before the flight is cut into pieces, and the cut moved only the events in the live list, so bundled ones kept the id of a piece that ends before them. (2) The discard purged every event of a resumed mission past its recording's end, with no question whether the discarded flight had captured it.
+- What it cost: nothing the player sees. Each of the 65 such events left in his save still has its ledger row, and the ledger carries the funds, science and milestones. The bundles are read by the Timeline for events with no ledger row, and by the contract adoption of a career that was played without Parsek for a while; a deleted accept would also have taken its contract snapshot.
+- Fix: the restore attempt remembers, when it starts, the events the stores already hold past their recording's end (`CommittedTreeRestoreAttempt.IsStoredBeforeAttempt`). Those are history: a discard keeps them, a save during the visit writes them, they are not filed a second time, and no award of the visit is folded into one. So old saves are safe as they are; nothing in them is rewritten. The purge still takes what the attempt captured, also from a bundle made meanwhile.
+- Fix, new cuts and joins: the bundled events move with the live ones (`MilestoneStore.RetagBundledEvents`).
+- Every way to drop such a visit uses the one purge. A Re-Fly on the original recording does not: its own discard removes by the ids of the attempt.
+- Left: a save written by an older build DURING such a visit holds its held-back events as the visit's; a discard after loading it still removes them.
+- Tests: `RestoreAttemptKeepsStoredEventsTests`, `SwitchSegmentDiscardScopeTests` (the scoped discard itself), `OptimizerSplitCommitAttributionTests`. The lanes that fly a scoped discard (S0.13, S0.16, S0.17) and its sibling on a resumed mission (RC-7) hold no event of an older, cut flight, so none of them shows this.
+
 ## ~~ROUTE-HOLD-SAYS-THE-EXPECTED-ORBIT: a route that waits for a moved station does not say which orbit to put it back on~~ [ASKED 2027-01-01 by the owner, after a docking raised his station by 3 km; supply routes, text only; DONE 2027-01-01, unit tests; the message read in game in LSD-5 `2027-01-01_1645` (green) and LSD-6 `2027-01-01_1658` (its one red line was a fault of the spec, corrected)]
 
 Before: the Status cell said "station moved off its orbit", the hover, the details and the message how far off it was, and apoapsis and periapsis were named
