@@ -81,6 +81,29 @@ namespace Parsek
                 ? index : parentIdx;
         }
 
+        /// <summary>
+        /// The newest launch of the loop that draws <paramref name="index"/> (a mission's, its own, its parent's) at
+        /// <paramref name="currentUT"/>, in the count of <c>GhostPlaybackState.loopCycleIndex</c>. It moves with the clock,
+        /// a ghost state only on the engine's next frame. -1 when no loop draws it or none has launched.
+        /// </summary>
+        internal long NewestLaunchOf(
+            int index, IReadOnlyList<IPlaybackTrajectory> trajectories, double currentUT, double autoLoopIntervalSeconds)
+        {
+            if (trajectories == null || index < 0 || index >= trajectories.Count)
+                return -1;
+            int owner = LoopClockOwnerOf(index, trajectories);
+            if (currentLoopUnits.TryGetUnitForMember(owner, out GhostPlaybackLogic.LoopUnit unit))
+            {
+                if (GhostPlaybackLogic.UnitMemberOverlaps(unit))
+                    return currentUT >= unit.PhaseAnchorUT
+                        ? (long)System.Math.Floor((currentUT - unit.PhaseAnchorUT) / unit.OverlapCadenceSeconds) : -1;
+                return GhostPlaybackLogic.TryComputeUnitLoopUT(unit, currentUT, out _, out long launch, out _) ? launch : -1;
+            }
+            return trajectories[owner] != null && ShouldLoopPlayback(trajectories[owner])
+                && TryComputeLoopPlaybackUT(
+                    trajectories[owner], currentUT, autoLoopIntervalSeconds, out _, out long cycle, out _, owner) ? cycle : -1;
+        }
+
         /// <summary>True while a loop draws the recording: a mission's, its own, or its parent's.</summary>
         internal bool IsDrawnByALoop(int index, IReadOnlyList<IPlaybackTrajectory> trajectories)
         {

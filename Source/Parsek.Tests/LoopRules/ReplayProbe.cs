@@ -466,15 +466,20 @@ namespace Parsek.Tests.LoopRules
         internal GhostPlaybackState LastState { get; private set; }
 
         /// <summary>Where the far watch reads a ghost on a physics tick at <paramref name="live"/>, with the stamps
-        /// <paramref name="state"/> of the frame before it.</summary>
-        internal bool ReadBetweenFrames(int i, double live, double ut, GhostPlaybackState state, out Vector3d pos)
+        /// <paramref name="state"/> of the frame before it (<c>ParsekFlight.StampTickForFarWatch</c>), or with those as they
+        /// are when <paramref name="stamps"/> is false.</summary>
+        internal bool ReadBetweenFrames(int i, double live, double ut, GhostPlaybackState state, out Vector3d pos, bool stamps = true)
         {
             Turn(i);
             pos = Vector3d.zero;
             string body = BodyAt(committed[i], ut);
             world.StandAt(live, body);
             IPlaybackTrajectory drawn = Trajectory(i, live);
-            GhostPlaybackLogic.LeaveWaitBetweenFrames(state, i, drawn, live, ut, units);
+            if (stamps)
+            {
+                GhostPlaybackLogic.LeaveWaitBetweenFrames(state, i, drawn, live, ut, units);
+                GhostPlaybackLogic.StampForTick(state, i, drawn, live, ut, units);
+            }
             if (!Placed(i, drawn, state, ut, out Vector3d at))
                 return false;
             pos = at.xzy + world.BodyPos(body, live);
