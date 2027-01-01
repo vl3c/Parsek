@@ -17,8 +17,10 @@ The rule (`decide`):
             + what WSL holds and does not need outside the CI jobs
             - what the KSP copies in use still have to grow
             - a margin
-    plan    = how many runners, and how many test processes (shards) each
-              one's xUnit job runs in, that fit in the room (`fitting`)
+            - what a test flight waits for, when the room has that much
+    plan    = how many runners (MOST_RUNNERS at most), and how many test
+              processes (shards) each one's xUnit job runs in, that fit in
+              the room (`fitting`)
 
 It is worked out twice, for physical memory and for the commit limit (Windows
 refuses an allocation at the second one even with memory free), and once for
@@ -27,7 +29,10 @@ is inside "what WSL holds", so it counts in full from its first second. Only one
 runner builds at a time (PARSEK_BUILD_LOCK, scripts/cloud-test.sh). A job keeps
 the number of processes it started with, so when a KSP copy is claimed beside a
 large job, Windows pages until that job ends (the commit limit has the room). A leased KSP copy with no game running (between two lanes) counts at
-its full size, because the next lane starts it again within a minute.
+its full size, because the next lane starts it again within a minute. A set of
+lanes that waits for memory holds no lease: it says so with the file
+`.ksp-room-wanted` in the umbrella's automation folder (the MB it waits for,
+written again at least once a minute).
 
 Going down is immediate, going up needs two readings in a row with
 UP_SLACK_MB to spare, so the count does not flap at a boundary.
@@ -97,6 +102,9 @@ UNIT_MAX_MB = 3000
 # Left free on Windows whatever runs: physical memory, and the commit limit.
 MARGIN_MB = 1200
 COMMIT_MARGIN_MB = 3000
+# At most this many runners take jobs at once, however much memory is free
+# (owner, 2027-01-01: one; a second job took the memory KSP flights waited for).
+MOST_RUNNERS = 1
 # Left free inside the WSL virtual machine, which has 4 GB of swap of its own.
 VM_MARGIN_MB = 0
 # A harness KSP copy once it has loaded: working set and commit.
@@ -126,6 +134,8 @@ LEASE_GLOB = ".ksp-lease-*.json"
 SLOT_LOCK_GLOB = ".ksp-slot-*.lock"
 SLOT_LOCK_SECONDS = 8 * 3600
 HOLD_FILE = ".ci-runner-hold"
+ROOM_WANTED_FILE = ".ksp-room-wanted"
+ROOM_WANTED_SECONDS = 90
 
 REROUTE_AFTER_SECONDS = 180
 
@@ -235,6 +245,12 @@ def capacity(win, wsl, used):
         "wsl": wsl["total"] - other - VM_MARGIN_MB,
     }
     return rooms, min(rooms.values())
+
+
+def after_waiting_flight(room, wanted):
+    """The room with the memory a waiting flight needs kept free. A flight that
+    would not fit even without a CI job waits for something else: it keeps none."""
+    return room - wanted if wanted <= room else room
 
 
 def job_mb(shards):
@@ -388,6 +404,18 @@ def read_json_files(pattern, prefix, suffix):
     return out
 
 
+def read_room_wanted(now):
+    """MB a set of lanes waits for; 0 when none does or the file is old."""
+    path = os.path.join(UMBRELLA, "automation", ROOM_WANTED_FILE)
+    try:
+        if now - os.path.getmtime(path) > ROOM_WANTED_SECONDS:
+            return 0
+        with open(path, encoding="utf-8") as f:
+            return max(0, int(f.read()))
+    except (FileNotFoundError, ValueError):
+        return 0
+
+
 def read_runners():
     """Every runner of the repository named parsek-pc-*, labelled or not."""
     listed = gh_api("actions/runners?per_page=100")["runners"]
@@ -457,8 +485,10 @@ def scale(dry_run):
     used = slots_in_use(read_json_files(LEASE_GLOB, ".ksp-lease-", ".json"),
                         read_json_files(SLOT_LOCK_GLOB, ".ksp-slot-", ".lock"), now)
     rooms, room = capacity(win, wsl, used)
+    wanted = read_room_wanted(now)
+    room = after_waiting_flight(room, wanted)
     why = held(local_mode())
-    most, max_shards = len(runners), MAX_SHARDS
+    most, max_shards = min(len(runners), MOST_RUNNERS), MAX_SHARDS
     if win["release"]:
         most, max_shards = min(most, RELEASE_RUNNERS), RELEASE_SHARDS
     before, streak = read_state()
@@ -470,11 +500,12 @@ def scale(dry_run):
     count = processes_for_new_jobs(plan, len(busy_limits), room)
     add, remove, start = plan_labels(runners, target)
     print("runners taking jobs: %d -> %d of %d (%d busy), test processes %d -> %d%s | room MB: %s | Windows free %d, commit free %d, "
-          "WSL holds %d, used %d (jobs %d) | KSP running %d, copies in use %d%s%s" % (
+          "WSL holds %d, used %d (jobs %d) | KSP running %d, copies in use %d%s%s%s" % (
               current, target, len(runners), sum(1 for r in runners if r["busy"]), before[1], shards,
               (" (%d for now)" % count if shards and count != shards else "") + (" [%s]" % why if why else ""),
               " ".join("%s=%d" % kv for kv in sorted(rooms.items())), win["free"], win["commit_free"],
               win["vm_resident"], wsl["used"], wsl["jobs"], len(win["ksp"]), len(used),
+              " | a flight waits for %d MB" % wanted if wanted else "",
               " | release.py runs (at most %d, test hosts %d)" % (most, win["testhosts"]) if win["release"] else "",
               "".join([" | +" + n for n in add] + [" | -" + n for n in remove]
                       + [" | start " + n for n in start])))

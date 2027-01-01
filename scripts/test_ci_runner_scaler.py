@@ -125,14 +125,15 @@ class DecideTests(unittest.TestCase):
 class ScaleTests(unittest.TestCase):
     """`scale` with every reading and every call replaced."""
 
-    def scale(self, room, state, runners, limits, release=False):
+    def scale(self, room, state, runners, limits, release=False, most=3, wanted=0):
         with tempfile.TemporaryDirectory() as tmp:
             calls = []
 
             def ran(cmd, timeout=30):
                 calls.append(" ".join(cmd[-2:]))
                 return ""
-            patches = {"STATE_FILE": os.path.join(tmp, "s", "state"), "SHARDS_FILE": os.path.join(tmp, "s", "shards"),
+            patches = {"MOST_RUNNERS": most, "read_room_wanted": lambda now: wanted,
+                       "STATE_FILE": os.path.join(tmp, "s", "state"), "SHARDS_FILE": os.path.join(tmp, "s", "shards"),
                        "read_runners": lambda: runners, "read_wsl": lambda names: IDLE_WSL,
                        "read_windows": lambda: dict(windows(0, 0), release=release),
                        "read_json_files": lambda *a: {}, "capacity": lambda *a: ({}, room), "local_mode": lambda: "on",
@@ -195,6 +196,32 @@ class ScaleTests(unittest.TestCase):
         self.assertEqual(self.scale(10950, (1, 6), pair, limits)[1], 6)
 
 
+    def test_one_job_at_a_time_however_much_is_free(self):
+        self.assertEqual(scaler.MOST_RUNNERS, 1)
+        pair = [runner(1, busy=True), runner(2, labelled=False)]
+        limits = {"parsek-pc-1": 8300, "parsek-pc-2": 8300}
+        plan, _, calls = self.scale(30000, (1, 6), pair, limits, most=1)
+        self.assertEqual(plan, (1, 6))
+        self.assertEqual([c for c in calls if "labels" in c], [])
+        # The second runner finishes the job it has and gets no other.
+        both = [runner(1, busy=True), runner(2, busy=True)]
+        plan, _, calls = self.scale(30000, (2, 4), both, limits, most=1)
+        self.assertEqual(plan[0], 1)
+        self.assertEqual([c for c in calls if "labels" in c], ["DELETE actions/runners/22/labels/parsek-pc"])
+        # While only the second is busy it holds the one label: no job starts beside it.
+        late = [runner(1), runner(2, busy=True, labelled=False)]
+        calls = self.scale(30000, (1, 6), late, limits, most=1)[2]
+        self.assertEqual([c for c in calls if "labels" in c],
+                         ["DELETE actions/runners/21/labels/parsek-pc", "POST actions/runners/22/labels"])
+
+    def test_a_waiting_flight_keeps_its_memory(self):
+        one, limits = [runner(1)], {"parsek-pc-1": 8300}
+        self.assertEqual(self.scale(12000, (1, 3), one, limits, most=1, wanted=9216)[0], (0, 0))
+        self.assertEqual(self.scale(16000, (1, 3), one, limits, most=1, wanted=9216)[0], (1, 3))
+        self.assertEqual(self.scale(9000, (1, 3), one, limits, most=1, wanted=9216)[0], (1, 4),
+                         "a flight that would not fit without the job either keeps no room")
+
+
 class LabelTests(unittest.TestCase):
     def test_a_busy_runner_keeps_its_label_before_an_idle_one(self):
         runners = [runner(1), runner(2, busy=True), runner(3)]
@@ -229,6 +256,18 @@ class ReadingTests(unittest.TestCase):
         for text in ("", "end", "mem|7116800|17510400\n"):
             with self.assertRaises(ValueError):
                 scaler.parse_windows(text)
+
+    def test_the_wanted_room_counts_while_it_is_fresh(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(scaler, "UMBRELLA", tmp):
+            self.assertEqual(scaler.read_room_wanted(NOW), 0)
+            path = os.path.join(tmp, "automation", scaler.ROOM_WANTED_FILE)
+            scaler.write_file(path, "9216\n")
+            os.utime(path, (NOW - 60, NOW - 60))
+            self.assertEqual(scaler.read_room_wanted(NOW), 9216)
+            self.assertEqual(scaler.read_room_wanted(NOW + 60), 0)
+            scaler.write_file(path, "")
+            os.utime(path, (NOW, NOW))
+            self.assertEqual(scaler.read_room_wanted(NOW), 0)
 
     def test_expired_leases_and_locks_do_not_count(self):
         leases = {"a": {"renewedAt": NOW - 100, "ttlSeconds": 10800}, "b": {"renewedAt": NOW - 10801, "ttlSeconds": 10800}}
