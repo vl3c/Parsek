@@ -1,7 +1,7 @@
 # RLH-12: a rewind keeps an earlier launch of a craft that was launched again later
 
 Authored on branch `agent/project-thread-91zd7i` (todo REWIND-STRIPS-AN-EARLIER-LAUNCH), on WSH-12's host and
-orbit. Not flown yet; the strip and hold patterns are written from the mod's own format strings.
+orbit.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
