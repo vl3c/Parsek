@@ -313,6 +313,39 @@ namespace Parsek.Tests
             Assert.Equal("orbit-inc-change", reason);
         }
 
+        // A docking magnet's pull: the periapsis of a round orbit and the node of a level one jump by
+        // degrees while the ship moves by millimetres (todo MAGNET-PULL-KEEPS-A-VISIT).
+        [Theory]
+        [InlineData(0.0002, 0.0, 0.0, 10.0, 0.0002, 0.0, 0.0, 95.0)]
+        [InlineData(0.0001, 0.001, 20.0, 40.0, 0.0001, 0.001, 200.0, 220.0)]
+        // The node of a level orbit turned back as far as the periapsis turned on: the same ellipse.
+        [InlineData(0.2, 0.0, 30.0, 60.0, 0.2, 0.0, 80.0, 10.0)]
+        public void OrbitAnglesOfARoundOrLevelOrbitTurned_IsNoOp(
+            double ecc1, double inc1, double lan1, double aop1, double ecc2, double inc2, double lan2, double aop2)
+        {
+            var rec = new Recording();
+            rec.OrbitSegments.Add(Orbit(700000, ecc1, inc1, lan1, aop1));
+            rec.OrbitSegments.Add(Orbit(700000, ecc2, inc2, lan2, aop2, startUT: 100, endUT: 200));
+
+            Assert.True(SwitchSegmentNoOpClassifier.IsNoOpSegment(rec, false, out string reason), reason);
+        }
+
+        [Theory]
+        [InlineData(0.2, 5.0, 30.0, 60.0, 0.2, 5.0, 30.0, 61.0, "orbit-aop-change")]
+        [InlineData(0.01, 45.0, 30.0, 0.0, 0.01, 45.0, 31.0, 0.0, "orbit-lan-change")]
+        [InlineData(0.0, 0.0, 0.0, 0.0, 0.0, 0.2, 0.0, 0.0, "orbit-inc-change")]
+        public void OrbitTurnedWhereItMovesTheShip_IsKept(
+            double ecc1, double inc1, double lan1, double aop1, double ecc2, double inc2, double lan2, double aop2,
+            string expected)
+        {
+            var rec = new Recording();
+            rec.OrbitSegments.Add(Orbit(700000, ecc1, inc1, lan1, aop1));
+            rec.OrbitSegments.Add(Orbit(700000, ecc2, inc2, lan2, aop2, startUT: 100, endUT: 200));
+
+            Assert.False(SwitchSegmentNoOpClassifier.IsNoOpSegment(rec, false, out string reason));
+            Assert.Equal(expected, reason);
+        }
+
         [Fact]
         public void OrbitalCheckpointSectionChange_IsKept()
         {

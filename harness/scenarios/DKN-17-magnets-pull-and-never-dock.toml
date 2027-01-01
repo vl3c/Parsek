@@ -1,0 +1,98 @@
+# =============================================================================
+# DKN-17: TWO SHIPS PULL EACH OTHER BY THEIR DOCKING MAGNETS, NEVER DOCK, AND NOBODY TOUCHES THE KEYS.
+#
+# THE STORY. The player opens the flight on a station that no saved flight owns and runs 2x physics
+# warp while a tug drifts up to it. The ports catch each other and pull, but they cannot meet.
+# The player did nothing, so nothing is recorded (owner ruling 2026-11-01: only real player movement
+# counts as a change).
+#
+# WHAT WAS BROKEN (todo MAGNET-PULL-KEEPS-A-VISIT). In `2026-12-31_1619` (an early shape of DKN-16, where the two
+# happened not to dock) the station's recording started at the end of the warp with
+# `trigger=OrbitChange`.
+#
+# HOST: `dkn-magnets-blocked-lko`, UT 355.83: DKN-16's ships with each port sunk 0.18 m into its probe
+# core. Stock pulls from 0.5 m and captures under 0.06 m; the cores stop each other with the ports
+# still 0.36 m apart, so they pull for good and can never dock. They meet at about UT 405 at 1.2 m/s,
+# which leaves the station 0.015 degrees off its orbit: past the 0.01 the watch calls a change.
+#
+# THE FLIGHT. The save is loaded a second time with the first-change setting on. 2x physics warp to
+# UT 425, then 1x to UT 440 with no input. The ports still pull then, so the watch stays quiet past the
+# 5 s it waits after a warp, for as long as they do.
+#
+# READING A RED. Any accepted trigger is the fault this lane looks for, but for `trigger=Dock`: then
+# the ports met after all and the host is wrong. No `magnet pull under warp`: the tug missed the port.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) no lane has a pull without a dock; (2) explicit-UT
+# waits; (3) the drift is the subject; (4)(5) no burn, no coast; (6) no retry, the drift is
+# deterministic; (7) no recording at all; (8) operator; (9) about 100 s expected, one boot.
+#
+# STATUS: AUTHORED 2027-01-01. Two flights on `dkn-drift-dock-lko`, both PARSEK-FAIL(expectation) on
+# the lane, not on the watch. `2027-01-01_0447`: no dock and no recording, but the lane expected the 5 s
+# window to close while the ports still pulled (it reads the port's state now). `2027-01-01_0508`: the
+# same two ships docked at UT 402, and the dock started the recording as it should. Hence the host whose
+# ports cannot meet; not flown on it yet.
+# =============================================================================
+schema = 1
+id = "DKN-17-magnets-pull-and-never-dock"
+tier = "operator"
+description = "DKN-17 (todo MAGNET-PULL-KEEPS-A-VISIT): the flight opens on a station nobody recorded, and under 2x physics warp a tug's docking magnets pull and turn it without a dock. Nobody touches the controls, so no recording may start."
+instanceProfile = "stock-minimal"
+tags = ["DKN-17", "dock", "auto-record", "physics-warp", "kerbin", "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/dkn-magnets-blocked-lko"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },           expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "dkn17-start" },                               expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "dkn17-start", focusPid = "2710523000" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "dkn17-open" },                               expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "425", maxRate = "2", ladder = "phys" },         expect = "OK", budget = 240 },
+  { cmd = "MissionMark",    args = { label = "dkn17-met" },                                expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "440", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "dkn17-after" },                              expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight.
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "Post-switch auto-record armed: vessel='DKN Station' pid=2710523000 tracked=False ",
+  "MISSIONMARK label=dkn17-open [\\s\\S]*?Post-switch magnet pull under warp: pid=2710523000[\\s\\S]*?MISSIONMARK label=dkn17-met ",
+  "MISSIONMARK label=dkn17-open [\\s\\S]*?Post-switch orbit taken again: pid=2710523000 [\\s\\S]*?MISSIONMARK label=dkn17-after ",
+  # The ports still hang in "Acquire" after the warp (2027-01-01_0447), so the watch stays quiet.
+  "Post-switch orbit taken again: pid=2710523000 [\\s\\S]*?Post-switch docking port: pid=2710523000 ut=42[3-9]\\.[0-9] state=Acquire[^\\r\\n]* was=none[\\s\\S]*?MISSIONMARK label=dkn17-after ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "MISSIONMARK label=dkn17-open [\\s\\S]*Post-switch trigger accepted: ",
+  "Post-switch steadying after [^\\r\\n]* playerSteers=True",
+]
+
+[runtime]
+# Two loads 300 each, the save 120, the waits 360; about 50 s of game time.
+budgetSeconds = 1300
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

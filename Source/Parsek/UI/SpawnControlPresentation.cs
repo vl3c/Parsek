@@ -39,8 +39,8 @@ namespace Parsek
         Passed,
         /// <summary>Near enough to be listed, but farther than the Warp distance. "Too far".</summary>
         TooFar,
-        /// <summary>It becomes real only after another ship's flight is done with it
-        /// (<see cref="NeverRealReason.AfterAnotherFlight"/>), a moment Warp does not go to. "Later".</summary>
+        /// <summary>It becomes real only after another ship's flight is done with it, at a date that is not known
+        /// (<see cref="NeverRealReason.AfterAnotherFlight"/>). "Later".</summary>
         Later,
         /// <summary>It never becomes a real vessel (<see cref="NeverRealReason"/>). "Never".</summary>
         Never
