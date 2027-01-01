@@ -27,10 +27,10 @@ namespace Parsek.InGameTests
 
         private static string F(double value) => value.ToString("F2", CultureInfo.InvariantCulture);
 
-        private static List<Color> ColorsOf(ModClipGhostInfo clip)
+        internal static List<Color> ColorsOf(ModClipGhostInfo clip)
             => clip.colors.ConvertAll(c => c.material.GetColor(c.property));
 
-        private static float MostChanged(List<Color> a, List<Color> b)
+        internal static float MostChanged(List<Color> a, List<Color> b)
         {
             float most = 0f;
             for (int i = 0; i < a.Count && i < b.Count; i++)

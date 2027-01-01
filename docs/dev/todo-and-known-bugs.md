@@ -153,10 +153,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 - On purpose so far: what the scanner collects may change with a build, and a list written by other rules could let a kept file be taken for unused. So it costs this once after each update.
 - Fix idea: key the list on a version of its own that moves only when what it holds or how it is read changes, with a test that fails when the scanner changes and the version does not.
 
-## BIG-SHIP-SNAPSHOT-HITCH: recording a ship of about 180 parts stalls 25 to 28 ms every 10 s [FOUND 2027-01-01 in the log of the owner's playtest; performance, low; not fixed]
+## ~~BIG-SHIP-SNAPSHOT-HITCH: recording a ship of about 180 parts stalls 25 to 28 ms every 10 s~~ [FOUND 2027-01-01 in the log of the owner's playtest; performance, low; FIXED 2027-01-01 (owner, 23:14 Romania, on a card: "Stop it"; it replaces his pick of 2026-12-12 to leave the copy alone, made on ships where it took 3.5 ms); lanes MINE-2 and CX-7 green]
 
-- It is the periodic whole-ship snapshot. Another cause than RECORDER-SNAPSHOT-BACKUP-SPIKES (`done/todo-and-known-bugs-v12.md`), which was garbage collection: none ran in these frames.
-- Fix idea: none decided. Stock's `Vessel.BackupVessel` is one call on the main thread, so only taking it less often on large ships helps.
+- Should: recording a large ship costs no visible stutter while nothing happens.
+- Was: every 10 s of game time the recorder copied the whole ship (`RefreshBackupSnapshot`, "periodic") in one call on the main thread. Measured in that log: 36 copies of 25 ms or more in one session, up to 56 ms, no garbage collection in any; mean 27 ms at 182 to 186 parts, 18 at 127, 17 at 107, 5 to 7 at 36 to 52. About 0.15 ms a part, 97% of it stock's `BackupVessel` and `ProtoVessel.Save`. Another cause than RECORDER-SNAPSHOT-BACKUP-SPIKES (`done/todo-and-known-bugs-v12.md`), which was garbage collection.
+- For a ship nothing read the copy. It is the end snapshot of a recorded vessel that is gone when the capture is built, and only a kerbal who boards gets there (`VesselSwitchDecision.ChainToVessel`). A destroyed ship takes its own copy in `OnVesselWillDestroy`, a dock copies both ships before they join, every other stop copies the ship that stands there.
+- Checked too: the copy is never written to a save (after F9 or a crash the ship comes from the save's vessel list and the recorder takes a new start copy); a packed ship got no timed copy before either; a split copies both halves from the live ships; a ship that breaks up part by part had its last timed copy replaced by the one at its destruction already.
+- Fix: the timed copy is taken only for a recording that started as a kerbal (1 part, under 1 ms), or while there is no copy yet (`PeriodicBackupIsNeeded`). What is recorded is the same.
+- Left: should the copy at a destruction fail (never seen: 0 of more than 1,100), the end snapshot is the one of the recording's start, not one at most 10 s old.
+- Tests: `FlightRecorderExtractedTests.PeriodicBackupIsNeeded_OnlyForAKerbal_OrWithNoCopyYet`; lanes MINE-2 (a ship: `periodic=0`) and CX-7 (a kerbal who boards: one or more).
 
 ## ~~REWIND-STRIPS-AN-EARLIER-LAUNCH: a rewind takes a real ship out of the world because the same craft was launched again later~~ [FOUND 2027-01-01 in the owner's Mission Rewatch of a Minmus miner (Steam, main 74dfce2f6a; log on the PC, `logs\steam-playtest-2027-01-01_1705`); rewind, high; FIXED 2027-01-01, lane RLH-12 green]
 
@@ -224,12 +229,15 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
 - A flight that has a route is not offered again when another piece's line, or the saved row instead of the appended piece, is read now (`RouteCandidateFinder.TreeBacksRoute`, also for each mission of a joined flight), and the Trim window of that route keeps the line it was made from (`RouteAnalysisEngine.AlongLineOf`). Before, a booster that docked later took the Trim window over.
 - Tests: `RouteSourcePathTests`, `RouteOnePerFlightTests`.
 
-## END-FACTS-NOT-SAVED: where a flight landed (biome) and what it used (fuel, cargo, crew) are not saved for a flight that ends normally [FOUND 2026-12-31 by the code review after the Minmus supply route report (finding A-2, checked twice); recorder, low, display only, nearly every flight; not fixed, for after 1.0.7]
+## ~~END-FACTS-NOT-SAVED: where a flight landed (biome) and what it used (fuel, cargo, crew) are not saved for a flight that ends normally~~ [FOUND 2026-12-31 by the code review after the Minmus supply route report (finding A-2, checked twice); recorder, low, display only, nearly every flight; FIXED 2027-01-01, unit tests; lane CX-6 flew green `2027-01-01_2150`]
 
 - Should: the Timeline says "Landed at Midlands on Mun", the End column and the Structure list name the biome, and the Status hover says what was used and carried.
-- Today: they name the body only, and the hover has no such part. Of 69 landed recordings in the committed saves none has an end biome.
-- Cause: leaving the ship stops the recorder with no capture (`ForceStop`), and `EndBiome`, the start and end resources and inventory and `EndCrew` are copied from a capture only. `EndBiome` is not copied by `AppendCapturedDataToRecording` even with one. After a quickload the start amounts are those of the reload.
-- Fix idea: write the start amounts at the recorder's start, as the run manifest does, and the end facts at the finalize from the ship's snapshot. Do not read a biome from a Relative-frame point (`FlatPointFrameDispatch`), and leave the end amounts out for a destroyed ship or one with no snapshot.
+- Was: they named the body only, and the hover had no such part. Of 69 landed recordings in the committed saves none has an end biome.
+- Cause: leaving the ship stops the recorder with no capture (`ForceStop`), and `EndBiome`, the start and end resources and inventory and `EndCrew` were copied from a capture only. After a quickload the start amounts were those of the reload.
+- Fix: the start amounts go onto the tree recording at its birth (`AdoptStartAmountsAtBirth`, the run manifest's own birth test). The finalization takes the end facts once every ending is final (`EndFacts.TakeForFinalizedTree`): the biome at the recorded landing place, never a Relative-frame point, and the amounts from the end snapshot, only when this finalization took it. The hover of a flight cut into pieces compares the last piece with the first (`EndFacts.StartOf`). An ending taken back (the ship flies on, a predicted landing turned into a loss) takes its facts with it.
+- Flights already saved stay as they are: a committed recording is not changed.
+- Tests: `EndFactsTests`, `FlightCutShort_TakesTheCargoAndCrewOfTheSavedShip`.
+- Left: a flight that ends destroyed says nothing of what it used. A ship whose last kerbal left has no crew list at its end, so the hover does not name the crew it lost.
 
 ## SPLIT-RIGHT-AFTER-A-BRACKET-SWITCH-STARTS-A-MISSION: undocking or decoupling within a second after `[` or `]` onto a ship of a saved mission starts a second mission for it [FOUND 2026-12-31 by the same review (finding F3, checked twice); recorder, low, rare; not fixed, for after 1.0.7]
 
@@ -238,12 +246,13 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
 - Cause: the restore runs once a second and a switch does not reset its timer (`nextCommittedSpawnedRestoreRetryAt`); the watcher's `StartFreshRecording` asks for a saved owner only while a tree is live.
 - Fix idea: reset the timer in `OnVesselSwitchComplete`, on a real change of ship only (the missed-switch recovery replays that call). A restore inside `StartFreshRecording` comes after the split, when the ids may have changed.
 
-## CUT-SHORT-FLIGHT-RUN-MANIFEST-HAS-NO-END: a flight ended by a crash or a killed game keeps a run manifest with no end amounts [FOUND 2026-12-31 by the same review (what is left of finding B1); recorder, low, no lost route shown; not fixed, for after 1.0.7]
+## ~~CUT-SHORT-FLIGHT-RUN-MANIFEST-HAS-NO-END: a flight ended by a crash or a killed game keeps a run manifest with no end amounts~~ [FOUND 2026-12-31 by the same review (what is left of finding B1); recorder, low, no lost route shown; FIXED 2027-01-01, unit tests; lane QL-23 flew green `2027-01-01_2224`]
 
-- Should: the same ending as leaving for the Space Center at that moment (`docs/dev/design-load-restores-the-save.md`), which now fills the end half.
-- Today: `TakeEndingFromSavedShip` gives the recording its ship and situation, not the end half of `RouteRunManifest`.
-- It costs no route that could be shown: a flight that landed and took off has no whole manifest either, and the mining start needs none.
-- Fix idea: take the end half from the saved ship, over the manifest's own parts, when it has a start half and is not voided.
+- Should: the same ending as leaving for the Space Center at that moment (`docs/dev/design-load-restores-the-save.md`), which fills the end half.
+- Was: `TakeEndingFromSavedShip` gave the recording its ship and situation, not the end half of `RouteRunManifest`.
+- It cost no route that could be shown: a flight that landed and took off has no whole manifest either, and the mining start needs none.
+- Fix: the end half comes from the saved ship, over the manifest's own parts, when it has a start half and is not voided (`RouteProofCapture.CompleteRunCargoManifestFromSavedShip`). A flight set aside and brought back gets it the same way. A wreck that lost every recorded controller gets none.
+- Test: `FlightCutShort_TakesTheCargoAndCrewOfTheSavedShip`.
 
 ## EXPERIMENT-OF-A-DROPPED-VISIT-LOST-AT-A-REWIND: a result stored aboard during a visit that is otherwise idle is gone after the next rewind [FOUND 2026-12-31 by the same review (finding F4); recorder, low, likely by reading, not proven; not fixed, for after 1.0.7]
 
@@ -255,10 +264,25 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
 ## FREEZE-ON-LOAD-ONCE: the game stood still right after a large career came up in flight, once [FOUND 2027-01-01 by lane RSC-19 on the modded copy; cause unknown, high while open]
 
 - Should: a save that loads goes on to play.
-- Seen: run `2027-01-01_0347` (commit 0a8d73756b). The flight scene came up and the first ghost, 93 parts, was being built in slices of 4 ms. 12 parts were started, then nothing more was logged, and the harness ended the game after its time budget. No Parsek error, no crash, no display driver event (two errors of FreeIva about a missing airlock transform came 2 s before the last line); memory grew to 10.5 GB within a minute and then stayed the same, with 6.6 GB of the PC free. The last block of the log never reached the disk, so the real stop may be a little later.
-- The same save loaded normally on the next flight (`2027-01-01_0439`, commit 99e3eb307f), and another career of this size did too (`2027-01-01_0208`). One freeze in two loads, never on a stock copy.
-- Not known: whether Parsek, another mod or the graphics side stopped, and whether it was an endless loop or a wait. Nothing measured the CPU.
-- Next: a dump taker (stacks of every thread, then a full dump) runs beside every lane on that copy, and the save is loaded a few more times. Close this only with a cause or after many clean loads.
+- Seen: run `2027-01-01_0347` (commit 0a8d73756b). The flight scene came up, a few frames were drawn, then nothing more was logged, and the harness ended the game after its time budget. No Parsek error, no crash, no display driver event (two errors of FreeIva about a missing airlock transform came 2 s before the last line).
+- Where it stopped (read 2027-01-01 from Player.log, which goes further than KSP.log: stock writes that one in batches): not inside Parsek's ghost building. Parsek's slice of that frame ended normally, then Scatterer and the stock resource window wrote their usual lines. In the good run `2027-01-01_0439` the same lines are followed by Parsek's next slice 27 ms later. So it stopped between the end of that frame's updates and the next frame's: the rest of the frame, drawing it, or physics.
+- A wait, not a loop that builds something: the game's memory stayed at exactly 16.87 GB for the nine minutes until the kill, where a running game always moves a little. The growth to 10.5 GB before it is the normal load of this career.
+- One difference to the good run, a hint and no proof: Parallax's textures of the Mun's ground came in later, in the frames of the stop.
+- Parsek starts no thread and waits for none (grep of the source), so a wait between threads would be another mod's, Unity's or the graphics driver's. Not proven while there are no stacks.
+- How often: the same save loaded fine in four later runs, one freeze in five; 1 of about 130 runs on that copy. Never seen on a stock copy in flight (the ten boot hangs of `stock-minimal` stand in KSP's own loading, before any save).
+- Built 2027-01-01: `run.py` takes the stacks of every thread, with the mods' functions named, before it ends a game that has gone silent (`harness/README.md`, "A game that stands still"), and lane HCL-1 loads that career six times in one game.
+- Next: fly HCL-1 while the owner is away, several times. Close this only with a cause or after many clean loads.
+
+---
+
+## ~~TWO-TEST-GAMES-WRITE-ONE-STOCK-FILE: a test game stands still while it starts when another one starts at the same moment~~ [FOUND 2027-01-01 by lane QL-23, run `2027-01-01_2154`; test tooling only; FIXED 2027-01-01, unit tests]
+
+- Should: test games on several KSP copies start side by side without touching each other.
+- Seen: QL-23 on `stock-minimal` stood still in KSP's loading screen and ended INVALID(boot-hang). Its Player.log has the reason, KSP.log does not (stock writes that one in batches): `IOException: Sharing violation on path ...\GameData\Squad\KSPedia\squadcorefx.ksp`, thrown by the loader of KSPCommunityFixes (`FastLoader.LoadAssetDefinitionsAsync`), and with it the loading ends for good.
+- Why: every KSP start writes `squadcorefx.ksp` anew and opens it for itself alone. The `Squad` folder of every copy is a junction to the same folder of the dev install, so all copies write one and the same file. `stock-minimal-2` (lane LAB-15) came to that step 25 ms before it, at 23:55:12.77 and 23:55:12.80. The 15 s between two starts (`slots.DEFAULT_LAUNCH_SPACING_SECONDS`) do not help, because a start beside others takes 24 to 35 s to get there.
+- Not the cause of FREEZE-ON-LOAD-ONCE: that game ran alone and was past its loading.
+- Not checked: the older boot hangs, whose Player.log was not kept.
+- **Fix:** a start now waits, beyond the 15 s, until every game started shortly before it has logged the step (`AssetLoader: Loading bundle definitions`, in KSP.log or Player.log). The step lasts 0.2 to 1.2 s and a new game needs at least 7 s to get there (417 runs), so the two cannot meet. Normally a boot is there within 15 s and nothing is added. No wait when the two copies share no stock folder or that game is gone, and never past 90 s after its start (`run._wait_for_previous_boot_file_step`, `slots.BOOT_FILE_STEP_MARKERS`). Left: a worktree without this change neither waits nor tells others about its start, so it has to merge main first.
 
 ---
 
@@ -269,6 +293,21 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
 - Fix: after a time jump, while SAS alone steadies the ship, the RCS firing, the propellant it burns and the orbit it moves are no change (`ParsekFlightPostSwitchAutoRecord.StepJumpSteadying`). It lasts 5 s, longer while the thrusters still fire. It ends at the player's first steering: a turn or a push by key, stick, trim, a changed SAS mode or an autopilot mod, or an open throttle. What fires from then on starts the recording as before. A ship the recorded flight already follows, a kerbal and a ship on the ground are left as they were.
 - 2027-01-01, by reading: a load and the end of a time warp set the ship down in physics the same way, so both open the same window now (`ArmSteadying`). After a warp everything is compared once first, so what the player burned or turned under physics warp still starts a recording (his first steering under warp is where the turn is measured from, `NoteWarpFrame`), and a player who steers in that moment gets no window. Lane SPW-11 reads both, green `2027-01-01_0451`.
 - Left as it is: propellant that SAS burns with RCS while physics warp runs still counts at the end of the warp. The watch does not look during a warp, so it cannot tell it from the player's.
+
+## ~~STOCKALIKE-MINING-EXTENSION: support for the parts pack Stockalike Mining Extension~~ [ASKED 2027-01-01 by the owner ("short test and add to list of supported"); mod support, low; built 2027-01-01, lanes MINE-24 and PP-188 green, one fault found and fixed; DONE 2027-01-01]
+
+- What it is: version 2.0.0.2, 39 parts on stock modules (drills, pumps, refineries, legs, wheels, claws, small engines), no plugin. Parsek reads stock's drill, animation, wheel and engine modules on any part, so only one small fix was needed (below); what each part uses is in `docs/dev/mod-compatibility-notes.md`.
+- Test install: `modded-wheels`, which gets the mod pinned beside the other wheel packs.
+- PP-188: every part as built, folded out, in motion and at work beside its ghost, then the in-game batch `MiningParts`: each of the seven surface drills folds out, stands still, turns while it mines and stops (the sweeps do not photograph the turning).
+  - Flown 2027-01-01 (`2027-01-01_2114`, commit d84dbec049): the batch and every gate passed, all 28 parts of the cell right. Parts as built 39 of 39 pass; folded out 24 pass, 8 warn, 1 fail; in motion 26 pass; engines and thrusters 5 pass.
+  - The fail, FIXED 2027-01-01, unit tests and a second flight: the 2.5 m drill (`SMX.2mStackDrill`) opened one of its three flaps on a replay. Its model holds each flap under a piece called `HousingBase`, and the walk along a clip's path took the first child of a name and gave up there. Now it tries every child of that name (`GhostVisualBuilder.FindByPath`). A path that was found before still leads to the same piece, so another part changes only where its log said `unresolved path`. The `MiningParts` cell now checks the three flaps too.
+  - The 8 warns are wheels and legs folded out, at most 1.2% of the picture: in space the real wheel hangs a little lower in its suspension and the foot of a leg tilts. Not modelled, as with stock's gear (owner ruling 2026-11-22); nothing to do.
+  - Flown again with the fix 2027-01-01 (`2027-01-01_2146`, commit d14ebe04ad): PASS, and the 2.5 m drill matches folded out and in motion. Pass / warn / fail: 38/0/1, 25/8/0, 23/1/2, 5/0/0. Four other cases read differently than in the first flight. The replay of the two measured below is the same in both flights to the last digit; the differences are the real part's or the measure's:
+    - The two air condensers in motion (fail, curve 0.356 against 0.006): the clip jumps from half to full in its last frame. At that sample the real part reads 0.942 of the way, before it 0.952, and the measure leaves out what is above 0.95. No fault.
+    - `SMX.RadialPillarLeg` in motion (warn): the real leg's strut is its suspension, 2.2 m long, and this time it sprang back into the housing once the leg was out. Suspension is not modelled.
+    - `SMX.Radialklaw` as built (fail, colour only, 1925 px): folded, its pistons point along the part's own up, so stock's look-at leaves their roll to chance. This time a flat piece of the real one stuck out through the housing. The replay's roll is as much chance.
+- MINE-24: MINE-5b's flight with four of the mod's small drills: mine, dock with a depot, move the ore, undock, commit, create a route that starts at the mining site, send it once. Green on its first flight, `2027-01-01_2045`: 3.064 Ore mined by four drills in 29 minutes, as with the stock ones, and the route delivered all of it.
+- Limit of the test: the other six drills are not flown in a route, and no whole mission with the pack is recorded.
 
 ## KSPWHEEL-PACKS: the part packs whose wheels run on KSPWheel, beside Kerbal Foundries [ASKED by the owner 2026-12-30, go 2026-12-31; recording and ghosts, low; DONE for the player 2026-12-31 (PRs 4200 and 4220), unit tests, lanes PP-181 to PP-184 and PP-59 green; only the small points under "Open" are left]
 
@@ -329,7 +368,7 @@ Suspects left over from the search for ships that vanish. All were real by readi
 - Tests: `CoupleEventRecordedVesselTests`, `SeparationPieceRecordedOnceTests`, `PostSwitchStructuralSplitTests`.
 - ~~One action-group key makes two kerbals leave their command seats in the same frame; the second got no recording.~~ `HandleKerbalLeftVehicleUndock` took the parked recorder for "nothing is recording", and its deferred start then found the recorder running. Fix (2027-01-01): the second kerbal's `onPartUndock`, while he still sits on the seat, finishes the first one's branch (`KerbalPartLeavingSeat`). Only the second kerbal of one key goes this way: one a bump throws out of a background rover gets no focus and stays with the background split check. The ship is a background leg then, and his EVA branches off that leg (`TryBranchKerbalOffBackgroundSeat`). Lane DKN-15, cell `two-seats`, green `2027-01-01_0434`.
 - ~~A decoupler that fires after a dock and before the Update that writes the dock; the stopped recorder did not see the joint break.~~ Fix (2027-01-01): `onPartDeCouple`, or `onPartJointBreak` with a force, on the joined ship writes the dock first (`ParsekFlightSplitBrancher.OnPartDeCouple` / `OnPartJointBreak`) and hands the event to the new recorder, which is no receiver of an event that is already running. The breaks without force that `Part.Couple` makes itself are left alone. A break the background recorder has taken already, on the partner's leg, stays there. Lane DKN-15, cell `decouple-after-dock`, green `2027-01-01_0434`.
-- Left, very rare, older than these fixes (by reading): a part torn off by force in the frame of a dock with a station that is a background leg. The piece is recorded, but on the station's ended leg, and its breakup replaces that leg's `ChildBranchPointId`, which named the dock (`WireBreakupIntoTree`, both have the same UT).
+- ~~A part torn off by force in the frame of a dock with a station that is a background leg.~~ The piece was recorded, but its breakup replaced the station leg's `ChildBranchPointId`, which named the dock (both have the same UT). Fix (2027-01-01, unit tests, not flown): a branch at the same time that ends the recording keeps the link (`ShouldKeepEndingBranchLink`), and the leg keeps its own end snapshot instead of the joined ship's. The piece still hangs on the station's ended leg.
 - Left, very rare: a decoupler of the same ship and a second seat on one key, all in one frame; and two kerbals who leave a rover no flight records on one key (only the one with the focus is recorded).
 
 ## TRACKING-STATION-LOAD-FROM-A-LATER-CLOCK: an earlier save loaded straight into the Tracking Station draws a ship at the clock of before the load [FOUND 2026-12-31 by lane WSH-7, `2026-12-31_0112` PARSEK-FAIL(anomaly); test seam only, no player path; NOT FIXED on purpose]

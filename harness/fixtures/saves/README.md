@@ -1004,6 +1004,16 @@ SpaceDust and the Community Resource Pack are installed (profile `modded-nertea`
 `MINE-25-scooped-gas-depot-route`. Built and drift-gated by `harness/tools/build_scoop_rover_depot.py`
 (`--check`) and `harness/lib/test_scoop_rover_depot.py`.
 
+## miner-rover-mining-extension (GAME Mode = SANDBOX, 3 VESSELS, 0 recordings, derived from miner-rover-depot)
+
+`miner-rover-depot` with the miner's four stock `MiniDrill` parts replaced by `SMX.0mStackDrill`, the
+0.625 m drill of Stockalike Mining Extension, in the same places with the same identities; the mod's
+drill hangs on its top stack node, since it has no surface attachment. The save names the part and
+carries nothing of the mod, so it loads only on the `modded-wheels` install. Host of
+`MINE-24-mining-extension-drills-route`. Built and drift-gated by
+`harness/tools/build_miner_rover_mining_extension.py` (`--check`) and
+`harness/lib/test_miner_rover_mining_extension.py`.
+
 ## miner-pad-neighbour (GAME Mode = SANDBOX, 2 VESSELS, 0 recordings, derived from rover-crash-watched)
 
 `rover-crash-watched` for a miner that is LAUNCHED: no miner stands in the save, it comes from

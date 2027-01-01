@@ -201,6 +201,51 @@ namespace Parsek.Tests
             }, ship);
         }
 
+        // What is aboard at the end: the whole ship for the recording, and the parts it started with
+        // for the supply run's own cargo record (no recorder is left to take either).
+        [Fact]
+        public void FlightCutShort_TakesTheCargoAndCrewOfTheSavedShip()
+        {
+            ConfigNode ship = SavedShip(RocketPid, RocketGuid, "ORBITING", 700000.0);
+            AddTank(ship, 501u, 40.0);
+            AddTank(ship, 999u, 7.0);
+            WithKerbin(() =>
+            {
+                using (var folder = new HeldFolder(this))
+                {
+                    RecordingTree flight = CutFlight();
+                    flight.Recordings["rec_rocket"].RouteRunManifest = new RouteRunCargoManifest
+                    {
+                        TransportPartPersistentIds = new List<uint> { 501u },
+                        StartTransportResources = new Dictionary<string, ResourceAmount>
+                        {
+                            { "LiquidFuel", new ResourceAmount { amount = 90.0, maxAmount = 90.0 } },
+                        },
+                    };
+                    SaveCut(folder, flight, ship);
+                    folder.Load(GameScenes.SPACECENTER, () =>
+                    {
+                        Recording rocket = CommittedLeg("rec_rocket");
+                        Assert.Equal(47.0, rocket.EndResources["LiquidFuel"].amount);
+                        Assert.True(rocket.RouteRunManifest.IsComplete);
+                        Assert.Equal(40.0, rocket.RouteRunManifest.EndTransportResources["LiquidFuel"].amount);
+                        Assert.Equal(90.0, rocket.RouteRunManifest.StartTransportResources["LiquidFuel"].amount);
+                    });
+                }
+            });
+        }
+
+        private static void AddTank(ConfigNode ship, uint pid, double amount)
+        {
+            ConfigNode part = ship.AddNode("PART");
+            part.AddValue("name", "fuelTank");
+            part.AddValue("persistentId", pid.ToString(CultureInfo.InvariantCulture));
+            ConfigNode resource = part.AddNode("RESOURCE");
+            resource.AddValue("name", "LiquidFuel");
+            resource.AddValue("amount", amount.ToString("R", CultureInfo.InvariantCulture));
+            resource.AddValue("maxAmount", "90");
+        }
+
         // Falling: where it would have come down is not in the save. The mission ends in the air and
         // no ship appears there.
         [Fact]

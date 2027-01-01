@@ -2405,7 +2405,7 @@ namespace Parsek
         }
 
         // No sample of any kind yet, but for the boundary sample a switch segment is made with.
-        private static bool IsAtBirth(Recording rec, double recorderStartUT)
+        internal static bool IsAtBirth(Recording rec, double recorderStartUT)
         {
             bool hasPoints = rec.Points != null && rec.Points.Count > 0;
             bool hasOrbitSegments = rec.OrbitSegments != null && rec.OrbitSegments.Count > 0;
@@ -2558,6 +2558,39 @@ namespace Parsek
                 $"RouteRunManifest end at forced stop: measured={(measured ? "1" : "0")} " +
                 $"startRes={pending.StartTransportResources?.Count ?? 0} " +
                 $"endRes={pending.EndTransportResources?.Count ?? 0}");
+        }
+
+        /// <summary>
+        /// The END half for a flight the end of the game cut short: no recorder is left to take it,
+        /// so it comes from <paramref name="ship"/>, the recording's vessel as the save holds it
+        /// (the end of the recording; todo CUT-SHORT-FLIGHT-RUN-MANIFEST-HAS-NO-END), scoped to the
+        /// START pid set. False, untouched, with no start half or a voided manifest.
+        /// </summary>
+        internal static bool CompleteRunCargoManifestFromSavedShip(Recording rec, ConfigNode ship)
+        {
+            string skip = rec?.RouteRunManifest == null || !rec.RouteRunManifest.HasStartHalf ? "no-start-half"
+                : rec.RunManifestVoided ? "manifest-voided"
+                : ship == null ? "no-ship"
+                : null;
+            if (skip != null)
+            {
+                ParsekLog.Verbose("Recorder",
+                    $"RouteRunManifest end from the saved ship skipped: {skip} " +
+                    $"recording={rec?.RecordingId ?? "<none>"}");
+                return false;
+            }
+            RouteRunCargoManifest manifest = rec.RouteRunManifest;
+            Dictionary<string, ResourceAmount> endRes = VesselSnapshotOps.ExtractResourceManifest(
+                ship, manifest.TransportPartPersistentIds);
+            // Empty as null: the codec drops empty manifests, the hash must agree.
+            manifest.EndTransportResources = endRes != null && endRes.Count > 0 ? endRes : null;
+            manifest.EndCaptured = true;
+            rec.MarkFilesDirty();
+            ParsekLog.Info("Recorder",
+                $"RouteRunManifest end from the saved ship: recording={rec.RecordingId ?? "<none>"} " +
+                $"startRes={manifest.StartTransportResources?.Count ?? 0} " +
+                $"endRes={manifest.EndTransportResources?.Count ?? 0}");
+            return true;
         }
 
         /// <summary>
