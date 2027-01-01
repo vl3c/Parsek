@@ -10,7 +10,7 @@ id = "FAR-6-ike-loop-watch-quickload"
 # body quickloads while the camera follows the ghost. A player F9 is a cold save-file load
 # (LoadReconcilePolicy Cold, coldReason=save-file): the loop's engine slot, the watch target index
 # and the ghost's moon-relative placement all have to come back from the save, with the
-# floating origin on a vessel ~3.2 Mm from Duna and the ghost a few hundred km away on
+# floating origin on a vessel ~3.2 Mm from Duna and the ghost about 37 km behind it on
 # the same Ike orbit. A watch that cannot re-enter, a ghost re-placed in Duna's frame
 # (render anomaly sweep, allowedAnomalies = []) or an index left pointing at the wrong row
 # after the load all red here.
@@ -22,13 +22,20 @@ id = "FAR-6-ike-loop-watch-quickload"
 # THE FLIGHT:
 #   boot     LoadGame (FLIGHT on DD1), stop and discard the promotion, settings (tracers).
 #   R        StartRecording on DD1, ListHandles kind=active (R's tree id), WarpToUT
-#            9181800 (~4.5 min of Ike orbit on rails), stop, CommitTree, stop.
+#            9181620 (~109 s of Ike orbit on rails), stop, CommitTree, stop.
 #   loop     MissionConfig loop=true + StartLoopPlayback on R's tree; EnterWatchMode on it
-#            (the ghost replays R's arc of the same orbit, a few tens of degrees behind
-#            DD1, well inside the 300 km watch cutoff).
+#            (the ghost replays R's arc of the same orbit, 12.7 degrees and about 37 km
+#            behind DD1, inside the 50 km where the near watch ends).
 #   F5/F9    SaveGame quicksave, LoadGame quicksave playerLoad=true (the player's F9),
 #            RecordingState polls, EnterWatchMode on R's tree again.
 #   end      ExportRenderManifest, FlushAndQuit.
+#
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): R ends
+# at UT 9181620 instead of 9181800. The loop starts as soon as R is committed, so its ghost
+# trails DD1 by R's own length: 288.6 s was 95.4 km (run 2026-12-27_1434), which the near
+# watch now refuses; 109 s is 2 x 166.5 km x sin(180 deg x 110 / 3121) = 37 km. The camera
+# must be the near watch here: a quicksave is refused during a far watch. Both watches, the
+# F5 and the F9 take 1.5 s of game time, far less than one lap of R.
 #
 # PRE-REGISTERED READINGS:
 #   - `enterwatchmode rejected reason=no-watchable-ghost` after the load: the loop's ghost
@@ -42,7 +49,7 @@ id = "FAR-6-ike-loop-watch-quickload"
 # segment; (6) retry `once`; (7) recordings window 4..5 (the host's 3 plus R); (8) operator,
 # ~3 min expected; (9) flight_efficiency.py after the first green flight.
 tier = "operator"
-description = "Far-body loop under watch with a quickload: on duna-ike-recorded a ~4.5 min arc of the DD1 probe's Ike orbit is recorded, committed and looped, the camera enters watch mode on its ghost, then F5 / F9 (a cold save-file load) must bring the loop and its watchable ghost back at Ike with no render anomaly."
+description = "Far-body loop under watch with a quickload: on duna-ike-recorded a ~109 s arc of the DD1 probe's Ike orbit is recorded, committed and looped, the camera enters watch mode on its ghost, then F5 / F9 (a cold save-file load) must bring the loop and its watchable ghost back at Ike with no render anomaly."
 instanceProfile = "stock-minimal"
 tags = ["FAR-6", "far-body", "ike", "duna", "sandbox", "loop-playback", "watch-mode",
         "quickload", "render-composition", "timeline-ops", "runtime-handles",
@@ -70,7 +77,7 @@ steps = [
   # ---- R: an arc of DD1's Ike orbit, committed ----
   { cmd = "StartRecording",                                                                 expect = "OK", budget = 180 },
   { cmd = "ListHandles",    args = { kind = "active" }, label = "live",                     expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "9181800" },                                      expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",       args = { ut = "9181620" },                                      expect = "OK", budget = 300 },
   { cmd = "StopRecording",                                                                  expect = "OK" },
   { cmd = "CommitTree",                                                                     expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                                  expect = "OK" },

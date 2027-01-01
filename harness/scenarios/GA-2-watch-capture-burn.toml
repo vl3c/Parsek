@@ -21,6 +21,16 @@ id = "GA-2-watch-capture-burn"
 # launch and the turn-back (-250059.4 s, 291.7 deg, read from V7W `2026-12-25_1634`) are pinned
 # to the new clock (green: `2026-12-25_1757`). The UTs and the 1077471 s / 241.2 deg below are those of the old one.
 #
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): the watch flew
+# 164 km from the ship. The ship shares the ghost's 98.5 km orbit round Minmus and a TimeJump holds it
+# where it is, so 1400 s of flown time bring it near: 885 s over the ghost's approach (rec 268034 to
+# 268919), then 515 s from rec 276419.4, already inside the capture run [276411.3, 277001.1], up to the
+# old watch start. The jump between them changes the run, which starts a 1.5 s ease of about 140 deg
+# or more; it is done on the second leg, before the watch and its frame hitch. That leg stops 66 s
+# before the run's end, above the 60 s cap of a pre-turn at high warp. COMPUTED from the fixture's
+# conics (the model gives the 158 and 164 km of AP-1 and V7M to 1.2 km): 18 km at the watch start,
+# 20 to 23 km over the warp-out and the burn.
+#
 # WHY. The 1.0.4 play test (owner, 2026-12-04): a ghost set up for a braking burn coasted
 # engines-behind (the aligned attitude always put the nose along the velocity) and turned
 # round at the Aligned -> Recorded seam at its warp-out, about 180 deg, while its engine
@@ -127,7 +137,7 @@ id = "GA-2-watch-capture-burn"
 #   Check: 276934.74 + 1077471.259 = 1354405.999; 276979.74 -> 1354450.999;
 #   277001.13 -> 1354472.389; 277029.74 -> 1354500.999.
 #   1354406 = rec 276934.74  AP-1's / V7M's cycle-1 epoch; EnterWatchMode measured OK there
-#                            (phaseDist 144.4 km, inside the 200 km near watch);
+#                            (144.4 km then, 18 km since 2027-01-01, inside the 50 km near watch);
 #   1354451 = rec 276979.74  end of the 10x leg, 21.4 s of game time before the run end
 #                            (above the 15 s a 10x pre-turn would start at);
 #   1354472.4 = rec 277001.13 the warp-out seam; the burn is loop 1354478.4 - 1354496.1;
@@ -156,7 +166,8 @@ id = "GA-2-watch-capture-burn"
 #
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
 #   1 reuse: AP-1's host, clock and watch epoch, no new flight (above for why not AP-1
-#     itself). 2 waits: explicit-UT TimeJump and WarpToUT only. 3 dwells: 21 s of game
+#     itself). 2 waits: explicit-UT TimeJump and WarpToUT only (two rails legs bring the ship
+#     near, about 20 s of wall time). 3 dwells: 21 s of game
 #     time at 10x to the approach, 50 s at 1x through the seam and the burn (the turn
 #     needs 3 s before the seam at 1x; the burn ends 4.9 s before the end mark).
 #     4 burns: the ghost's recorded burn plays at 1x. 5 b5 coasts: none. 6 fail fast:
@@ -165,7 +176,7 @@ id = "GA-2-watch-capture-burn"
 #     flight_efficiency.py owed after the first green flight. Takes no mouse and no focus.
 # =====================================================================================
 tier = "nightly"
-description = "Back on loop cycle 1 since 2026-12-09 (loop turn-back, todo LOOP-BODY-FIXED-PHASE-MISMATCH); owes the re-flight. Was LIVE-PROVEN 2026-12-05_0304 PASS on cycle 3 (pre-turn jumpDeg 8.2, warp-out skipped as a teleport, posJumpM 6341); the first cycle-1 flight 2026-12-05_0206 read 114.4 and a ~170 km teleport. AP-1's Minmus loop subject (minmus-orbit-recorded): a near watch of B12's Kerbal X ghost through its 590 s on-rails approach set up retrograde, the 1x warp-out and the 17.7 s capture burn. Minmus is orbit-only for the tree, so its body-fixed frames are turned back by Minmus's 241.2 deg extra turn and join the conic; the coast reads lead=engines-ahead from the next recorded frame, the ghost turns to the recorded attitude before the warp-out (pre-turn under 30 deg, then done), and the Aligned -> Recorded seam is an ease, never a teleport, under 20 deg (no 15 deg frame step)."
+description = "Back on loop cycle 1 since 2026-12-09 (loop turn-back, todo LOOP-BODY-FIXED-PHASE-MISMATCH); owes the re-flight. Was LIVE-PROVEN 2026-12-05_0304 PASS on cycle 3 (pre-turn jumpDeg 8.2, warp-out skipped as a teleport, posJumpM 6341); the first cycle-1 flight 2026-12-05_0206 read 114.4 and a ~170 km teleport. AP-1's Minmus loop subject (minmus-orbit-recorded): a near watch, about 18 km from the ship since 2027-01-01, of B12's Kerbal X ghost through its 590 s on-rails approach set up retrograde, the 1x warp-out and the 17.7 s capture burn. Minmus is orbit-only for the tree, so its body-fixed frames are turned back by Minmus's 241.2 deg extra turn and join the conic; the coast reads lead=engines-ahead from the next recorded frame, the ghost turns to the recorded attitude before the warp-out (pre-turn under 30 deg, then done), and the Aligned -> Recorded seam is an ease, never a teleport, under 20 deg (no 15 deg frame step)."
 instanceProfile = "stock-minimal"
 tags = ["GA-2", "watch-mode", "ghost-attitude", "loop-playback", "minmus", "moon",
         "orbital-checkpoint", "capture-burn", "flown"]
@@ -190,7 +201,11 @@ steps = [
   # Launch 0, rec 276934.7: 66 s of game time before the
   # capture warp-out, on rails. The loop turn-back (todo LOOP-BODY-FIXED-PHASE-MISMATCH)
   # puts Minmus's body-fixed frames with the conic on every launch.
-  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+276900}" }, expect = "OK", budget = 300 },
+  # Two rails legs first bring the ship near (header, RE-TIMED): a TimeJump would hold it in place.
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+268000}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+268885}", maxRate = "100" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+276385}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+276900}", maxRate = "50" }, expect = "OK", budget = 300 },
   { cmd = "EnterWatchMode",                                                  expect = "OK" },
   { cmd = "MissionMark", args = { label = "ga2-watch" },                     expect = "OK" },
   # To rec 276979.7 at 10x: 21.4 s left, above the 15 s a 10x pre-turn starts at.
@@ -256,7 +271,7 @@ forbidden = [
 ]
 
 [runtime]
-budgetSeconds = 1200
+budgetSeconds = 2100
 
 [retry]
 policy = "none"

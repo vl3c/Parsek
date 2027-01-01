@@ -29,13 +29,22 @@ tier = "nightly"
 # the capture point. PersistentRotation keeps it spinning through the warp and re-applies
 # the momentum when it comes off rails.
 #
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): the ghost flies
+# one loop period behind the ship on the same Mun orbit (339.6 km radius, 438 m/s), 405 s and 168.6 km
+# before (2026-12-26_1143). The recording is now 103 s instead of 403 s (UT 21747.2 to 21850), so the
+# period is 105 s and the relaunch UT 21852.24. A TimeJump holds the ship, so after the 16 s jump the
+# ghost is 89 s behind: COMPUTED 39.0 km, and 17.1 km after the second jump (50 s now, still inside
+# the recording). `intervalSeconds = 25` keeps the 25 s between copies that the long recording had
+# (the cap on copies set it), so the first window still holds one copy alone. The same arithmetic
+# gives the old run's 168.6 and 82.6 km.
+#
 # THE REPLAY: the committed tree is looped (`MissionConfig loop=true` +
 # `StartLoopPlayback`, AP-1's player path). StartLoopPlayback lands 15 s before the
 # relaunch; the TimeJump of 16 s spawns the ghost at the start of its recording, and
 # the first ~1-2 s of the recording is physics before the rails segment, so the
 # ghost-render tracer's first-seen window (4 s) and section-change window (2 s) cover
 # the spin-forward segment. `EnterWatchMode` and the RecordingState polls keep 1x frames
-# flowing on the watched ghost; the second TimeJump moves into the middle of the segment.
+# flowing on the watched ghost; the second TimeJump moves on to 70 s into the 103 s recording.
 #
 # PRE-REGISTERED READINGS (read off the run's own KSP.log; none gates yet):
 #   Recorder side  `PersistentRotation mod detected: True (matched=Persistent Rotation
@@ -108,7 +117,7 @@ tier = "nightly"
 #
 # NOT H-SERIES, same reason as MC-1: the H7+ wiring group pins a stock-fixture skip
 # floor this instance does not share.
-description = "D17 persistent-rotation: on the modded-compat instance (PersistentRotationUpgraded 1.9.2.1 pinned), seam StartRecording on the Parsek-stripped Mun-orbit Kerbal X, spin it at 0.8 rad/s with the automation-only SpinVessel verb, warp on rails (the recorder's spin capture), commit, then loop-replay the tree and gate the ghost's spin-forward orbit-segment attitude. Reading 2026-09-26_1849, armed re-flight 2026-09-26_1853 PASS, offline negative control red on every seeded fault; claims D17 persistent-rotation."
+description = "D17 persistent-rotation: on the modded-compat instance (PersistentRotationUpgraded 1.9.2.1 pinned), seam StartRecording on the Parsek-stripped Mun-orbit Kerbal X, spin it at 0.8 rad/s with the automation-only SpinVessel verb, warp on rails (the recorder's spin capture), commit, then loop-replay the tree, watched from 39 km since 2027-01-01 (flight owed), and gate the ghost's spin-forward orbit-segment attitude. Reading 2026-09-26_1849, armed re-flight 2026-09-26_1853 PASS, offline negative control red on every seeded fault; claims D17 persistent-rotation."
 instanceProfile = "modded-compat"
 tags = ["modded-compat", "persistent-rotation", "live-recording", "loop-playback", "render-trace", "MC-5"]
 
@@ -134,31 +143,31 @@ steps = [
   { cmd = "SpinVessel",     args = { rate = "0.8" },                                   expect = "OK" },
   { cmd = "RecordingState",                                                            expect = "OK" },
   # The ghost flies one recording length behind the ship on the same orbit, and a normal watch
-  # starts only within 200 km since 2026-11-30 (it was 300, commit 31f9dc5e3e). To UT 22400
-  # that was 278 km and the entry was refused (`2026-12-22_2057`); to 22150 it is about 176 km.
-  # The later UTs moved with it, 250 s earlier.
-  { cmd = "WarpToUT",       args = { ut = "22150", maxRate = "50" },                   expect = "OK", budget = 300 },
+  # starts only within 50 km since 2027-01-01 (200 km before, 300 until 2026-11-30). To UT 21850
+  # the watch starts at 39 km (header, RE-TIMED); to 22150 it was 168.6 km.
+  { cmd = "WarpToUT",       args = { ut = "21850", maxRate = "50" },                   expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                            expect = "OK" },
   { cmd = "StopRecording",                                                             expect = "OK" },
   { cmd = "CommitTree",                                                                expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                             expect = "OK" },
   { cmd = "ListHandles",    args = { kind = "committed" }, label = "c",                expect = "OK" },
-  { cmd = "MissionConfig",  args = { tree = "${c.rec0tree}", loop = "true" },          expect = "OK" },
+  { cmd = "MissionConfig",  args = { tree = "${c.rec0tree}", loop = "true", intervalSeconds = "25" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "${c.rec0tree}" },                      expect = "OK", budget = 300 },
   { cmd = "TimeJump",       args = { deltaSeconds = "16" },                            expect = "OK", budget = 300 },
   { cmd = "EnterWatchMode",                                                            expect = "OK" },
-  # WATCH WINDOWS ARE HELD BY GAME TIME (the UTs below are from before the 250 s move). Since PR #2017's 25 ms seam polls three
+  # WATCH WINDOWS ARE HELD BY GAME TIME (the UTs in this note are from before the recording was
+  # shortened; since 2027-01-01 the jumps end at UT 21868.4 and 21921.9). Since PR #2017's 25 ms seam polls three
   # RecordingState steps last about 0.1 s, so run 2026-10-12_2003 rendered only 9 attitude
   # lines sweeping 6.4 deg (floors 25 / 24 deg) on the checkpoint-orbit-spin ref. That run
   # reached UT 22418.36 after the +16 s jump and ~22618.6 after the +200 s jump, so a 1x
   # WarpToUT to 22422 / 22623 holds the first window about 3.5 s; the second starts from the
   # first warp's stop + 200 (~22622.1), so it holds ~0.9 s (the re-fly still swept 167 deg).
-  { cmd = "WarpToUT",       args = { ut = "22172", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "21872", maxRate = "1" },                    expect = "OK", budget = 120 },
   { cmd = "RecordingState",                                                            expect = "OK" },
   { cmd = "RecordingState",                                                            expect = "OK" },
   { cmd = "RecordingState",                                                            expect = "OK" },
-  { cmd = "TimeJump",       args = { deltaSeconds = "200" },                           expect = "OK", budget = 300 },
-  { cmd = "WarpToUT",       args = { ut = "22373", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "TimeJump",       args = { deltaSeconds = "50" },                            expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",       args = { ut = "21923", maxRate = "1" },                    expect = "OK", budget = 120 },
   { cmd = "RecordingState",                                                            expect = "OK" },
   { cmd = "RecordingState",                                                            expect = "OK" },
   { cmd = "RecordingState",                                                            expect = "OK" },
@@ -223,7 +232,7 @@ requireBalanced = false
 attitude = { maxRotDeg = 0.05, minSweepDeg = 24.0, resolvedLines = { min = 25 }, refs = { "checkpoint-orbit-spin" = { resolvedLines = { min = 25 }, minSweepDeg = 24.0 } } }
 
 [runtime]
-# 300 LoadGame + 180 StartRecording + 300 WarpToUT (400 s of rails warp at up to 50x)
+# 300 LoadGame + 180 StartRecording + 300 WarpToUT (100 s of rails warp at up to 50x)
 # + 120 CommitTree + 300 StartLoopPlayback + two 300 TimeJumps + two 120 1x WarpToUT holds
 # + the fast verbs + margin (step budgets sum to 2040).
 budgetSeconds = 2100

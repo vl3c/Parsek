@@ -21,6 +21,10 @@ tier = "operator"
 #   3. both slide on in the next recordings, below 100 m/s.
 # A RED MEANS: `Ghost/BesideStationPaths.LeavesGoOn.cs` and `Missions/StationLeaveCoast.GoesOn.cs`.
 #
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): a far watch now goes back to the near one at
+# 30 km, no more at 150 km. The ship is 149.9 km from the rover at +66041 and about 149 km at +66067 (run 2027-01-01_0307), so the far
+# watch now runs to the end of the lane, over the ship's own path too, and the lane stops it.
+#
 # STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`).
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
@@ -72,7 +76,8 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+65252}", maxRate = "1" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+66067}", maxRate = "10" }, expect = "OK", budget = 240 },
   { cmd = "MissionMark", args = { label = "ffl198-home1" }, expect = "OK" },
-  # No FarWatch op=stop: the ship comes home to 149 km from the rover, so the far watch has handed back to the near one by itself.
+  # The ship is still about 149 km from the rover here, so the far watch runs until this stop.
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -106,6 +111,8 @@ forbidden = [
   "FORCED FAITHFUL",
   "drone follow target jumped kind=SameBody",
   "farwatch rejected reason=",
+  # The far watch lasts to its op=stop.
+  "\\[FarWatch\\] FarWatch transition [^\\r\\n]*reason=GhostNearShip",
   "StationApproach\\] station lost mid-cycle",
   "stationPid=2710513000 [^\\r\\n]*slides over to it until ut=[0-9.]+, [0-9]{3,}\\.[0-9]m/s",
 ]

@@ -90,6 +90,12 @@ id = "GS-12-kerbalx-loop-cycles"
 # and its Re-Fly becomes enabled once the clock passes the RP UT; supersedeRows and
 # tombstones stay pinned at 0.
 #
+# CHECKED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): nothing to
+# re-time. The watched pod ends 43.6 to 44.2 km from the pad (every archived flight), so its watch
+# stays near and no far watch blocks the next stage. One change is expected: stage 1's first ask
+# used to take the first run's probe at 60 km (`2026-12-27_2308`); it is now refused
+# `no-watchable-ghost` and asked again until the first loop copy launches about 4 s later.
+#
 # AWAITING A FLIGHT since the 2026-11-24 re-cut (branch `loop-timing-predicted-falls`):
 # the stage tokens, the fall tokens and `terminalStates` are derived from run
 # `2026-11-23_2013` and the last green run `2026-11-15_1332`, not yet flown together.

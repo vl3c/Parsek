@@ -37,10 +37,18 @@
 # A run that ends inside watch mode can log V7M's known teardown NRE in
 # WatchModeController.RestoreCameraAfterWatchExit (filed; unityExceptions stays
 # report-only for the same reason as V7M).
+#
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): span 2 watched
+# the ghost 158 km from the ship, and a far watch caps physics warp, so it has to stay a near one. The
+# ship shares the ghost's 98.5 km orbit and a TimeJump holds it where it is, so a rails WarpToUT of
+# 1320 s over the ghost's approach now brings it up before the jump to the park. COMPUTED from the
+# fixture's conics (the model gives the old 157.7 km to 1.2 km): 18 km at the watch start, 20 km at
+# the end of span 2. The two spans and their pinned UTs are as they were.
+#
 schema = 1
 id = "V7W-minmus-physics-warp"
 tier = "nightly"
-description = "RE-TIMED FOR THE AIMED MOON TURN, GREEN 2026-12-24_0717 (see the top of this file); what follows is the older clock's. Ghosts replayed under PHYSICS warp (D14 warp-phys): the V7M Minmus loop subject, cycle 1, with two `WarpToUT ladder=phys` spans - one across the Kerbin->Minmus SOI seam and one inside watch mode at the park epoch - so the render manifest's dwell histogram counts physics-warp frames (warpBuckets = [warpPhys]) and a seam is traversed while physics-warped."
+description = "RE-TIMED FOR THE AIMED MOON TURN, GREEN 2026-12-24_0717 (see the top of this file); what follows is the older clock's. Ghosts replayed under PHYSICS warp (D14 warp-phys): the V7M Minmus loop subject, cycle 1, with two `WarpToUT ladder=phys` spans - one across the Kerbin->Minmus SOI seam and one inside watch mode at the park epoch, about 18 km from the ship since 2027-01-01 - so the render manifest's dwell histogram counts physics-warp frames (warpBuckets = [warpPhys]) and a seam is traversed while physics-warped."
 instanceProfile = "stock-minimal"
 tags = ["V7W", "player-loop", "watch-mode", "loop-playback", "physics-warp", "render-composition", "minmus", "moon"]
 
@@ -70,6 +78,8 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+267730}", ladder = "phys" }, expect = "OK", budget = 300 },
   # V7M's post-seam jump and its cycle-1 park epoch.
   { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+267850}" }, expect = "OK", budget = 300 },
+  # Brings the ship near: 1320 s of its own orbit on rails (top of this file, RE-TIMED).
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+269170}", maxRate = "100" }, expect = "OK", budget = 300 },
   { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+276901}" }, expect = "OK", budget = 300 },
   { cmd = "EnterWatchMode",                                                  expect = "OK" },
   # PHYSICS-WARP SPAN 2: 60 game-seconds with the camera on the watched ghost.
@@ -137,7 +147,7 @@ requireSeamKinds = ["rigid", "flexible-soi"]
 warpBuckets = ["warpPhys"]
 
 [runtime]
-budgetSeconds = 1500
+budgetSeconds = 1800
 
 [retry]
 policy = "once"

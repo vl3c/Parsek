@@ -18,7 +18,7 @@ namespace Parsek.InGameTests
     ///
     /// <para>Needs a live ghost on the active vessel's body, inside the watch range, that
     /// holds a ghost map vessel: an orbiting ghost near the active vessel (lane CN-2's
-    /// shadow relay and control point, 54 km and 90 km from DD1 on its own Duna orbit).
+    /// shadow relay, 36 km from DD1 on its own Duna orbit).
     /// A scene without one skips with the reason.</para>
     /// </summary>
     public class WatchMapFocusRestoreRuntimeTest
@@ -73,7 +73,7 @@ namespace Parsek.InGameTests
                 InGameAssert.Skip(string.Format(IC,
                     "no live ghost on the active vessel's body inside the watch range that holds a " +
                     "ghost map vessel within {0:F0} s (map vessel pids registered={1}); needs an " +
-                    "orbiting ghost near the active vessel, such as lane CN-2's relays on DD1's orbit",
+                    "orbiting ghost near the active vessel, such as lane CN-2's shadow relay on DD1's orbit",
                     CandidateWaitSeconds, GhostMapPresence.ghostMapVesselPids.Count));
             }
 

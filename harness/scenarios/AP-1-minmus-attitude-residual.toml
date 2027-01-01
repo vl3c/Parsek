@@ -16,13 +16,13 @@ id = "AP-1-minmus-attitude-residual"
 # `ghostRenderTracing` off. `ghostlife.py` v3 reads it into the `attitude` facet.
 #
 # THE HOST. The committed Minmus loop subject V7M flies (fixture `minmus-orbit-recorded`,
-# tree aa4357...), launch 0 only. The two `WarpToUT` spans are what make the tracer write
+# tree aa4357...), launch 0 only. The `WarpToUT` spans are what make the tracer write
 # lines continuously (V7M's TimeJump-only shape wrote 63 initial-window lines in all;
 # wave 5's V7W measured ~1,150 lines per warped span on the same subject): the first
 # crosses the Kerbin->Minmus SOI seam, where V7W's rendered attitude swept ~141 deg in
 # 75 s of playback, the second is a 600 s rails warp WATCHING the ghost in its Minmus
-# park, where an orbital-frame hold turns the ghost in world space as it orbits. Both
-# spans replay OrbitalCheckpoint sections, so the orbital-frame decode is what is
+# park, where an orbital-frame hold turns the ghost in world space as it orbits. The spans
+# replay OrbitalCheckpoint sections, so the orbital-frame decode is what is
 # measured - the on-rails attitude preservation the cell's name comes from.
 #
 # WHAT A PASS MEANS. The residual stays under the ceiling on every resolved line
@@ -34,6 +34,14 @@ id = "AP-1-minmus-attitude-residual"
 # of the positioner's lerped position against the Kepler position (a few tenths of a
 # degree at most on this subject), which is why the ceiling is not zero.
 #
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): the watched
+# 600 s leg flew 158 to 163 km from the ship. The ship and the ghost share one 98.5 km orbit round
+# Minmus and a TimeJump holds the ship where it is, so only flown time moves the ship on. A third
+# WarpToUT flies 1320 s of the ghost's approach, out at the edge of Minmus's sphere, before the jump to
+# the park. COMPUTED from the fixture's conics (the model gives the old 157.6 and 163.3 km to 1.2 km):
+# 18 km at the watch start, 18 to 23 km over the leg. Its lines are `checkpoint-orbit-ofr` ones too, so
+# the armed line floors below are met with more room; no window moved.
+#
 # STATUS: LIVE-PROVEN AND CLAIMED 2026-09-26. Reading `2026-09-25_2235` PASS attempt 1;
 # ARMED off it (the block below); armed re-flight `2026-09-25_2238` PASS attempt 1 (827
 # resolved lines, max 0.000 deg, sweep 157.3 deg). Negative controls OFFLINE on those logs:
@@ -41,7 +49,7 @@ id = "AP-1-minmus-attitude-residual"
 # reds both sweep floors.
 # -------------------------------------------------------------------------------------
 tier = "nightly"
-description = "D6 attitude-preservation: replay the committed Minmus loop subject (cycle 1) with the flight render tracer on, warp across the Kerbin->Minmus seam and then 600 s while watching the ghost in its Minmus park, and gate the AfterUpdate attitude residual (dRotDeg, rendered vs recording-implied rotation through the positioner's own frame conventions): bounded on every resolved line while the rendered attitude sweeps far enough to make the bound meaningful."
+description = "D6 attitude-preservation: replay the committed Minmus loop subject (cycle 1) with the flight render tracer on, warp across the Kerbin->Minmus seam, fly the ship on for 1320 s so the ghost's park is about 18 km away, and then 600 s while watching the ghost there, and gate the AfterUpdate attitude residual (dRotDeg, rendered vs recording-implied rotation through the positioner's own frame conventions): bounded on every resolved line while the rendered attitude sweeps far enough to make the bound meaningful."
 instanceProfile = "stock-minimal"
 tags = ["AP-1", "attitude-preservation", "render-trace", "watch-mode", "loop-playback", "minmus", "moon", "orbital-checkpoint"]
 
@@ -70,6 +78,8 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+267649}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+267729}", maxRate = "10" }, expect = "OK", budget = 300 },
   { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+267849}" }, expect = "OK", budget = 300 },
+  # Brings the ship near: 1320 s of its own orbit, so the ghost's park is 18 km away (header, RE-TIMED).
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+269170}", maxRate = "100" }, expect = "OK", budget = 300 },
   { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+276900}" }, expect = "OK", budget = 300 },
   { cmd = "EnterWatchMode",                                                  expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+277500}", maxRate = "50" }, expect = "OK", budget = 300 },
@@ -114,7 +124,7 @@ requireBalanced = false
 attitude = { maxRotDeg = 0.05, minSweepDeg = 90.0, resolvedLines = { min = 400 }, refs = { "checkpoint-orbit-ofr" = { resolvedLines = { min = 250 }, minSweepDeg = 90.0 }, "surface" = { resolvedLines = { min = 100 } } } }
 
 [runtime]
-budgetSeconds = 1500
+budgetSeconds = 1800
 
 [retry]
 policy = "once"

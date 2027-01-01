@@ -11,14 +11,17 @@ id = "CAM-3-camera-tools-path-and-next-lap"
 # limit is read from the ship's speed since then.
 #
 # THE HOST. FW-30's, with its flight and its times (its header has the geometry): the coast row
-# of a Kerbal X looping alone every 300 s, the player's ship the debris on the pad.
-#   UT 1340  a direct far start on copy 3, about 386 km out. New Key twice (the second 40 m to
+# of a Kerbal X looping alone every 300 s, the player's ship the recorded capsule on a round orbit 82 km up.
+#   UT 1340  a direct far start on copy 3, about 1,157 km out. New Key twice (the second 40 m to
 #            the side), then the path between them.
 #   UT 1355  the chase camera, through the 10x warp to UT 1622.
 #   UT 1624  a fly-by camera; the ship is kilometres off by 1632.
 #   UT 1632  W to copy 4, hundreds of kilometres away: the camera is placed again by it.
-#   UT 1800  W to copy 5, 80 km from the player's ship: the far watch hands back to a near watch,
+#   UT 1800  W to copy 5, 15 km from the player's ship: the far watch hands back to a near watch,
 #            and the mod lets the camera go and stays off.
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): a far watch
+# hands back within 30 km of the ship (150 km before). The ship stood on the pad, 80.2 km under copy
+# 5, so FW-30's fixture puts it in orbit beside that copy; the steps and their times stay.
 #
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: FW-30's host and
 # times. 2 explicit-UT WarpToUT. 3 dwells of 5 to 15 s at 1x. 4/5 none flown. 6 retry "none".
