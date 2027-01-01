@@ -17,7 +17,7 @@ id = "MTF-1-map-type-filter-hides-replay-lines"
 #
 # Each batch counts both cells and skips the one of the other scene.
 #
-# NEVER FLOWN when written. `MapTypeFilter scene=` tells every number the cells read.
+# FLOWN GREEN `2027-01-01_2007` (188bca41aa). `MapTypeFilter scene=` tells every number the cells read.
 #
 # FAST LANE: one boot, no burn, no warp; the waits are 5 s and 10 s at 1x. Item 1 not applied: TP-1 and
 # TP-2 stand at this instant too, but both are long picture lanes.
@@ -25,7 +25,7 @@ id = "MTF-1-map-type-filter-hides-replay-lines"
 tier = "operator"
 description = "With a replayed ship's type off in the map's filters its orbit line and the flight path Parsek draws are gone, in the flight map and the Tracking Station; as the target it shows again, and a selected replay's row stays lit."
 instanceProfile = "stock-minimal"
-tags = ["MTF-1", "map-filter", "map-render", "loop-playback", "tracking-station", "mun", "sandbox"]
+tags = ["MTF-1", "map-filter", "map-render", "loop-playback", "tracking-station", "mun", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/mun-orbit-recorded"

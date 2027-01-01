@@ -36,20 +36,20 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix: `GhostMapPresence.ResolveShownType` is the one place that says it: the type the player chose, else the vessel snapshot's, else the ghost snapshot's. Saved games need no change.
 - Tests: `GhostMapFilterTests.TheShownType_*`, `VesselTypesTests.GhostType_*`.
 
-## ~~MAP-FILTER-SMALL-FAULTS-2027-01-01: three small faults where replays meet the map filters~~ [FOUND 2027-01-01 by the same audit, by reading the code; map, cosmetic; FIXED 2027-01-01; lane MTF-1 green `2027-01-01_1952`, FW-20 owed]
+## ~~MAP-FILTER-SMALL-FAULTS-2027-01-01: three small faults where replays meet the map filters~~ [FOUND 2027-01-01 by the same audit, by reading the code; map, cosmetic; FIXED 2027-01-01; lanes MTF-1 `2027-01-01_2007` and FW-20 `2027-01-01_2009` green]
 
 - The numbers on the filter buttons stayed old after a ghost changed type: stock counts again on `onVesselRename`, which a ghost's rename does not fire. Now Parsek has it count (`GhostMapFilter.RefreshCounts`).
 - The row of a selected ghost lost its light when the Tracking Station built its list again (any filter click, any ship made or removed). Stock lights only its own selection, which Parsek clears for a ghost. Now the row is lit again (`GhostListHiddenTrackingListPatch`).
 - The camera of a far watch or Mission Rewatch was counted as one unknown object. Now it is taken out (`GhostListHiddenFilterCountPatch`).
 
-## ~~WATCHED-SHIP-HIDDEN-BY-THE-MAP-FILTER: in a far watch or Mission Rewatch the map's filters can hide the very ship you watch~~ [FOUND 2027-01-01 by the same audit, by reading the code; map, small; FIXED 2027-01-01, unit tests; lane FW-20 owed]
+## ~~WATCHED-SHIP-HIDDEN-BY-THE-MAP-FILTER: in a far watch or Mission Rewatch the map's filters can hide the very ship you watch~~ [FOUND 2027-01-01 by the same audit, by reading the code; map, small; FIXED 2027-01-01, unit tests; lane FW-20 green `2027-01-01_2009`]
 
 - Should: the ship you watch stays on the flight map whatever the filters say, as the ship you fly does. A default chosen 2027-01-01, not an owner ruling (`design-far-watch.md` 12.1).
 - Was: stock lets the active vessel through its filters, and in a far watch or rewatch that is the hidden camera. With the watched ship's type off its icon and lines were gone.
 - Fix: `WatchedShipMapFilterPatch` lets the watched ship through in stock's own `checkAgainstFilter`, which the icon, the orbit line, Parsek's lines and its marker all ask. Only the ship watched now, only while the camera is the active vessel. The button numbers do not change.
 - Tests: `WatchedShipOnTheMapTests`; the FarWatch cell `MapKeepsTheWatchedShipAndTheCommNetView` (lane FW-20).
 
-## ~~COMMNET-VIEW-CHANGES-IN-A-FAR-WATCH: the map's CommNet view changes by itself in a far watch or Mission Rewatch~~ [FOUND 2027-01-01 by the same audit, by reading the code, not seen in the game; map, small; FIXED 2027-01-01, unit tests; lanes FW-20, MTF-1 and CN-2 owed]
+## ~~COMMNET-VIEW-CHANGES-IN-A-FAR-WATCH: the map's CommNet view changes by itself in a far watch or Mission Rewatch~~ [FOUND 2027-01-01 by the same audit, by reading the code, not seen in the game; map, small; FIXED 2027-01-01, unit tests; lanes FW-20 `2027-01-01_2009`, MTF-1 `2027-01-01_2007` and CN-2 `2027-01-01_2011` green]
 
 - Should: the view stays what the player set, and is drawn around the ship he watches.
 - Was: the flight map's CommNet button is on None or Path; watch a replay far away and open the map: the whole network shows, or nothing. A Tracking Station view of First hop, Path or Vessel links was changed to Network for good, with stock's message. In the Tracking Station a click on a replay did the same.

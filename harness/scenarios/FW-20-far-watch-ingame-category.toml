@@ -25,7 +25,7 @@ id = "FW-20-far-watch-ingame-category"
 #   follow watches (the far ascent ghost): CameraSurvivesGhostRetire, WarpFollowsGhost
 #     (its on-rails branch here: the ghost is in space), NavballReadsGhost,
 #     MapKeepsTheWatchedShipAndTheCommNetView (added 2027-01-01; the pin moved to total=12
-#     passed=10 by prediction, flight owed; the ghost is a loop's, so it has no CommNet node);
+#     passed=10, green `2027-01-01_2009`; the ghost is a loop's, so it has no CommNet node);
 #   no watch: ContractFencesResolve.
 # EXPECTED SKIP on this host: TerrainUnderGhost (no far landed ghost). WarpFollowsGhost's
 # LOW branch (a far ghost in an atmosphere) and a landed ghost's terrain need a Mun or
