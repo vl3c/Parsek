@@ -877,6 +877,7 @@ namespace Parsek
                 if (hasFlushRec)
                 {
                     FinishPartStateFlicker(loadedState, flushRec);
+                    FinishDrainValves(loadedState, flushRec, ut.Value);
                     FlushTrackSectionsToRecording(loadedState, flushRec);
 
                     // Sample a final boundary point
@@ -1076,6 +1077,7 @@ namespace Parsek
                 return;
 
             FinishPartStateFlicker(loadedState, rec);
+            FinishDrainValves(loadedState, rec, ut);
             var terminalEvents = FlightRecorder.EmitTerminalEngineAndRcsEvents(
                 loadedState.activeEngineKeys, loadedState.activeRcsKeys, loadedState.activeRoboticKeys,
                 loadedState.lastRoboticPosition, ut, "BgRecorder");
@@ -1520,6 +1522,7 @@ namespace Parsek
                 if (hasFlushRec)
                 {
                     FinishPartStateFlicker(loadedState, flushRec);
+                    FinishDrainValves(loadedState, flushRec, ut);
                     FlushTrackSectionsToRecording(loadedState, flushRec);
                     // Final sample at the destroy UT, as the active recorder's destroy handler
                     // takes one: the last adaptive sample can be metres above the impact point.
@@ -1668,6 +1671,7 @@ namespace Parsek
                 if (tree.Recordings.TryGetValue(state.recordingId, out flushRec))
                 {
                     FinishPartStateFlicker(state, flushRec);
+                    FinishDrainValves(state, flushRec, ut);
                     FlushTrackSectionsToRecording(state, flushRec);
                     // Bug #280: persist flushed data immediately (see PersistFinalizedRecording docs).
                     PersistFinalizedRecording(flushRec, $"Shutdown pid={state.vesselPid}");

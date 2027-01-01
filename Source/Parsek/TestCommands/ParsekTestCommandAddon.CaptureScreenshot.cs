@@ -70,6 +70,19 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            string framingReject = TestCommandEnterWatchMode.TryParseCameraFraming(
+                ArgOrNull(cmd, "distance"), ArgOrNull(cmd, "pitch"), ArgOrNull(cmd, "heading"),
+                out TestCommandEnterWatchMode.CameraFraming framing);
+            FlightCamera camera = framing.Any ? FlightCamera.fetch : null;
+            if (framingReject == null && framing.Any && camera == null)
+                framingReject = TestCommandCaptureScreenshot.NoFlightCameraReason;
+            if (framingReject != null)
+            {
+                ParsekLog.Warn(Tag, $"capturescreenshot rejected reason={framingReject} label={label}");
+                SetExecResult("REJECTED", null, framingReject);
+                return;
+            }
+
             // (2) Resolve + create the harvested directory. A PRE-CALL gate, so REJECTED
             // (the map-view-unavailable class): nothing was written and waiting could not
             // fix an unresolvable root path.
@@ -139,6 +152,15 @@ namespace Parsek.TestCommands
                     + $"{ex.GetType().Name}: {ex.Message}");
                 SetExecResult("ERROR", null, TestCommandCaptureScreenshot.ThrewReason);
                 return;
+            }
+
+            // For the pictures after this one: the camera is still on its way in this one.
+            if (framing.Any)
+            {
+                SetFlightCamera(camera, framing);
+                ParsekLog.Info(Tag, $"capturescreenshot camera set label={label} "
+                    + $"distance={ArgOrNull(cmd, "distance") ?? "-"} pitch={ArgOrNull(cmd, "pitch") ?? "-"} "
+                    + $"heading={ArgOrNull(cmd, "heading") ?? "-"}");
             }
 
             captureLabel = label;
