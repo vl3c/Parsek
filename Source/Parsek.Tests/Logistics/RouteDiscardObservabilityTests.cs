@@ -166,7 +166,7 @@ namespace Parsek.Tests.Logistics
         // ---- ReportDiscardLeakForRecordings (log capture) ----
 
         [Fact]
-        public void Report_EmitsWarnForLeak()
+        public void Report_ListsTheDeliveriesAsInfo_NeverAsAWarning()
         {
             var recs = new List<Recording>
             {
@@ -182,7 +182,9 @@ namespace Parsek.Tests.Logistics
 
             Assert.Equal(1, n);
             Assert.Contains(logLines, l =>
-                l.Contains("[Route]") && l.Contains("Rec-3 residual") && l.Contains("FuelRun"));
+                l.Contains("[INFO]") && l.Contains("[Route]") && l.Contains("Rec-3 residual") && l.Contains("FuelRun"));
+            // Deliveries that ran as planned during a flight the player dropped are no fault.
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]"));
         }
 
         [Fact]

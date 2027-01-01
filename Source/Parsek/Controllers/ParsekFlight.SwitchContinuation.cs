@@ -195,6 +195,9 @@ namespace Parsek
                 return;
             }
 
+            // Before the intent consume below, which may restore the vessel's saved flight.
+            NoteSwitchBackToFreshRollout(newVessel);
+
             // A piece that came off a background vessel less than a coalescing window ago is
             // not a background member yet: emit its window so the switch finds its recording.
             backgroundRecorder?.EmitSeparationWindowHoldingChild(newVessel.persistentId, "switch-to-held-piece");

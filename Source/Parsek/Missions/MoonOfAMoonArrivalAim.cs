@@ -97,6 +97,9 @@ namespace Parsek
             public double SharpestEdgeStep(double pathDeg)
                 => Math.Max(outer.SharpestEdgeStep(pathDeg), inner.SharpestEdgeStep(pathDeg));
 
+            public double OverTheLimit(double pathDeg)
+                => Math.Max(outer.OverTheLimit(pathDeg), inner.OverTheLimit(pathDeg));
+
             // What was flown round the outer moon turns with the path.
             public TurnedBodies BodiesAt(string planet, double pathDeg)
             {
