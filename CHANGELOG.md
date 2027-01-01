@@ -12,6 +12,10 @@ Not released yet.
   and the Tracking Station. Your target stays visible. (MAP-FILTER-LEAVES-REPLAY-LINES)
 - **A replayed probe, station or rover keeps its own icon and filter button for its whole flight:**
   parts of a longer flight and crashed ships showed as a "Ship". (GHOST-TYPE-SHIP-ON-EARLIER-PIECES)
+- **The ship you watch far away or in a rewatch always shows on the map,** as the ship you fly does,
+  whatever the type filters hide. (WATCHED-SHIP-HIDDEN-BY-THE-MAP-FILTER)
+- **The map's CommNet view stays as you set it while you watch a replay,** and shows the links of
+  the ship you watch. (COMMNET-VIEW-CHANGES-IN-A-FAR-WATCH)
 - **Parts a kerbal attaches or takes off your own ship show on replays when it happened,** not only
   when he boards, and no longer fly in from far away. (OWN-SHIP-CONSTRUCTION-SHOWS-LATE)
 - **A ship no longer goes missing after a rewind because you launched the same craft again later:**

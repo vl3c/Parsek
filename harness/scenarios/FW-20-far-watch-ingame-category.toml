@@ -17,13 +17,15 @@ id = "FW-20-far-watch-ingame-category"
 # near +1045; the batch runs from about +280 to well under +900, so a follow watch keeps a
 # ghost past the 150 km hand-back distance for the whole batch.
 #
-# WHAT THE BATCH PROVES (11 declarations, FLIGHT, all batch-allowed):
+# WHAT THE BATCH PROVES (12 declarations, FLIGHT, all batch-allowed):
 #   hold watches (any live ghost): DroneTakesFocusAndGivesItBack, DroneHoldStaysOn,
 #     DroneHasNoPresence, SaveDuringDroneStripsIt, CameraNetMovesOffUnownedGhost,
 #     ModParameterCannotCompleteOnTheDrone (added 2026-12-08, the completion belt; the
 #     pin moved to total=11 passed=9 by prediction, owed a re-flight);
 #   follow watches (the far ascent ghost): CameraSurvivesGhostRetire, WarpFollowsGhost
-#     (its on-rails branch here: the ghost is in space), NavballReadsGhost;
+#     (its on-rails branch here: the ghost is in space), NavballReadsGhost,
+#     MapKeepsTheWatchedShipAndTheCommNetView (added 2027-01-01; the pin moved to total=12
+#     passed=10 by prediction, flight owed; the ghost is a loop's, so it has no CommNet node);
 #   no watch: ContractFencesResolve.
 # EXPECTED SKIP on this host: TerrainUnderGhost (no far landed ghost). WarpFollowsGhost's
 # LOW branch (a far ghost in an atmosphere) and a landed ghost's terrain need a Mun or
@@ -76,11 +78,13 @@ allowedAnomalies = []
 [expectations.logContracts]
 required = [
   "startloopplayback initiated:",
-  "BATCH_COMPLETE v1 total=11 passed=9 failed=0 skipped=2 category=FarWatch scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=12 passed=10 failed=0 skipped=2 category=FarWatch scene=FLIGHT",
   # The drone was built and given focus, and the targeting refusal fired on it.
   "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following ",
   "\\[CameraDrone\\] refused SetVesselTarget for the far-watch camera drone pid=[0-9]+",
   "\\[FarWatchTest\\] ContractFencesResolve patched=26/26 ",
+  # The watched ship is let through the map's filters only while it is watched; both CommNet views stay as set.
+  "\\[FarWatchTest\\] MapKeepsTheWatchedShip .* filteredOffShown=True afterTheWatchShown=False commNet=True view=Path next=VesselLinks trackingStationView=FirstHop",
   # The completion belt refused a mod-like parameter on the drone (todo FAR-WATCH-MOD-CONTRACT-GOALS-ON-THE-DRONE).
   "\\[FarWatchFence\\] contract parameter completion refused class=Parsek\\.InGameTests\\.FarWatchInGameTests\\+ModLikeBeltProbeParameter verdict=RefuseUnknownClass ",
 ]

@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
+using CommNet;
 using HarmonyLib;
 using Parsek.Patches;
 using UnityEngine;
@@ -747,6 +748,74 @@ namespace Parsek.InGameTests
             finally
             {
                 fx.EndNow("terrain");
+            }
+        }
+
+        // ------------------------------------------------------------------ the map
+
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "While following, the map shows the watched ship with its type filtered off and hides it again after the watch; the map's CommNet view stays as it was set, and the Tracking Station's own too")]
+        public IEnumerator MapKeepsTheWatchedShipAndTheCommNetView()
+        {
+            FarWatchInGameFixture fx = FarWatchInGameFixture.RequireScene();
+            int idx = fx.FindFarGhost(null);
+            if (idx < 0)
+                InGameAssert.Skip("needs a non-debris ghost past 200 km from the ship or at another body");
+            bool mapWasOn = MapView.MapIsEnabled;
+            MapViewFiltering.VesselTypeFilter filterBefore = MapViewFiltering.vesselTypeFilter;
+            CommNetUI.DisplayMode flightBefore = CommNetUI.ModeFlightMap, stationBefore = CommNetUI.ModeTrackingStation;
+            try
+            {
+                yield return fx.Start(idx, follow: true);
+                yield return fx.WaitFollowing();
+                if (!mapWasOn)
+                    MapView.EnterMapView();
+                CommNetUI.ModeFlightMap = CommNetUI.DisplayMode.Path;
+                CommNetUI.ModeTrackingStation = CommNetUI.DisplayMode.FirstHop;
+                for (int f = 0; f < 10; f++)
+                    yield return null;
+                fx.SkipIfFollowEndedByTheScene();
+                Vessel watched = GhostMapPresence.FindGhostMapVesselByPid(
+                    GhostMapPresence.GetGhostVesselPidForRecording(fx.Flight.WatchedRecordingIndex));
+                InGameAssert.IsTrue(watched != null, "the watched ship has no map vessel");
+                MapViewFiltering.SetFilter((MapViewFiltering.VesselTypeFilter)((int)MapViewFiltering.VesselTypeFilter.All
+                    & ~GhostIconCarrier.ResolveFilterBucket((int)watched.vesselType, true)));
+                for (int f = 0; f < 10; f++)
+                    yield return null;
+                fx.SkipIfFollowEndedByTheScene();
+                bool shownWhileWatched = MapViewFiltering.CheckAgainstFilter(watched);
+                // Without CommNet in this game stock draws no view and touches no setting.
+                bool commNet = CommNetUI.Instance != null && CommNetNetwork.Instance != null;
+                CommNetUI.DisplayMode drawn = CommNetUI.Mode, station = CommNetUI.ModeTrackingStation, pressed = CommNetUI.ModeFlightMap;
+                if (commNet)
+                {
+                    CommNetUI.Instance.NextMode();
+                    pressed = CommNetUI.ModeFlightMap;
+                }
+                yield return fx.Stop();
+                for (int f = 0; f < 5; f++)
+                    yield return null;
+                bool shownAfter = watched != null && MapViewFiltering.CheckAgainstFilter(watched);
+                ParsekLog.Info(FarWatchInGameFixture.Tag, string.Format(FarWatchInGameFixture.ic,
+                    "MapKeepsTheWatchedShip rec=#{0} type={1} filteredOffShown={2} afterTheWatchShown={3} commNet={4} view={5} next={6} trackingStationView={7}",
+                    idx, watched != null ? watched.vesselType.ToString() : "gone", shownWhileWatched, shownAfter, commNet, drawn, pressed, station));
+                InGameAssert.IsTrue(shownWhileWatched, "the filter hides the ship being watched");
+                InGameAssert.IsFalse(shownAfter, "the ship is still let through after the watch");
+                if (commNet)
+                {
+                    InGameAssert.AreEqual(CommNetUI.DisplayMode.Path, drawn, "the flight map's CommNet view");
+                    InGameAssert.AreEqual(CommNetUI.DisplayMode.VesselLinks, pressed, "the next view after Path");
+                    InGameAssert.AreEqual(CommNetUI.DisplayMode.FirstHop, station, "the Tracking Station's own CommNet view");
+                }
+            }
+            finally
+            {
+                MapViewFiltering.SetFilter(filterBefore);
+                CommNetUI.ModeFlightMap = flightBefore;
+                CommNetUI.ModeTrackingStation = stationBefore;
+                if (!mapWasOn && MapView.MapIsEnabled)
+                    MapView.ExitMapView();
+                fx.EndNow("map");
             }
         }
 

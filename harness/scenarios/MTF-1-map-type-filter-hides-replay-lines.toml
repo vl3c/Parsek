@@ -12,7 +12,8 @@ id = "MTF-1-map-type-filter-hides-replay-lines"
 # THE PROOF is one in-game cell in each scene (MapTypeFilterInGameTests). It reads the lines
 # themselves, not the decisions: with the replay's type off none is on for ten pictures in a row, as
 # the target its orbit line is back (flight only, as in stock), with the filter back all are back. In
-# the Tracking Station it also selects the replay, has the list built again and reads the lit rows.
+# the Tracking Station it also selects the replay, has the list built again and reads the lit rows,
+# and reads that the CommNet view stays on Path with the replay shown (stock sets it to Network).
 #
 # Each batch counts both cells and skips the one of the other scene.
 #
@@ -75,7 +76,7 @@ batchVacuityOptOutReason = "one category batched twice in one boot, in FLIGHT an
 required = [
   "(?s)BATCH_COMPLETE v1 total=2 passed=1 failed=0 skipped=1 category=MapTypeFilter scene=FLIGHT.*?BATCH_COMPLETE v1 total=2 passed=1 failed=0 skipped=1 category=MapTypeFilter scene=TRACKSTATION",
   "MapTypeFilter scene=FLIGHT shown=[1-9][0-9]*\\+[1-9][0-9]* hidden=0\\+0 asTarget=1\\+[0-9]+ shownAgain=[1-9][0-9]*\\+[1-9][0-9]* ",
-  "MapTypeFilter scene=TRACKSTATION shown=[1-9][0-9]*\\+[1-9][0-9]* hidden=0\\+0 asTarget=0\\+0 shownAgain=[1-9][0-9]*\\+[1-9][0-9]* rowsLit=1 ",
+  "MapTypeFilter scene=TRACKSTATION shown=[1-9][0-9]*\\+[1-9][0-9]* hidden=0\\+0 asTarget=0\\+0 shownAgain=[1-9][0-9]*\\+[1-9][0-9]* rowsLit=1 commNetView=Path ",
   "Orbit line decision: pid=\\d+ reason=map-filter lineActive=False ",
   "\\[GhostMap\\] Map filter: lines off rec=\\S+ pid=",
   "\\[GhostMap\\] Map filter: lines on rec=\\S+ pid=",

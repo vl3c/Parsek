@@ -26,7 +26,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Should: a replay follows the filters like a real ship (owner ruling 2026-11-29). Stock switches a filtered ship's orbit line off in `OrbitRenderer.DrawOrbit`. Only the active vessel and the flight target are let through, and in the Tracking Station nobody is (`MapViewFiltering.checkAgainstFilter`, no active vessel there).
 - Was: `GhostOrbitLinePatch.PostfixCore` runs after stock and switched the orbit line on again; the flight paths, orbits ahead and bridges Parsek draws, and its plain markers, never asked.
 - Fix: the orbit line Postfix asks stock again. `GhostMapFilter.Hides` asks it for the rest: stock's own answer for the ship's map vessel, else the recorded type against the filter. The polyline walk decides as before and only marks a hidden ship's lines (`TagFilteredLines`; the line ahead of a flight of several pieces goes by the piece flying now, `FindRunMemberForFilter`), so icon places and line owners do not move; the draw pass skips them. A hidden marker in the Tracking Station still carries the camera that follows it.
-- A watched replay is hidden like any other for now: entry WATCHED-SHIP-HIDDEN-BY-THE-MAP-FILTER.
+- The ship watched in a far watch or rewatch is let through: entry WATCHED-SHIP-HIDDEN-BY-THE-MAP-FILTER.
 - Tests: `GhostMapFilterTests`; lane MTF-1 reads the lines themselves in both scenes.
 
 ## ~~GHOST-TYPE-SHIP-ON-EARLIER-PIECES: a replayed probe, station, rover or relay shows as a Ship on every piece of its flight but the last, and after most crashes~~ [FOUND 2027-01-01 by the audit of the map filters; map, medium; FIXED 2027-01-01, unit tests]
@@ -42,17 +42,20 @@ An entry that is only partly done stays here with what is left, and its full tex
 - The row of a selected ghost lost its light when the Tracking Station built its list again (any filter click, any ship made or removed). Stock lights only its own selection, which Parsek clears for a ghost. Now the row is lit again (`GhostListHiddenTrackingListPatch`).
 - The camera of a far watch or Mission Rewatch was counted as one unknown object. Now it is taken out (`GhostListHiddenFilterCountPatch`).
 
-## WATCHED-SHIP-HIDDEN-BY-THE-MAP-FILTER: in a far watch or Mission Rewatch the map's filters can hide the very ship you watch [FOUND 2027-01-01 by the same audit, by reading the code; map, small; decided 2027-01-01 as a default, to be built as its own PR]
+## ~~WATCHED-SHIP-HIDDEN-BY-THE-MAP-FILTER: in a far watch or Mission Rewatch the map's filters can hide the very ship you watch~~ [FOUND 2027-01-01 by the same audit, by reading the code; map, small; FIXED 2027-01-01, unit tests; lane FW-20 owed]
 
-- Stock never hides the ship you fly. In a far watch or rewatch that exception goes to the hidden camera, so with the watched ship's type off its icon, row and lines are gone.
-- Plan: the ship being watched now is let through, in the flight map, while the far watch or rewatch runs.
+- Should: the ship you watch stays on the flight map whatever the filters say, as the ship you fly does. A default chosen 2027-01-01, not an owner ruling (`design-far-watch.md` 12.1).
+- Was: stock lets the active vessel through its filters, and in a far watch or rewatch that is the hidden camera. With the watched ship's type off its icon and lines were gone.
+- Fix: `WatchedShipMapFilterPatch` lets the watched ship through in stock's own `checkAgainstFilter`, which the icon, the orbit line, Parsek's lines and its marker all ask. Only the ship watched now, only while the camera is the active vessel. The button numbers do not change.
+- Tests: `WatchedShipOnTheMapTests`; the FarWatch cell `MapKeepsTheWatchedShipAndTheCommNetView` (lane FW-20).
 
-## COMMNET-VIEW-CHANGES-IN-A-FAR-WATCH: the map's CommNet view changes by itself in a far watch or Mission Rewatch [FOUND 2027-01-01 by the same audit, by reading the code, not seen in the game; map, small]
+## ~~COMMNET-VIEW-CHANGES-IN-A-FAR-WATCH: the map's CommNet view changes by itself in a far watch or Mission Rewatch~~ [FOUND 2027-01-01 by the same audit, by reading the code, not seen in the game; map, small; FIXED 2027-01-01, unit tests; lanes FW-20, MTF-1 and CN-2 owed]
 
-- Example: the flight map's CommNet button is on None or Path; watch a replay far away and open the map: another view shows, often the whole network. If the Tracking Station's own view was First hop, Path or Vessel links it is changed to Network for good, with stock's message.
-- Cause: the active vessel is then the camera, which has no CommNet node (`GhostVesselLoadPatch`). Stock's `CommNetUI.UpdateDisplay` takes the Tracking Station's view for a vessel without a connection, and sets that one to Network when it needs a vessel.
-- Low twin: a click on a ghost in the Tracking Station while the view is on Path changes it to Network. Stock does the same for a real piece of debris, but not for a ship with an antenna.
-- For a fix: at least put the Tracking Station's view back after the watch. The flight map's own view while watching needs a connection for Path and First hop, and a replay's relay node (`GhostCommNetManager`) belongs to no vessel.
+- Should: the view stays what the player set, and is drawn around the ship he watches.
+- Was: the flight map's CommNet button is on None or Path; watch a replay far away and open the map: the whole network shows, or nothing. A Tracking Station view of First hop, Path or Vessel links was changed to Network for good, with stock's message. In the Tracking Station a click on a replay did the same.
+- Cause: stock's `CommNetUI` draws around one vessel and reads its `Vessel.connection`. The camera and a replay's map vessel have none (`GhostCommNetVesselPatch`), and `UpdateDisplay` then takes the Tracking Station's view and sets it to Network.
+- Fix: for the length of stock's `UpdateDisplay` and `SwitchMode` such a vessel has a stand-in connection (`GhostCommNetView`, `GhostCommNetViewPatch`): the replay's own CommNet node with its path home. A looped replay takes no part in CommNet, so First hop, Path and Vessel links draw nothing for it. A real ship without a connection stays stock's case.
+- Tests: `WatchedShipOnTheMapTests`; FW-20 (the views stay, in flight), MTF-1 (the same in the Tracking Station), CN-2 (a replay's path home is found).
 
 ## ~~WATCH-LANDED-GHOST-FAR-FROM-SHIP: a watched ship on the ground, far from the player's own, is shown with a leaning, turning picture and no real ground~~ [FOUND 2027-01-01 by the owner, pressing Watch on a harvester route on Minmus from a depot in orbit; watch, high; FIXED 2027-01-01, unit tests; lanes FXC-1 `2027-01-01_1724` and PP-74 `2027-01-01_1741` and FFL-43 `2027-01-01_1759` PASS, near and far watch level in all three; FW-25 changed for the refused case, flight owed]
 

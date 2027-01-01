@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+using CommNet;
 using HarmonyLib;
 using KSP.UI.Screens;
 using Parsek.Display;
@@ -47,6 +48,8 @@ namespace Parsek.InGameTests
             bool mapWasOn = MapView.MapIsEnabled;
             Lines before = default(Lines), hidden = default(Lines), targeted = default(Lines);
             int rowsLit = -1;
+            CommNetUI.DisplayMode viewBefore = CommNetUI.ModeTrackingStation, viewAfter = viewBefore;
+            bool commNet = CommNetUI.Instance != null && CommNetNetwork.Instance != null;
             try
             {
                 if (inFlight)
@@ -96,18 +99,32 @@ namespace Parsek.InGameTests
 
                 if (!inFlight)
                     rowsLit = RowsLitAfterARebuild(before.StockShip, filterBefore);
+                if (!inFlight && commNet)
+                {
+                    // What a click on the replay does to the CommNet view.
+                    CommNetUI.ModeTrackingStation = CommNetUI.DisplayMode.Path;
+                    CommNetUI.Instance.SetDisplayVessel(before.StockShip);
+                    for (int f = 0; f < SettleFrames; f++)
+                        yield return null;
+                    viewAfter = CommNetUI.ModeTrackingStation;
+                }
 
                 ParsekLog.Info("TestRunner", string.Format(CultureInfo.InvariantCulture,
-                    "MapTypeFilter scene={0} shown={1}+{2} hidden={3}+{4} asTarget={5}+{6} shownAgain={7}+{8} rowsLit={9} (orbit lines + Parsek's own)",
+                    "MapTypeFilter scene={0} shown={1}+{2} hidden={3}+{4} asTarget={5}+{6} shownAgain={7}+{8} rowsLit={9} commNetView={10} (orbit lines + Parsek's own)",
                     HighLogic.LoadedScene, before.Stock, before.Drawn, hidden.Stock, hidden.Drawn,
-                    targeted.Stock, targeted.Drawn, after.Stock, after.Drawn, rowsLit));
+                    targeted.Stock, targeted.Drawn, after.Stock, after.Drawn, rowsLit,
+                    inFlight || !commNet ? "-" : viewAfter.ToString()));
                 InGameAssert.AreEqual(0, hidden.Stock, "orbit lines of replays the filter hides");
                 InGameAssert.AreEqual(0, hidden.Drawn, "flight paths of replays the filter hides");
                 InGameAssert.IsTrue(after.Stock > 0 && after.Drawn > 0, "the lines are back with the filter");
                 if (inFlight)
                     InGameAssert.AreEqual(1, targeted.Stock, "the target's orbit line shows whatever its type");
                 else
+                {
                     InGameAssert.AreEqual(1, rowsLit, "the selected replay's row after the list was built again");
+                    if (commNet)
+                        InGameAssert.AreEqual(CommNetUI.DisplayMode.Path, viewAfter, "the CommNet view with a replay selected");
+                }
             }
             finally
             {
@@ -121,6 +138,9 @@ namespace Parsek.InGameTests
                 else
                 {
                     GhostTrackingStationSelection.ClearSelectedGhost("ingame-test");
+                    CommNetUI.ModeTrackingStation = viewBefore;
+                    if (CommNetUI.Instance != null)
+                        CommNetUI.Instance.SetDisplayVessel();
                 }
             }
         }
