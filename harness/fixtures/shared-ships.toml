@@ -108,7 +108,8 @@
 # makes. Dropping it would make a future `launch_vessel` lane over this host fail
 # on a missing file rather than on anything it was written to measure.
 "refly-autopilot-recorded" = ["GS1 Auto-Chute Booster", "Jumping Flea", "Kerbal X"]
-"refly-split-crewed-recorded" = ["GS1 Auto-Chute Booster", "Jumping Flea", "Kerbal X"]
+# LX-4 watches from the probe: no kerbal of this save is at home.
+"refly-split-crewed-recorded" = ["GS1 Auto-Chute Booster", "Jumping Flea", "Kerbal X", "Settings Probe"]
 "refly-split-crewed-merged" = ["GS1 Auto-Chute Booster", "Jumping Flea", "Kerbal X"]
 "gs2-orbital-stack" = ["GS1 Auto-Chute Booster", "Kerbal X"]
 "gs2-orbital-stack-career-station" = ["Jumping Flea"]
