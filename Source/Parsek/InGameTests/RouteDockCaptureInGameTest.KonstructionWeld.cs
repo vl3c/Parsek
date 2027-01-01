@@ -52,7 +52,7 @@ namespace Parsek.InGameTests
 
                 IEnumerator leave = ctx.LetGo(parts[0]);
                 while (leave.MoveNext()) yield return leave.Current;
-                AssertWeld(ctx.Tree.Recordings[flown].PartEvents, pids, 1, moved, "the flown ship");
+                AssertWeld(ctx.Tree.Recordings[flown].PartEvents, pids, new[] { 1, 2 }, 3, moved, "the flown ship");
 
                 Vessel left = parts[0].vessel;
                 InGameAssert.IsTrue(left != FlightGlobals.ActiveVessel, "the welded ships left");
@@ -67,7 +67,7 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(parts[7].vessel == parts[0].vessel
                     && ctx.Tree.BackgroundMap.TryGetValue(left.persistentId, out string still) && still == background,
                     "the ship in the background goes on in one recording");
-                AssertWeld(ctx.Tree.Recordings[background].PartEvents, pids, 5, gap - Distance(parts[4], parts[7]),
+                AssertWeld(ctx.Tree.Recordings[background].PartEvents, pids, new[] { 5, 6 }, 7, gap - Distance(parts[4], parts[7]),
                     "the ship in the background");
             }
             finally
@@ -76,26 +76,30 @@ namespace Parsek.InGameTests
             }
         }
 
+        // The battery pack between two others is the shortest thing these tests take out.
+        private const float ShortestWeldMetres = 0.1f;
+
         private static float Distance(Part a, Part b) => Vector3.Distance(a.transform.position, b.transform.position);
 
-        /// <summary>The weld whose first port is part <paramref name="port"/> of the row.</summary>
-        private static void AssertWeld(List<PartEvent> all, uint[] pids, int port, float moved, string what)
+        /// <summary>The weld that took these parts out of the row and moved the next one up.</summary>
+        private static void AssertWeld(List<PartEvent> all, uint[] pids, int[] gone, int joined, float moved,
+            string what)
         {
             List<PartEvent> events = all.Where(e => pids.Skip(1).Contains(e.partPersistentId)).ToList();
-            ParsekLog.Info("TestRunner", "KonstructionWeld recorded by " + what + ": moved " + moved.ToString("F3", IC)
+            ParsekLog.Info("TestRunner", "Weld recorded by " + what + ": moved " + moved.ToString("F3", IC)
                 + " m, events=" + string.Join(",", events.Select(e => e.eventType + ":" + e.partName + ":"
                 + e.value.ToString("F3", IC)).ToArray()));
             InGameAssert.IsFalse(events.Any(e => e.eventType == PartEventType.Decoupled), what + ": no part separates");
-            for (int i = port; i <= port + 1; i++)
+            foreach (int i in gone)
                 InGameAssert.AreEqual(1, events.Count(e => e.eventType == PartEventType.Destroyed
-                    && e.partPersistentId == pids[i]), what + ": port " + i.ToString(IC) + " explodes, once");
-            InGameAssert.AreEqual(2, events.Count(e => e.eventType == PartEventType.Destroyed), what
+                    && e.partPersistentId == pids[i]), what + ": part " + i.ToString(IC) + " explodes, once");
+            InGameAssert.AreEqual(gone.Length, events.Count(e => e.eventType == PartEventType.Destroyed), what
                 + ": nothing else explodes");
             List<PartEvent> slide = events.Where(e => JointTurn.IsWeldSlide(e.moduleIndex)).ToList();
-            InGameAssert.IsTrue(slide.Count == 2 && slide.All(e => e.partPersistentId == pids[port + 2])
+            InGameAssert.IsTrue(slide.Count == 2 && slide.All(e => e.partPersistentId == pids[joined])
                 && slide[0].eventType == PartEventType.RoboticMotionStarted
                 && slide[1].eventType == PartEventType.RoboticMotionStopped, what + ": the move is recorded, once");
-            InGameAssert.IsTrue(moved > 0.3f && Mathf.Abs(slide[1].value - moved) < 0.05f, what + ": recorded "
+            InGameAssert.IsTrue(moved > ShortestWeldMetres && Mathf.Abs(slide[1].value - moved) < 0.05f, what + ": recorded "
                 + slide[1].value.ToString("F3", IC) + " m, the ship moved " + moved.ToString("F3", IC) + " m");
         }
     }

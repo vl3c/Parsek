@@ -33,6 +33,11 @@ tier = "operator"
 # press because the pointer was outside the list. `2026-12-30_1728` PASS, 92 s, before the picture
 # `rvr30-next` and the Basic part of the test were added; `2026-12-30_1740` PASS with both, 99 s.
 #
+# CHANGED 2027-01-01 (todo ROUTE-EVERY-COLUMN-REMOVED): the row has no Every cell any more, so the
+# click test reads the buttons as its only controls, and the open details are read for `Runs every:` and `(fastest`.
+# `2027-01-01_2017` PASS. Its picture `rvr30-details` ended above that line and cut the buttons off, so the lane
+# now flies at 1920x1080 with a taller window.
+#
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"): 1 RVR-24's host, a second
 # trim there would need its route untrimmed; 2 explicit-UT waits; 3 75 s at 1x to 10x; 4/5 no
 # burn or coast; 6 retry once; 7 recordings 10..10, amounts exact; 8 tier operator (about 2 min);
@@ -41,7 +46,7 @@ tier = "operator"
 description = "RVR-30 (todo ROUTES-FINISH-1-0-6 B4 and B5): on rover-relay-c-recorded, trim the relay route to start at depot B with the Trim window's own Apply, press Go to on its row (the Missions tab opens on the mission), activate it, press Watch while its ship drives to A and again to stop, then read run 1's cargo: B 200 -> 45.6 and A 200 -> 354.4 LiquidFuel."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-trim", "route-delivery", "route-watch",
-        "gui", "recorded-fixture", "RVR-30", "flown"]
+        "gui", "gui-census", "recorded-fixture", "RVR-30", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/rover-relay-c-recorded"
@@ -65,8 +70,12 @@ steps = [
   { cmd = "UiAction", args = { op = "open", window = "logistics" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "describe" }, expect = "OK" },
   # The open row, with the cargo rows.
+  { cmd = "UiAction", args = { op = "rect", window = "logistics", x = "280", y = "100", w = "1556", h = "800" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "expand", window = "logistics", key = "all" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "rvr30-details" }, expect = "OK" },
+  # How often it runs, as a time in a text field with the fastest time beside it.
+  { cmd = "UiAction", args = { op = "find", window = "logistics", text = "Runs every:" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "find", window = "logistics", text = "(fastest" }, expect = "OK" },
   # The Trim window: the launch leg unticked, Apply.
   { cmd = "UiAction", args = { op = "target", window = "routetrim", route = "relay-c" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "trim", window = "routetrim" }, expect = "OK" },
@@ -118,13 +127,15 @@ required  = [
   "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
   "routecommand complete action=create tree=88c012a6eed94bf09ff73397a4a31410 route=[0-9a-f]{32} name='relay-c' status=Paused [^\\r\\n]*stops=2 ",
   "routecommand rejected reason=logistics-window-closed action=goto route=[0-9a-f]{32}",
-  # The row's click area: number cell, Status, name, from/to line, among the buttons, the Every cell.
+  # The row's click area: number cell, Status, name, from/to line, among the buttons.
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LogisticsRowClick scene=FLIGHT",
-  "LogisticsRowClick: row=\\([^\\r\\n]*\\) every=\\([^\\r\\n]*\\) advanced=true",
+  "LogisticsRowClick: row=\\([^\\r\\n]*\\) interact=\\([^\\r\\n]*\\)",
+  "uiaction find window=logistics text=Runs every: ctrl=label match=exact ",
+  "uiaction find window=logistics text=\\(fastest: [^\\r\\n]*\\) ctrl=label match=prefix ",
   "LogisticsRowClick: click where=number at=\\([^\\r\\n]*\\) expanded=false->true",
   "LogisticsRowClick: click where=status at=\\([^\\r\\n]*\\) expanded=true->false",
-  "LogisticsRowClick: click where=every-cell at=\\([^\\r\\n]*\\) expanded=false->false",
-  # In Basic every column of the row toggles it, the Every column too.
+  "LogisticsRowClick: click where=beside-buttons at=\\([^\\r\\n]*\\) expanded=false->false",
+  # In Basic every column of the row toggles it.
   "LogisticsRowClick: basic sweep points=9 all toggled",
   "capturescreenshot ok label=rvr30-next",
   "capturescreenshot ok label=rvr30-details",
@@ -174,6 +185,8 @@ statuses        = { Active = { min = 1, max = 1 } }
 [runtime]
 # LoadGame 300 + the route verbs + about 75 s of game time at 1x to 10x + SaveGame 120.
 budgetSeconds = 1200
+# At 1280x720 the Logistics window scrolls sideways and cuts the buttons off in the pictures.
+screenResolution = "1920x1080"
 
 [retry]
 policy = "once"

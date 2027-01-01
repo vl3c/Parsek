@@ -170,6 +170,9 @@ An older build opening a save from a newer one keeps what it cannot read and wri
 - **Optional nodes in a recorded vessel snapshot** (`PARSEK_CREW_INVENTORY`, `PARSEK_CREW_FLIGHT_LOG`,
   `PARSEK_FROZEN_CREW`) are additive: an older build and stock `ProtoVessel` ignore them, and a snapshot without the node
   spawns as it did before the node existed.
+- **`flightTreeId` on a `MISSION` node** (2027-01-01, `Mission.Save`) is additive: the whole flight a loop or selection
+  was made for, on the one row of a flight saved as several missions. Absent, the loop and the selection are the mission's
+  own, which is how a save of 1.0.0 to 1.0.6 reads and how an older build reads a save that has it.
 - **`LOOP_RUNS` in the PARSEK node** (2026-12-30, `MissionLoopUnitBuilder.SaveRuns`) is additive: the looped and supply ships on
   their way, as what their stations answered when they were timed, never as positions. Each run, list of launches and way over in it has its own `savedUT`, and is taken up only at that
   time: parts of a loop that is off are handed on from save to save. An older build drops it, and any run that

@@ -263,7 +263,7 @@ namespace Parsek.Tests
             Assert.Equal("Relay-1", a.VesselName);
             Assert.True(VesselNameStore.TryGetDisplayType("a", out VesselType shown));
             Assert.Equal(VesselType.Relay, shown);
-            Assert.Equal(VesselType.Relay, GhostMapPresence.ResolveVesselType(a.VesselSnapshot, "a"));
+            Assert.Equal(VesselType.Relay, GhostMapPresence.ResolveShownType(a));
             // The recording's own snapshot is never edited (owner rule 4).
             Assert.Equal("Ship", a.VesselSnapshot.GetValue("type"));
         }
@@ -789,11 +789,11 @@ namespace Parsek.Tests
             Recording deb = Rec("d", "Ship Debris", 10, 20, pid: 2, guid: G1, type: "Debris", debris: true);
             RecordingTree t = Tree("T", a, deb);
             UseUniverse(t);
-            Assert.Equal(VesselType.Ship, GhostMapPresence.ResolveVesselType(a.VesselSnapshot, "a"));
+            Assert.Equal(VesselType.Ship, GhostMapPresence.ResolveShownType(a));
             Assert.True(VesselNameStore.RecordParsekRename(a, "Ship", new[] { t }, out _, VesselType.Station));
-            Assert.Equal(VesselType.Station, GhostMapPresence.ResolveVesselType(a.VesselSnapshot, "a"));
-            Assert.Equal(VesselType.Debris, GhostMapPresence.ResolveVesselType(deb.VesselSnapshot, "d"));
-            Assert.Equal(VesselType.Ship, GhostMapPresence.ResolveVesselType(a.VesselSnapshot, null));
+            Assert.Equal(VesselType.Station, GhostMapPresence.ResolveShownType(a));
+            Assert.Equal(VesselType.Debris, GhostMapPresence.ResolveShownType(deb));
+            Assert.Equal(VesselType.Ship, GhostMapPresence.ResolveShownType(new Recording { VesselSnapshot = a.VesselSnapshot }));
         }
 
         // catches: the Tracking Station's ghost accept refused as an outside-FLIGHT accept

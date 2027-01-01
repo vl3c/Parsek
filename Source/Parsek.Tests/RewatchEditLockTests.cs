@@ -413,21 +413,20 @@ namespace Parsek.Tests
                 new object[] { "LogisticsWindowUI.Actions.cs", "string HandleCreateRouteChoice(", refuse },
                 new object[] { "LogisticsWindowUI.Actions.cs", "void ApplyConfirmedUpdateParts(", refuse },
                 new object[] { "LogisticsWindowUI.Rows.cs", "void DrawRouteInteractCell(", grey },
-                new object[] { "LogisticsWindowUI.Rows.cs", "void DrawIntervalCell(", grey },
-                new object[] { "LogisticsWindowUI.Rows.cs", "void CommitIntervalEdit(", refuse },
+                new object[] { "LogisticsWindowUI.Detail.cs", "void DrawIntervalField(", "string.IsNullOrEmpty(lockedReason)" },
+                new object[] { "LogisticsWindowUI.Detail.cs", "void CommitIntervalEdit(", refuse },
                 new object[] { "LogisticsWindowUI.Rows.cs", "void DrawCandidateInteractCell(", grey },
                 new object[] { "LogisticsWindowUI.Detail.cs", "void DrawEndpointRescan(", grey },
                 new object[] { "LogisticsWindowUI.Detail.cs", "void DrawMultiStopEndpointRescan(", grey },
                 new object[] { "LogisticsWindowUI.Detail.cs", "void DrawDetailSlotButton(", refuse },
                 new object[] { "LogisticsWindowUI.Detail.cs", "void DrawRouteRenameButton(", refuse },
                 new object[] { "LogisticsWindowUI.Detail.cs", "void CommitRouteRename(", refuse },
-                new object[] { "LogisticsWindowUI.Detail.cs", "void DrawCadenceStepper(", refuse },
+                new object[] { "LogisticsWindowUI.Detail.cs", "void DrawCadenceStepper(", grey },
+                new object[] { "LogisticsWindowUI.Detail.cs", "void DrawCadenceStep(", refuse },
                 new object[] { "LogisticsWindowUI.Detail.cs", "void DrawPriorityStepper(", refuse },
                 new object[] { "LogisticsWindowUI.Sections.cs", "void DrawDormantSectionBubble(", grey },
                 new object[] { "LogisticsWindowUI.Sections.cs", "void DrawNearMissGroup(", grey },
                 new object[] { "LogisticsWindowUI.Sections.cs", "void DrawDismissedSubsection(", grey },
-                new object[] { "LogisticsWindowUI.LinkPicker.cs", "void OpenLinkPicker(", refuse },
-                new object[] { "LogisticsWindowUI.LinkPicker.cs", "void DrawLinkPickerContents(", refuse },
                 new object[] { "LogisticsWindowUI.MainWindowSection.cs", "void DrawMainWindowSection(", grey },
                 // Route Trim window
                 new object[] { "RouteTrimWindowUI.cs", "void DrawTable(", refuse },
@@ -471,7 +470,6 @@ namespace Parsek.Tests
             string logistics = MethodBody(ReadSource("LogisticsWindowUI.cs"), "void CancelEditsForRewatch(");
             Assert.Contains("ClearRouteRename()", logistics);
             Assert.Contains("ClearIntervalEdit()", logistics);
-            Assert.Contains("linkPickerOpen = false", logistics);
 
             string settings = MethodBody(ReadSource("SettingsWindowUI.cs"), "void DrawSettingsWindow(");
             int cancel = settings.IndexOf("RewatchEditLock.LogCancelled(", StringComparison.Ordinal);

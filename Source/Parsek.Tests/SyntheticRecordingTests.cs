@@ -13594,6 +13594,36 @@ namespace Parsek.Tests
                 DockedPairVisitedFixture.PairId + ".prec")));
         }
 
+        /// <summary>
+        /// Injects the <c>drift-station-visited</c> preset behind <c>WSH-15</c>
+        /// (<see cref="DriftStationVisitedFixture"/>), the same way: a target save at another UT, or
+        /// without the station, is refused before anything is written.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("drift-station-visited-fixture")]
+        public void InjectDriftStationVisited()
+        {
+            string saveName = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_SAVE_NAME")
+                ?? "drift-station-visited-fixture";
+            string targetSave = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_TARGET_SAVE")
+                ?? "1.sfs";
+            string kspRoot = ResolveKspRoot();
+            string saveDir = Path.Combine(kspRoot, "saves", saveName);
+            double saveUT = ReadUTFromSave(Path.Combine(saveDir, targetSave));
+            Assert.True(Math.Abs(saveUT - DriftStationVisitedFixture.HostSaveUT) < 1e-3,
+                "another host: UT " + saveUT.ToString("R", CultureInfo.InvariantCulture));
+            Assert.Contains("name = " + DriftStationVisitedFixture.StationName,
+                File.ReadAllText(Path.Combine(saveDir, targetSave)));
+            var guard = new ScenarioWriter();
+            if (!guard.TryPurgeRecordingSidecarsForInject(
+                    null, Path.Combine(kspRoot, "KSP.log"), out string refusalMessage))
+                throw new Xunit.Sdk.SkipException(refusalMessage);
+            AppendToRecordedHost(saveDir, targetSave, DriftStationVisitedFixture.PopulateWriter,
+                DriftStationVisitedFixture.StationId);
+            Assert.True(File.Exists(Path.Combine(saveDir, "Parsek", "Recordings",
+                DriftStationVisitedFixture.StationId + ".prec")));
+        }
+
         private static void AppendToRecordedHost(
             string saveDir, string targetSave, Action<ScenarioWriter> add, params string[] holds)
         {

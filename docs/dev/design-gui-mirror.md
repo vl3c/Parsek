@@ -203,7 +203,7 @@ Census labels are `<host>-<window>[-<tab>][-<state>]-<mode>`:
 ksc  - main                        - advanced
 ksc  - missions - recordings       - advanced
 cek  - career   - facilities-level0- advanced      (tab facilities, state level0)
-ib   - logistics- linkpicker       - advanced      (no tab; linkpicker is a state)
+ib   - logistics- linked-cadence   - advanced      (no tab; linked-cadence is a state)
 b1   - main     - disabledecho-spawncontrol-advanced
 dlg  - savefailed                                  (no window token, no mode)
 scope- map-all-hidden                              (no window token, no mode)

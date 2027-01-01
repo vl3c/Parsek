@@ -236,15 +236,36 @@ steps = [
 
   # --- THE ROUND-TRIP LINK AND A NON-1x CADENCE, the two route states the Logistics
   # detail panel has never drawn: the `Round-trip linked to '<name>'` note and an ENABLED
-  # `-` cadence stepper (disabled at 1x). Both are persisted writes on the throwaway copy.
+  # `-` of `Runs every:` (greyed at the fastest time). Both are persisted writes on the throwaway copy.
+  # Since 2027-01-01 the game offers no way to link two routes (todo ROUTE-LINK-REMOVED), so
+  # the seam's link stands for a pair an older save holds: such a route shows its Unlink
+  # button, and once unlinked it shows no link button at all.
   { cmd = "RouteCommand", args = { action = "link", route = "8f644e71b1164df3bb735330127d2ee7", partner = "71a983a16dc04d78bc2a2b90f1d184b0" }, expect = "OK" },
   { cmd = "RouteCommand", args = { action = "set-cadence", route = "8f644e71b1164df3bb735330127d2ee7", cadence = "2" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "open", window = "logistics" }, expect = "OK" },
-  { cmd = "UiAction", args = { op = "rect", window = "logistics", x = "0", y = "8", w = "1410", h = "700" }, expect = "OK" },
+  # Tall enough for both open routes, down to the Mun route's Runs every line.
+  { cmd = "UiAction", args = { op = "rect", window = "logistics", x = "0", y = "8", w = "1410", h = "940" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "expand", window = "logistics", key = "all" }, expect = "OK" },
+  # The paused Mun route names the time of its new multiplier at once, not after the next route tick.
+  { cmd = "UiAction", args = { op = "find", window = "logistics", text = "(about 8d" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "ib-logistics-linked-cadence-advanced" }, expect = "OK" },
   { cmd = "DumpGuiTree", args = { label = "ib-logistics-linked-cadence-advanced" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "find", window = "logistics", text = "Unlink" }, expect = "OK" },
   { cmd = "RouteCommand", args = { action = "unlink", route = "8f644e71b1164df3bb735330127d2ee7" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "find", window = "logistics", text = "Unlink" }, expect = "ERROR" },
+  { cmd = "UiAction", args = { op = "find", window = "logistics", text = "Link round-trip..." }, expect = "ERROR" },
+  { cmd = "UiAction", args = { op = "find", window = "logistics", text = "Add docked modules" }, expect = "OK" },
+
+  # --- HOW OFTEN A ROUTE RUNS (todo ROUTE-EVERY-COLUMN-REMOVED): only the details say it, as a
+  # time and never as a multiple, and Basic has the two steppers too but not Flights used.
+  { cmd = "UiAction", args = { op = "complexity", mode = "basic" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "ib-logistics-cadence-basic" }, expect = "OK" },
+  { cmd = "DumpGuiTree", args = { label = "ib-logistics-cadence-basic" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "find", window = "logistics", text = "Runs every:" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "find", window = "logistics", text = "Priority:" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "find", window = "logistics", text = "Flights used" }, expect = "ERROR" },
+  { cmd = "UiAction", args = { op = "find", window = "logistics", text = "Every" }, expect = "ERROR" },
+  { cmd = "UiAction", args = { op = "find", window = "logistics", text = "2x (" }, expect = "ERROR" },
 
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
@@ -305,6 +326,18 @@ required = [
 
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] routecommand complete action=link route=8f644e71b1164df3bb735330127d2ee7 partner=71a983a16dc04d78bc2a2b90f1d184b0 .*linked=71a983a16dc04d78bc2a2b90f1d184b0",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] routecommand complete action=unlink route=8f644e71b1164df3bb735330127d2ee7 ",
+  # --- the linked pair shows Unlink, and once unlinked neither Unlink nor a link button ---
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction find window=logistics text=Unlink ctrl=\\w+ match=exact ",
+  "\\[Parsek\\]\\[ERROR\\]\\[TestCommands\\] uiaction error reason=control-not-found window=logistics text=Unlink ",
+  "\\[Parsek\\]\\[ERROR\\]\\[TestCommands\\] uiaction error reason=control-not-found window=logistics text=Link round-trip\\.\\.\\. ",
+  # --- 4d at the fastest, 8d right after set-cadence 2 (flown 2027-01-01_2033: 4d for about a second) ---
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction find window=logistics text=\\(about 8d[^\\r\\n]* ctrl=label match=prefix ",
+  # --- the route details in Basic: both steppers, no Every column, no multiple ---
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction find window=logistics text=Runs every: ctrl=label match=exact ",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction find window=logistics text=Priority: ctrl=label match=exact ",
+  "\\[Parsek\\]\\[ERROR\\]\\[TestCommands\\] uiaction error reason=control-not-found window=logistics text=Flights used ",
+  "\\[Parsek\\]\\[ERROR\\]\\[TestCommands\\] uiaction error reason=control-not-found window=logistics text=Every ",
+  "\\[Parsek\\]\\[ERROR\\]\\[TestCommands\\] uiaction error reason=control-not-found window=logistics text=2x \\( ",
 
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] capturescreenshot ok label=ib-missions-recordings-sortnamedesc-advanced",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] capturescreenshot ok label=ib-dlg-deleteroute",
@@ -319,11 +352,12 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=ib-missions-missions-missionrename-advanced .*patched=17/17",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=ib-logistics-sortstatusdesc-advanced .*patched=17/17",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=ib-logistics-linked-cadence-advanced .*patched=17/17",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=ib-logistics-cadence-basic .*patched=17/17",
 ]
 forbidden = []
 
 [runtime]
-# Eleven captures, ten dumps, a 300 s cold-load allowance and ~45 single-phase UI ops over
+# Twelve captures, eleven dumps, a 300 s cold-load allowance and ~45 single-phase UI ops over
 # a four-tree sandbox save. GUI-3 measures the same window walk on this host; GUI-13
 # measured four captures plus four dumps at 73 s. 900 s is the budget every census lane
 # uses and stays generous because the PRODUCT is the images.

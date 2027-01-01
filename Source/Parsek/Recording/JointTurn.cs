@@ -34,9 +34,9 @@ namespace Parsek
 
         // 208-210: the bend of a trailer hitch against its parent (HitchBend.FirstChannel).
 
-        /// <summary>211: the part behind the second port of a weld by Konstruction
-        /// (<see cref="JointWeld"/>), which the mod moves up, with every part beyond it, by the
-        /// thickness of the two ports it removes; value = metres from where it stood, 0 before.</summary>
+        /// <summary>211: the part behind the second port of a weld by Konstruction, or behind what the glue
+        /// of Kaboom! takes out (<see cref="JointWeld"/>), which the mod moves up, with every part beyond
+        /// it, into the place of what it removes; value = metres from where it stood at first.</summary>
         internal const int WeldSlideIndex = HitchBend.FirstChannel + HitchBend.Channels;
 
         internal static bool IsWeldSlide(int moduleIndex) => moduleIndex == WeldSlideIndex;
@@ -193,6 +193,48 @@ namespace Parsek
             if (!IsPart(parts, port) || !isPort(port)) return false;
             farPort = ParentIndex(parts, port);
             return IsPart(parts, farPort) && isPort(farPort);
+        }
+
+        /// <summary>
+        /// The one part a weld took out between two others, in a snapshot from before it, as a PART index
+        /// with the nodes that held the moved part and the part that stays. False in a snapshot from after
+        /// the weld: there the moved part hangs on one that did not die with the weld.
+        /// </summary>
+        internal static bool TryFindGluedPart(ConfigNode[] parts, int moved, List<PartEvent> events,
+            out int gone, out string movedNode, out string stayingNode)
+        {
+            gone = -1;
+            movedNode = stayingNode = null;
+            if (!IsPart(parts, moved)) return false;
+            gone = ParentIndex(parts, moved);
+            if (!IsPart(parts, gone) || !DiedWithItsWeld(events, PartPid(parts[gone]), PartPid(parts[moved]))) return false;
+            movedNode = NodeHolding(parts[gone], moved);
+            stayingNode = NodeHolding(parts[gone], ParentIndex(parts, gone));
+            return movedNode != null && stayingNode != null;
+        }
+
+        /// <summary>True when the part died at the moment the moved one first moved. A later piece of a cut
+        /// flight restates both at its start.</summary>
+        private static bool DiedWithItsWeld(List<PartEvent> events, uint gonePid, uint movedPid)
+        {
+            int slide = events?.FindIndex(e => e.partPersistentId == movedPid && IsWeldSlide(e.moduleIndex)) ?? -1;
+            return slide >= 0 && events.Exists(e => e.partPersistentId == gonePid
+                && (e.eventType == PartEventType.Destroyed || e.eventType == PartEventType.ParachuteDestroyed)
+                && Math.Abs(e.ut - events[slide].ut) < 0.001);
+        }
+
+        private static uint PartPid(ConfigNode part)
+            => uint.TryParse(part.GetValue("persistentId"), NumberStyles.Integer, CultureInfo.InvariantCulture,
+                out uint pid) ? pid : 0;
+
+        private static string NodeHolding(ConfigNode part, int index)
+        {
+            foreach (string line in part.GetValues("attN"))
+            {
+                string name = line.Split(',')[0].Trim();
+                if (index >= 0 && TryReadAttach(line, name, out int attached) && attached == index) return name;
+            }
+            return null;
         }
 
         private static bool IsPart(ConfigNode[] parts, int index)

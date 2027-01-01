@@ -57,7 +57,7 @@ namespace Parsek.Tests
             return tree;
         }
 
-        // ---------- IsStartWithoutLaunch ----------
+        // ---------- Recording.StartsWithoutLaunch ----------
 
         [Theory]
         [InlineData("Orbiting", null, true)]
@@ -71,16 +71,10 @@ namespace Parsek.Tests
         [InlineData("EVA", null, false)]
         [InlineData(null, null, false)]
         [InlineData("", null, false)]
-        public void IsStartWithoutLaunch_TruthTable(string situation, string site, bool expected)
+        public void StartsWithoutLaunch_TruthTable(string situation, string site, bool expected)
         {
             Assert.Equal(expected,
-                RewindLauncher.IsStartWithoutLaunch(Rec("r", null, situation, site)));
-        }
-
-        [Fact]
-        public void IsStartWithoutLaunch_Null_IsFalse()
-        {
-            Assert.False(RewindLauncher.IsStartWithoutLaunch(null));
+                Rec("r", null, situation, site).StartsWithoutLaunch);
         }
 
         // ---------- ResolveLineStartRecording ----------

@@ -415,6 +415,7 @@ namespace Parsek
             scan.MatchedWithoutFuture = matchedWithoutFuture;
             scan.FliesNotReplayed = fliesNotReplayed;
             scan.RevertLaunchClaimsSkipped = revertLaunchClaimsSkipped;
+            RewindVesselHold.MovePassedChainClaims(scan.ChainEntries, scan.FutureEntries, ers, cutoffUT, trees, rootPartByPid, replays);
             return scan;
         }
 
