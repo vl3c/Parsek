@@ -78,14 +78,14 @@ namespace Parsek.Tests.LoopRules
             return now;
         }
 
-        private static void Build(LoopFlight f, double now)
+        internal static void Build(LoopFlight f, double now)
         {
             if (f.Route != null)
                 f.Mission = RouteBackingMission.BuildMission(f.Route, now);
             f.BuildAgain(now);
         }
 
-        private static Dictionary<int, Vector3d> ShipsDrawn(LoopFlight f, double now)
+        internal static Dictionary<int, Vector3d> ShipsDrawn(LoopFlight f, double now)
         {
             GhostPlaybackLogic.LoopUnit built = f.Unit;
             f.SetUnit(built.At(now));
