@@ -730,6 +730,9 @@ namespace Parsek
         /// reading taken off the instant is carried to it on its conic (exact for a coast).</summary>
         internal const double VelocityWindowSeconds = 0.5 * MaxVelocitySampleSpanSeconds;
 
+        // How much wider the window is where it holds a single sample: 8.5 s either side (ParsekSettings.GetMaxSampleInterval).
+        private const double SparseWindows = 1.7;
+
         /// <summary>The most samples, spread evenly over the window, one velocity reading uses.</summary>
         internal const int MaxVelocitySamples = 8;
 
@@ -780,6 +783,10 @@ namespace Parsek
                 CollectWindowSamples(samples, sectionStartUT, sectionEndUT, afterUT, untilUT, position, true);
             if (distinct.Count < 2)
                 distinct = CollectWindowSamples(samples, sectionStartUT, sectionEndUT, afterUT, untilUT, position, false);
+            // The lowest recorder density takes a sample every 8 s, so the window can hold one alone.
+            if (distinct.Count == 1)
+                distinct = CollectWindowSamples(samples, sectionStartUT, sectionEndUT,
+                    ut - SparseWindows * (ut - afterUT), ut + SparseWindows * (untilUT - ut), position, false);
             if (distinct.Count < 2)
                 return false;
             var picked = new List<KeyValuePair<double, Vector3d>>(MaxVelocitySamples);

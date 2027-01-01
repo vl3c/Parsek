@@ -627,8 +627,8 @@ namespace Parsek.Reaim
             TourPartings partings = null, bool keepsFarBurns = true, bool lapsAsFlown = false, SpeedLimits limits = default,
             bool waitsAtAMoonOfHome = false, Func<string, double, Vector3d?> placeAt = null)
         {
-            TourPlan Once(HomeStop splits, out string why, bool atEachStop = false) => ReadOnce(recorded, groundTouches, bodies, spanStartUT, spanEndUT, out why, moonsMetByOthers,
-                stands, alone, leftThere, stations, ship, parted, partings ?? new TourPartings(), keepsFarBurns, lapsAsFlown, limits, splits, atEachStop, placeAt);
+            TourPlan Once(HomeStop splits, out string why, bool atEachStop = false, bool turnsALittle = false, bool turnsFreely = false) => ReadOnce(recorded, groundTouches, bodies, spanStartUT, spanEndUT, out why, moonsMetByOthers,
+                stands, alone, leftThere, stations, ship, parted, partings ?? new TourPartings(), keepsFarBurns, lapsAsFlown, limits, splits, atEachStop, turnsALittle, turnsFreely, placeAt);
             // What is flown after the stop may be nothing a launch can time; then the flight is read as one of no stop.
             TourPlan plan = waitsAtAMoonOfHome ? Once(HomeStop.AtAMoon, out reason) : null;
             if (plan == null)
@@ -644,12 +644,15 @@ namespace Parsek.Reaim
             // More to find in place on the way to the last stop than a turn and a time can do: it waits at the stops before it too.
             // Or it lands beside its place, turned with a tilted station there.
             if (waitsAtAMoonOfHome && (plan == null || plan.WayThere?.Plan.LandsTurnedWithAStation == true))
-                foreach (HomeStop last in new[] { HomeStop.AtAMoon, HomeStop.AtHome })
-                    if (Once(last, out _, true) is TourPlan stops && stops.WayThere?.WaitsAtEachStop == true)
-                    {
-                        reason = null;
-                        return stops;
-                    }
+                // Only where nothing else has all in place are the launches kept to the small turns that lead to a tilted station too. And between
+                // a tilted station of the planet and a moon only what is flown at the moon may turn for itself, as on a flight that stays near home.
+                foreach ((bool turnsALittle, bool turnsFreely) in new[] { (false, false), (true, false), (true, true) })
+                    foreach (HomeStop last in new[] { HomeStop.AtAMoon, HomeStop.AtHome })
+                        if (Once(last, out _, true, turnsALittle, turnsFreely) is TourPlan stops && stops.WayThere?.WaitsAtEachStop == true)
+                        {
+                            reason = null;
+                            return stops;
+                        }
             return plan;
         }
 
@@ -661,7 +664,7 @@ namespace Parsek.Reaim
             ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason, IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers,
             IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands, Func<double, double, bool, bool> alone,
             Func<string, double, bool> leftThere, IReadOnlyList<TourTie> stations, TourShipPlaces ship, bool parted,
-            TourPartings partings, bool keepsFarBurns, bool lapsAsFlown, SpeedLimits limits, HomeStop splits, bool atEachStop, Func<string, double, Vector3d?> placeAt)
+            TourPartings partings, bool keepsFarBurns, bool lapsAsFlown, SpeedLimits limits, HomeStop splits, bool atEachStop, bool turnsALittle, bool turnsFreely, Func<string, double, Vector3d?> placeAt)
         {
             List<OrbitSegment> segments = FlownIn(recorded, spanStartUT, spanEndUT, parted);
             if (segments.Count == 0)
@@ -674,7 +677,7 @@ namespace Parsek.Reaim
             var plan = new TourPlan
             {
                 LeftOut = leftOut, Limits = limits,
-                Root = root, RootMu = bodies.Find(root).Mu, StartUT = spanStartUT, EndUT = spanEndUT, Recorded = segments, lapsAsFlown = lapsAsFlown,
+                Root = root, RootMu = bodies.Find(root).Mu, StartUT = spanStartUT, EndUT = spanEndUT, Recorded = segments, lapsAsFlown = lapsAsFlown, MayTurnALittle = turnsALittle,
             };
             // Round a planet the start may be its ground, and the wait of a moon before the ship leaves another method's.
             if (segments[0].bodyName == root && bodies.Find(root).Parent != null)
@@ -773,12 +776,15 @@ namespace Parsek.Reaim
                     if (passesAMoon || leavesHome && splits == HomeStop.AtHome)
                     {
                         plan.PassesAMoonAtHome = passesAMoon;
+                        plan.TurnsFreelyAtItsMoon = turnsFreely;
                         if (splits != HomeStop.None && leadsOn && partings.At.Count == 0
                             && TourWayThere.Split(plan, piece, run, splits == HomeStop.AtHome, atEachStop, groundTouches, moonsMetByOthers, stations, stands, alone, bodies, placeAt, out TourPiece onward) is TourWayThere way)
                         {
                             plan.WayThere = way;
                             piece = onward;
                         }
+                        // What is flown after the last stop does not.
+                        plan.TurnsFreelyAtItsMoon = false;
                     }
                     if (at == 0 && plan.PassesAMoonAtHome && plan.WayThere == null)
                     {
@@ -919,8 +925,8 @@ namespace Parsek.Reaim
                 piece.MoonAxis = null;
                 piece.MoonOfTheAxis = null;
             }
-            // The same from a station of the planet down to the ground there.
-            if (before != null && moon == null && piece.Ties.Exists(tie => tie.Ground))
+            // The same from a station of the planet down to the ground there, and up to one from its ground.
+            if (moon == null && piece.Ties.Exists(tie => tie.Ground))
                 piece.Axis = null;
             // Turned about the axis of the station it leaves, it leaves right beside that one, however little the pole is off it.
             if ((before != null && !before.Stay.IsLaps || staysThere && piece.Ties.Count > 0) && piece.Ties.TrueForAll(tie => tie.Station != null && tie.Body == piece.Ties[0].Body))

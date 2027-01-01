@@ -304,9 +304,10 @@ namespace Parsek.Tests
         private List<Edge> MostEdges(out List<int> flownBy)
         {
             List<Edge> best = MostEdges(Unit.MemberIndices, out flownBy);
-            // It may have come to the dock it leaves over an edge as well: of two ways as long, the later was found.
-            if (best.Count > 0)
+            // It may have come to the dock it leaves over an edge as well, and to the one before it: of two ways as long, the later was found.
+            for (int count = 0; best.Count > count;)
             {
+                count = best.Count;
                 Recording first = Committed[flownBy[0]];
                 double leavesUT = best[0].UT;
                 foreach (int start in Unit.MemberIndices.Where(i => !Committed[i].IsDebris && Committed[i].StartUT < first.StartUT).OrderBy(i => Committed[i].StartUT))

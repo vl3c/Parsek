@@ -5919,9 +5919,9 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # `gloops-airshow` (the bare capsule) for the two that only need a real vessel
         # to exist, and `gs2-orbital-stack` for the one that needs an ORBITING host.
         "H61-autorecord-isolated": ("AutoRecord", 10),
-        # Events of one frame (todo SHIPS-LOST-UNPROVEN-SHAPES): all seven `SplitMoments` cells are
+        # Events of one frame (todo SHIPS-LOST-UNPROVEN-SHAPES): all nine `SplitMoments` cells are
         # batch-disabled with a restore, because each couples spawned parts into the active vessel.
-        "DKN-15-events-of-one-frame": ("SplitMoments", 7),
+        "DKN-15-events-of-one-frame": ("SplitMoments", 9),
         # THREE MORE `AutoRecord` HOSTS, authored 2026-09-07 and LIVE-PROVEN the same
         # day (H68 `2026-09-07_1618` 10/3/0/7, H69 `_1619` 10/4/0/6, H70 `_1621`
         # 10/5/0/5, each PASS on attempt 1; all three pinned whole with their run-time
@@ -5987,6 +5987,10 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # isolated-only (it records, warps and lowers the flown ship). No run-time skip on
         # this host, so it is pinned whole. Authored 2026-12-29, never flown.
         "H80-small-replay-faults": ("SmallReplayFaults", 3),
+        # Part states that swing at every step of 1000x: one FLIGHT cell, isolated-only because
+        # it records the pad ship and warps. Wholly batch-disabled, no run-time skip on this
+        # host, so it is pinned whole. Authored 2027-01-01, never flown.
+        "WSP-1-swinging-parts-in-warp": ("SwingingPartStates", 1),
     }
 
     # Members whose category is only PARTLY batch-disabled, i.e. the ordinary path
@@ -7356,6 +7360,9 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         "EasyVesselSwitch": "loaded-vessel",
         # Two of the three SmallReplayFaults cells skip unless the flown ship is ORBITING.
         "SmallReplayFaults": "orbiting",
+        # Records and warps the flown ship where it stands; the lamp and the heat glow it drives
+        # are on the host's Kerbal X. It never stages.
+        "SwingingPartStates": "loaded-vessel",
         # The orbit cell moves the flown ship beside the replay it orbits with; the landed one
         # reads where the flown ship stands.
         "JumpAlarmOrbit": "orbiting",
