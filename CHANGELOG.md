@@ -24,8 +24,10 @@ Not released yet.
   button is there within 200 m of any ghost. (WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION)
 - **Real Spawn Control says what Warp needs:** under 100 m and 1 m/s. A ship that never becomes
   real is listed with the reason.
-- **Warping with Real Spawn Control no longer starts a recording by itself** when SAS steadies your
-  ship with RCS after the jump. (WARP-STARTS-A-RECORDING-WITH-RCS-ON)
+- **No recording starts by itself when SAS steadies your ship with RCS** after a load, a time warp
+  or a Real Spawn Control warp. (WARP-STARTS-A-RECORDING-WITH-RCS-ON)
+- **Docking magnets alone no longer start a recording** when two ships pull each other and do not
+  dock. (MAGNET-PULL-KEEPS-A-VISIT)
 - **A miner that has just become real keeps drilling through a time jump** made in its first
   seconds; that time could be lost. (JUMP-RIGHT-AFTER-A-SPAWN-LOSES-THE-MINING)
 - **Warp in Real Spawn Control keeps your distance to the ship exactly:** it could put you up to
@@ -110,8 +112,8 @@ Not released yet.
   camera that watches it. (BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP)
 - **A depot with no command part stays in the replay after you undock from it,** and comes back
   as a real vessel after a rewind. (UNDOCKED-DEPOT-NOT-RECORDED)
-- **Ships that dock, split or let go of an asteroid in the same instant all stay in the replay,**
-  and so do two ships that dock right after you take one over. (SHIPS-LOST-UNPROVEN-SHAPES)
+- **Ships that dock, split or drop a piece in the same instant all stay in the replay,** as do two
+  kerbals leaving seats on one key and docks after a takeover. (SHIPS-LOST-UNPROVEN-SHAPES)
 - **A spent stage or depot that a later flight docks with stays in sight until that dock** after a
   rewind, not only for its first minute. (DEBRIS-GONE-UNTIL-ITS-DOCK)
 - **A parked ship that a mod puts into orbit while you fly another one replays that too:** it stands

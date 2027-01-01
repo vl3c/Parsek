@@ -1180,8 +1180,12 @@ namespace Parsek
         // Always subscribed too: what a recorded ship nobody records loses to this flight.
         private void OnPartWillDieForShipDamage(Part part) =>
             policy?.ShipLosses.NotePartDying(part, sceneChangeInProgress);
-        private void OnPartJointBreakForShipDamage(PartJoint joint, float breakForce) =>
+        private void OnPartJointBreakForShipDamage(PartJoint joint, float breakForce)
+        {
             policy?.ShipLosses.NoteJointBroke(joint, breakForce, sceneChangeInProgress);
+            SplitBrancher.OnPartJointBreak(joint, breakForce);
+        }
+        private void OnPartDeCouple(Part part) => SplitBrancher.OnPartDeCouple(part);
         private void OnDecoupleNewVesselDuringSplitCheck(Vessel originalVessel, Vessel newVessel) =>
             SplitBrancher.OnDecoupleNewVesselDuringSplitCheck(originalVessel, newVessel);
 
@@ -1437,6 +1441,7 @@ namespace Parsek
             GameEvents.onPartDeCoupleNewVesselComplete.Add(OnDecoupleNewVesselForPostSwitchWatch);
             GameEvents.onPartWillDie.Add(OnPartWillDieForShipDamage);
             GameEvents.onPartJointBreak.Add(OnPartJointBreakForShipDamage);
+            GameEvents.onPartDeCouple.Add(OnPartDeCouple);
             GameEvents.onGroundSciencePartDeployed.Add(OnGroundSciencePartDeployed);
             GameEvents.onGroundSciencePartRemoved.Add(OnGroundSciencePartRemoved);
             GameEvents.onNewVesselCreated.Add(OnNewVesselCreatedForGroundPart);
@@ -2065,6 +2070,7 @@ namespace Parsek
             GameEvents.onPartDeCoupleNewVesselComplete.Remove(OnDecoupleNewVesselForPostSwitchWatch);
             GameEvents.onPartWillDie.Remove(OnPartWillDieForShipDamage);
             GameEvents.onPartJointBreak.Remove(OnPartJointBreakForShipDamage);
+            GameEvents.onPartDeCouple.Remove(OnPartDeCouple);
             GameEvents.onGroundSciencePartDeployed.Remove(OnGroundSciencePartDeployed);
             GameEvents.onGroundSciencePartRemoved.Remove(OnGroundSciencePartRemoved);
             GameEvents.onNewVesselCreated.Remove(OnNewVesselCreatedForGroundPart);
@@ -4379,9 +4385,16 @@ namespace Parsek
             public bool BaselineSasEnabled;
             public int BaselineSasMode;
             public bool RotationCommandSeen;
-            // After a time jump: SAS alone steadies the ship until here; NaN when it does not.
+            // The ship moves without the player until here (StepJumpSteadying); NaN when it does not.
             public double JumpSteadyingUntilUt = double.NaN;
             public bool JumpSteadyingRcsFired;
+            // What the window above is for: a jump, a load, the end of a warp or a docking magnet.
+            public string SteadyingCause;
+            public bool SteeredInMagnetPull;
+            // Frames the watch did not compare: a warp ran or the ship was on rails.
+            public bool BackFromWarp;
+            public bool MagnetPullUnderWarp;
+            public List<PartModule> CachedDockingPorts = new List<PartModule>();
             public float PassiveAttitudeDriftDegrees;
             public Dictionary<string, ResourceAmount> BaselineResources;
             public Dictionary<string, InventoryItem> BaselineInventory;

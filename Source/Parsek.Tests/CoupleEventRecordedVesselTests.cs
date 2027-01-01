@@ -325,6 +325,51 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("onPartCouple: no dock merge armed"));
         }
 
+        // A decoupler does not go through Part.Undock: stock reports it with onPartDeCouple alone.
+        [UnityEntryFact]
+        public void DecoupleBeforeTheDockIsWritten_WritesTheDockFirst()
+        {
+            ParsekFlight host = StoppedKerbalHost();
+            RecordingTree tree = host.activeTree;
+            host.SplitBrancher.OnPartCouple(Couple(KerbalPid, StationPid));
+            CelestialBody body = Body("Kerbin", true, 70000.0);
+
+            host.SplitBrancher.OnPartDeCouple(Port(3u, Vessel(TugPid, true, body)));
+            Assert.Null(tree.Recordings["kerbal"].TerminalStateValue);
+
+            // The recorder restart at the merge's tail needs a live game.
+            Record.Exception(() => host.SplitBrancher.OnPartDeCouple(Port(3u, Vessel(StationPid, true, body))));
+            Assert.Equal(TerminalState.Docked, tree.Recordings["kerbal"].TerminalStateValue);
+        }
+
+        // A part torn off by force breaks its joint first. Part.Couple's own breaks have no force.
+        [UnityEntryFact]
+        public void JointBreakBeforeTheDockIsWritten_OnlyAForcedOneWritesTheDockFirst()
+        {
+            ParsekFlight host = StoppedKerbalHost();
+            RecordingTree tree = host.activeTree;
+            host.SplitBrancher.OnPartCouple(Couple(KerbalPid, StationPid));
+            Part torn = Port(3u, Vessel(StationPid, true, Body("Kerbin", true, 70000.0)));
+            PartJoint joint = Alive<PartJoint>();
+            typeof(PartJoint).GetField("child", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(joint, torn);
+            torn.attachJoint = joint;
+            torn.parent = Port(4u, torn.vessel);
+
+            host.SplitBrancher.OnPartJointBreak(joint, 0f);
+            Assert.Null(tree.Recordings["kerbal"].TerminalStateValue);
+
+            Record.Exception(() => host.SplitBrancher.OnPartJointBreak(joint, 50f));
+            Assert.Equal(TerminalState.Docked, tree.Recordings["kerbal"].TerminalStateValue);
+        }
+
+        [Theory]
+        [InlineData(true, 7u, 7u, true)]
+        [InlineData(true, 7u, 8u, false)]
+        [InlineData(false, 7u, 7u, false)]
+        [InlineData(true, 0u, 0u, false)]
+        public void LeavesShipOfUnwrittenDock_OnlyForTheMergedShip(bool pending, uint merged, uint part, bool expected)
+            => Assert.Equal(expected, ParsekFlightSplitBrancher.LeavesShipOfUnwrittenDock(pending, merged, part));
+
         // The mirror: something leaves the merged ship before the Update that writes the dock down.
         [UnityEntryFact]
         public void UndockBeforeTheDockIsWritten_WritesTheDockFirst()

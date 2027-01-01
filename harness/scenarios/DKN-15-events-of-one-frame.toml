@@ -4,8 +4,9 @@
 # Todo SHIPS-LOST-UNPROVEN-SHAPES and UNDOCKED-DEPOT-NOT-RECORDED. A split is written down one frame
 # after it happens, a dock at the next Update, and an event that came in between was dropped, so a
 # ship got no recording: no replay of it and no ship after a rewind. What a player's keys do is
-# spread over several frames, so the seven cells of `SplitMomentsInGameTest` call stock's own
-# `Part.Couple` and `Part.Undock` in one call on spawned parts:
+# spread over several frames, so the nine cells of `SplitMomentsInGameTest` call stock's own
+# `Part.Couple`, `Part.Undock`, `Part.decouple` and `KerbalEVA.OnDeboardSeat` in one call on
+# spawned parts:
 #   dock-after-undock   one probe undocks and another docks
 #   undock-after-dock   the mirror
 #   two-dead-halves     two parts with no command part are let go
@@ -13,24 +14,27 @@
 #   watched-dock        nothing records, and a ship docks with the one the player just took over
 #   watched-undock-dock the same, and another ship undocks from it in that frame
 #   watched-dock-back   the same undock, and the watched ship docks back into the ship that left
+#   decouple-after-dock a ship docks and a decoupled piece leaves before the dock is written
+#   two-seats           two kerbals leave their command seats on one key
 #
 # HOST: `dkn-dead-base-lko`, one ship of five parts in a 94 km orbit. In space on purpose: H41's
 # pad host would drop what is let go onto the ground.
 #
-# WHY THE TALLY PROVES THE ISOLATED PATH: all seven cells are `AllowBatchExecution = false` with a
+# WHY THE TALLY PROVES THE ISOLATED PATH: all nine cells are `AllowBatchExecution = false` with a
 # baseline restore, so the ordinary batch runs none of them.
 #
 # READING A RED. `spawn of '...' failed` or `never became loaded`: the spawn, not the subject. The
 # cell's own message names the recording that is missing. A missing `SplitMoments PASS` line with
 # an older DLL: the category is new, so `total=0`.
 #
-# FAST-LANE CHECKLIST (harness/README.md): one boot, no flight, no warp, seven baseline restores.
-# STATUS: AUTHORED 2026-12-31. Green with all seven cells (`2026-12-31_1617`).
+# FAST-LANE CHECKLIST (harness/README.md): one boot, no flight, no warp, nine baseline restores.
+# STATUS: AUTHORED 2026-12-31. Green with the first seven cells (`2026-12-31_1617`). The last two
+# were added 2027-01-01 and are not flown yet.
 # =============================================================================
 schema = 1
 id = "DKN-15-events-of-one-frame"
 tier = "operator"
-description = "DKN-15 (todo SHIPS-LOST-UNPROVEN-SHAPES): seven in-game cells call stock's Couple and Undock in one frame on spawned parts in orbit. A dock beside an undock, an undock beside a dock, two halves with no command part, an asteroid a background claw lets go of and a dock of a ship nobody records yet, alone, beside an undock and back into the ship that left, must each leave every ship with its own recording."
+description = "DKN-15 (todo SHIPS-LOST-UNPROVEN-SHAPES): nine in-game cells call stock's Couple, Undock, decouple and seat exit in one frame on spawned parts in orbit. A dock beside an undock, an undock beside a dock, two halves with no command part, an asteroid a background claw lets go of and a dock of a ship nobody records yet, alone, beside an undock and back into the ship that left, a decouple beside a dock and two kerbals leaving their seats must each leave every ship with its own recording."
 instanceProfile = "stock-minimal"
 tags = ["DKN-15", "ingame-batch", "isolated-batch", "dock", "undock", "claw", "asteroid", "auto-record", "kerbin", "sandbox"]
 
@@ -69,8 +73,8 @@ count = { min = 0, max = 0 }
 required = [
   "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
   "runtests start category=SplitMoments isolated=true",
-  "Using batch baseline slot .* for 7 restore-after-run test\\(s\\)",
-  "BATCH_COMPLETE v1 total=7 passed=7 failed=0 skipped=0 category=SplitMoments scene=FLIGHT",
+  "Using batch baseline slot .* for 9 restore-after-run test\\(s\\)",
+  "BATCH_COMPLETE v1 total=9 passed=9 failed=0 skipped=0 category=SplitMoments scene=FLIGHT",
   "Another event inside a split's one-frame deferral \\(OnPartCouple\\): finishing the split now [\\s\\S]*?SplitMoments PASS: cell=dock-after-undock ",
   "OnPartUndock: a dock of this frame is not written yet \\(mergedPid=[1-9][0-9]*\\) - writing it first[\\s\\S]*?SplitMoments PASS: cell=undock-after-dock ",
   "OnVesselsUndocking: second undock while a split is pending - feeding the leaving vessel to the coalescer: childPid=[1-9][0-9]* [^\\r\\n]*hasController=False [\\s\\S]*?SplitMoments PASS: cell=two-dead-halves ",
@@ -78,6 +82,8 @@ required = [
   "Post-switch trigger accepted: vessel='[^'\\r\\n]*' pid=([1-9][0-9]*) trigger=Dock [\\s\\S]*?SplitMoments PASS: cell=watched-dock [^\\r\\n]*watchedPid=\\1 ",
   "Post-switch watch: fed 1 captured separation\\(s\\) to the coalescer \\(post-switch start, trigger=Dock\\)[\\s\\S]*?SplitMoments PASS: cell=watched-undock-dock ",
   "Post-switch watch: the ship that left docks again, its separation is not recorded: partnerPid=([1-9][0-9]*) [\\s\\S]*?SplitMoments PASS: cell=watched-dock-back [^\\r\\n]*joinedPid=\\1 ",
+  "OnPartDeCouple: a dock of this frame is not written yet \\(mergedPid=[1-9][0-9]*\\) - writing it first[\\s\\S]*?SplitMoments PASS: cell=decouple-after-dock ",
+  "Another event inside a split's one-frame deferral \\(OnPartUndock \\(command seat\\)\\): finishing the split now [\\s\\S]*?Kerbal left the seat of a background ship: '[^'\\r\\n]+' kerbalPid=([1-9][0-9]*) [\\s\\S]*?SplitMoments PASS: cell=two-seats [^\\r\\n]*secondPid=\\1\\b",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

@@ -629,6 +629,7 @@ namespace Parsek
             state.RcsFrameCountMap.Clear();
             state.ActiveRcsKeys.Clear();
             state.RcsThrottleMap.Clear();
+            CacheDockingPorts(state, v);
 
             for (int i = 0; i < state.CachedRcsModules.Count; i++)
             {
@@ -665,7 +666,8 @@ namespace Parsek
             state.NextManifestEvaluationUt = currentUT;
             TakePostSwitchPose(state, v, currentUT, keepPlaceOnTheGround: false);
             TakeSteeringPicture(state, v);
-            state.JumpSteadyingUntilUt = double.NaN;
+            // A load sets the ship down in physics as a jump does, and it sways the same way.
+            ArmSteadying(state, v, currentUT, SteadyingAfterLoad);
             state.RouteCargoMassFrames = 0;
             state.BaselineResources = VesselSnapshotOps.ExtractResourceManifest(vesselSnapshot);
             state.BaselineInventory = VesselSnapshotOps.ExtractInventoryManifest(vesselSnapshot, out _);
@@ -942,6 +944,8 @@ namespace Parsek
             RefreshPostSwitchAutoRecordModuleCachesIfNeeded(state, v, needsCacheRefresh);
 
             bool engineTriggered = EvaluatePostSwitchEngineActivity(state, currentUT);
+            if (!state.BackFromWarp)
+                StepMagnetPull(v, state, currentUT);
             bool steadying = StepJumpSteadying(v, state, currentUT);
             bool rcsTriggered = !steadying && EvaluatePostSwitchRcsActivity(state, currentUT);
             bool attitudeChanged = EvaluatePostSwitchAttitudeChange(v, state, currentUT);
@@ -1030,13 +1034,14 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True while SAS alone steadies the watched ship after a time jump (todo
-        /// WARP-STARTS-A-RECORDING-WITH-RCS-ON). The jump sets the ship down in physics again, it
-        /// sways a little, and with RCS on SAS fires the thrusters until it is still. The player did
-        /// nothing, so the firing, its propellant and the orbit it moves are no change. The first
-        /// steering of the player ends it at once. A ship the recorded flight already follows is
-        /// never in it: any change promotes that one (design 5.4, row 3). Nor is a kerbal or a ship
-        /// on the ground (<see cref="CanSasSteadyAfterJump"/>).
+        /// True while the watched ship moves without the player (todo
+        /// WARP-STARTS-A-RECORDING-WITH-RCS-ON, MAGNET-PULL-KEEPS-A-VISIT). A time jump, a load and
+        /// the end of a time warp set the ship down in physics again: it sways a little, and with RCS
+        /// on SAS fires the thrusters until it is still. A docking magnet pulls and turns it, and SAS
+        /// answers the same way. The player did nothing, so the firing, its propellant and the orbit
+        /// it moves are no change. The first steering of the player ends it at once. A ship the
+        /// recorded flight already follows is never in it: any change promotes that one (design 5.4,
+        /// row 3). Nor is a kerbal or a ship on the ground (<see cref="CanSasSteadyAfterJump"/>).
         /// </summary>
         private static bool StepJumpSteadying(
             Vessel v, ParsekFlight.PostSwitchAutoRecordState state, double currentUT)
@@ -1051,9 +1056,10 @@ namespace Parsek
             if (double.IsNaN(state.JumpSteadyingUntilUt))
             {
                 ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
-                    "Post-switch steadying after the jump is over: pid={0} ut={1:F1} playerSteers={2} rcsFired={3}",
-                    state.VesselPid, currentUT, steers, state.JumpSteadyingRcsFired));
+                    "Post-switch steadying after {0} is over: pid={1} ut={2:F1} playerSteers={3} rcsFired={4}",
+                    state.SteadyingCause, state.VesselPid, currentUT, steers, state.JumpSteadyingRcsFired));
                 state.JumpSteadyingRcsFired = false;
+                state.SteeredInMagnetPull = steers;
                 return false;
             }
 
@@ -1061,8 +1067,8 @@ namespace Parsek
             {
                 state.JumpSteadyingRcsFired = true;
                 ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
-                    "Post-switch RCS ignored: pid={0} ut={1:F1} - SAS steadies the ship after a time jump, the player does not steer",
-                    state.VesselPid, currentUT));
+                    "Post-switch RCS ignored: pid={0} ut={1:F1} - SAS steadies the ship after {2}, the player does not steer",
+                    state.VesselPid, currentUT, state.SteadyingCause));
             }
             state.RcsFrameCountMap.Clear();
             state.ActiveRcsKeys.Clear();
@@ -1078,6 +1084,127 @@ namespace Parsek
         /// </summary>
         internal static bool CanSasSteadyAfterJump(bool trackedInActiveTree, bool isEva, bool onTheGround)
             => !trackedInActiveTree && !isEva && !onTheGround;
+
+        internal const string SteadyingAfterJump = "the jump";
+        internal const string SteadyingAfterLoad = "a load";
+        internal const string SteadyingAfterWarp = "time warp";
+        internal const string SteadyingAfterMagnet = "a magnet pull";
+
+        private static void ArmSteadying(
+            ParsekFlight.PostSwitchAutoRecordState state, Vessel v, double currentUT, string cause)
+        {
+            bool can = CanSasSteadyAfterJump(
+                state.TrackedInActiveTree, v.isEVA, MovesOverGround(v.situation, v.isEVA));
+            state.JumpSteadyingUntilUt = can ? currentUT + JumpSteadyingSeconds : double.NaN;
+            state.SteadyingCause = cause;
+            state.JumpSteadyingRcsFired = false;
+            state.SteeredInMagnetPull = false;
+            state.BackFromWarp = false;
+            state.MagnetPullUnderWarp = false;
+            ParsekLog.Verbose("Flight", string.Format(CultureInfo.InvariantCulture,
+                "Post-switch steadying after {0}: pid={1} armed={2} until={3:F1}",
+                cause, state.VesselPid, can, state.JumpSteadyingUntilUt));
+        }
+
+        private static void CacheDockingPorts(ParsekFlight.PostSwitchAutoRecordState state, Vessel v)
+        {
+            state.CachedDockingPorts.Clear();
+            for (int p = 0; v.parts != null && p < v.parts.Count; p++)
+            {
+                PartModuleList modules = v.parts[p]?.Modules;
+                for (int m = 0; modules != null && m < modules.Count; m++)
+                {
+                    if (modules[m] is ModuleDockingNode
+                        || (modules[m] != null && DockingPortModules.IsConnectionSystemPortName(modules[m].moduleName)))
+                        state.CachedDockingPorts.Add(modules[m]);
+                }
+            }
+        }
+
+        private static bool IsAnyDockingPortPulling(ParsekFlight.PostSwitchAutoRecordState state)
+        {
+            for (int i = 0; i < state.CachedDockingPorts.Count; i++)
+            {
+                PartModule port = state.CachedDockingPorts[i];
+                if (port == null)
+                    continue;
+                if (port is ModuleDockingNode node)
+                {
+                    if (FarWatchShipSafety.IsDockingCaptureState(node.state))
+                        return true;
+                }
+                else if (DockingPortModules.TryReadConnectionSystemState(port, out string portState)
+                    && DockingPortModules.IsConnectionSystemCaptureState(portState))
+                    return true;
+            }
+            return false;
+        }
+
+        // A port in stock's "Acquire" pushes both ships toward each other (decompiled
+        // ModuleDockingNode.st_acquire). The velocity shows it one physics step later, and the two may
+        // still touch after the ports let go, so the window runs on for the quiet time.
+        private static void StepMagnetPull(
+            Vessel v, ParsekFlight.PostSwitchAutoRecordState state, double currentUT)
+        {
+            if (!CanSasSteadyAfterJump(
+                    state.TrackedInActiveTree, v.isEVA, MovesOverGround(v.situation, v.isEVA)))
+                return;
+            bool pulling = IsAnyDockingPortPulling(state);
+            bool wasOpen = !double.IsNaN(state.JumpSteadyingUntilUt);
+            state.JumpSteadyingUntilUt = NextMagnetPullUntil(
+                state.JumpSteadyingUntilUt, currentUT, pulling, state.SteeredInMagnetPull);
+            if (!pulling)
+                state.SteeredInMagnetPull = false;
+            if (wasOpen || double.IsNaN(state.JumpSteadyingUntilUt))
+                return;
+            state.SteadyingCause = SteadyingAfterMagnet;
+            state.JumpSteadyingRcsFired = false;
+            ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
+                "Post-switch magnet pull ignored: pid={0} ut={1:F1} - a docking port pulls the ship, not the player",
+                state.VesselPid, currentUT));
+        }
+
+        /// <summary>
+        /// Pure: the same window while a docking port of the ship pulls. Once the player steered in
+        /// this pull it stays shut until the ports let go, or a short tap on the keys would be hidden.
+        /// </summary>
+        internal static double NextMagnetPullUntil(
+            double untilUt, double currentUT, bool pulling, bool steeredInThisPull)
+        {
+            if (!pulling || steeredInThisPull)
+                return untilUt;
+            double until = currentUT + JumpSteadyingQuietSeconds;
+            return double.IsNaN(untilUt) ? until : Math.Max(untilUt, until);
+        }
+
+        // Nothing is compared while a warp runs or the ship is on rails. Ports pull under physics warp
+        // too, so the pull is noted for the first comparison after it.
+        private static void NoteWarpFrame(Vessel v, ParsekFlight.PostSwitchAutoRecordState state)
+        {
+            if (!state.BaselineCaptured)
+                return;
+            state.BackFromWarp = true;
+            if (v != null && !v.packed && !state.MagnetPullUnderWarp && IsAnyDockingPortPulling(state))
+            {
+                state.MagnetPullUnderWarp = true;
+                ParsekLog.Info("Flight", $"Post-switch magnet pull under warp: pid={state.VesselPid}");
+            }
+        }
+
+        // The first comparison after a warp asks for everything at once: what the player burned or
+        // steered under physics warp is still a change. An orbit the magnets moved is not: a burn of
+        // the player's shows in the tanks.
+        private static void PrepareFirstComparisonAfterWarp(
+            Vessel v, ParsekFlight.PostSwitchAutoRecordState state, double currentUT)
+        {
+            state.NextManifestEvaluationUt = currentUT;
+            state.JumpSteadyingUntilUt = double.NaN;
+            if (!state.MagnetPullUnderWarp || state.TrackedInActiveTree)
+                return;
+            state.BaselineOrbit = CapturePostSwitchOrbitSnapshot(v);
+            ParsekLog.Info("Flight",
+                $"Post-switch orbit taken again: pid={state.VesselPid} - a docking port pulled the ship under warp");
+        }
 
         /// <summary>Pure: until when the ship counts as steadied by SAS alone; NaN when it is over.</summary>
         internal static double NextJumpSteadyingUntil(
@@ -1278,6 +1405,9 @@ namespace Parsek
                 "passiveDriftIgnored={5:F2} - attitude measured from here",
                 state.VesselPid, state.BaselineSasEnabled, sasEnabled,
                 state.BaselineSasMode, sasMode, state.PassiveAttitudeDriftDegrees));
+            // One choice of a SAS mode steers once, not for the rest of the watch.
+            state.BaselineSasEnabled = sasEnabled;
+            state.BaselineSasMode = sasMode;
             return true;
         }
 
@@ -2140,6 +2270,9 @@ namespace Parsek
 
             if (suppression != ParsekFlight.PostSwitchAutoRecordSuppressionReason.None)
             {
+                if (suppression == ParsekFlight.PostSwitchAutoRecordSuppressionReason.WarpActive
+                    || suppression == ParsekFlight.PostSwitchAutoRecordSuppressionReason.PackedOrOnRails)
+                    NoteWarpFrame(v, state);
                 LogPostSwitchAutoRecordDecision(
                     state,
                     activePid,
@@ -2187,10 +2320,7 @@ namespace Parsek
                 case ClockJumpStep.TakeAgain:
                     TakePostSwitchPose(state, v, currentUT, keepPlaceOnTheGround: true);
                     TakeSteeringPicture(state, v);
-                    state.JumpSteadyingUntilUt = CanSasSteadyAfterJump(
-                            state.TrackedInActiveTree, v.isEVA, MovesOverGround(v.situation, v.isEVA))
-                        ? currentUT + JumpSteadyingSeconds
-                        : double.NaN;
+                    ArmSteadying(state, v, currentUT, SteadyingAfterJump);
                     ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
                         "Post-switch pose taken again: pid={0} settleUntil={1:F1} - a time jump moved the clock, not the player the ship",
                         state.VesselPid, state.ComparisonsReadyUt));
@@ -2222,8 +2352,19 @@ namespace Parsek
                 return;
             }
 
+            bool backFromWarp = state.BackFromWarp;
+            bool steersAfterWarp = backFromWarp && IsPlayerSteering(v, state);
+            if (backFromWarp)
+                PrepareFirstComparisonAfterWarp(v, state, currentUT);
             ParsekFlight.PostSwitchAutoRecordTrigger trigger =
                 EvaluatePostSwitchAutoRecordTrigger(v, state, currentUT);
+            if (backFromWarp)
+            {
+                ArmSteadying(state, v, currentUT, SteadyingAfterWarp);
+                // What SAS does now it does for the player, who just told it to.
+                if (steersAfterWarp)
+                    state.JumpSteadyingUntilUt = double.NaN;
+            }
             LogPostSwitchAutoRecordDecision(
                 state,
                 activePid,
@@ -2377,8 +2518,12 @@ namespace Parsek
 
             // The node of a level orbit and the periapsis of a round one point anywhere, so the
             // plane and the periapsis are compared as directions, not as LAN and argument.
-            OrbitDirections(baseline, out Vector3d planeBefore, out Vector3d periapsisBefore);
-            OrbitDirections(current, out Vector3d planeNow, out Vector3d periapsisNow);
+            TrajectoryMath.OrbitDirections(
+                baseline.Inclination, baseline.LongitudeOfAscendingNode, baseline.ArgumentOfPeriapsis,
+                out Vector3d planeBefore, out Vector3d periapsisBefore);
+            TrajectoryMath.OrbitDirections(
+                current.Inclination, current.LongitudeOfAscendingNode, current.ArgumentOfPeriapsis,
+                out Vector3d planeNow, out Vector3d periapsisNow);
             if (AngleDegrees(planeBefore, planeNow) >= PostSwitchOrbitAngleThresholdDegrees)
                 return true;
 
@@ -2422,23 +2567,6 @@ namespace Parsek
             leastSpeed = Math.Max(PostSwitchOrbitSpeedThresholdMetersPerSecond,
                 mu / (radius * radius) * place.PhysicsStepSeconds);
             return mu > 0.0 && speed > 0.0 && radius > 0.0 && !double.IsInfinity(radius);
-        }
-
-        // Unit vectors of the orbit's normal and of its periapsis in the frame the elements are in.
-        private static void OrbitDirections(
-            ParsekFlight.PostSwitchOrbitSnapshot orbit, out Vector3d normal, out Vector3d periapsis)
-        {
-            double inc = orbit.Inclination * Math.PI / 180.0;
-            double lan = orbit.LongitudeOfAscendingNode * Math.PI / 180.0;
-            double arg = orbit.ArgumentOfPeriapsis * Math.PI / 180.0;
-            double sinInc = Math.Sin(inc), cosInc = Math.Cos(inc);
-            double sinLan = Math.Sin(lan), cosLan = Math.Cos(lan);
-            double sinArg = Math.Sin(arg), cosArg = Math.Cos(arg);
-            normal = new Vector3d(sinInc * sinLan, -sinInc * cosLan, cosInc);
-            periapsis = new Vector3d(
-                cosLan * cosArg - sinLan * sinArg * cosInc,
-                sinLan * cosArg + cosLan * sinArg * cosInc,
-                sinArg * sinInc);
         }
 
         private static double AngleDegrees(Vector3d a, Vector3d b)

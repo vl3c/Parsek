@@ -26,6 +26,19 @@ namespace Parsek
                 TickBackgroundSeparationWindows(Planetarium.GetUniversalTime());
         }
 
+        /// <summary>
+        /// A vessel that left <paramref name="parentPid"/> in this frame gets its branch from someone
+        /// else: the waiting check takes it for one that stood there before the break.
+        /// </summary>
+        internal void LeaveOutOfPendingSplitCheck(uint parentPid, uint childPid)
+        {
+            if (!preBreakVesselPidSnapshots.TryGetValue(parentPid, out HashSet<uint> known) || known == null)
+                return;
+            known.Add(childPid);
+            ParsekLog.Verbose("BgRecorder",
+                $"Pending split check of parentPid={parentPid} leaves out childPid={childPid}: it has its own branch");
+        }
+
         private void RunPendingSplitChecks()
         {
             if (pendingBackgroundSplitChecks.Count == 0)
