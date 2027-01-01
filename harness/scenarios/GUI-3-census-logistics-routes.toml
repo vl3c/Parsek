@@ -28,7 +28,7 @@ tier = "operator"
 # in this repo is plain ASCII. `op=target` resolves the id on its FIRST
 # rung (`TryResolveRouteTarget`), so the id is also the cheaper lookup.
 #
-# WHAT IT PHOTOGRAPHS (13 PNGs, each with a `<label>.gui.json` dump beside it):
+# WHAT IT PHOTOGRAPHS (12 PNGs, each with a `<label>.gui.json` dump beside it):
 #   - the Logistics window POPULATED and COLLAPSED, then the same window with every
 #     disclosure open (`op=expand window=logistics key=all` walks the route rows, the
 #     `cand:` candidate rows AND the three fixed section keys, so one step opens the
@@ -376,7 +376,7 @@ required = [
 forbidden = []
 
 [runtime]
-# 13 captures and 13 dumps, each holding the FIFO head for a couple of frames, one
+# 12 captures and 12 dumps, each holding the FIFO head for a couple of frames, one
 # in-memory `op=find` capture, two OS-cursor moves, about 55 single-phase UI ops and a
 # cold load of a 20-vessel route-carrying sandbox save. Sized off GUI-1's MEASURED 96 s
 # for 22 captures plus 22 dumps plus a one-cell in-game batch on a 42 MB career: this lane

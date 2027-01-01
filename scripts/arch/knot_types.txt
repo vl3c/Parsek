@@ -254,7 +254,6 @@ LogisticsEndpointRescan                 core
 LogisticsFlowPresentation               core
 LogisticsHoldPresentation               core
 LogisticsIntervalPresentation           core
-LogisticsLinkPresentation               core
 LogisticsNearMissPresentation           core
 LogisticsRejectPresentation             core
 LogisticsRoutePresentation              core

@@ -11346,7 +11346,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
                                        "Group` picker resolved the auto-generated "
                                        "group name, and the link picker opened with "
                                        "no arming click (both pickers are gone "
-                                       "from the game since, so the lane takes 13 "
+                                       "from the game since, so the lane takes 12 "
                                        "of each). ONE OPERATOR CALL REMAINS: "
                                        "the layout review of the 14 captures, one of "
                                        "which (the tooltip strip) is a picture of an "
