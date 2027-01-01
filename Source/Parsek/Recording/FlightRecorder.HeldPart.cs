@@ -64,6 +64,14 @@ namespace Parsek
                 Quaternion inv = Quaternion.Inverse(kerbal.rotation);
                 localPos = inv * (held.transform.position - kerbal.position);
                 localRot = inv * held.transform.rotation;
+                if (source == HeldPartTrack.SourceConstruction
+                    && !HeldPartTrack.IsWithinReach(localPos, GameSettings.EVA_CONSTRUCTION_RANGE))
+                {
+                    ParsekLog.VerboseRateLimited("Recorder", "held-part-out-of-reach",
+                        $"Held part: part='{partName ?? "?"}' not placed near the kerbal yet, not sampled " +
+                        HeldPartTrack.FormatPoseForLog(localPos, localRot), 2.0);
+                    held = null;
+                }
             }
 
             HeldPartDecision d = HeldPartTrack.Decide(

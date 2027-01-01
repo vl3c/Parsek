@@ -679,6 +679,14 @@ namespace Parsek
 
             ForeignInventoryMembership membership =
                 ForeignInventoryTransfer.ResolveMembership(host.activeTree, changedPid);
+            Recording ownShip = ForeignInventoryTransfer.ResolveOwnShipRecording(host.activeTree, changedPid);
+            bool changedIsGhost = changedPid != 0 && GhostMapPresence.IsGhostMapVessel(changedPid);
+            if (ownShip != null && !changedIsGhost)
+            {
+                RecordOwnShipConstructionChange(ownShip, changed, attached, partPid, partName);
+                return;
+            }
+
             // Parsek never attaches or detaches a part, so no write fence applies here.
             ForeignInventoryTransferVerdict verdict = ForeignInventoryTransfer.Evaluate(
                 hasActiveTree: host.activeTree != null,
@@ -688,7 +696,7 @@ namespace Parsek
                 activeVesselPid: activePid,
                 activeRecordingVesselPid: activeRec != null ? activeRec.VesselPersistentId : 0u,
                 changedVesselPid: changedPid,
-                changedVesselIsGhost: changedPid != 0 && GhostMapPresence.IsGhostMapVessel(changedPid),
+                changedVesselIsGhost: changedIsGhost,
                 membership: membership);
 
             if (verdict != ForeignInventoryTransferVerdict.Adopt
@@ -713,6 +721,48 @@ namespace Parsek
             // The adoption snapshot is taken after the change, so the member's ghost starts in
             // the new shape; the shape before it is the claimed vessel's own until the claim.
             AdoptForeignCargoPartner(activeRec, changed, change);
+        }
+
+        /// <summary>
+        /// EVA construction on a ship this flight already records (design 4.12, "A ship of the
+        /// flight"). No adoption and no claim: the change goes on the ship's own recording, as the
+        /// ghost-shape event a cargo partner gets. It does not ask who builds or whether his own
+        /// recording runs yet: the ship is recorded in the background either way, and a kerbal who
+        /// just stepped out waits for his first change without a recorder.
+        /// </summary>
+        void RecordOwnShipConstructionChange(
+            Recording ship, Vessel vessel, bool attached, uint partPid, string partName)
+        {
+            double ut = Planetarium.GetUniversalTime();
+            ConfigNode snapshot = FlightRecorder.TryBackupSnapshot(vessel);
+            // The end form of a ship that stays a leaf; the commit takes it again while the ship exists.
+            bool refreshed = snapshot != null && ship.VesselSnapshot != null;
+            if (refreshed)
+                ship.VesselSnapshot = snapshot;
+            ship.MarkFilesDirty();
+            if (attached && host.backgroundRecorder != null)
+                host.backgroundRecorder.ForgetDetachedPart(vessel.persistentId, partPid);
+            ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
+                "Own ship construction: rec={0} vesselPid={1} action={2} part='{3}' partPid={4} ut={5:F2} " +
+                "snapshotRefreshed={6}",
+                ship.RecordingId, vessel.persistentId, attached ? "attach" : "detach",
+                partName ?? "(none)", partPid, ut, refreshed));
+            ApplyConstructionGhostShape(ship, vessel.persistentId, snapshot, attached, partPid, partName, ut);
+        }
+
+        static void ApplyConstructionGhostShape(Recording rec, uint vesselPid, ConfigNode snapshot,
+            bool attached, uint partPid, string partName, double ut)
+        {
+            ConstructionGhostShapeResult shape = ConstructionGhostShape.Apply(
+                rec, snapshot, attached, partPid, partName, ut);
+            ConfigNode[] ghostParts = rec.GhostVisualSnapshot != null
+                ? rec.GhostVisualSnapshot.GetNodes("PART") : null;
+            string line = ConstructionGhostShape.FormatLog(rec.RecordingId, vesselPid,
+                attached, partPid, partName, ut, shape, ghostParts != null ? ghostParts.Length : 0);
+            if (shape.EventWritten)
+                ParsekLog.Info("Flight", line);
+            else
+                ParsekLog.Warn("Flight", line);
         }
 
         /// <summary>
@@ -941,18 +991,10 @@ namespace Parsek
 
             if (constructionPartPid == 0u)
                 return;
-            ConstructionGhostShapeResult shape = ConstructionGhostShape.Apply(
-                member, snapshot, constructionAttached, constructionPartPid,
-                constructionPartName, transfer.ut);
-            ConfigNode[] ghostParts = member.GhostVisualSnapshot != null
-                ? member.GhostVisualSnapshot.GetNodes("PART") : null;
-            string line = ConstructionGhostShape.FormatLog(member.RecordingId, v.persistentId,
-                constructionAttached, constructionPartPid, constructionPartName, transfer.ut, shape,
-                ghostParts != null ? ghostParts.Length : 0);
-            if (shape.EventWritten)
-                ParsekLog.Info("Flight", line);
-            else
-                ParsekLog.Warn("Flight", line);
+            if (constructionAttached && host.backgroundRecorder != null)
+                host.backgroundRecorder.ForgetDetachedPart(v.persistentId, constructionPartPid);
+            ApplyConstructionGhostShape(member, v.persistentId, snapshot, constructionAttached,
+                constructionPartPid, constructionPartName, transfer.ut);
         }
 
         internal static void ReadLiveSlot(

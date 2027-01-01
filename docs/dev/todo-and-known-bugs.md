@@ -21,6 +21,45 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~OWN-SHIP-CONSTRUCTION-SHOWS-LATE: a part a kerbal attaches to a ship of his own flight shows on the replay only when he boards~~ [FOUND 2027-01-01 in the owner's playtest (drain valves put on his station); recorder and ghosts, medium, looks only; FIXED 2027-01-01, unit tests; flown green in EVA-32 `2027-01-01_1736`, EVA-11 `2027-01-01_1652` and EVA-25 `2027-01-01_1654`]
+
+- Should: EVA construction changes the replayed ship at the moment it happened (recorder design 13.10 item 6).
+- Was: four drain valves, one of them taken off and put back: all six changes were refused (`Foreign construction change not recorded: reason=ChangedVesselIsTreeMember`). On the replay each valve vanishes from the kerbal's hand and all four stand on the station when he boards, 29 to 64 s late.
+- Nothing was lost: the real station, the saves and the next recording of the station have the valves, and a ship nobody boards gets its end snapshot taken again at the commit (`TryRefreshStableTerminalSnapshot`).
+- Cause: the gate of 2026-10-15 was made for claims. A ship the flight records needs no second claim, and its end snapshot carries the change, so it was left alone. The ghost-shape event of CONSTRUCTION-GHOST-NEVER-CHANGES-SHAPE (2026-10-16) was then added only behind that gate. A taken-off part with a joint of its own did go on time (its `Decoupled` event); one without (a drain valve) did not.
+- Fix: the ship's own recording gets the same ghost-shape event, with no cargo partner and no claim, also while the kerbal waits for his first change. A part put back can be recorded as breaking off again (`ForgetDetachedPart`; cargo partners had the same gap).
+- Also fixed, the part in his hand: 13 of 14 holds began with a sample 0.9 to 2 km away, where stock builds a part taken from an inventory before the pointer is near the kerbal, so a replay drew the valve flying in. The recorder waits until it is within construction range, and playback skips such samples in older flights.
+- Also fixed, for a recording cut in two around the work (`RecordingOptimizer`): a part attached after the cut was drawn from the start of the first piece, and one taken off and put back before it was gone in the second.
+- The flight that showed it keeps the late valves: its recording never noted the moments. The fly-in is gone from it too.
+- Left, low: a part attached to a ship in the background is not watched for its own changes (a lamp switched, a panel opened) until the ship's next recording starts.
+- Tests: `ForeignInventoryTransferTests`, `HeldPartTrackTests`, `BackgroundPartEventAuditTests`; lanes EVA-32 (new) and EVA-11 (held part near him).
+
+## DROPPED-STAGE-ENGINE-LIT-AGAIN-AFTER-A-CUT: a stage dropped with its engine burning is noted as burning again in later pieces of the flight [FOUND 2027-01-01 in the owner's save, by the recording check after his playtest; optimizer and ghosts, low; not fixed]
+
+- Should: what left the ship does nothing on its later recordings.
+- Is: a cut restates the state of every engine at the start of the second piece. `RecordingOptimizer.BuildTransientStateSeeds` does not read `Decoupled`, so an engine whose last event is an ignition is lit again there although its stage is gone. 15 such seeds in 9 of 794 recordings of that save.
+- Seen by: no flame, because the part is not drawn. By reading, its sound can play, since a ghost's sounds hang on the camera point and not on the part; in space it is silent, on a way down through air it is not. Not heard in a game.
+- Fix idea: drop the seed of an engine or RCS part that left before the cut. The `Decoupled` event names only the part whose joint broke, so the parts behind it come from the snapshot's parent links.
+- A recording already cut keeps its seeds; playback would have to ignore them (an ignition of a part that is not on the ghost any more).
+
+## CREW-SEATS-NAME-A-STAND-IN-AS-HIS-KERBAL: with a kerbal and his stand-in both aboard, the cabin view's seat list names the same kerbal twice [FOUND 2027-01-01 in the owner's save, by the recording check after his playtest; crew and watch, low; not fixed]
+
+- Should: a stand-in's seat is written under the name of the kerbal he stands in for, as the snapshots do, and when both are aboard the two stay apart.
+- Is: `CrewSeatingTracker.ReadSeats` renames every stand-in, so the list holds the kerbal twice. The snapshots keep a record beside the seats that tells them apart (`KerbalsModule.SeatStandInsWhoFlew`); the seat list has none.
+- Seen by: the cabin view and the step from kerbal to kerbal can take one for the other. Crew, careers and who comes back are right.
+- Fix idea: leave the stand-in his own name while the kerbal he stands in for is aboard the same ship.
+
+## FIRST-LOAD-AFTER-AN-UPDATE-READS-EVERYTHING: the first load with a new build of Parsek takes 33 s in a career of 754 recordings and 103 saves [FOUND 2027-01-01 in the log of the owner's playtest; performance, medium; not fixed]
+
+- 18.7 s went into the recordings and 13.6 s into reading all 103 saves again: the list of LOAD-SLOW-MANY-SAVES is thrown away when another build wrote it (`SaveReferenceListFile`, `reason=other-build`).
+- Later loads of the same build read only the saves that changed.
+- Fix idea: key the list on a version of its own that moves only when what it holds or how it is read changes, not on the build.
+
+## BIG-SHIP-SNAPSHOT-HITCH: recording a ship of about 180 parts stalls 25 to 28 ms every 10 s [FOUND 2027-01-01 in the log of the owner's playtest; performance, low; not fixed]
+
+- It is the periodic whole-ship snapshot. Another cause than RECORDER-SNAPSHOT-BACKUP-SPIKES (`done/todo-and-known-bugs-v12.md`), which was garbage collection: none ran in these frames.
+- Fix idea: none decided. Stock's `Vessel.BackupVessel` is one call on the main thread, so only taking it less often on large ships helps.
+
 ## ~~REWIND-STRIPS-AN-EARLIER-LAUNCH: a rewind takes a real ship out of the world because the same craft was launched again later~~ [FOUND 2027-01-01 in the owner's Mission Rewatch of a Minmus miner (Steam, main 74dfce2f6a; log on the PC, `logs\steam-playtest-2027-01-01_1705`); rewind, high; FIXED 2027-01-01, lane RLH-12 green]
 
 - Should: the rewound world holds every ship that stood in it then. A station a later flight docks with is held and drawn until that docking (recorder design, ghost chains).
@@ -170,6 +209,7 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
 - Today, an ending: a ship at rest lets fuel out in the last stretch of its flight. That stretch still counts as quiet and is cut to 10 s, so after a rewind the ship becomes real earlier, already without the fuel.
 - Cause: no part event for `ModuleResourceDrain`. `SwitchSegmentNoOpClassifier.IsNoOpSegment` reads no amounts, and the ending's witnesses are a harvest window and a running converter. The valve takes a resource off the ship with no engine, thruster or converter event. In orbit its push can keep the visit through the orbit check, but only where two orbits were recorded (`OrbitElementsUnchangedSince` with no sample says unchanged).
 - Not affected, by reading: a valve left open (stock saves `isDraining`, `resourcesToRelease` and the rate with the part, and it goes on only while the ship is loaded, for Parsek's snapshots as for any save); the size of a recording (no event, no extra snapshot); supply routes as a rule (a stop's cargo is the lesser of what one ship lost and the other gained, and a mined amount is net, so a drain lowers it). Two rare exceptions: ore let out while an ISRU makes the cargo is charged as ore it used, and a tanker that drains while the station it is docked to makes the same fuel itself is credited with a delivery.
+- Seen 2027-01-01 in the owner's playtest: 1440 liquid fuel, 1760 oxidizer and 1574 monopropellant drained from a station are on the recording and in the save. That visit was kept for other reasons (panels opened, the spin). Two valves facing each other give no push, so a visit that only drains through such a pair has nothing that keeps it. The drain goes on in time warp.
 - Fix idea: one event when a valve opens and one when it closes (also by itself on an empty tank), and a closing one when the recording ends with it open. A visit then counts by the event, and the quiet ending starts after it without touching the frozen trim rule. A valve that was open when the visit began is a state seed, no act. The same event feeds DRAIN-VALVE-VENTS-NOTHING-ON-A-REPLAY. EXPERIMENT-OF-A-DROPPED-VISIT-LOST-AT-A-REWIND is the same kind of gap.
 
 ## DRAIN-VALVE-VENTS-NOTHING-ON-A-REPLAY: a replayed ship's open drain valve shows no gas or ore coming out [FOUND 2027-01-01 by reading; ghosts, visual, low; not started]
