@@ -311,11 +311,11 @@ Full history: `done/todo-and-known-bugs-v15.md`.
 ## SHIP-UNDER-WAY-STEPS-WHEN-ITS-STATION-IS-PUSHED: in rare cases a ship that is on its way is drawn somewhere else at once when the player pushes its station [FIXED 2026-12-30 to 2027-01-01 (1.0.7) but for the cases below, lanes FFL-182 and FFL-183 green; loops and supply routes, visual, low; OPEN]
 
 - Built: the ship goes over from where it is to its new path in 5 minutes or longer, and a save keeps what it was timed by (`route-and-loop-rules.md`, "The limit"). All numbers are from computed flights with every station pushed by 5 m/s.
-- Left later in the run, 5 of the 300 runs of those 77 flights, the same on main: `kerbin-sun-station-and-back` as a loop (it docks 46,000 to 260,000 km from where it was), `kerbin-three-stations` as a route pushed as it leaves the first (3.1 km at the second dock), `duna-station-ike-station-kerbin-station` as a route (2 to 8 km, and no ship for a part of the run).
-- Left at the push, 10 of the 1,554 and 17 of the 896: the route `duna-station-ike-station-kerbin-station` (3, several ships for each window, the launch is lost); the route `pol-station-duna-station` in the first minutes of a run (4, several ships too: `LosesItsShip` reads only one, so the ship steps 35,000 km inside Jool's reach); `kerbin-probe-duna-station` (13, up to 1.7 km: the probe it left behind is drawn past the end of its recording and has no way over, while the launch moves by 0.7 s); `kerbin-station-long-stay` halfway a stay of 60 hours (PUSHED-STATION-LONG-STAYS); in the last two minutes before a dock `mun-station-two-kerbin-stations` and `kerbin-station-long-stay` as loops whose new launches wait for the run to end (460 and 63 m); `kerbin-sun-station-and-back` early on (340 m); three routes in a climb (5 to 39 m).
+- Left later in the run, 5 of 300 runs of the 77 worst flights: `kerbin-sun-station-and-back` as a loop (it docks 46,000 to 260,000 km from where it was), `kerbin-three-stations` as a route pushed as it leaves the first (3.1 km at the second dock), `duna-station-ike-station-kerbin-station` as a route (2 to 8 km, and no ship for a part of the run).
+- Left at the push, 10 of 1,554 cases over 259 flights and 17 of 896 moments of 38 flights: the route `duna-station-ike-station-kerbin-station` (3, several ships for each window, the launch is lost); the route `pol-station-duna-station` in the first minutes of a run (4, several ships too: `LosesItsShip` reads only one, so the ship steps 35,000 km inside Jool's reach); `kerbin-probe-duna-station` (13, up to 1.7 km: the probe it left behind is drawn past the end of its recording and has no way over, while the launch moves by 0.7 s); `kerbin-station-long-stay` halfway a stay of 60 hours (PUSHED-STATION-LONG-STAYS); in the last two minutes before a dock `mun-station-two-kerbin-stations` and `kerbin-station-long-stay` as loops whose new launches wait for the run to end (460 and 63 m); `kerbin-sun-station-and-back` early on (340 m); three routes in a climb (5 to 39 m).
 - A push just before or during a wait at the edge of another planet's reach: 42 of 1,349 moments, nearly all routes, stand 1,600 to 2,000 km off at Duna (4% of its reach), because the wait gets longer or shorter and the two paths go round different bodies then.
 - The route `kerbin-past-eve-burn-duna-station`: its next launch moves by 1.1 s over a load (nobody sees it).
-- Loops timed by several stations (`TurnedStationsLaunch`): with both stations on nearly the same lap 42 of 144 cases step, 37 of them trips back to the first station. A ship that goes back to its first station does not wait longer or shorter at the second for a push made meanwhile, so 29 of 72 end their run at a ghost of the station, and one within 50 km goes across in its last 40 s. Fix: work out again the waits a run has not begun yet. Size: M.
+- Loops timed by several stations (`TurnedStationsLaunch`): with the second station above 240 km 11 of 144 cases step by more than 5 m, all of them trips back to the first station, and without the way back 2 of 72 miss a later station. With both stations on nearly the same lap 42 of 144 step, 37 of them such trips back. A ship that goes back to its first station does not wait longer or shorter at the second for a push made meanwhile, so 29 of 72 end their run at a ghost of the station, and one within 50 km goes across in its last 40 s. Fix: work out again the waits a run has not begun yet. Size: M.
 - Cost, low: while a route's run is finished as it left (`FinishesItsLostRun`), every new build of that route works out its launches twice, as a loop's does: 0.15 s more on the cloud box for a route over three stations, only when it is built anew.
 - A loop whose stations are pushed beyond the limit twice in one run may jump once: the run being finished is forgotten when neither its new nor its kept launches are timed by a station (`FinishesItsRun`). Seen on `mun-orbit-duna-station-landing`, 46,715 km.
 
@@ -360,7 +360,7 @@ Full history: `done/todo-and-known-bugs-v15.md`.
 
 ---
 
-## RESCALED-SYSTEMS-SUPPORT: play in a rescaled system (JNSQ, Rescale and other Sigma Dimensions sizes) [BUILT 2026-12-28 to 30 (1.0.7) from the owner's request, lanes PP-135 to PP-138 and PP-165 to PP-168 green; OPEN: the flights below; loops and routes, low]
+## RESCALED-SYSTEMS-SUPPORT: play in a rescaled system (JNSQ, Rescale and other Sigma Dimensions sizes) [BUILT 2026-12-28 to 30 (1.0.7) from the owner's request, lanes PP-135 to PP-138 and PP-165 to PP-168 green; OPEN: the flights below; loops and routes, medium]
 
 - Built: ghosts above the ground, recording cuts (split rule version 5) and the speed limits of loops and routes follow the running game's planets. Measured over 406 made-up flights, each as a loop and as a route, worse than in stock: 25 in JNSQ, 4 at 2.5 times, 26 at 10 times. Plan and sizes: `docs/dev/plans/planet-mod-support-priority.md` section 6.
 - The owner asked on 2026-12-29 to be reminded to clean up the JNSQ test install when it is no longer needed.
@@ -681,9 +681,10 @@ Full history: `done/todo-and-known-bugs-v15.md`.
 
 ---
 
-## DESIGN-REVIEW-2026-12-23: the review of the design docs and gameplay rules [every question ANSWERED by the owner 2026-12-29 and built, the texts too; OPEN: one rare case; ghosts and ships after a rewind, low]
+## DESIGN-REVIEW-2026-12-23: the review of the design docs and gameplay rules [every question but S9-G2 ANSWERED by the owner 2026-12-29 and built, the texts too; OPEN: S9-G2 and one rare case; ghosts and ships after a rewind, low]
 
 - What is left, S2-G1 (partial damage, recorder design 12.9.6): after a rewind to between the damage and the loss of a base, the piece that broke off stands there for real and nothing removes it at the loss, since no recording is of the piece. What 12.9.6 lists as not covered stays so.
+- S9-G2, postponed: a looped mission grows when its ship flies again. The ruled short wait is built (2026-12-29), so look again (plan item 9).
 - S8-G2, second half: a linked route waits for a partner that is held by a full or empty station. Kept unless the owner objects (plan item 32). Since 2027-01-01 only for pairs made before 1.0.7 (ROUTE-LINK-REMOVED).
 - Decided or known already, do not file again: a landed depot replaced by a newer ship (S7-G6; kept, owner 2026-12-29), the Log follows the loop checkboxes (S9-G5), no ghost switch in Basic (S12-G2), reserved money cannot pay for the same upgrade earlier (S3-G4) nor for a launch after a rewind, also when the timeline could repay it (S3-G3; owner ruling 2026-12-23: no purchase or launch takes funds below 0), and the price of a rolled-out ship that a rewind removes stays charged (X2-G3: a saved purchase is never taken off the timeline).
 - Limits that stay: a flight from before the seat record names the owner of a seat when his stand-in flew, so such an old flight closes the owner's crash (X2-G1); a chain tip whose spot is taken keeps its ghost and waits (S2-G2, ruling of 2026-10-01); a rewind made with 1.0.6 or older kept no stored parts, so its ships stay as they are (X1-G2); lab payouts from before 1.0.7 carry no lab (S3-G1).
@@ -898,6 +899,7 @@ None of these was reported by the owner. Most were found by made-up flights or b
 - ROUTE-ENDS-BEFORE-ITS-DOCK: a looped mission with one station still takes the timing error to both sides.
 - MOON-TO-PLANET-STATION-ONCE-A-LAP: a flight from a moon to such a station and back (Minmus base, every 50 days) needs the same tie at both ends (`MoonRoundTrip`).
 - STATIONS-OF-TWO-MOONS-SELDOM: every 42 days on average; about 5 to 9 with the circling the owner decided (at most 2% fuel, rules file section 7), not built.
+- LOOP-BACK-TO-THE-SAME-STATION (fixed 2026-12-27): when the way in from the meeting to the dock is shorter than 20 s and twice the lateness together (51 s for a ship 15.6 s late), a route that ends at the second dock still stops drawing its ship short of the port. Not flown: the second launch of the flight FFL-61 flies, which that lane does not wait for.
 - EVE-TO-GILLY-BASE-SELDOM: a flight from a tilted low orbit to a station round a moon does not use the wait yet (every 54 hours, 48 with it).
 
 **Loops and routes, between planets**
@@ -939,6 +941,8 @@ Nearly all were found by reading the code or on made-up flights, not by the owne
 - DEBRIS-GONE-UNTIL-ITS-DOCK: a flight that lets a piece go, a second flight that docks with it later, a rewind to before both. The log must show `Ghost coasts past its end for the later recording` (or `stands where it ended`) for the piece.
 - DOCKED-PAIR-GOES-ON-IN-THE-WRONG-MISSION: RDK-8 passes either way, because the tanker's mission is the last one in its save. It needs that save with the tanker's `RECORDING_TREE` before the station's.
 - BURSTPQS-SUPPORT: BurstPQS together with Parallax Continued, covered by GGH-2, MRW-18 and FW-34 at their next run on the copy of the owner's game.
+- LAUNCH-CLAMP-REFUND-UNLEDGERED and OTHER-SHIPS-MILESTONE-TAGGED-TO-THE-FLIGHT: two career faults from the owner's playtest of 1.0.6, fixed with unit tests; no lane flies either.
+- LOOP-RELEASED-SATELLITES-LEAVE-EARLY: SAT-1 is green but reads the map only early in a run; the fix shows late in one.
 - USI-KONSTRUCTION-AND-MKS: Extraplanetary Launchpads' pads and survey sites on the ground.
 - SHIP-STANDING-ON-A-SHIP-MOVED-OFF: a Starship on its tower's arms, and a ship on a floating ship.
 
@@ -953,7 +957,6 @@ Nearly all were found by reading the code or on made-up flights, not by the owne
 - UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT: a warp of a single step makes no checkpoint (`ShouldSkipDuplicateWarpCheckpointEvent`); it mattered only for a moved ship.
 - FALSE-MISSING-SCIENCE-ON-A-SECOND-COMMIT: a second commit whose recording completed a contract or a milestone could log the same kind of false line for money and reputation; no log shows one.
 - REFLY-FIRST-PIECE-STAYS: when the split fails twice (a fault in the program), a piece with older history stays whole.
-- PROJECT-REVIEW-2026-12-22, item GAP3-1: the unstable sort waits for the next split rule version.
 
 **Loops**
 
@@ -971,11 +974,13 @@ Nearly all were found by reading the code or on made-up flights, not by the owne
 - LOOP-RUN-FINISHED-FORGETS-ITS-OWN-SHIPS: two kinds of run that only the update from 1.0.6 makes, once (by reading).
 - LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT: a pair of stations waited for at their recorded places keeps its docked stay, and so does a stay before or after a leg to a moon or planet.
 - SEVERAL-MOON-STATIONS-DOCKED-WAIT: two stations round one moon on a tour past another planet, a start at a moon, and a stage or probe left round the planet during the stay.
+- SEVERAL-MOON-STATIONS-DOCKED-WAIT: when a push of a station makes a loop need more ships, as many launch windows stay empty as ships are added, once (2 of 9 where 4 ships become 6; 2 windows to Jool are some 2 Kerbin years). Fix: at the hand-over give the first free windows to the added ships (`AddShips`, `TryBuildShip`, `FromItsNextOwnWindow`); the archived text names the test that shows it.
 - LOOP-LANE-LEAVES-BEFORE-THE-END: the career missions 36, 41, 44 and 51 get no lane until the calculated check gives their last events a time.
 
 **Supply routes**
 
 - ROUTE-SHIP-MOVES-WITH-A-PUSHED-PLANET-STATION: with several ships under way at once, the further ones still go with the station they left (visual, by reading).
+- SEVERAL-MOON-STATIONS-DOCKED-WAIT: a ship on its way to the planet when a station on a steep orbit (20 degrees and more) is pushed is often drawn elsewhere between the planets at once, by up to 1.6 million km (13 of 16 computed pushes; with orbits of up to 5 degrees 58 of 256 ships).
 - TURNED-APPROACH-NOT-LED-AT-A-LATER-DOCK: a flight that lands on a moon and docks in orbit round it turns its aim without the moon's uneven pace: nothing at the Mun, up to some 400 m at Minmus (by reading).
 - MINER-BACK-AT-ITS-STATION-NOT-OFFERED: a miner that carried a docked rover, let a kerbal out and in again, mined and then left the rover behind loses what it mined. A flight that started docked and whose docked leg was cut when it was saved makes the depot pay for mined ore (design 19.4).
 - MINER-ROUTE-HAS-NO-MINING-SECTION: fuels other than liquid fuel and oxidizer burned on the way out and made again below the launch amount are not counted.
@@ -990,6 +995,7 @@ Nearly all were found by reading the code or on made-up flights, not by the owne
 - CHUTE-LANDING-ESTIMATE-WHILE-OPENING: a canopy opening to half counts as half open at once; stock and RealChute canopies opening on one ship read no drag.
 - TEXTURES-UNLIMITED-SUPPORT: painted parachute canopies keep the default look; a stock variant changed in flight that shows other meshes changes only its materials.
 - HEAT-CONTROL-AND-FOUR-PACKS: the faint second lamp of Lithobrake's two legs stays at a fifth of its brightness.
+- WILD-BLUE-MOTIONS, each cosmetic: the roof lamps of the Bison cab are white instead of slightly yellow in one picture; the cargo lift's cables, the gas turbine's smoke, the scrolling pictures of Buffalo 2's reactor and warp core and the Avatar radiator's glow and spray are not drawn; the lift's Fine Control buttons and a joint speed set in the actuator window are not recorded; a joint given a new target out of physics range (only by another mod) may turn the wrong way round; PP-160 can not unfold the Bison jump jet.
 - FLEXIBLE-DOCKING-TUBE: the replayed tube has a slightly different shade; the cause was not traced.
 - DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD: a frozen kerbal's seat is empty in the cabin view, and the Cryofreezer's outside doors stay shut.
 - RECORDINGS-TAB-FIRST-PASSES-DRAW-EVERY-ROW: the first opening of the tab takes 59 and 75 ms once per game start; no single large part is known in it.
