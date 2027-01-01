@@ -25,6 +25,8 @@ namespace Parsek
         private sealed class Note
         {
             internal bool running;
+            /// <summary>The status line the converter showed then, e.g. that it has no ground contact.</summary>
+            internal string status;
         }
 
         /// <summary>Before the converter's own step: what stands differently now was switched by somebody.
@@ -42,8 +44,15 @@ namespace Parsek
         internal static void AfterOwnStep(BaseConverter converter, bool ranBefore)
         {
             if (ReferenceEquals(converter, null) || converter.IsActivated == ranBefore) return;
-            notes.GetOrCreateValue(converter).running = converter.IsActivated;
+            Note note = notes.GetOrCreateValue(converter);
+            note.running = converter.IsActivated;
+            note.status = converter.status;
         }
+
+        /// <summary>For the log: what the converter's status line said when it last switched itself (stock
+        /// writes the reason there before it stops a drill), or null.</summary>
+        internal static string StatusWhenSwitched(BaseConverter converter)
+            => StandsByItself(converter) && notes.TryGetValue(converter, out Note note) ? note.status : null;
 
         /// <summary>The converter is on, or off, because its own step made it so.</summary>
         internal static bool StandsByItself(BaseConverter converter)

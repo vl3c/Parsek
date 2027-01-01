@@ -5987,6 +5987,10 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # isolated-only (it records, warps and lowers the flown ship). No run-time skip on
         # this host, so it is pinned whole. Authored 2026-12-29, never flown.
         "H80-small-replay-faults": ("SmallReplayFaults", 3),
+        # Part states that swing at every step of 1000x: one FLIGHT cell, isolated-only because
+        # it records the pad ship and warps. Wholly batch-disabled, no run-time skip on this
+        # host, so it is pinned whole. Authored 2027-01-01, never flown.
+        "WSP-1-swinging-parts-in-warp": ("SwingingPartStates", 1),
     }
 
     # Members whose category is only PARTLY batch-disabled, i.e. the ordinary path
@@ -7356,6 +7360,9 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         "EasyVesselSwitch": "loaded-vessel",
         # Two of the three SmallReplayFaults cells skip unless the flown ship is ORBITING.
         "SmallReplayFaults": "orbiting",
+        # Records and warps the flown ship where it stands; the lamp and the heat glow it drives
+        # are on the host's Kerbal X. It never stages.
+        "SwingingPartStates": "loaded-vessel",
         # The orbit cell moves the flown ship beside the replay it orbits with; the landed one
         # reads where the flown ship stands.
         "JumpAlarmOrbit": "orbiting",
