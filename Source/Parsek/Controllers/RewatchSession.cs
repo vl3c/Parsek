@@ -784,7 +784,7 @@ namespace Parsek
             }
         }
 
-        private static bool ReadPaused()
+        internal static bool ReadPaused()
         {
             if (PausedForTesting != null)
                 return PausedForTesting();
@@ -804,7 +804,7 @@ namespace Parsek
             }
         }
 
-        private static void ReadWarp(out int rateIndex, out float rate)
+        internal static void ReadWarp(out int rateIndex, out float rate)
         {
             if (WarpRateIndexForTesting != null || WarpRateForTesting != null)
             {
@@ -1931,7 +1931,7 @@ namespace Parsek
             diskFacts.Reset();
         }
 
-        private static float RealNow()
+        internal static float RealNow()
         {
             return RealtimeForTesting != null ? RealtimeForTesting() : ReadRealtimeCore();
         }
