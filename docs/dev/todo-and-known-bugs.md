@@ -1652,7 +1652,7 @@ The mod keeps each unloaded ship's tanks as an amount, a rate and a clock in its
 - Flights already recorded with a weld stay as they are: the wrong event is in them.
 - Kaboom!'s glue is a copy of this weld and had the same fault: KABOOM-GLUE-HIDES-HALF-THE-SHIP.
 
-## ~~KABOOM-GLUE-HIDES-HALF-THE-SHIP: a part blown up with Kaboom!'s glue on reads as a separation, so the replay loses everything behind it~~ [FOUND 2027-01-01 by reading the mod's source, never seen in the game; mod support, low; owner go 2027-01-01; FIXED 2027-01-01, unit tests; lane PP-195 not flown yet]
+## ~~KABOOM-GLUE-HIDES-HALF-THE-SHIP: a part blown up with Kaboom!'s glue on reads as a separation, so the replay loses everything behind it~~ [FOUND 2027-01-01 by reading the mod's source, never seen in the game; mod support, low; owner go 2027-01-01; FIXED 2027-01-01, lane PP-195 green 2027-01-01]
 
 - Should: the ship stays whole on the replay, the part explodes, and what was behind it moves up as it did.
 - Was: with its glue on, Kaboom! copies Konstruction's weld (KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP), on two docked ports and also on one ordinary part between two others. The recorders wrote a Decoupled event for the part behind it, which hides it and everything beyond. Without glue the mod calls stock's `Part.explode`, which was recorded right.

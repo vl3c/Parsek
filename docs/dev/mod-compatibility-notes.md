@@ -1698,7 +1698,7 @@ Read from its public source (github.com/linuxgurugamer/KRASH e208075, version 0.
 ## Kaboom! (read on 2027-01-01)
 Read from its public source (github.com/zer0Kerbal/Kaboom, tag 1.4.2.0-release of December 2022, GPL-2.0 with GPL-3.0 welding code) after the owner's question. CKAN lists 1.4.0.1, whose welding code is the same but for one null check. The finished zips are on SpaceDock and CurseForge alone, so the test install carries our own build of the source. No Harmony, no network, no files of its own.
 
-**Supported since 1.0.7** (owner go 2027-01-01; todo KABOOM-GLUE-HIDES-HALF-THE-SHIP; lane PP-195, not flown yet).
+**Supported since 1.0.7** (owner go 2027-01-01; todo KABOOM-GLUE-HIDES-HALF-THE-SHIP; lane PP-195, green 2027-01-01).
 
 - **What it does.** `ModuleKaboom` sits on every part: a button and an action group blow the part up, at once or after up to 30 s. It saves only the delay and whether its glue is on.
 - **Without glue** it calls stock's `Part.explode`. Recorded and replayed like any part that explodes; nothing was needed.
