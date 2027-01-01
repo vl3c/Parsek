@@ -2230,6 +2230,49 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Writes the pair a recorder found docked at its start onto the tree recording at once.
+        /// The pair's start cargo is what the undock compares with, and every recorder start takes
+        /// it anew: after a quickload or a switch away and back the tanks can already be full.
+        /// Written once, at the recording's birth only, and not when the tree holds the dock of this
+        /// stay (its cargo window is the witness then, <see cref="Logistics.RouteSplitStay"/>). A recording
+        /// without it takes the pair at its stop, as before. Returns true when written.
+        /// </summary>
+        internal static bool WriteStartDockedPairAtBirth(
+            RecordingTree tree, Recording treeRecording, RouteOriginProof startProof, double recorderStartUT)
+        {
+            if (startProof == null)
+                return false;
+            string skip = null;
+            if (treeRecording == null)
+                skip = "no-tree-recording";
+            else if (treeRecording.RouteOriginProof != null)
+                skip = "already-written";
+            else if (!IsAtBirth(treeRecording, recorderStartUT))
+                skip = "not-at-birth";
+            else
+            {
+                Logistics.RouteSplitStay.CollectLegsBack(tree, treeRecording, out string stayBegan);
+                if (stayBegan == "dock")
+                    skip = "dock-recorded";
+            }
+            if (skip != null)
+            {
+                ParsekLog.Verbose("Recorder",
+                    $"RouteOriginProof start not written: reason={skip} recording={treeRecording?.RecordingId ?? "<none>"}");
+                return false;
+            }
+
+            treeRecording.RouteOriginProof = startProof.DeepClone();
+            treeRecording.MarkFilesDirty();
+            ParsekLog.Info("Recorder",
+                $"RouteOriginProof start written to tree recording: recording={treeRecording.RecordingId} " +
+                $"ut={recorderStartUT.ToString("R", CultureInfo.InvariantCulture)} " +
+                $"halfARoot={(startProof.StartDockedPair?.HalfA?.RootPartUId ?? 0u).ToString(CultureInfo.InvariantCulture)} " +
+                $"halfBRoot={(startProof.StartDockedPair?.HalfB?.RootPartUId ?? 0u).ToString(CultureInfo.InvariantCulture)}");
+            return true;
+        }
+
+        /// <summary>
         /// Stamps <see cref="StartDockedOriginBindState.UnboundAtStop"/> on a proof whose pair
         /// has not separated, and says so once. Returns true when the state changed.
         ///
@@ -2353,16 +2396,22 @@ namespace Parsek
                 skipReason = "start-half-already-captured";
                 return false;
             }
-            bool hasPoints = treeRecording.Points != null && treeRecording.Points.Count > 0;
-            bool hasOrbitSegments = treeRecording.OrbitSegments != null && treeRecording.OrbitSegments.Count > 0;
-            bool hasTrackSections = treeRecording.TrackSections != null && treeRecording.TrackSections.Count > 0;
-            if (hasOrbitSegments || hasTrackSections
-                || (hasPoints && !HoldsOnlyItsSwitchBoundaryPoint(treeRecording, recorderStartUT)))
+            if (!IsAtBirth(treeRecording, recorderStartUT))
             {
                 skipReason = "not-at-birth";
                 return false;
             }
             return true;
+        }
+
+        // No sample of any kind yet, but for the boundary sample a switch segment is made with.
+        private static bool IsAtBirth(Recording rec, double recorderStartUT)
+        {
+            bool hasPoints = rec.Points != null && rec.Points.Count > 0;
+            bool hasOrbitSegments = rec.OrbitSegments != null && rec.OrbitSegments.Count > 0;
+            bool hasTrackSections = rec.TrackSections != null && rec.TrackSections.Count > 0;
+            return !hasOrbitSegments && !hasTrackSections
+                && (!hasPoints || HoldsOnlyItsSwitchBoundaryPoint(rec, recorderStartUT));
         }
 
         // The recorder of a switch segment is bound in the same call that makes the segment,

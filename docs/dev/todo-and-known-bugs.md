@@ -67,6 +67,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Tests: `MissionOfAVesselTwoMissionsRecordedTests` (red before the fix; both orders of the list), also over the real save of lane RDK-8. Of the 73 ships that two or more missions of a committed save recorded, none changes its answer.
 - Not flown: in RDK-8's save the tanker's mission is the last one in the list, so the lane passes either way. A lane needs that save with the tanker's `RECORDING_TREE` before the station's.
 
+## ~~START-DOCKED-LOADING-LOST-BY-A-QUICKLOAD: a tanker that was docked before Parsek recorded it gets no route from its depot after a quickload, or a look at another ship, between loading and undocking~~ [FOUND 2026-12-31 by the code review after the Minmus supply route report (finding A-1 = B2, checked twice); supply routes, medium, rare; FIXED 2027-01-01, unit tests; lane H57 to fly again, its pinned line changed]
+
+- Should: a flight that starts docked to a depot and loads there starts at that depot, which pays for the cargo (logistics design, origin rules 1 to 3).
+- Today: with a dock no recording holds (made before Parsek, or its flight dropped), the cargo at the start is the only witness. It was kept on the recorder alone until its stop. F5 and F9, or `]` and `[`, start a new recorder, which took the full tanks as the start: nothing rose, "undocked start origin".
+- Fix: the recorder writes the pair onto the tree recording at its start, once, at the recording's birth and only when the tree does not hold the dock of this stay (`WriteStartDockedPairAtBirth`). While the pair waits for its undock the save keeps both halves' parts and start cargo and where the depot stood (new keys, no format change); a bound pair saves what it always did.
+- The undock of a ship nobody flies at that moment binds the same pair.
+- Tests: `StartDockedPairAtBirthTests` (quickload, switch away and back, nothing loaded, the dock held by the tree, the uninterrupted flight byte for byte).
+- Left: loading, going to the Space Center and undocking in a later visit. That visit is a recording of its own and opens with full tanks; no dock window says what was loaded before it. A flight already recorded, or quicksaved, before the fix is as before.
+
 ## ~~ROUTE-OFFER-GONE-AFTER-ANOTHER-PIECE: a flight's route offer vanishes when another piece of it is flown or re-flown afterwards~~ [FOUND 2026-12-31 by the same review (finding E2); routes, medium; FIXED 2026-12-31, unit tests]
 
 - Should: a flight is offered as soon as it is saved, also while a piece of it can still be re-flown (logistics design 5.3).
@@ -76,6 +85,34 @@ An entry that is only partly done stays here with what is left, and its full tex
 - With no active piece (the player switched ships before the commit) every recording was read, and the docks of two ships of one flight made one run. Now one ship's line is read.
 - A flight that has a route is not offered again when another piece's line, or the saved row instead of the appended piece, is read now (`RouteCandidateFinder.TreeBacksRoute`, also for each mission of a joined flight), and the Trim window of that route keeps the line it was made from (`RouteAnalysisEngine.AlongLineOf`). Before, a booster that docked later took the Trim window over.
 - Tests: `RouteSourcePathTests`, `RouteOnePerFlightTests`.
+
+## END-FACTS-NOT-SAVED: where a flight landed (biome) and what it used (fuel, cargo, crew) are not saved for a flight that ends normally [FOUND 2026-12-31 by the code review after the Minmus supply route report (finding A-2, checked twice); recorder, low, display only, nearly every flight; not fixed, for after 1.0.7]
+
+- Should: the Timeline says "Landed at Midlands on Mun", the End column and the Structure list name the biome, and the Status hover says what was used and carried.
+- Today: they name the body only, and the hover has no such part. Of 69 landed recordings in the committed saves none has an end biome.
+- Cause: leaving the ship stops the recorder with no capture (`ForceStop`), and `EndBiome`, the start and end resources and inventory and `EndCrew` are copied from a capture only. `EndBiome` is not copied by `AppendCapturedDataToRecording` even with one. After a quickload the start amounts are those of the reload.
+- Fix idea: write the start amounts at the recorder's start, as the run manifest does, and the end facts at the finalize from the ship's snapshot. Do not read a biome from a Relative-frame point (`FlatPointFrameDispatch`), and leave the end amounts out for a destroyed ship or one with no snapshot.
+
+## SPLIT-RIGHT-AFTER-A-BRACKET-SWITCH-STARTS-A-MISSION: undocking or decoupling within a second after `[` or `]` onto a ship of a saved mission starts a second mission for it [FOUND 2026-12-31 by the same review (finding F3, checked twice); recorder, low, rare; not fixed, for after 1.0.7]
+
+- Should: the ship goes on in its own mission (design 5.4, row 1).
+- Today: with nothing being recorded, the separation is a first change and starts a new tree; the ship's own mission is never looked for again.
+- Cause: the restore runs once a second and a switch does not reset its timer (`nextCommittedSpawnedRestoreRetryAt`); the watcher's `StartFreshRecording` asks for a saved owner only while a tree is live.
+- Fix idea: reset the timer in `OnVesselSwitchComplete`, on a real change of ship only (the missed-switch recovery replays that call). A restore inside `StartFreshRecording` comes after the split, when the ids may have changed.
+
+## CUT-SHORT-FLIGHT-RUN-MANIFEST-HAS-NO-END: a flight ended by a crash or a killed game keeps a run manifest with no end amounts [FOUND 2026-12-31 by the same review (what is left of finding B1); recorder, low, no lost route shown; not fixed, for after 1.0.7]
+
+- Should: the same ending as leaving for the Space Center at that moment (`docs/dev/design-load-restores-the-save.md`), which now fills the end half.
+- Today: `TakeEndingFromSavedShip` gives the recording its ship and situation, not the end half of `RouteRunManifest`.
+- It costs no route that could be shown: a flight that landed and took off has no whole manifest either, and the mining start needs none.
+- Fix idea: take the end half from the saved ship, over the manifest's own parts, when it has a start half and is not voided.
+
+## EXPERIMENT-OF-A-DROPPED-VISIT-LOST-AT-A-REWIND: a result stored aboard during a visit that is otherwise idle is gone after the next rewind [FOUND 2026-12-31 by the same review (finding F4); recorder, low, likely by reading, not proven; not fixed, for after 1.0.7]
+
+- Should: a visit in which an experiment was run and kept is not idle (design 5.4, "No-op auto-discard").
+- Today: you fly to a parked ship, run an experiment without a moving part, keep the result and leave. The visit is dropped; a later rewind puts the ship back from the older snapshot, without the result. It can be run again, and transmitted science is safe.
+- Cause: `SwitchSegmentNoOpClassifier.IsNoOpSegment` counts a lab payout and does not read the visit's `ScienceDataMoves`, where a result taken is recorded.
+- Fix idea: count such a move as a change. Check first that the move is on the recording when the visit is judged.
 
 ## ~~MINER-BACK-AT-ITS-STATION-NOT-OFFERED: a miner that undocks from a station, lands, mines and docks back to the same station is not offered as a supply route, or only with its two docks as one stop~~ [FOUND 2026-12-31 by reading, after MINER-ROUTE-NOT-OFFERED; supply routes, high; FIXED 2027-01-01, unit tests; lane MINE-22 to fly]
 

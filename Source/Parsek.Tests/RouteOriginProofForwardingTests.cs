@@ -248,10 +248,10 @@ namespace Parsek.Tests
             // A recording can STOP while its start-docked pair is still unbound (the run
             // never undocked, or the split did not separate the pair), and that proof is
             // persisted: the pair is the evidence, and the bind state is what tells a
-            // reader why it is not an origin. What must NOT survive is the pair's
-            // capture-time WORKING data - each half's part-pid set and start manifests -
-            // because a reloaded pair can never bind anyway (a closed recording cannot
-            // witness an undock), so persisting them would be dead weight in every save.
+            // reader why it is not an origin. What must NOT survive a STOP is the pair's
+            // WORKING data - each half's part-pid set and start manifests: the undock that
+            // would read it is not in this recording, so it would be dead weight in every save.
+            // A pair still pending keeps it (StartDockedPairAtBirthTests).
             var proof = new RouteOriginProof
             {
                 StartDockedOriginBindState = StartDockedOriginBindState.UnboundAtStop,

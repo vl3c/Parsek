@@ -10,6 +10,9 @@ namespace Parsek
         private const string StartDockedPairNode = "START_DOCKED_PAIR";
         private const string StartDockedPairHalfANode = "HALF_A";
         private const string StartDockedPairHalfBNode = "HALF_B";
+        private const string SeamHalfPartPidsNode = "PART_PIDS";
+        private const string SeamHalfStartResourcesNode = "START_RESOURCES";
+        private const string SeamHalfStartInventoryNode = "START_INVENTORY";
         private const string RouteConnectionWindowsNode = "ROUTE_CONNECTION_WINDOWS";
         private const string RouteRunManifestNode = "ROUTE_RUN_MANIFEST";
         private const string RouteHarvestWindowsNode = "ROUTE_HARVEST_WINDOWS";
@@ -454,12 +457,12 @@ namespace Parsek
             // P12 LIFECYCLE + PAIR, additive and sparse (no schema generation bump).
             // The bind state gates the pickup fields, and the whole block is written only
             // when it is not the pre-P12 default, so an old-shape proof round-trips
-            // byte-identically. THE PAIR'S TRANSIENT WORKING DATA (each half's part-pid set
-            // and start manifests) IS DELIBERATELY NOT WRITTEN: it exists only to scope the
-            // transport manifests at the bind, which happens in the same session, before the
-            // recording is ever saved. A reloaded pending pair therefore cannot bind, which
-            // is exactly right - a recording that is closed can no longer witness an undock.
-            if (proof.StartDockedOriginBindState != StartDockedOriginBindState.PairPendingBinding)
+            // byte-identically. EACH HALF'S WORKING DATA (its part-pid set and start manifests)
+            // IS WRITTEN ONLY WHILE THE PAIR IS PENDING: the undock that binds it can come after
+            // a quickload, and the cargo at the start cannot be measured again then. A bound or
+            // stopped pair needs it no more.
+            bool pending = proof.StartDockedOriginBindState == StartDockedOriginBindState.PairPendingBinding;
+            if (!pending)
             {
                 node.AddValue("startDockedOriginBindState", proof.StartDockedOriginBindState.ToString());
                 node.AddValue("startDockedOriginPickupValidated", proof.StartDockedOriginPickupValidated.ToString());
@@ -468,17 +471,18 @@ namespace Parsek
             if (proof.StartDockedPair != null)
             {
                 var pairNode = new ConfigNode(StartDockedPairNode);
-                bool wroteAny = SerializeSeamHalf(pairNode, StartDockedPairHalfANode, proof.StartDockedPair.HalfA);
-                wroteAny |= SerializeSeamHalf(pairNode, StartDockedPairHalfBNode, proof.StartDockedPair.HalfB);
+                bool wroteAny = SerializeSeamHalf(pairNode, StartDockedPairHalfANode, proof.StartDockedPair.HalfA, pending);
+                wroteAny |= SerializeSeamHalf(pairNode, StartDockedPairHalfBNode, proof.StartDockedPair.HalfB, pending);
                 if (wroteAny)
                     node.AddNode(pairNode);
             }
 
             // Origin endpoint descriptor (M1): additive + sparse, written only when
-            // a partner pid exists AND the body name was captured. Old proofs without
+            // a partner pid exists, or the pair still waits for the undock that names it, AND
+            // the body name was captured. Old proofs without
             // the descriptor read back with defaults (empty body, zero coords,
             // situation -1).
-            if ((proof.StartDockedOriginVesselPid != 0 || proof.StartDockedOriginRootPartUId != 0)
+            if ((pending || proof.StartDockedOriginVesselPid != 0 || proof.StartDockedOriginRootPartUId != 0)
                 && !string.IsNullOrEmpty(proof.StartDockedOriginBodyName))
             {
                 node.AddValue("startDockedOriginBodyName", proof.StartDockedOriginBodyName);
@@ -598,11 +602,13 @@ namespace Parsek
 
         /// <summary>
         /// Writes ONE seam half's persisted identity (root part uid + name + informational
-        /// vessel type). The half's part-pid set and start manifests are capture-time working
-        /// data and are deliberately not persisted - see the call site. Returns false (and
-        /// adds nothing) for a half without a usable root id.
+        /// vessel type) and, <paramref name="withWorkingData"/>, its part-pid set and start
+        /// manifests - see the call site. An inventory measured as empty keeps its node: absent
+        /// means never measured. Returns false (and adds nothing) for a half without a usable
+        /// root id.
         /// </summary>
-        private static bool SerializeSeamHalf(ConfigNode parent, string nodeName, StartDockedSeamHalf half)
+        private static bool SerializeSeamHalf(
+            ConfigNode parent, string nodeName, StartDockedSeamHalf half, bool withWorkingData)
         {
             if (half == null || half.RootPartUId == 0) return false;
             var ic = CultureInfo.InvariantCulture;
@@ -612,6 +618,14 @@ namespace Parsek
                 node.AddValue("vesselName", half.VesselName);
             if (half.VesselType >= 0)
                 node.AddValue("vesselType", half.VesselType.ToString(ic));
+            if (withWorkingData)
+            {
+                SerializePartPidList(node, SeamHalfPartPidsNode, half.PartPersistentIds);
+                SerializeResourceManifest(node, SeamHalfStartResourcesNode, half.StartResources);
+                SerializeInventoryPayloadItems(node, SeamHalfStartInventoryNode, half.StartInventory);
+                if (half.StartInventory != null && !node.HasNode(SeamHalfStartInventoryNode))
+                    node.AddNode(SeamHalfStartInventoryNode);
+            }
             return true;
         }
 
@@ -631,6 +645,11 @@ namespace Parsek
             };
             if (int.TryParse(node.GetValue("vesselType"), NumberStyles.Integer, ic, out int vesselType))
                 half.VesselType = vesselType;
+            half.PartPersistentIds = DeserializePartPidList(node, SeamHalfPartPidsNode);
+            half.StartResources = DeserializeResourceManifest(node, SeamHalfStartResourcesNode);
+            half.StartInventory = DeserializeInventoryPayloadItems(node, SeamHalfStartInventoryNode);
+            if (half.StartInventory == null && node.HasNode(SeamHalfStartInventoryNode))
+                half.StartInventory = new List<InventoryPayloadItem>();
             return half;
         }
 
