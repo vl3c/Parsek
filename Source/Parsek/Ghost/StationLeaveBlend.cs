@@ -53,11 +53,6 @@ namespace Parsek
             return endUT > startUT;
         }
 
-        /// <summary>Whether the ship of <paramref name="rec"/>, which ends beside a station, is drawn on from there: on the orbit it
-        /// was left on, or in another recording.</summary>
-        internal static bool IsDrawnOn(string recordingId, Recording rec, IReadOnlyDictionary<string, Recording> recordings)
-            => PlaybackRows.FliesOnPastItsEnd(recordingId) || GoesOnAlone(rec, recordings);
-
         /// <summary>Whether <paramref name="rec"/> ends beside a station where the same ship's next recording begins on the ship's
         /// own path. Pure.</summary>
         internal static bool GoesOnAlone(Recording rec, IReadOnlyDictionary<string, Recording> recordings)

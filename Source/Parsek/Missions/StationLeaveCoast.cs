@@ -18,7 +18,7 @@ namespace Parsek
     /// Frame: the stored element frame about the UNTURNED planet, as the recording has it. A list of orbits that a
     /// launch already hands out turned is told by its first coast, and gets the aimed ones turned alike. Pure.
     /// </summary>
-    internal sealed class StationLeaveCoast : LaunchPathChange
+    internal sealed partial class StationLeaveCoast : LaunchPathChange
     {
         // An orbit that is the recorded one turned, up to rounding.
         private const double SameShapeMeters = 5.0;
@@ -55,6 +55,9 @@ namespace Parsek
             internal double StartUT, EndUT;
             /// <summary>The last recorded time the path may be joined at.</summary>
             internal double UntilUT;
+            /// <summary>The last recorded time it may slide to, in this recording or in those of the same ship that follow it. Zero for
+            /// <see cref="UntilUT"/>.</summary>
+            internal double SlidesUntilUT;
             /// <summary>Whether nothing is flown after the ship's recording.</summary>
             internal bool EndsThere;
             /// <summary>The station now and as the recording had it, at recorded times.</summary>
@@ -331,7 +334,10 @@ namespace Parsek
         {
             slide = null;
             why = "something leaves it, or it waits, too soon";
-            double until = Math.Min(LastRoundTheBody(ask), ask.EndUT + StationApproachCoast.SlideSecondsFor(gap));
+            double last = LastRoundTheBody(ask);
+            if (ask.SlidesUntilUT > 0.0)
+                last = last < ask.UntilUT ? Math.Min(last, ask.SlidesUntilUT) : ask.SlidesUntilUT;
+            double until = Math.Min(last, ask.EndUT + StationApproachCoast.SlideSecondsFor(gap));
             if (!(until - ask.EndUT >= StationApproachCoast.ShortestCoastSeconds))
                 return false;
             LeaveAsk of = ask;
@@ -341,17 +347,22 @@ namespace Parsek
                 ask.Orbits, ask.EndUT, until, ask.Body.BodyName, ask.Body.GravParameter,
                 (place, ut) => Moved(of, until, round, turn.Rotate(place), ut));
             why = "no arcs between its places";
-            if (arcs == null)
+            if (!TryLegs(ask, arcs, out List<LeaveLeg> legs))
                 return false;
-            var legs = new List<LeaveLeg>();
-            foreach (OrbitSegment arc in arcs)
+            slide = new StationLeaveCoast(ask, legs, false, StationApproachCoast.SlideSpeed(gap, until - ask.EndUT), until) { wayRound = round };
+            return true;
+        }
+
+        private static bool TryLegs(in LeaveAsk ask, List<OrbitSegment> arcs, out List<LeaveLeg> legs)
+        {
+            legs = new List<LeaveLeg>();
+            foreach (OrbitSegment arc in arcs ?? new List<OrbitSegment>())
             {
                 if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(arc, ask.Body.GravParameter, out TwoBodyOrbit orbit))
                     return false;
                 legs.Add(new LeaveLeg { StartUT = arc.startUT, EndUT = arc.endUT, Orbit = orbit });
             }
-            slide = new StationLeaveCoast(ask, legs, false, StationApproachCoast.SlideSpeed(gap, until - ask.EndUT), until) { wayRound = round };
-            return true;
+            return arcs != null;
         }
 
         // The path is slid round the body the station goes round, so the ship is back on it before it leaves that body.
@@ -637,7 +648,11 @@ namespace Parsek
             p.latitude, p.longitude + TrajectoryMath.BoundaryFrame.RotationAngleDegAt(body, p.ut), p.altitude, body.Radius);
 
         private List<TrajectoryPoint> Place(
-            List<TrajectoryPoint> flown, List<TrackSection> flatSections, in TrajectoryMath.AxisTurn turn)
+            List<TrajectoryPoint> flown, List<TrackSection> flatSections, TrajectoryMath.AxisTurn turn)
+            => Place(flown, flatSections, p => PlaceAt(p, turn));
+
+        private List<TrajectoryPoint> Place(
+            List<TrajectoryPoint> flown, List<TrackSection> flatSections, Func<TrajectoryPoint, Vector3d> placeAt)
         {
             List<TrajectoryPoint> result = null;
             for (int i = 0; flown != null && i < flown.Count; i++)
@@ -648,7 +663,7 @@ namespace Parsek
                     || !string.Equals(p.bodyName, ask.Body.BodyName, StringComparison.Ordinal)
                     || FlatPointFrameDispatch.Classify(flatSections, p, out _) != FlatPointFrame.BodyFixed
                     || !TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
-                        PlaceAt(p, turn), ask.Body, p.ut, out double lat, out double lon, out double alt))
+                        placeAt(p), ask.Body, p.ut, out double lat, out double lon, out double alt))
                     continue;
                 p.latitude = lat;
                 p.longitude = lon;
@@ -676,7 +691,7 @@ namespace Parsek
             if (!double.IsNaN(slidesUntilUT))
                 return "no coast joins its own path, " + (ask.StandsAtUT > 0.0 ? "circles aside at ut=" + ask.StandsAtUT.ToString("F1", ic) + ", " : "")
                     + "slides over to it until ut=" + slidesUntilUT.ToString("F1", ic)
-                    + ", " + CostMetersPerSecond.ToString("F1", ic) + "m/s at most";
+                    + ", " + CostMetersPerSecond.ToString("F1", ic) + "m/s at most" + (slidesUntilUT > ask.Ship.EndUT ? ", on in its next recordings" : "");
             return (FliesFree ? "flies on beside it, nothing follows" : "joins its own path at ut=" + JoinUT.ToString("F1", ic))
                 + " after " + legs.Count.ToString(ic) + " coast(s), " + CostMetersPerSecond.ToString("F1", ic) + "m/s";
         }

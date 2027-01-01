@@ -23,7 +23,7 @@ namespace Parsek
             internal List<TrackSection> Own;
             internal List<Piece> Pieces;
             internal double StartUT, EndUT;
-            // Whether the ship is drawn on from the end of its recording (StationLeaveBlend.IsDrawnOn).
+            // Whether the ship is drawn on from the end of its recording (IsDrawnOn).
             internal bool FliesOn;
         }
 
@@ -31,8 +31,6 @@ namespace Parsek
         {
             internal StationLeaveCoast Coast;
             internal LeaveStretch Stretch;
-            // The same coast in the recordings the ship goes on in, by row.
-            internal Dictionary<int, StationLeaveCoast> Later;
             internal string RecordingId;
             internal uint StationPid;
             internal string StationGuid;
@@ -48,6 +46,8 @@ namespace Parsek
             internal Vector3d Aside;
             internal CelestialBody Body;
             internal double BesideMeters;
+            // The rest of it, by the recordings of the ship that follow; null where it ends in its own.
+            internal Dictionary<string, LaunchPathChange> GoesOn;
 
             internal bool Circles => !double.IsNaN(WaitUT);
             // When the ship is on a way of its own, whatever the station does then.
@@ -96,12 +96,7 @@ namespace Parsek
         internal StationLeaveCoast LeaveOf(
             GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, double liveUT, long copyCycle)
         {
-            StationLeaveCoast own = AimedLeaveOf(units, index, unit, liveUT, copyCycle)?.Coast;
-            if (own != null || aiming)
-                return own;
-            int left = LeftInRow(unit, index);
-            StationLeaveCoast coast = null;
-            return left >= 0 && AimedLeaveOf(units, left, unit, liveUT, copyCycle)?.Later?.TryGetValue(index, out coast) == true ? coast : null;
+            return AimedLeaveOf(units, index, unit, liveUT, copyCycle)?.Coast;
         }
 
         /// <summary>
@@ -329,7 +324,10 @@ namespace Parsek
                 Limits = unit.Limits, MaySlide = true,
             };
             double gone = Math.Min(rec.EndUT, FirstPartingUT(rec, stretch.EndUT));
+            ask.UntilUT = LastOnTheClock(unit, cycle, ask.EndUT, offset, gone);
+            List<LaterRow> later = LaterRows(units, index, unit, cycle, offset, gap, ref ask);
             StationLeaveCoast coast = Leave(unit, cycle, launchUT, offset, index, aim, ask, gone, gap, _ => index, out string outcome);
+            leave.GoesOn = GoesOnIn(coast, later);
             // Its recording ends beside the station, or too soon to be back on its own path: it goes on in the next one.
             if ((coast == null || coast.Slides) && TryReadPathOn(units, index, unit, cycle, offset, ref ask, out List<PathRow> on, out gone))
             {
@@ -338,10 +336,10 @@ namespace Parsek
                 if (longer != null && (coast == null || (coast.Slides && (!longer.Slides || longer.CostMetersPerSecond < coast.CostMetersPerSecond))))
                 {
                     coast = longer.In(on[0].Ship, on[0].UntilUT);
-                    leave.Later = new Dictionary<int, StationLeaveCoast>();
+                    leave.GoesOn = new Dictionary<string, LaunchPathChange>(StringComparer.Ordinal);
                     for (int i = 1; i < on.Count && on[i].Ship.StartUT < longer.JoinUT; i++)
-                        leave.Later[on[i].Index] = longer.In(on[i].Ship, on[i].UntilUT);
-                    outcome = how + ", over " + (leave.Later.Count + 1).ToString(CultureInfo.InvariantCulture) + " recording(s)";
+                        leave.GoesOn[rows[on[i].Index].RecordingId] = longer.In(on[i].Ship, on[i].UntilUT);
+                    outcome = how + ", over " + (leave.GoesOn.Count + 1).ToString(CultureInfo.InvariantCulture) + " recording(s)";
                 }
                 else if (coast == null)
                     outcome = how;
@@ -355,7 +353,7 @@ namespace Parsek
             in GhostPlaybackLogic.LoopUnit unit, long cycle, double launchUT, double offset, int index, IAimedLaunch aim,
             StationLeaveCoast.LeaveAsk ask, double partsUT, double gap, Func<double, int> rowAt, out string outcome)
         {
-            double untilUT = ask.UntilUT = LastOnTheClock(unit, cycle, ask.EndUT, offset, partsUT);
+            double untilUT = ask.UntilUT;
             StationLeaveCoast coast = StationLeaveCoast.TrySolve(ask, out string reason);
             string notAside = "";
             // It circles before it is back on its own path.
@@ -381,117 +379,6 @@ namespace Parsek
             }
             outcome = (coast?.Describe() ?? reason) + notAside;
             return coast;
-        }
-
-        // ------------------------------------------------------------------ the recordings the ship goes on in
-
-        // More recordings than this in one after a leave are not looked at.
-        private const int MostRows = 4;
-        // The launch hands every recording of such a path out turned alike.
-        private const double TurnedAlikeMeters = 50.0;
-
-        private struct PathRow
-        {
-            internal int Index;
-            // The recording as it is drawn, and until when.
-            internal Recording Ship;
-            internal double UntilUT;
-        }
-
-        // By row: the one the same ship goes on in, and the one it comes from. Read once for each unit.
-        private readonly Dictionary<int, int> nextRows = new Dictionary<int, int>(), rowsBefore = new Dictionary<int, int>();
-        private readonly HashSet<int> unitsLinked = new HashSet<int>();
-
-        private void LinkRows(in GhostPlaybackLogic.LoopUnit unit)
-        {
-            if (rows == null || !unitsLinked.Add(unit.OwnerIndex))
-                return;
-            foreach (int from in unit.MemberIndices)
-            {
-                Recording rec = from >= 0 && from < rows.Count ? rows[from] : null;
-                if (rec == null || rec.IsDebris)
-                    continue;
-                bool hasTail = unit.TryGetDrawnTail(from, out _, out string nextId);
-                foreach (int to in unit.MemberIndices)
-                    if (to != from && to >= 0 && to < rows.Count && rows[to] != null
-                        && (hasTail ? string.Equals(rows[to].RecordingId, nextId, StringComparison.Ordinal) && rows[to].StartUT >= rec.EndUT
-                            : StationLeaveBlend.IsNextOf(rec, rows[to])))
-                    {
-                        nextRows[from] = to;
-                        rowsBefore[to] = from;
-                        break;
-                    }
-            }
-        }
-
-        // The row whose launch leaves a station on a coast that row index may be on too; -1 for none.
-        private int LeftInRow(in GhostPlaybackLogic.LoopUnit unit, int index)
-        {
-            LinkRows(unit);
-            for (int i = 1; i < MostRows && rowsBefore.TryGetValue(index, out int before); i++)
-            {
-                if (LeavesAStation(before))
-                    return before;
-                index = before;
-            }
-            return -1;
-        }
-
-        /// <summary>The path of the ship from the stretch beside the station on, over the recordings it goes on in: up to where something
-        /// leaves it, it is beside another ship, or the launch has it turned another way. False when it goes on in none and is not
-        /// drawn past its end.</summary>
-        private bool TryReadPathOn(
-            GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, long cycle, double offset,
-            ref StationLeaveCoast.LeaveAsk ask, out List<PathRow> on, out double partsUT)
-        {
-            LinkRows(unit);
-            on = new List<PathRow>();
-            partsUT = ask.EndUT;
-            var recorded = new List<OrbitSegment>();
-            var drawn = new List<OrbitSegment>();
-            TrajectoryMath.AxisTurn? turn = null;
-            bool ends = false;
-            for (int i = index; i >= 0 && on.Count < MostRows; )
-            {
-                Recording ship = PlaybackRows.Drawn(rows[i]);
-                double until = unit.TryGetDrawnTail(i, out double tailUntilUT, out _) ? tailUntilUT : rows[i].EndUT;
-                List<OrbitSegment> flown = GhostMapPresence.ResolveEffectiveMapOrbitSegments(
-                    i, rows[i].RecordingId, ship.OrbitSegments, Math.Max(ask.EndUT, rows[i].StartUT) + offset, units, out _, cycle);
-                if (!IsTurnedAlike(ask, ship.OrbitSegments, flown, ref turn))
-                    break;
-                int next = nextRows.TryGetValue(i, out int then) ? then : -1;
-                on.Add(new PathRow { Index = i, Ship = ship, UntilUT = until });
-                recorded.AddRange(ship.OrbitSegments);
-                drawn.AddRange(flown);
-                double parts = FirstPartingUT(rows[i], ask.EndUT, next < 0 ? null : rows[next].RecordingId);
-                partsUT = Math.Min(until, parts);
-                ends = next < 0 && EndsThere(unit, i, rows[i]);
-                i = parts < until ? -1 : next;
-            }
-            if (on.Count == 0 || (on.Count == 1 && !(on[0].UntilUT > rows[index].EndUT)))
-                return false;
-            ask.Ship = on[0].Ship;
-            ask.Orbits = drawn;
-            ask.RecordedOrbits = recorded;
-            ask.RecordedUntilUT = on[on.Count - 1].UntilUT;
-            ask.EndsThere = ends;
-            return true;
-        }
-
-        private static bool IsTurnedAlike(
-            in StationLeaveCoast.LeaveAsk ask, List<OrbitSegment> recorded, List<OrbitSegment> flown, ref TrajectoryMath.AxisTurn? turn)
-        {
-            double mu = ask.Body.GravParameter;
-            List<ShipCoast> own = ShipCoast.ReadCoasts(recorded, ask.Body.BodyName, mu, ask.EndUT, double.PositiveInfinity);
-            List<ShipCoast> theirs = ShipCoast.ReadCoasts(flown, ask.Body.BodyName, mu, ask.EndUT, double.PositiveInfinity);
-            if (own.Count == 0 || theirs.Count == 0)
-                return own.Count == theirs.Count;
-            double at = Math.Max(own[0].StartUT, theirs[0].StartUT);
-            own[0].First.GetStateAtUT(at, out Vector3d p, out Vector3d v);
-            theirs[0].First.GetStateAtUT(at, out Vector3d q, out Vector3d w);
-            if (!turn.HasValue)
-                turn = TrajectoryMath.AxisTurn.Onto(p, v, q, w);
-            return (turn.Value.Rotate(p) - q).magnitude <= TurnedAlikeMeters;
         }
 
         // The clock of the launch still runs then.

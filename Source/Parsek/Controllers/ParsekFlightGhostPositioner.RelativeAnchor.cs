@@ -326,7 +326,7 @@ namespace Parsek
             Recording ship = null;
             recordings?.TryGetValue(ShipRowId.Recorded(recordingId) ?? "", out ship);
             bool handsOver = StationLeaveBlend.TryFindHandOver(sections, sectionIndex, recordings,
-                out double startUT, out double endUT, StationLeaveBlend.IsDrawnOn(recordingId, ship, recordings));
+                out double startUT, out double endUT, PlaybackRows.FliesOnPastItsEnd(recordingId) || StationLeaveBlend.GoesOnAlone(ship, recordings));
             // A launch that circles before the stretch ends stays beside the station as it stands and is turned, and moves over
             // during the wait. That way knows the station as one body, so a turned port is let go of before it.
             if (TryGetWaitBeside(recordingId, station, targetUT, out double undockUT, out double waitUT))

@@ -78,8 +78,12 @@ Not released yet.
   the ship waits docked at each until the next is in place. (SEVERAL-MOON-STATIONS-DOCKED-WAIT)
 - **Loops and supply routes to two stations round one moon, or to one, the ground and another,**
   meet them all and leave every few days, not once a year. (TWO-STATIONS-OF-ONE-MOON)
+- **Loops and routes that stop at both the Mun and Minmus and at one more place** dock and land at
+  every one; most missed a stop by up to 1,600 km. (TWO-STATIONS-OF-ONE-MOON)
 - **Loops and routes by two Kerbin stations and the Mun or Minmus** dock with every one, also when
   the orbits are tilted; they missed by up to 1,900 km. (LOOP-BACK-AT-ITS-START-AND-ON)
+- **A looped ship that heads home right after leaving a tilted station** drifts gently back to its
+  path; it raced up to 60 km sideways. (LOOP-SLIDES-HOME-FROM-A-TILTED-STATION-IN-SECONDS)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
   end it stays with the station and counts down the end. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
 - **A watched looped ship stays in view when it leaves a station that was moved meanwhile:** the

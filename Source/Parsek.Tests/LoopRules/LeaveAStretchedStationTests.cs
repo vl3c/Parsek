@@ -55,6 +55,7 @@ namespace Parsek.Tests.LoopRules
                 case "ends at a stretched one": return new[] { Pad(), Stop.Station("A", "Kerbin", 150e3, 0.0, 0.02) };
                 case "stretched, to the Mun": return new[] { Pad(), Stop.Station("A", "Kerbin", 150e3, 0.0, 0.01), Stop.Ground("Mun") };
                 case "stretched, down to the ground": return new[] { Pad(), Stop.Station("A", "Kerbin", 150e3, 0.0, 0.01), Stop.Ground("Kerbin", 0.0, 30.0) };
+                case "tilted, and home": return new[] { Pad(), Stop.Station("M", "Mun", 50e3), Stop.Station("K", "Kerbin", 80e3, 25.0), Stop.Ground("Kerbin") };
                 case "stretched, to a more stretched one and home": return new[] { Pad(), Stop.Station("A", "Kerbin", 200e3, 0.0, 0.02), Stop.Station("B", "Kerbin", 350e3, 0.0, 0.03), Pad() };
             }
             throw new ArgumentException(name);
@@ -134,6 +135,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("tilted, to a second one", false)]
         [InlineData("ends at a stretched one", false)]
         [InlineData("stretched, to the Mun", false)]
+        [InlineData("tilted, and home", false)]
         public void OnTheMap_TheShipIsWhereTheFlightSceneHasIt(string name, bool route)
         {
             LoopFlight f = Fly(name, route);
@@ -186,6 +188,129 @@ namespace Parsek.Tests.LoopRules
             f.BuildAgain(now);
             Assert.True(f.Refusal == null, f.Refusal);
             Assert.InRange((Place(f, now) - was).magnitude, 0.0, 5.0);
+        }
+
+        // catches: a ship that burns for home 40 s after the undock and is moved the 6 to 60 km over to its own path in that time, at up to
+        // 2.2 km/s, because its recording is cut at the burn; one that is still aside as it lands; and one that steps over when its
+        // station is pushed, or its loop built anew, in a later recording.
+        [Fact]
+        public void AShipThatBurnsForHomeSoonAfterTheUndock_SlidesOnInItsNextRecordings()
+        {
+            LoopFlight f = Fly("tilted, and home", false);
+            RuleAudit.Film film = RuleAudit.Play(f, 4);
+            Assert.InRange(film.Result.WorstJump, 0.0, 2.0);
+            Assert.InRange(film.Result.Of(LoopEventKind.Landing).Max(r => r.MissMeters), 0.0, 5.0);
+            uint pid = world.StationPids.Single(p => world.StationBody(p) == "Kerbin");
+            var said = log.Where(l => l.Contains("no coast joins its own path, slides over to it until ut=")).Distinct().ToList();
+            Assert.True(said.Count >= 4, string.Join("\n", said));
+            // The furthest one has 60 km to go and 14 minutes to 20 km above the ground.
+            Assert.All(said, l => Assert.InRange(double.Parse(System.Text.RegularExpressions.Regex.Match(l, @"([0-9.]+)m/s at most").Groups[1].Value, IC), 29.0, 110.0));
+
+            double undock = film.Result.Of(LoopEventKind.Undock).Last(u => u.Event.StationPid == pid && u.Launch == 1).LiveUT;
+            Vector3d Aside(double ut) => Place(f, ut) - OwnPlace(f, ut);
+            double most = Aside(undock + 11.0).magnitude;
+            Assert.InRange(most, 5000.0, 70000.0);
+            for (double after = 21.0; after < 1000.0; after += 10.0)
+                Assert.InRange((Aside(undock + after) - Aside(undock + after - 10.0)).magnitude, 0.0, 10.0 * 160.0);
+            Assert.InRange(Aside(undock + 1000.0).magnitude, 0.0, 1.0);
+
+            foreach (double after in new[] { 30.0, 55.0, 200.0, 450.0 })
+            {
+                double now = undock + after;
+                Vector3d was = Place(f, now);
+                world.PushStationsAlong(3.0, pid);
+                world.ClockUT = now;
+                f.BuildAgain(now);
+                Assert.True(f.Refusal == null, f.Refusal);
+                Assert.InRange((Place(f, now) - was).magnitude, 0.0, 5.0);
+            }
+        }
+
+        // catches: a ship that lets a lander go while it is still on its way over, and is drawn up to 32 km from it: the undock ends the
+        // recording of the two together, so nothing inside that recording says that they part.
+        [Theory]
+        [InlineData(30.0)]
+        [InlineData(200.0)]
+        public void AShipThatLetsALanderGoOnItsWayOver_IsOnItsOwnPathByThen(double after)
+        {
+            const uint landerPid = 77001;
+            ForgedFlight made = FlightForge.Forge(world, ForgedFlights.FromUT, new[] { Pad(), Stop.Station("K", "Kerbin", 80e3, 4.0), Stop.Ground("Kerbin") });
+            made.Name = "lets a lander go";
+            double undock = made.Tree.BranchPoints.Where(b => b.Type == BranchPointType.Undock).Max(b => b.UT), partUT = undock + after;
+            Recording both = made.Committed.Single(r => !r.IsDebris && r.VesselName == "Forged ship" && r.StartUT > undock - 1.0 && r.StartUT < partUT && r.EndUT > partUT);
+            LetGo(made, both, partUT, landerPid);
+
+            LoopFlight f = ForgedFlights.Play(world, made, false);
+            Assert.True(f.Refusal == null, f.Refusal);
+            GhostPlaybackLogic.LoopUnit built = f.Unit;
+            int looked = 0;
+            foreach (LaunchTable.Launch l in LaunchTable.First(built, 8))
+            {
+                double lo = l.UT + 1.0, hi = l.EndUT;
+                while (hi - lo > 0.005)
+                {
+                    double mid = 0.5 * (lo + hi);
+                    bool before = GhostPlaybackLogic.TryComputeUnitLoopUT(built, mid, out double at, out _) && at < partUT;
+                    lo = before ? mid : lo;
+                    hi = before ? hi : mid;
+                }
+                f.SetUnit(built.At(hi + 0.2));
+                List<ProbeGhost> there = new ReplayProbe(f).Flight(hi + 0.2).Where(g => g.Placed).ToList();
+                ProbeGhost Of(uint pid) => there.Single(g => PlaybackRows.All[g.Member].VesselPersistentId == pid);
+                Assert.InRange((Of(both.VesselPersistentId).Pos - Of(landerPid).Pos).magnitude, 0.0, 5.0);
+                looked++;
+            }
+            Assert.Equal(8, looked);
+            // 30 s are too few for a slide, so there it is back on its path within ten, as before.
+            Assert.Equal(after > 60.0, log.Any(l => l.Contains("slides over to it until ut=")));
+        }
+
+        // The ship of `both` lets a lander go at partUT: one undock that ends the recording of the two and starts one of each, which
+        // fly the recorded path.
+        private static void LetGo(ForgedFlight made, Recording both, double partUT, uint landerPid)
+        {
+            string Id(int n) => ForgeIds.Id(made.Tree.Id, n);
+            var lander = new List<Recording>();
+            foreach (Recording row in made.Committed.Where(r => r.VesselPersistentId == both.VesselPersistentId && r.EndUT > partUT + 1.0).OrderBy(r => r.StartUT))
+            {
+                Recording m = LandingCompanionTests.From(row, partUT, Id(7000 + lander.Count));
+                m.VesselName = "Lander";
+                m.VesselPersistentId = landerPid;
+                m.RecordedVesselGuid = Id(7100);
+                m.ChainId = Id(7101);
+                m.ChainIndex = lander.Count;
+                m.ParentBranchPointId = m.ChildBranchPointId = null;
+                lander.Add(m);
+            }
+            Recording ship = LandingCompanionTests.From(both, partUT, Id(7200));
+            var parts = new BranchPoint { Id = "bp-lander", UT = partUT, Type = BranchPointType.Undock, SplitCause = "UNDOCK" };
+            foreach (BranchPoint b in made.Tree.BranchPoints.Where(b => b.UT > partUT && b.ParentRecordingIds.Remove(both.RecordingId)))
+                b.ParentRecordingIds.Add(ship.RecordingId);
+            ship.ChildBranchPointId = both.ChildBranchPointId;
+            LandingCompanionTests.Until(both, partUT);
+            both.TerminalStateValue = null;
+            both.TerminalPosition = null;
+            parts.ParentRecordingIds.Add(both.RecordingId);
+            parts.ChildRecordingIds.Add(ship.RecordingId);
+            parts.ChildRecordingIds.Add(lander[0].RecordingId);
+            both.ChildBranchPointId = ship.ParentBranchPointId = lander[0].ParentBranchPointId = parts.Id;
+            made.Tree.BranchPoints.Add(parts);
+            foreach (Recording r in lander.Prepend(ship))
+            {
+                made.Tree.AddOrReplaceRecording(r);
+                made.Committed.Add(r);
+            }
+            made.Tree.RebuildBackgroundMap();
+        }
+
+        // Where the ship would be without its way over.
+        private static Vector3d OwnPlace(LoopFlight f, double ut)
+        {
+            GhostPlaybackLogic.LoopUnit built = f.Unit;
+            f.SetUnit(built.At(ut));
+            Vector3d at = new ReplayProbe(f) { OnItsOwnPath = true }.Flight(ut).Single(g => g.Placed).Pos;
+            f.SetUnit(built);
+            return at;
         }
 
         // catches: a route's ship that begins to circle two seconds after it undocked, still drawn beside the real station, and

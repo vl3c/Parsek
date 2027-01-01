@@ -74,6 +74,10 @@ namespace Parsek.Reaim
         /// there over its speed (2 is straight back); infinite where the path leads nowhere.</summary>
         double SharpestEdgeStep(double pathDeg);
 
+        /// <summary>How many times its limit the dearest burn on such a path is, or the sharpest corner, to choose the least
+        /// of several that are over it; infinite where the path leads nowhere.</summary>
+        double OverTheLimit(double pathDeg);
+
         /// <summary>The bodies whose orbits turn on such a path, <paramref name="planet"/> and its moons, each by its
         /// own angle.</summary>
         TurnedBodies BodiesAt(string planet, double pathDeg);

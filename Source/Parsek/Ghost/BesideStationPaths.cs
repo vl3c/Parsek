@@ -294,8 +294,10 @@ namespace Parsek
             (to.List = to.List ?? new List<Piece>()).Add(piece);
         }
 
+        // Whether the ship is drawn on from the end of its recording: on the orbit it was left on, or in its next recording.
         private bool IsDrawnOn(Recording rec)
-            => StationLeaveBlend.IsDrawnOn(rec.RecordingId, rec, TreeOf((rec.ShipRowOf ?? rec).RecordingId)?.Recordings);
+            => PlaybackRows.FliesOnPastItsEnd(rec.RecordingId)
+                || StationLeaveBlend.GoesOnAlone(rec, TreeOf((rec.ShipRowOf ?? rec).RecordingId)?.Recordings);
 
         private RecordingTree TreeOf(string recordingId)
         {
