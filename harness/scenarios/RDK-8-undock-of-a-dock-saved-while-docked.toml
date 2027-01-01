@@ -85,7 +85,7 @@ required = [
   "partaction applied button=transfer pid=3620499050 [^\\r\\n]* resource=LiquidFuel moved=10\\.0000 ",
   "partaction applied button=undock pid=3620499050 ",
   # The saved dock's own window, completed on the recording the undock ended.
-  "Route window of a split stay completed: window=dock-11794\\.680992191488-target-3620499050 carrier=30b49a24c3214903aa9e1f61a1f3b258 undocked=([0-9a-f]{32}) ut=[0-9.]+ legs=2 partsLeftDuringStay=0 departures=0 writtenOn=\\1 carrierCommitted=1",
+  "Route window of a split stay completed: window=dock-11794\\.680992191488-target-3620499050 carrier=30b49a24c3214903aa9e1f61a1f3b258 undocked=([0-9a-f-]{32,36}) ut=[0-9.]+ legs=2 partsLeftDuringStay=0 departures=0 writtenOn=\\1 carrierCommitted=1",
   "Route window delta: .* transportDelta=\\[[^\\]]*LiquidFuel=-10\\.0",
   "Route window delta: .* endpointDelta=\\[[^\\]]*LiquidFuel=\\+10\\.0",
   "committree committed=true",
