@@ -514,6 +514,19 @@ namespace Parsek
         /// </summary>
         internal const string HoldDetailLineOnDate = "Last run held on {1}: {0}.";
 
+        /// <summary>Detail-panel line under the hold of a station off its orbit: the orbit the route expects it on
+        /// (<see cref="StationLoopReading.ExpectedOrbit"/>).</summary>
+        internal const string ExpectedOrbitLine = "Expected orbit of {0}: {1}.";
+
+        /// <summary>The line under that one: the orbit the station is on, read when the row is refreshed.</summary>
+        internal const string OrbitNowLine = "Its orbit now: {0}.";
+
+        /// <summary>The same two in the Status hover, which is one line.</summary>
+        internal const string HoverExpectedOrbit = " Expected orbit: {0}.";
+
+        /// <summary>See <see cref="HoverExpectedOrbit"/>.</summary>
+        internal const string HoverOrbitNow = " Now: {0}.";
+
         /// <summary>Detail-panel partial-delivery report when its date is unknown.</summary>
         internal const string PartialDeliveryLine = "Last delivery was partial: {0}.";
 
@@ -670,6 +683,10 @@ namespace Parsek
 
                 Hold("HoldDetailLine", HoldDetailLine),
                 Hold("HoldDetailLineOnDate", HoldDetailLineOnDate),
+                Hold("ExpectedOrbitLine", ExpectedOrbitLine),
+                Hold("OrbitNowLine", OrbitNowLine),
+                Hold("HoverExpectedOrbit", HoverExpectedOrbit),
+                Hold("HoverOrbitNow", HoverOrbitNow),
                 Hold("PartialDeliveryLine", PartialDeliveryLine),
                 Hold("PartialDeliveryLineOnDate", PartialDeliveryLineOnDate),
                 Hold("StatusCellHeld", StatusCellHeld),
