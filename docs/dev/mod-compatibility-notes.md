@@ -1563,7 +1563,7 @@ Tracking Station Evolved 1.0.9.2 (linuxgurugamer, after DMagic's Better Tracking
 
 **The two frames of a rebuild (the mod's own, with or without Parsek).** Stock destroys its old rows at once and the mod makes its new ones two frames later. In between the mod's rows are blank and a click on one does nothing, with no error. Parsek has the list rebuilt only when a replay enters or leaves it: measured, once in a loop run of 20 s, with one blank frame in 1239. Leaving the Tracking Station inside those two frames logs one `NullReferenceException` from the mod's `WidgetListReset`, whose list is gone; the scene is closing and the next visit makes a new list, so nothing follows from it.
 
-**Known gap.** The mod's eye button does not hide a replay's orbit line, which Parsek sets every frame (todo TRACKING-STATION-EVOLVED-EYE-ON-REPLAYS). The map filter does hide it.
+**Known gap.** The mod's eye button does not hide a replay's orbit line, which Parsek sets every frame (todo TRACKING-STATION-EVOLVED-EYE-ON-REPLAYS). The map filter does hide it, with the path Parsek draws (todo MAP-FILTER-LEAVES-REPLAY-LINES).
 
 **Status:** read, with one in-game cell (`TrackingStationEvolved`, skips without the mod); lane PP-133 on `modded-parts`, green 2026-12-28 (2026-12-28_2318).
 

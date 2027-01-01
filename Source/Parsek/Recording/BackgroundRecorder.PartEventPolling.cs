@@ -122,6 +122,7 @@ namespace Parsek
         ///
         ///     [x] PartPaintPoll               - PartRepainted
         ///     [x] DeployLimitPoll             - DeployLimitSet
+        ///     [x] DrainValvePoll              - DrainValveOpened / DrainValveClosed
         ///
         ///   GAME-EVENT DRIVEN (via SubscribePartEvents):
         ///     [x] onPartDie                   - Destroyed / ParachuteDestroyed (OnBackgroundPartDie)
@@ -170,6 +171,7 @@ namespace Parsek
             if (isShipRecorded == null) isShipRecorded = pid => tree != null && tree.IsRecordingShip(pid);
             bool cablesChanged = state.cableRecorder.Poll(v, isShipRecorded, treeRec.SegmentEvents, treeRec.SegmentEvents, ut, "BgRecorder");
             state.paintPoll.Poll(v, ut, treeRec, treeRec.PartEvents, "BgRecorder");
+            CheckDrainValves(v, state, treeRec, ut);
             state.partStateFlicker.EndPoll(BindPollSink(state, treeRec));
 
             if (treeRec.PartEvents.Count > prePartEventCount || cablesChanged)
@@ -181,6 +183,18 @@ namespace Parsek
         private void FinishPartStateFlicker(BackgroundVesselState state, Recording treeRec)
         {
             if (state.partStateFlicker.Finish(BindPollSink(state, treeRec)) > 0)
+                treeRec.MarkFilesDirty();
+        }
+
+        private void CheckDrainValves(Vessel v, BackgroundVesselState state, Recording treeRec, double ut)
+            => state.drainValvePoll.Poll(v, ut, treeRec, treeRec.PartEvents, "BgRecorder");
+
+        /// <summary>The same for a drain valve still open: it is closed at <paramref name="ut"/>.</summary>
+        private void FinishDrainValves(BackgroundVesselState state, Recording treeRec, double ut)
+        {
+            if (!state.drainValvePoll.HasValves) return;
+            if (state.drainValvePoll.Finish(FlightRecorder.FindVesselByPid(state.vesselPid), ut, treeRec,
+                    treeRec.PartEvents, "BgRecorder") > 0)
                 treeRec.MarkFilesDirty();
         }
 

@@ -183,14 +183,13 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(75.5, RouteEndpointPartAdoption.LastAdoptedUT(route));
         }
 
-        // The label is no longer than Link round-trip..., the block's longest single, so it
-        // fits; the hover carries the explanation.
+        // The label is the block's longest single, so it must fit its 18 characters; the hover
+        // carries the explanation.
         [Fact]
         public void Label_IsShortEnoughForTheDetailSingle()
         {
             Assert.Equal("Add docked modules", LogisticsRoutePresentation.UpdatePartsButtonLabel);
-            Assert.True(LogisticsRoutePresentation.UpdatePartsButtonLabel.Length
-                <= "Link round-trip...".Length);
+            Assert.True(LogisticsRoutePresentation.UpdatePartsButtonLabel.Length <= 18);
         }
     }
 

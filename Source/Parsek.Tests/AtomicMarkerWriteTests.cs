@@ -220,7 +220,8 @@ namespace Parsek.Tests
             // Design 2.12 Rule 1: the confirm-time re-check names the slot, so the
             // value gate (a sealing row filed after the row was drawn) is re-read too.
             Assert.Contains("CanInvoke(rp, selected, out", prelude);
-            Assert.Contains("precondition failed after dialog confirm", prelude);
+            Assert.Contains("RefuseInvoke(rp, selected, canInvokeReason);", prelude);
+            Assert.Contains("precondition failed after dialog confirm", invokerSrc);
         }
 
         [Fact]

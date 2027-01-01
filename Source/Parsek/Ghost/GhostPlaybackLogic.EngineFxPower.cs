@@ -85,7 +85,8 @@ namespace Parsek
             // each at the mean spread over the lit nozzles; one lit nozzle takes stock's curve.
             int drawnMask = ResolveRcsDrawnNozzleMask(info);
             int emitting = drawnMask < 0 ? info.activeNozzles : GhostEngineFxPower.CountRcsNozzles(drawnMask);
-            float power = drawnMask < 0
+            float power = info.plainPower ? info.currentPower
+                : drawnMask < 0
                 ? GhostEngineFxPower.RcsNozzlePower(info.currentPower, info.recordedNozzles, info.activeNozzles)
                 : GhostEngineFxPower.RcsLitNozzlePower(
                     info.currentPower, info.recordedNozzles, info.activeNozzles, emitting);

@@ -105,16 +105,16 @@ namespace Parsek
     /// their own layout, and it lasts across scene changes for the whole game session; a
     /// show uses it up, so a show after the main window's own Close (or Esc) opens the
     /// main window alone, as before. A window whose mission or route is gone stays closed,
-    /// and the Trim / Create Route form and the round-trip link picker are never reopened
-    /// (hiding cancels them, as it always did). Starting a Mission Rewatch hides the
+    /// and the Trim / Create Route form is never reopened
+    /// (hiding cancels it, as it always did). Starting a Mission Rewatch hides the
     /// windows the same way, so they do not stand frozen on screen while it loads.
     /// </summary>
     internal static class ParsekWindowLayout
     {
         internal const string Tag = "UI";
 
-        /// <summary>Windows a hide closes for good: a half-filled form and a picker.</summary>
-        internal static readonly string[] NeverReopened = { "route-trim", "link-picker" };
+        /// <summary>Windows a hide closes for good: a half-filled form.</summary>
+        internal static readonly string[] NeverReopened = { "route-trim" };
 
         // Per scene host: the layout the last hide remembered, until a show uses it.
         private static readonly Dictionary<UIMode, WindowLayoutSnapshot> remembered =

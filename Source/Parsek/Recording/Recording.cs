@@ -1742,6 +1742,17 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Whether the start shows no launch: no launch site was captured, and the start situation is known and is
+        /// not Prelaunch. A launch start always carries its site (<c>FlightRecorder.ShouldCaptureLaunchSite</c>), so
+        /// a launch whose save was lost or pruned is not claimed, nor is an unknown situation (a recording written
+        /// before start locations were captured) or an EVA start.
+        /// </summary>
+        internal bool StartsWithoutLaunch =>
+            string.IsNullOrEmpty(LaunchSiteName) && !string.IsNullOrEmpty(StartSituation)
+            && !string.Equals(StartSituation, "Prelaunch", StringComparison.Ordinal)
+            && !string.Equals(StartSituation, "EVA", StringComparison.Ordinal);
+
+        /// <summary>
         /// Copies start location fields from a source recording.
         /// Used at commit paths where ApplyPersistenceArtifactsFrom intentionally
         /// excludes start fields (they're end-state artifacts, not start-state).

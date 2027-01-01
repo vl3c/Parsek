@@ -510,6 +510,89 @@ namespace Parsek
         }
 
         /// <summary>
+        /// A chain dates its hold by its FIRST claim, and a rewind can land after it: a station docked to,
+        /// left again, and used once more later. The ship then stands in the landed world until that next
+        /// use, which the scan of the later uses knows (<paramref name="futureEntries"/>), so the chain's
+        /// entry takes its date. With the passed date the hold reads as over and nothing draws the ship. Not
+        /// while a recording of the ship, or of one it is docked into, plays at <paramref name="cutoffUT"/>: that
+        /// one shows it, and the copy held then is out of date once it ends. Nor for a later hit, which the chain's own flight outlives
+        /// (<see cref="Merge"/>). Returns how many moved.
+        /// </summary>
+        internal static int MovePassedChainClaims(
+            IList<ReFlyHoldEntry> chainEntries, IList<ReFlyHoldEntry> futureEntries,
+            IReadOnlyList<Recording> ers, double cutoffUT, IReadOnlyList<RecordingTree> trees = null,
+            IReadOnlyDictionary<uint, ReFlyInvokeHold.RootPartWitness> rootPartByPid = null,
+            Func<Recording, bool> replays = null)
+        {
+            int moved = 0;
+            for (int i = 0; chainEntries != null && futureEntries != null && i < chainEntries.Count; i++)
+            {
+                ReFlyHoldEntry chain = chainEntries[i];
+                if (chain == null || !(chain.FirstClaimUT <= cutoffUT))
+                    continue;
+                ReFlyInvokeHold.RootPartWitness root = default(ReFlyInvokeHold.RootPartWitness);
+                rootPartByPid?.TryGetValue(chain.Pid, out root);
+                for (int f = 0; f < futureEntries.Count; f++)
+                {
+                    ReFlyHoldEntry next = futureEntries[f];
+                    if (next == null || next.LaterDamage || !(next.FirstClaimUT > cutoffUT)
+                        || !IsSameHeldVessel(next.Pid, next.LaunchGuid, chain.Pid, chain.LaunchGuid)
+                        || FliesAt(ers, trees, chain.Pid, chain.LaunchGuid, root.RootPartUid, cutoffUT, replays))
+                        continue;
+                    ParsekLog.Info(Tag, string.Format(ic,
+                        "Held ship waits for its next use, the chain's first is over: pid={0} guid={1} " +
+                        "firstClaimUT={2:F1} was={3:F1} evidence={4} next={5} cutoffUT={6:F1}",
+                        chain.Pid, chain.LaunchGuid ?? "(none)", next.FirstClaimUT, chain.FirstClaimUT,
+                        next.Evidence ?? "(none)", next.RecordingId ?? "(none)", cutoffUT));
+                    chain.FirstClaimUT = next.FirstClaimUT;
+                    moved++;
+                    break;
+                }
+            }
+            return moved;
+        }
+
+        /// <summary>
+        /// Does a recording that plays at <paramref name="ut"/> carry the ship, as itself or as a part of another? A
+        /// joined flight can go by the other ship's number, so the ship's root part tells whether it is aboard; with no
+        /// part or snapshot to ask, it counts as aboard every flight that goes on from a docking with it.
+        /// </summary>
+        private static bool FliesAt(IReadOnlyList<Recording> ers, IReadOnlyList<RecordingTree> trees,
+            uint pid, string launchGuid, uint rootPartUid, double ut, Func<Recording, bool> replays)
+        {
+            for (int i = 0; ers != null && i < ers.Count; i++)
+            {
+                Recording rec = ers[i];
+                if (rec == null || rec.IsDebris || !(rec.StartUT <= ut) || !(ut < rec.EndUT)
+                    || (replays != null && !replays(rec)))
+                    continue;
+                if (VesselLaunchIdentity.HeldShipIsRecordedShip(rec.VesselPersistentId, rec.RecordedVesselGuid, pid, launchGuid)
+                    || (rootPartUid != 0u && rec.GhostVisualSnapshot != null
+                        ? VesselSnapshotOps.ContainsPartFlightId(rec.GhostVisualSnapshot, rootPartUid)
+                        : JoinedBefore(trees, rec, pid, launchGuid)))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool JoinedBefore(IReadOnlyList<RecordingTree> trees, Recording rec, uint pid, string launchGuid)
+        {
+            for (int t = 0; trees != null && t < trees.Count; t++)
+            {
+                RecordingTree tree = trees[t];
+                if (tree == null || tree.Id != rec.TreeId)
+                    continue;
+                foreach (BranchPoint bp in tree.BranchPoints)
+                    if ((bp.Type == BranchPointType.Dock || bp.Type == BranchPointType.Board) && bp.UT <= rec.StartUT
+                        && IsSameHeldVessel(bp.TargetVesselPersistentId,
+                            MissionCrossTreeDock.ResolveClaimLaunchGuid(tree, bp.TargetVesselPersistentId, bp.TargetVesselGuid),
+                            pid, launchGuid))
+                        return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// Pure: one entry per pid from <paramref name="chainEntries"/> and
         /// <paramref name="futureEntries"/> (<see cref="ReFlyInvokeHold.Classify(IReadOnlyList{ValueTuple{uint, string}}, ICollection{uint}, IReadOnlyList{Recording}, IReadOnlyList{GameAction}, IReadOnlyList{ReFlyInvokeHold.ChangeClaim}, double, out int)"/>),
         /// keeping the earliest first claim and every flying recording either side names. A chain keeps

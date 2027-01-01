@@ -137,7 +137,9 @@ namespace Parsek
             var tally = new BuildTally();
             for (int i = 0; i < s.RootLegIds.Count; i++)
             {
-                MissionCompositionNode node = BuildNode(s, s.RootLegIds[i], "Launch", visited, tally);
+                MissionCompositionNode node = BuildNode(s, s.RootLegIds[i],
+                    s.LegsById.TryGetValue(s.RootLegIds[i], out MissionLeg root) ? RootEventName(root) : LaunchEvent,
+                    visited, tally);
                 if (node != null)
                     roots.Add(node);
             }
@@ -780,8 +782,15 @@ namespace Parsek
             if (!string.IsNullOrEmpty(leg.EvaCrewName)) return "EVA";
             return leg.OriginBranchPointType.HasValue
                 ? BranchEventName(leg.OriginBranchPointType.Value, leg.OriginCause)
-                : (leg.IsRoot ? "Launch" : "");
+                : (leg.IsRoot ? RootEventName(leg) : "");
         }
+
+        private const string LaunchEvent = "Launch";
+
+        // A mission that goes on with a ship another one launched, or that was flying before Parsek
+        // recorded it, has no launch to name: blank, as on a run the player switched to.
+        private static string RootEventName(MissionLeg root)
+            => root.StartsWithoutLaunch ? "" : LaunchEvent;
 
         // Maps a branch point to a short label. The CAUSE wins over the bare type, because a
         // deliberate decoupler firing and a structural joint break are BOTH BranchPointType.

@@ -500,7 +500,7 @@ namespace Parsek
 
         /// <summary>The recording that flies the ship of <paramref name="rec"/> on: the next piece of the same
         /// flight or branch, else the later flight that takes the ship over.</summary>
-        private static Recording FindSuccessor(Recording rec, GhostChain chain)
+        internal static Recording FindSuccessor(Recording rec, GhostChain chain)
         {
             var committed = RecordingStore.CommittedRecordings;
             ParsekScenario scenario = ParsekScenario.Instance;

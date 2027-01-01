@@ -146,10 +146,6 @@ namespace Parsek.TestCommands
             internal string TargetTitle;
             internal int TargetSteps;
 
-            // picker
-            internal UiPickerMode PickerMode;
-            internal string PickerTarget;
-
             // playback
             /// <summary>What the payload and the log line echo: the named RecordingId, or
             /// the literal `all`.</summary>
@@ -421,9 +417,6 @@ namespace Parsek.TestCommands
                     return;
                 case UiActionOp.Target:
                     UiActionTargetOp(cmd, ui, spec);
-                    return;
-                case UiActionOp.Picker:
-                    UiActionPickerOp(cmd, ui, spec);
                     return;
                 case UiActionOp.Run:
                     UiActionRunOp(cmd, ui, spec);
@@ -829,9 +822,6 @@ namespace Parsek.TestCommands
                     return;
                 case UiActionOp.Target:
                     CompleteUiActionTarget(ctx, pending);
-                    return;
-                case UiActionOp.Picker:
-                    CompleteUiActionPicker(ctx, pending);
                     return;
                 case UiActionOp.Playback:
                     CompleteUiActionPlayback(ctx, pending);
