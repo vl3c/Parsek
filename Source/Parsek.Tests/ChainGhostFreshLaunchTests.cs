@@ -33,6 +33,7 @@ namespace Parsek.Tests
             ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.ResetRateLimitsForTesting();
             RecordingStore.ResetForTesting();
+            RewindVesselHold.ResetForTesting();
             ParsekScenario.ResetInstanceForTesting();
             SessionSuppressionState.ResetForTesting();
             VesselGhoster.ResolveClaimedVesselForTesting = null;
@@ -49,6 +50,7 @@ namespace Parsek.Tests
             SessionSuppressionState.ResetForTesting();
             ParsekScenario.ResetInstanceForTesting();
             RecordingStore.ResetForTesting();
+            RewindVesselHold.ResetForTesting();
             ParsekLog.ResetRateLimitsForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
