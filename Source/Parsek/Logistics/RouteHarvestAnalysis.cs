@@ -900,7 +900,7 @@ namespace Parsek.Logistics
         }
 
         // The first branch point that lists recordingId as a child; null when none.
-        private static BranchPoint FindBranchPointByChild(RecordingTree tree, string recordingId)
+        internal static BranchPoint FindBranchPointByChild(RecordingTree tree, string recordingId)
         {
             if (tree?.BranchPoints == null || string.IsNullOrEmpty(recordingId))
                 return null;
