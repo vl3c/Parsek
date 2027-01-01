@@ -1556,7 +1556,7 @@ Tracking Station Evolved 1.0.9.2 (linuxgurugamer, after DMagic's Better Tracking
 
 **The two frames of a rebuild (the mod's own, with or without Parsek).** Stock destroys its old rows at once and the mod makes its new ones two frames later. In between the mod's rows are blank and a click on one does nothing, with no error. Parsek has the list rebuilt only when a replay enters or leaves it: measured, once in a loop run of 20 s, with one blank frame in 1239. Leaving the Tracking Station inside those two frames logs one `NullReferenceException` from the mod's `WidgetListReset`, whose list is gone; the scene is closing and the next visit makes a new list, so nothing follows from it.
 
-**Known gap.** The mod's eye button does not hide a replay's orbit line, which Parsek sets every frame (todo TRACKING-STATION-EVOLVED-EYE-ON-REPLAYS). The map filter does hide it.
+**Known gap.** The mod's eye button does not hide a replay's orbit line, which Parsek sets every frame (todo TRACKING-STATION-EVOLVED-EYE-ON-REPLAYS). The map filter does hide it, with the path Parsek draws (todo MAP-FILTER-LEAVES-REPLAY-LINES).
 
 **Status:** read, with one in-game cell (`TrackingStationEvolved`, skips without the mod); lane PP-133 on `modded-parts`, green 2026-12-28 (2026-12-28_2318).
 
@@ -1694,6 +1694,17 @@ Read from its public source (github.com/linuxgurugamer/KRASH e208075, version 0.
 - **A quit or a crash in the middle.** KRASH puts its save back at the next Space Center it sees and has lost its price by then, so the practice is free. That is the mod's own way.
 - **When KRASH's own save is gone** (`KRASHRevert.sfs` deleted, or the mod removed in the middle of a practice), nothing ends the practice. Parsek stays off in that save and says to load one from before the practice.
 - **Not together with a Re-Fly or a Rewatch.** A practice starts from the editor only, where neither is open.
+
+## Kaboom! (read on 2027-01-01)
+Read from its public source (github.com/zer0Kerbal/Kaboom, tag 1.4.2.0-release of December 2022, GPL-2.0 with GPL-3.0 welding code) after the owner's question. CKAN lists 1.4.0.1, whose welding code is the same but for one null check. The finished zips are on SpaceDock and CurseForge alone, so the test install carries our own build of the source. No Harmony, no network, no files of its own.
+
+**Supported since 1.0.7** (owner go 2027-01-01; todo KABOOM-GLUE-HIDES-HALF-THE-SHIP; lane PP-195, green 2027-01-01).
+
+- **What it does.** `ModuleKaboom` sits on every part: a button and an action group blow the part up, at once or after up to 30 s. It saves only the delay and whether its glue is on.
+- **Without glue** it calls stock's `Part.explode`. Recorded and replayed like any part that explodes; nothing was needed.
+- **With glue** the parts on both sides are joined and the gap closes (`Welding.PerformWeld`, a copy of Konstruction's weld). Recording and replay: `docs/dev/dock-undock-recording-structure.md` 2.3. The mod's method is patched by name (`Patches/KaboomWeldPatch.cs`); with another version whose names differ, the main menu notice says that flight recording may miss it. The mod refuses the root part, and a part that is not held between exactly two others.
+- **As the only act of a visit.** A part blown up on a parked ship of a saved flight is a change, so the visit is kept (`SwitchSegmentNoOpClassifier`).
+- **Limit.** Pressed from outside, by a kerbal or a ship close by, on a parked ship that is not being recorded, the glue leaves no note on that ship's own timeline, as with Konstruction (`RecordedShipDamage.SkipReason`).
 
 ## Kerbal OverEngineering (read on 2026-12-28)
 Read in version 0.18.5 (rockmeowstar/KSP_koe, MIT with a GPL-3.0 part) after the owner's question. A performance mod for KSP 1.12.5: faster loading, less memory, faster flight physics. The source was read, the shipped DLLs were decompiled and compared with it, and nothing of it was run or flown with Parsek. **Not recommended for now, not supported; its one clash with replays is fixed on Parsek's side.**

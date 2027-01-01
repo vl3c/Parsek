@@ -34,6 +34,7 @@ namespace Parsek.Tests.LoopRules
         {
             world.Dispose();
             LoopFlight.ResetProduct();
+            RecordingPaths.SaveRootOverrideForTesting = null;
         }
 
         /// <summary>Cuts the committed flight at <paramref name="leftUT"/>; the ship is recorded again
@@ -153,6 +154,44 @@ namespace Parsek.Tests.LoopRules
             Route loaded = Route.DeserializeFrom(node);
             Assert.Equal(offered.Tree.Id, loaded.BackingMissionTreeId);
             Assert.Same(offered.Tree, JoinedFlight.Find(RecordingStore.CommittedTrees, loaded.BackingMissionTreeId));
+        }
+
+        /// <summary>A watch of the launch goes on over the seam, with and without a stretch nobody recorded, through
+        /// the docking to the end of the flight, and a rewatch's end is there (todo
+        /// REWATCH-STOPS-BEFORE-THE-LATER-MISSIONS).</summary>
+        [Theory]
+        [InlineData(2700.0, 2700.0)]
+        [InlineData(2700.0, 2860.6)]
+        [InlineData(0.0, 0.0)]
+        public void AWatchOfTheLaunch_GoesOnThroughTheLaterMissionsDocking(double leftUT, double backUT)
+        {
+            string name = backUT > 0.0 ? Fixture : Saved, later = backUT > 0.0 ? Later : SavedLater;
+            LoopFlight.Fixture(world, name, Tree);
+            if (backUT > 0.0)
+                CutInTwo(RecordingStore.CommittedTrees.Single(t => t.Id == Tree), leftUT, backUT);
+            string both = Tree + "+" + later;
+            // The saved ship's cargo is read from its file, as in the game.
+            RecordingPaths.SaveRootOverrideForTesting = Path.Combine(FixtureCorpus.HarnessSavesRoot(), name);
+            Assert.Equal(both, MissionFlight.RewatchedTreeId(Tree));
+
+            IReadOnlyList<Recording> rows = RecordingStore.CommittedRecordings;
+            Recording at = RewatchSession.ResolveRoot(both);
+            var flown = new List<Recording> { at };
+            for (int next; (next = GhostPlaybackLogic.FindNextWatchTarget(
+                     at, rows, RecordingStore.CommittedTrees, _ => true)) >= 0;)
+            {
+                at = rows[next];
+                Assert.DoesNotContain(at, flown);
+                flown.Add(at);
+            }
+            output.WriteLine(string.Join("\n", flown.Select(r => r.RecordingId + " " + r.TreeId + " "
+                + r.StartUT.ToString("F2") + ".." + r.EndUT.ToString("F2") + " " + r.TerminalStateValue)));
+            Assert.Equal(new[] { Tree, later }, flown.Select(r => r.TreeId).Distinct());
+            Assert.Contains(flown, r => r.StartUT > 17000.0 && r.TreeId == later);
+
+            double end = RewatchSession.BuildWatchedLineEndCore(both, flown[0].RecordingId).EndUT;
+            double seam = flown.Last(r => r.TreeId == Tree).EndUT;
+            Assert.True(end > StationDockUT, "the rewatch would end at " + end + ", the seam is at " + seam);
         }
 
         // ------------------------------------------------------------------ lane MINE-21

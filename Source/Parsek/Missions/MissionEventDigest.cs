@@ -281,7 +281,7 @@ namespace Parsek
             out MissionEventRow row)
         {
             row = default(MissionEventRow);
-            bool owned = string.Equals(node.TreeId, tree.Id, StringComparison.Ordinal);
+            bool owned = JoinedTreeId.HasPart(tree.Id, node.TreeId);
             bool board = node.Kind == BranchPointType.Board;
 
             // The viewer decides the direction TryDescribePartner answers in. Owning tree: our
@@ -324,7 +324,7 @@ namespace Parsek
                 // partner without offering navigation to the mission the player is already in.
                 if (!string.IsNullOrEmpty(d.PartnerRecordingId)
                     && !string.IsNullOrEmpty(d.PartnerTreeId)
-                    && !string.Equals(d.PartnerTreeId, tree.Id, StringComparison.Ordinal))
+                    && !JoinedTreeId.HasPart(tree.Id, d.PartnerTreeId))
                 {
                     row.GoToRecordingId = d.PartnerRecordingId;
                     row.GoToMissionId = missionIdResolver != null
@@ -480,7 +480,7 @@ namespace Parsek
             if (string.IsNullOrEmpty(d.PartnerVesselName))
                 return "";
             bool foreign = !string.IsNullOrEmpty(d.PartnerTreeId)
-                && !string.Equals(d.PartnerTreeId, viewerTreeId, StringComparison.Ordinal);
+                && !JoinedTreeId.HasPart(viewerTreeId, d.PartnerTreeId);
             return foreign && !string.IsNullOrEmpty(d.PartnerMissionName)
                 ? d.PartnerVesselName + " (mission '" + d.PartnerMissionName + "')"
                 : d.PartnerVesselName;

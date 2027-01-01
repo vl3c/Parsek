@@ -253,8 +253,6 @@ LogisticsDormantPresentation            core
 LogisticsEndpointRescan                 core
 LogisticsFlowPresentation               core
 LogisticsHoldPresentation               core
-LogisticsIntervalPresentation           core
-LogisticsLinkPresentation               core
 LogisticsNearMissPresentation           core
 LogisticsRejectPresentation             core
 LogisticsRoutePresentation              core
@@ -295,6 +293,7 @@ MissionCountingFlight                   core
 MissionCountingRows                     core
 MissionCrossTreeDock                    core
 MissionEventDigest                      core
+MissionFlight                           core
 MissionGroupLink                        core
 MissionLoopUnitBuilder                  core
 MissionMemberWindows                    core
@@ -377,7 +376,6 @@ PhaseFactory                            core
 PhasingKnobConfig                       cut 2
 PhasingKnobInput                        cut 2
 PhysicsFramePatch                       core
-PickerWindowLayout                      core
 PlacementPlan                           core
 PlanetTie                               cut 4
 PlaybackRows                            core
@@ -562,7 +560,6 @@ RouteTrimSection                        core
 RouteTrimSectionSet                     core
 RouteTrimService                        core
 RouteTrimWindowUI                       core
-RouteWindowBasisPresentation            core
 RowContext                              core
 RowDeriveContext                        core
 SameStationLaunch                       core

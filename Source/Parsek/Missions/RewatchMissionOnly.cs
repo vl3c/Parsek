@@ -51,15 +51,14 @@ namespace Parsek
     {
         /// <summary>
         /// A recording of the rewatched mission: its tree is the visit's
-        /// (<paramref name="visitTreeId"/>, null outside the visit's flight). Outside the visit
-        /// every recording passes, so the rule changes nothing for a normal watch.
+        /// (<paramref name="visitTreeId"/>, null outside the visit's flight), or one of the trees of a
+        /// flight saved as several missions. Outside the visit every recording passes, so the rule changes nothing for a normal watch.
         /// </summary>
         internal static bool IsMember(string visitTreeId, string recordingTreeId)
         {
             if (visitTreeId == null)
                 return true;
-            return !string.IsNullOrEmpty(recordingTreeId)
-                && string.Equals(visitTreeId, recordingTreeId, StringComparison.Ordinal);
+            return JoinedTreeId.HasPart(visitTreeId, recordingTreeId);
         }
 
         /// <summary>

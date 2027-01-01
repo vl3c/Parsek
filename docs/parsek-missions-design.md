@@ -213,6 +213,7 @@ All instance fields public (the class is `internal sealed`).
 ```
 Id: string                                  - GUID; fresh on load if missing
 TreeId: string                              - the recording tree this projects over
+FlightTreeId: string = null                 - the whole flight (tree ids joined with '+') the loop and selection were made for, on the row of a flight saved as several missions (7.7)
 Name: string                                - display name (kept in sync with the root group name)
 ExcludedIntervalKeys: HashSet<string>       - dropped composition intervals (start / end trim)
 IncludedForeignDockLinkIds: HashSet<string> - included cross-tree dock links (M-MIS-8; foreign Dock/Board BranchPoint GUIDs)
@@ -303,7 +304,7 @@ The INDEX CONTRACT is the seam tying scenes together: `OwnerIndex` / `MemberIndi
 Mission state persists through `ParsekScenario` OnSave / OnLoad into the `.sfs` (lightweight; no sidecar). Derived read models are never serialized.
 
 - Save (`ParsekScenario` -> `MissionStore.Save`): removes the node's old `MISSION` nodes, then writes one per mission via `Mission.Save`.
-- Per-Mission keys (`Mission.Save`): `id`, `treeId`, `name`, `loopPlayback`, `loopIntervalSeconds` ("R" InvariantCulture), `loopTimeUnit` (enum name), `loopAnchorUT` ("R" InvariantCulture), `loopTrueWindowsFromUT` and `loopRules107FromUT` (same, only when set), `collapsed`, `selectionSchemaGeneration` (`Mission.CurrentSelectionSchemaGeneration` = 1; a newer build's number is written back as loaded, section 13), repeated `excludedInterval`, repeated `foreignDockLink` (M-MIS-8; SPARSE - written only when a cross-tree dock link is included).
+- Per-Mission keys (`Mission.Save`): `id`, `treeId`, `name`, `loopPlayback`, `loopIntervalSeconds` ("R" InvariantCulture), `loopTimeUnit` (enum name), `loopAnchorUT` ("R" InvariantCulture), `loopTrueWindowsFromUT` and `loopRules107FromUT` (same, only when set), `collapsed`, `selectionSchemaGeneration` (`Mission.CurrentSelectionSchemaGeneration` = 1; a newer build's number is written back as loaded, section 13), repeated `excludedInterval`, repeated `foreignDockLink` (M-MIS-8; SPARSE - written only when a cross-tree dock link is included), `flightTreeId` (7.7; SPARSE, an additive key: a save without it, and an older build, read the loop and selection as this tree's own).
 - Load (`ParsekScenario.cs` -> `MissionStore.Load`): parses every `MISSION` node via `Mission.Load` (every loop field defended with TryParse + field default; missing id -> fresh GUID), then runs the four lifecycle passes in order.
 
 ---
@@ -512,6 +513,20 @@ Owner ruling 2026-12-23 21:04 (built 2026-12-24, plan `docs/dev/plans/plan-one-l
 Multiple Missions loop concurrently, at most one per tree. Enabling loop on a Mission clears it only on other same-tree Missions (same-tree variants share trunk legs, so they would collide on the single-owner `OwnerByIndex`). Different-tree Missions have disjoint committed indices and never collide. Self-overlap (a period the player set shorter than the span) is drawn in every scene, one copy per launch (table in 7.2).
 
 **Several ships between planets** (owner ruling 2026-12-24, `dev/route-and-loop-rules.md` "How often a route sends a ship" and G6; built the same day, `dev/done/plans/plan-ships-at-every-window.md`). In player terms: a looped flight from one planet to another that takes longer than the time between two transfer windows sends a ship at every window, so several are on their way at once, 20 at most; where 20 are not enough only every second or third window is flown. This is not the self-overlap above, whose copies share one clock: every ship is a loop unit of its own that flies every k-th window, with its own aim, waits and landing (`MissionLoopUnitBuilder.Ships.cs`), and plays on rows of its own after the committed ones (`PlaybackRows.All`, ids ending in `#ship<j>`), which are never saved, listed, spawned or scored. Each ship has its own map icon, orbit line and Tracking Station row, and can be watched by itself. A flight to another planet and back sends its ships the same way (12-25); one past a third planet, and a loop on its recorded timing, keep one ship at a time. A supply route from one planet, or one of its moons, to another sends its ships the same way; what it does with several under way is in the supply routes design, 8.2a.
+
+### 7.7 A flight saved as several missions
+
+Built 2027-01-01 (todo REWATCH-STOPS-BEFORE-THE-LATER-MISSIONS). Older versions could save one flight as several missions, its launch in the first and its docking in a later one. Which missions make one flight is the supply routes' rule (logistics design 5.2.1, `JoinedFlight`). In the Missions window:
+
+1. Such a flight is ONE row: the launch's, with its name, number and start, and the end, duration, vessels, docks and Log of the whole flight. The later missions have no row. The Recordings tab's folders, the recordings and the save do not change.
+2. A loop switched on, or a box unticked, on that row is for the whole flight.
+3. A mission that had a loop, unticked pieces or a ticked partner leg of its own before keeps exactly that, and what flies does not change. The flight then keeps a row per mission until that loop is off and the selection is whole again.
+4. A join that no longer holds (a Re-Fly replaced the ship on one side of it) gives the separate rows back. A loop made on the joined row then flies the launch's mission, and the whole flight again if the join comes back.
+5. Of two later missions that both go on from the same one, the one that starts first is the flight's next part; the other has its own row.
+
+How: `JoinedFlight.GroupsOf` finds the flights once per state of the committed set (Verbose `[JoinedFlight] Flights saved as several missions: ...`), and `MissionFlight` answers which row shows a mission (`RowOf`, `HasRow`), which flight a row shows (`TreeIdOf`) and which one a loop flies (`FlownTreeId`). `MissionStore` keeps one mission per tree. `Mission.FlightTreeId` is what tells a loop of the whole flight from an older loop of the launch's mission alone: set by `BeforeSettingChange` on a joined row, forgotten by `AfterSettingChange` once the loop is off and the selection whole. Supply routes do not read it: a route names its own flight.
+
+A later mission's row reads no `Launch` as its start event, and its Log begins with `Start`: its ship was flying already (`MissionLeg.StartsWithoutLaunch`). The same holds for any ship that flew before Parsek recorded it. Tests: `MissionFlightTests`.
 
 ---
 

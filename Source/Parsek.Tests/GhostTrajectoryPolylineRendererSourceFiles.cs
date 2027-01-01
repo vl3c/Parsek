@@ -29,12 +29,13 @@ namespace Parsek.Tests
         internal const string ForwardArcs = "GhostTrajectoryPolylineRenderer.ForwardArcs.cs";
         internal const string HeadPublish = "GhostTrajectoryPolylineRenderer.HeadPublish.cs";
         internal const string LegDraw = "GhostTrajectoryPolylineRenderer.LegDraw.cs";
+        internal const string MapFilter = "GhostTrajectoryPolylineRenderer.MapFilter.cs";
         internal const string MapHold = "GhostTrajectoryPolylineRenderer.MapHold.cs";
         internal const string SeamBridges = "GhostTrajectoryPolylineRenderer.SeamBridges.cs";
 
         internal static readonly string[] SplitFileNames =
         {
-            Anchoring, Builder, Diagnostics, ForwardArcs, HeadPublish, LegDraw, MapHold, SeamBridges,
+            Anchoring, Builder, Diagnostics, ForwardArcs, HeadPublish, LegDraw, MapFilter, MapHold, SeamBridges,
         };
 
         /// <summary>

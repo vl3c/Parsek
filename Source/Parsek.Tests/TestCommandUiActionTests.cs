@@ -51,7 +51,6 @@ namespace Parsek.Tests
         [InlineData("find", 8)]
         [InlineData("expand", 9)]
         [InlineData("target", 10)]
-        [InlineData("picker", 11)]
         [InlineData("dialog", 12)]
         [InlineData("playback", 13)]
         [InlineData("raise", 14)]
@@ -81,7 +80,7 @@ namespace Parsek.Tests
             Assert.Equal(8, (int)UiActionOp.Find);
             Assert.Equal(9, (int)UiActionOp.Expand);
             Assert.Equal(10, (int)UiActionOp.Target);
-            Assert.Equal(11, (int)UiActionOp.Picker);
+            Assert.False(System.Enum.IsDefined(typeof(UiActionOp), 11)); // was op=picker
             Assert.Equal(12, (int)UiActionOp.Dialog);
             Assert.Equal(13, (int)UiActionOp.Playback);
             Assert.Equal(14, (int)UiActionOp.Raise);
@@ -105,7 +104,7 @@ namespace Parsek.Tests
             string listed = TestCommandUiAction.ValidOpNames;
             foreach (string token in new[] { "open", "close", "tab", "complexity", "rect",
                                             "describe", "pointer", "find", "expand",
-                                            "target", "picker", "dialog",
+                                            "target", "dialog",
                                             "playback", "raise", "dismiss", "run",
                                             // Wave 6: the four ops for the states no op
                                             // could reach.
@@ -121,7 +120,7 @@ namespace Parsek.Tests
                                             // Drives the Route Trim window's form.
                                             "trim" })
                 Assert.Contains(token, listed.Split(','));
-            Assert.Equal(23, listed.Split(',').Length);
+            Assert.Equal(22, listed.Split(',').Length);
         }
 
         [Theory]
@@ -132,7 +131,6 @@ namespace Parsek.Tests
         [InlineData(8, true)]    // find
         [InlineData(9, true)]    // expand
         [InlineData(10, true)]   // target
-        [InlineData(11, true)]   // picker
         [InlineData(4, false)]   // complexity
         [InlineData(6, false)]   // describe
         [InlineData(7, false)]   // pointer - screen space, no window in the grammar
@@ -595,7 +593,6 @@ namespace Parsek.Tests
         [InlineData(8, true)]     // find
         [InlineData(9, true)]     // expand
         [InlineData(10, true)]    // target
-        [InlineData(11, true)]    // picker
         [InlineData(12, false)]   // dialog - read-only, it writes nothing
         [InlineData(13, true)]    // playback - changes drawn state through the Recording
         [InlineData(14, true)]    // raise - a uGUI popup exists as a surface next frame
@@ -620,8 +617,8 @@ namespace Parsek.Tests
             // the applier drives synchronously in Update, not from a draw.
             //
             // The six GUI-census ops follow the same rule rather than an exception to it:
-            // `pointer` / `find` / `expand` / `target` / `picker` all CHANGE what the next
-            // frame draws (a hover, a capture, a disclosure, a window's contents, a popup),
+            // `pointer` / `find` / `expand` / `target` all CHANGE what the next
+            // frame draws (a hover, a capture, a disclosure, a window's contents),
             // so each holds the head for one frame and reads its own effect back. Only
             // `dialog` is single-phase, and only because it writes nothing at all. What the
             // settle CHECKS still differs per op, which is SettleChecksHostShowUi's job.
