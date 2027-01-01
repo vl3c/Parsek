@@ -241,7 +241,22 @@ namespace Parsek
         /// switched themselves. Nothing on the
         /// ghost changes; it tells a visit that touched the part from one that did not.
         /// </summary>
-        ConvertersChanged = 59
+        ConvertersChanged = 59,
+
+        /// <summary>
+        /// A drain valve (stock FTE-1) lets something out of its tank from here on. <c>value</c> = its drain
+        /// rate in percent of the tank for each second (1 to 20), below zero when nobody touched it: a
+        /// recorder found it open, or one of two resources ran out. Written again when the rate or what it
+        /// drains is set while it is open. moduleIndex = which plume stock plays
+        /// (<see cref="DrainValveEvents"/>). One event per act (<see cref="DrainValvePoll"/>).
+        /// </summary>
+        DrainValveOpened = 60,
+
+        /// <summary>
+        /// The drain valve is shut from here on: <c>value</c> 0 by the player, -1 by itself on an empty tank,
+        /// -2 when the recorder stopped watching the ship while it was still open.
+        /// </summary>
+        DrainValveClosed = 61
     }
 
     /// <summary>

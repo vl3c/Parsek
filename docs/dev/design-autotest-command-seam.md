@@ -2693,7 +2693,10 @@ recorder went live. The lane pins `points=0` on the wait's own log line.
 
 #### CaptureScreenshot (additive; one PNG into the harvested directory)
 
-`CaptureScreenshot label=<filename-safe name> [superSize=<1-4>]`. Precondition
+`CaptureScreenshot label=<filename-safe name> [superSize=<1-4>] [distance=<m>] [pitch=<deg>] [heading=<deg>]`.
+`distance` / `pitch` / `heading` (the `EnterWatchMode` parses and reject tokens) set the flight camera, so a real ship
+can be photographed from where its replay is. The camera glides there, so the NEXT picture has the view, not this one;
+outside flight they answer `REJECTED no-flight-camera`. Precondition
 `AnyScene`, the `ExportRenderManifest` row: a screenshot is meaningful in every settled
 scene (a census walks KSC and FLIGHT), and the dispatcher's safe-point gate already
 refuses to dispatch during LOADING, a scene transition or the settle window - which is
@@ -5617,7 +5620,7 @@ way a player clicks them, and read the part's module state back.
 **Grammar.** `cmd=PartAction button=<undock|decouple|controlfrom|deploy|retract|startconverter|
 stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|activate|explode|chute|
 transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|takedata|collectall|takeall|
-jettison|wildbluetransmit|menu|repaint|deploylimit>
+jettison|wildbluetransmit|menu|repaint|deploylimit|drainvalve>
 [part=<part name>] [event=<event name>]
 [converter=<ConverterName>] [experiment=<experimentID>] [all=true] [pid=<persistentId>] [partPid=<part persistentId>]
 [resource=<R>] [expectSnapshot=true|false rec=<recordingId> tolerance=<abs>]`, issued in FLIGHT. `button=` REQUIRED, closed,
@@ -5730,6 +5733,10 @@ in one step, by writing `ModuleAnimateGeneric.deployPercent`, the only thing the
 moves the clip): from any limit to 100 percent, from there to 20, then to 0, then to 100 again. Line
 `partaction deploy limit: part= pid= percent=<before>-><after>`. A part without the slider (`allowDeployLimit` false)
 is `partaction-event-unavailable`.
+`button=drainvalve part=<name>` (2027-01-01, lane DRV-1) presses a drain valve's Drain button (`ModuleResourceDrain`): a
+shut valve is set to let out everything its tank holds (`TogglePartResource`) and opened (`TurnOnDrain`), an open one is
+shut (`TurnOffDrain`). Line `partaction drain valve: part= pid= open=<before>-><after> rate= resources=`. A valve on a
+part with nothing to let out is `partaction-event-unavailable`.
 `button=takeall part=<name>` (2026-12-27, lane SDM-2) is the EVA kerbal's "Take Data (n)" on a pod or a science
 container of the vessel `pid=` names: the `ModuleScienceContainer`'s own `CollectDataExternalEvent`, the same event name
 as the experiment's. One press takes the data of EVERY `IScienceDataContainer` module on that part (KSP 1.12.5
