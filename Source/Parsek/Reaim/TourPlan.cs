@@ -41,6 +41,9 @@ namespace Parsek.Reaim
         /// null for the pole.</summary>
         internal Vector3d? Axis => lap?.Axis?.Normal;
 
+        /// <summary>Its recorded orbit is stretched so far that it does not go round evenly; no push changes that.</summary>
+        internal bool IsStretched => lap?.StretchedShare > StationLap.MaxMissShareOf106;
+
         /// <param name="passUT">When it passes the place the flight met it at.</param>
         /// <param name="orbit">Its orbit now; null where nothing asks how fast it goes.</param>
         internal TourStation(uint pid, StationLap lap, double lapSeconds, double passUT, OrbitSegment? orbit = null)

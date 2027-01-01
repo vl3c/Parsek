@@ -3,7 +3,7 @@ id = "FFL-202-stretched-mun-and-duna-stations-loop"
 tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT TO A MUN STATION AND ON TO A DUNA STATION, BOTH ON STRETCHED ORBITS.
-# AUTHORED 2027-01-01, not flown yet.
+# AUTHORED 2027-01-01, FLOWN GREEN `2027-01-01_0818` (501 s) at the first try.
 #
 # In gameplay terms: a stop at a station round the Mun whose orbit is stretched by 0.2, and then the way to one round Duna stretched by 0.1. Until
 # 2027-01-01 only stations stretched by 0.025 at most were met on the way to another planet, and the ship raced over to a near one in its last seconds.

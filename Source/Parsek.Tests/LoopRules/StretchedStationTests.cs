@@ -32,11 +32,13 @@ namespace Parsek.Tests.LoopRules
         // "D0.1": a station (K and the higher L round Kerbin, M round the Mun, D round Duna, E round Eve) on an orbit stretched by 0.1. "m": the ground of the Mun.
         private static Stop StopAt(string at)
         {
-            double stretch = at.Length > 1 ? double.Parse(at.Substring(1), CultureInfo.InvariantCulture) : 0.0;
+            string[] said = at.Substring(1).Split('/');
+            double stretch = said[0] != "" ? double.Parse(said[0], CultureInfo.InvariantCulture) : 0.0;
+            double tilt = said.Length > 1 ? double.Parse(said[1], CultureInfo.InvariantCulture) : 0.2;
             switch (at[0])
             {
-                case 'K': return Stop.Station("K", "Kerbin", 150e3, 0.2, stretch);
-                case 'L': return Stop.Station("L", "Kerbin", 300e3, 0.2, stretch);
+                case 'K': return Stop.Station("K", "Kerbin", 150e3, tilt, stretch);
+                case 'L': return Stop.Station("L", "Kerbin", 300e3, tilt, stretch);
                 case 'M': return Stop.Station("M", "Mun", 50e3, 0.2, stretch);
                 case 'D': return Stop.Station("D", "Duna", 100e3, 0.0, stretch);
                 case 'E': return Stop.Station("E", "Eve", 150e3, 0.0, stretch);
@@ -56,14 +58,14 @@ namespace Parsek.Tests.LoopRules
             return f;
         }
 
-        private static AuditResult AssertMet(LoopFlight f, int launches)
+        private static AuditResult AssertMet(LoopFlight f, int launches, double mostDays = 950.0)
         {
             AuditResult audit = RuleAudit.Run(f, launches, f.NowUT);
             Assert.Equal(launches, audit.Launches.Count);
             foreach (LoopEventKind kind in new[] { LoopEventKind.Liftoff, LoopEventKind.Landing, LoopEventKind.Dock, LoopEventKind.Undock })
                 Assert.True(!audit.Of(kind).Any() || audit.Worst(kind) < 5.0, kind + "\n" + audit.Table());
             Assert.True(audit.WorstEdgeFraction < 0.1 && audit.WorstJump < 100.0, audit.Table());
-            Assert.InRange(audit.LongestSpacing / DaySeconds, 0.0, 950.0);
+            Assert.InRange(audit.LongestSpacing / DaySeconds, 0.0, mostDays);
             return audit;
         }
 
@@ -117,7 +119,8 @@ namespace Parsek.Tests.LoopRules
         // catches: the way over to a second station begun while the ship was still on its way from the first (10 to 65 km at once); and the one
         // to a station round Kerbin, on a flight home from the Mun that the launch flies on orbits of its own (up to 112 km). The way back from
         // the first station dropped at the burn to a moon the launch is aimed at (30 to 660 km). And a wait in the low orbit before a station on
-        // another tilt (up to 27 km). And two stations that go round in nearly the same time, one on a stretched orbit, that never launched.
+        // another tilt (up to 27 km). And two stations that go round in nearly the same time, one on a stretched orbit, that never launched;
+        // on planes a little apart too, where steps of the mean time between two meetings passed by every one the path is hardly turned at.
         [Theory]
         [InlineData("K0.02 L0.02 D")]
         [InlineData("K0.1 L0.1 D")]
@@ -128,9 +131,14 @@ namespace Parsek.Tests.LoopRules
         [InlineData("K0.1 M0.1 D")]
         [InlineData("K0.15 L D")]
         [InlineData("K0.2 L0.2 D")]
+        [InlineData("K0.15/0 L0.15/0.2 D")]
+        [InlineData("K0.2/0 L0.1/3 D")]
+        [InlineData("K0.15/0 L0.05/2 D")]
         public void WithTwoStationsNearHome_NothingJumps(string stops)
         {
-            AuditResult audit = AssertMet(Fly(stops, false), 4);
+            // Every window is flown, some 910 days apart. On planes some degrees apart the ship goes up to a year sooner, when it has both stations in
+            // place, and waits docked.
+            AuditResult audit = AssertMet(Fly(stops, false), 4, 1300.0);
             Assert.InRange(audit.WorstJump, 0.0, 5.0);
         }
 
