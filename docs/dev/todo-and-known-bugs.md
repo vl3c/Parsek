@@ -21,6 +21,31 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~MINER-ROUTE-NOT-OFFERED: a miner that launched, mined and docked at a station is never offered as a supply route after you looked at another ship on the way~~ [FOUND 2026-12-31 in the owner's playtest; recorder and supply routes, high; FIXED 2026-12-31, unit tests; proven in game 2027-01-01, lanes MINE-20, MINE-21 and MINE-12]
+
+Two faults, each enough by itself.
+
+- **One miner became three missions.** Within the flight scene a ship was launched in, a switch away saves its flight, and the switch back did not continue it: the restore stands back for a fresh rollout (a craft launched again carries the ids of its last flight), and nothing lifted that once the rollout's own flight was saved. So the next change started a new mission without the launch.
+- **The record of mining was dropped** whenever a recorder ended without a normal stop: a switch that saves the flight, a scene change, a move to the background. A quickload dropped it as well. The dock then saw ore of unknown origin.
+
+**Fix:** a switch back to the rollout lifts the guard when a committed recording of this same launch ends in it (`FindSavedFlightOfFreshRollout`: the launch guid decides, never the pid). The recorder reads the ship and closes its mining windows at every kind of end, and writes a closed copy into a quicksave (`CaptureLogisticsAtForcedStop`, `BuildHarvestWindowsForSave`). The analysis credits what stock made while the player was away, between two windows that both show the drill running, at no more than its rate. MINE-20's first flight found a third gap: the piece flown after a switch back is made with one sample at its start, which read as a past, so it kept no record of what was aboard when it began and the ore of the whole flight had no witness; that sample alone is now its birth (`ShouldCaptureRunManifestStartHalf`), and ore stock hands out just after the ship loads is credited over the time away, not only over the seconds since the load (`CreditGapToResumedWindow`). Design: `docs/parsek-flight-recorder-design.md` 5.4, `docs/parsek-logistics-supply-routes-design.md` 19.4 M2.
+
+**The flights already saved as several missions** are offered too, and nothing committed is changed: `JoinedFlight` reads the missions of one ship as one flight, in memory, when the later one starts where the earlier one ended, by the same launch guid, in space or on the same ground as it was left, with no more cargo than it ended with. The candidate, the route and its replay read that view; the route stores the ids of both missions joined with `+` in `backingMissionTreeId`. A mining record that was lost stays lost: such a flight qualifies as a route from the space center, where the cargo's origin is not asked. Design: `docs/parsek-logistics-supply-routes-design.md` 5.2.1. Tests: `JoinedFlightTests`, `JoinedFlightReplayTests` (a flight cut in two flies the same route as the uncut one), lane MINE-21 on `depot-route-two-missions`.
+
+## MINING-START-SKIPS-ORE-MADE-WHILE-AWAY: a route that starts at the mining site does not count ore made while you flew another ship [FOUND 2026-12-31 by reading, with MINER-ROUTE-NOT-OFFERED; supply routes, low]
+
+The normal start (from the Space Center) counts it. A start at the mining site (`RouteAnalysisEngine.HarvestStart.cs`, `CollectBridgedHarvestGains`) bridges only the seams between pieces of one flight, so it delivers less than the ship brought, never more. **Fix:** feed it `CollectResumedWindowGains` as well, and let `TryBridge` ask for a complete manifest of the earlier leg (the normal start has that gate, this one does not; no flight found that gets there).
+
+## ~~LONG-PAD-WAIT-READS-CANCELLED-ROLLOUT: a launch that waited over 30 minutes on the pad is called a cancelled rollout in the Timeline~~ [FOUND 2026-12-31 in the owner's playtest; Timeline, low, the cost was right; FIXED 2026-12-31, unit test]
+
+The launch takes over its rollout's cost row only within 30 game minutes, a limit meant to tell two launches of one craft apart. **Fix:** when both launch guids are known and equal it is the same launch, however long it waited (`FindRolloutAdoptionCandidate`).
+
+## ~~DISCARD-WARNS-OF-ROUTE-DELIVERIES: discarding a flight during which routes delivered logs a warning that something is wrong~~ [FOUND 2026-12-31 in the owner's playtest; log only; FIXED 2026-12-31, unit test]
+
+The deliveries stay after a discard, and that is the ratified rule (logistics design, "both persist is correct"). **Fix:** an Info line that says so (`RouteDiscardObservability`).
+
+---
+
 ## ~~MISSIONS-OPENS-AT-NEWEST: the Missions window opens at the oldest mission, so a player scrolls through the whole list to reach the last flight~~ [ASKED by the owner 2026-12-31; GUI, low; DONE 2026-12-31, unit tests; proven in game, lane MWS-2, run `2026-12-31_2330`]
 
 - Owner: "make the missions window open first time at the end of the list (most recent mission) instead of at the top (oldest mission)".

@@ -23,12 +23,12 @@ namespace Parsek.Logistics
     /// invisible in the log.</para>
     ///
     /// <para><b>What this does.</b> At each non-rewind discard core it computes the
-    /// discarded segment's UT window and emits ONE <c>Warn</c> summarizing the
-    /// physical route mutations that fired inside it and were left un-reversed, so the
-    /// residual is greppable (<c>[Route] ... Rec-3 residual</c>). It changes NO
-    /// behavior: nothing is reversed, retired, or gated — the cargo persists
-    /// exactly as before. The full reverse-on-discard fix is deferred (see the plan
-    /// Phase 4 follow-up and <see cref="RouteRevertSafety"/>).</para>
+    /// discarded segment's UT window and emits ONE <c>Info</c> summarizing the
+    /// physical route mutations that fired inside it and stay, so they are greppable
+    /// (<c>[Route] ... Rec-3 residual</c>). Never a <c>Warn</c>: routes run on their own
+    /// while the player flies, and keeping what they moved is the ratified rule (logistics
+    /// design 10, option C). It changes NO behavior: nothing is reversed, retired, or
+    /// gated.</para>
     ///
     /// <para><b>Rewind/RP-backed discards are skipped.</b> A discard whose session has
     /// a reachable full-world quicksave (a Re-Fly / RewindPoint-backed session) is
@@ -148,19 +148,16 @@ namespace Parsek.Logistics
             if (leaked == 0)
                 return 0;
 
-            summary = leaked + " route physical mutation(s) fired inside the discarded window ["
+            summary = leaked + " route physical mutation(s) fired while the discarded flight was flown ["
                 + minUT.ToString("F1", IC) + ".." + maxUT.ToString("F1", IC)
-                + "] and were not undone by this non-rewind discard: " + sb
-                + " (route events carry no RecordingId, so this UT window may also include a"
-                + " concurrent committed route; no reverse writer, cargo kept,"
-                + " Rec-3 reverse-on-discard deferred)";
+                + "] and stay: a discard without a rewind takes back nothing a route moved: " + sb;
             return leaked;
         }
 
         /// <summary>
         /// The discard-core entry point: computes the discarded window from
         /// <paramref name="discardedRecordings"/>, summarizes the physical route leak,
-        /// and emits ONE <c>Warn</c> when there is one. Returns the leaked-event count
+        /// and emits ONE <c>Info</c> when there is one. Returns the leaked-event count
         /// (0 = nothing to report). Changes no state.
         /// </summary>
         internal static int ReportDiscardLeakForRecordings(
@@ -175,7 +172,7 @@ namespace Parsek.Logistics
             int leaked = SummarizePhysicalLeak(
                 routeEvents, minUT, maxUT, rewindOrRpBacked, out string summary);
             if (leaked > 0)
-                ParsekLog.Warn("Route",
+                ParsekLog.Info("Route",
                     "[Rec-3 residual] " + summary + " (context=" + (context ?? "<none>") + ")");
             return leaked;
         }

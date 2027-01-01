@@ -8,6 +8,10 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A miner is offered as a supply route also when you flew another ship on the way,** and so is
+  a flight already saved in several missions because of it. (MINER-ROUTE-NOT-OFFERED)
+- **A ship that waits over half an hour on the pad before launch is no longer listed as "cancelled
+  rollout"** in the Timeline.
 - **The Missions window opens at your newest mission,** at the end of the list, instead of the
   oldest at the top. After that it stays where you scroll it. (MISSIONS-OPENS-AT-NEWEST)
 - **Smooth time warp with a landed base or miner while recording:** no more stutter, and recordings
