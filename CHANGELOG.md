@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A ship no longer goes missing after a rewind because you launched the same craft again later:**
+  it stands where it was, also in a Mission Rewatch. (REWIND-STRIPS-AN-EARLIER-LAUNCH)
 - **A kerbal who leaves an outside seat is shown once on replays:** he could stand there twice when
   you had just switched to his rover. (SEAT-LEFT-UNRECORDED-KERBAL-TWICE)
 - **A crashed flight is no longer lost when you go on with another ship:** it is saved as soon as
