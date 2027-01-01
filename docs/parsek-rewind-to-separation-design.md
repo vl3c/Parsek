@@ -1157,6 +1157,8 @@ The numbers are names, not the order. `EvaluateCanInvoke` asks 9, 1, 2, 3, 10, 1
 
 Buttons: `Fly` (fires `StartInvoke`), `Cancel` (logs and dismisses).
 
+**A crashed flight that still waits (2027-01-01, todo REFLY-STARTED-WHILE-A-CRASHED-FLIGHT-WAITS).** Game rule (recorder design 5.4, rule 11): starting a Re-Fly is going on with something else, so a crashed flight that waits undecided is saved to the timeline first, with the one saved message, and the Re-Fly flies in the mission of its separation. `StartInvoke` does it past its gate (a refused Re-Fly settles nothing) and before the game before the Re-Fly is written and the bundle captured, so both hold the flight as saved: `SettleWaitingFlight`, the save of a Switch To (`ParsekFlight.SaveWaitingFlightForReFly`), then the slot's own backstop for what that declines (`TreeCommitService.KeepFlightWaitingInSlot`: committed, or parked in the side slot while a merge journal is live). Left in the slot, the rewind point's load would keep it over the point's own tree (#290d) and the Re-Fly would record in the crashed mission. The saved flight can close the separation (it used the ship, or flew one of its kerbals again), so the gate is asked a second time. A Retry settles another ship's waiting flight the same way; its own attempt has left the slot by then (section 6.14). Log: `[Rewind] Re-Fly start: the finished flight that waited is settled first tree=... savedInFlight=... onTimeline=... parked=... stillWaiting=...`.
+
 **Pre-load phase** (`StartInvoke`, `RewindInvoker.cs:206`). All synchronous, no yield:
 
 1. Generate `sessionId = "sess_" + Guid.NewGuid().ToString("N")`.

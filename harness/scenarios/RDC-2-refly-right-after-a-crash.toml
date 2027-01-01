@@ -1,0 +1,151 @@
+schema = 1
+id = "RDC-2-refly-right-after-a-crash"
+# =============================================================================
+# RDC-2: A FLIGHT CRASHES, AND THE PLAYER STARTS A RE-FLY OF AN EARLIER MISSION WITHOUT LEAVING THE SCENE.
+#
+# THE RULE (recorder design 5.4, game rule 11): the crashed flight is undecided until the player goes on
+# with something else. Starting a Re-Fly is that: the crashed flight is saved to the timeline first, and the
+# Re-Fly flies in the mission of its separation.
+#
+# THE STORY. A capsule and its stand let go on the pad and both are lost (RDC-1's mission). The same craft is
+# launched again and lost the same way; its flight is finished and waits. Jebediah's first capsule is
+# re-flown from there, stays on the pad for 15 s and is merged.
+#
+# WHAT IT REDS ON. Without the save there is no `trigger=Re-Fly start` line, and the rewind point's load keeps
+# the waiting flight (`keeping in-memory Finalized tree`): the Re-Fly goes on in the second mission's tree.
+#
+# WHY THE STAND GOES FIRST, TWICE. Parsek finishes a crashed flight in FLIGHT only when no other ship of its
+# mission is left (RDC-1).
+#
+# HOST: RF-47's `cs-career-mun4`, craft and hop.
+#
+# NUMBERS. The host has 34 recordings; each mission adds the capsule, the stand and the booster (37, then
+# 40). The merge adds the new attempt and, when the first flight is cut at the separation, its second half.
+# Jebediah is lost with the first capsule, so stock seats another kerbal for the second flight.
+#
+# READ ON THE FIRST FLIGHT: (1) the count after the first mission (37 predicted), after the save (40) and
+# after the merge (42). (2) whether the second launch finds the pad clear: the first booster falls near it.
+#
+# FAST-LANE CHECKLIST: (1) RDC-1 re-flies from a loaded save and SURV-3 has no rewind point, and a
+# second mission in RDC-1 would move the counts it reads. (2) explicit-UT waits. (3) 10 s after each crash,
+# for the pieces. (4)(5) no burn to steer, no coast. (6) seam steps, each budgeted, retry once. (7) each
+# mission adds three, the merge one or two. (8) operator, stock-tree. (9) owed.
+# =============================================================================
+# STATUS: never flown.
+tier = "operator"
+description = "A flight crashes with no other ship of its mission left, and a Re-Fly of an earlier mission is started in the same scene: the crashed flight is saved to the timeline first, and the Re-Fly flies and merges in its own mission."
+instanceProfile = "stock-tree"
+tags = ["RDC-2", "career", "crash", "explode", "refly", "refly-merge", "rewind", "pending-tree", "two-missions",
+        "controlled-child", "editor-route", "timeline-ops", "reading-run"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },                 expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185800", maxRate = "100" },                     expect = "OK", budget = 120 },
+  # ---- the first mission: the stand lost on the pad, the capsule a few hundred metres up ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "CS Flea Probe" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "a",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "PartAction",     args = { button = "decouple", part = "radialDecoupler" }, label = "dec", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${dec.ut+10}", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "explode", part = "probeCoreSphere.v2", pid = "${dec.newPid}" }, expect = "OK" },
+  { cmd = "PartAction",     args = { button = "explode", part = "fuelTankSmallFlat", pid = "${dec.newPid}" },  expect = "OK" },
+  { cmd = "PartAction",     args = { button = "explode", part = "radialDecoupler", pid = "${dec.newPid}" },    expect = "OK" },
+  { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2", pid = "${a.pid}" }, label = "l0", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${l0.ut+6}", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "explode", part = "mk1pod.v2", pid = "${a.pid}" }, label = "x0", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${x0.ut+10}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" }, label = "h1",                expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" },    label = "c0",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rdc2-first-${c0.count}-slot-${h1.rp0slot0open}-end" }, expect = "OK" },
+  # ---- the second mission, lost the same way; the player stays in the scene ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "CS Flea Probe" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "b",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "PartAction",     args = { button = "decouple", part = "radialDecoupler" }, label = "dec2", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${dec2.ut+10}", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "explode", part = "probeCoreSphere.v2", pid = "${dec2.newPid}" }, expect = "OK" },
+  { cmd = "PartAction",     args = { button = "explode", part = "fuelTankSmallFlat", pid = "${dec2.newPid}" },  expect = "OK" },
+  { cmd = "PartAction",     args = { button = "explode", part = "radialDecoupler", pid = "${dec2.newPid}" },    expect = "OK" },
+  { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2", pid = "${b.pid}" }, label = "l1", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${l1.ut+6}", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "explode", part = "mk1pod.v2", pid = "${b.pid}" }, label = "x1", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${x1.ut+10}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "committed" },    label = "c1",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rdc2-lost-${c1.count}-end" },                expect = "OK" },
+  # ---- the first capsule is re-flown from there, and merged ----
+  { cmd = "InvokeRewind",   args = { rp = "${h1.rp0}", slot = "0" },                       expect = "OK", budget = 300 },
+  # The flight-ready wait (REFLY-LANES-JUMP-BEFORE-FLIGHT-READY, RF-3's order).
+  { cmd = "ListHandles",    args = { kind = "chains" },                                    expect = "OK" },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },                        expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "active" },       label = "t",                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rdc2-refly-tree-${t.tree}-end" }, label = "m", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${m.ut+15}", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" },                                expect = "OK", budget = 240 },
+  { cmd = "ListHandles",    args = { kind = "committed" },    label = "c2",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rdc2-merged-${c2.count}-from-${c0.count}-end" }, expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D1  = ["auto-merge"]
+D5  = ["controlled-decoupled-child"]
+D9  = ["rewind-to-separation"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# 40 after both missions, and one or two from the merge (NUMBERS).
+count = { min = 39, max = 44 }
+
+[expectations.logContracts]
+required = [
+  "MISSIONMARK label=rdc2-first-[0-9]+-slot-true-end ",
+  # ---- the second flight is finished and waits, not on the timeline yet ----
+  "MISSIONMARK label=rdc2-first-([0-9]+)-slot-true-end (?:(?!MISSIONMARK label=rdc2-lost-)[\\s\\S])*?ShowPostDestructionTreeMergeDialog: pending tree stashed [\\s\\S]*?MISSIONMARK label=rdc2-lost-\\1-end ",
+  # ---- the Re-Fly saves it before the game before the Re-Fly is written ----
+  "MISSIONMARK label=rdc2-lost-(?:(?!MISSIONMARK label=rdc2-refly-tree-)[\\s\\S])*?Waiting flight saved before the player goes on: tree='[^'\\r\\n]*' id=[0-9a-f]{32} trigger=Re-Fly start recordings=[1-9](?:(?!MISSIONMARK label=rdc2-refly-tree-)[\\s\\S])*?the finished flight that waited is settled first tree='[^'\\r\\n]*' id=[0-9a-f]{32} savedInFlight=True onTimeline=True parked=False stillWaiting=False(?:(?!MISSIONMARK label=rdc2-refly-tree-)[\\s\\S])*?Game before the Re-Fly saved: ",
+  # ---- and flies in the mission of its separation, not in the crashed one ----
+  "trigger=Re-Fly start (?:(?!MISSIONMARK label=rdc2-refly-tree-)[\\s\\S])*?Started sess=\\S+ rp=rp_[0-9a-f]{32} slot=0 [^\\r\\n]*?tree=([0-9a-f]{32}) (?:(?!MISSIONMARK label=rdc2-merged-)[\\s\\S])*?MISSIONMARK label=rdc2-refly-tree-\\1-end ",
+  "Waiting flight saved before the player goes on: tree='[^'\\r\\n]*' id=([0-9a-f]{32}) trigger=Re-Fly start [\\s\\S]*?MISSIONMARK label=rdc2-refly-tree-(?!\\1)[0-9a-f]{32}-end ",
+  # ---- both missions are on the timeline, and the merge adds the attempt ----
+  "MISSIONMARK label=rdc2-refly-tree-(?:(?!MISSIONMARK label=rdc2-merged-)[\\s\\S])*?answermergedialog (?:complete )?choice=merge result=committed",
+  "MISSIONMARK label=rdc2-merged-(?:(?:39|4[01])-from-36|4[0-2]-from-37|4[1-3]-from-38)-end ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The load kept the crashed flight in place of the rewind point's mission.
+  "keeping in-memory Finalized tree",
+  "Waiting flight not saved",
+  "Pending slot taken over",
+  # A flight stayed live after a crash: not the case this lane is for.
+  "ShowPostDestructionTreeMergeDialog: not all leaves terminal",
+  "invokerewind refused",
+  "partaction (?:rejected|error)",
+  "warptout refused reason=",
+  "launchfromeditor refused",
+]
+
+[runtime]
+# A load, two launches, a Re-Fly load (300 each budgeted), a merge, a save, about 70 s at 1x.
+budgetSeconds = 3600
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
