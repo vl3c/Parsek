@@ -319,17 +319,20 @@ namespace Parsek
                 trackedInActiveTree: false,
                 // Nobody stepped out in a scene that just opened.
                 newVesselIsFreshEva: false);
+            // A crashed flight a quicksave brought back waits for this ship's first change, saved
+            // ship or not (design 5.4 game rule 11): the restore of a saved one is held back until then.
+            bool crashedFlightWaits = host.ReadWaitingFlightSave() == ParsekFlightMergeFlow.WaitingFlightSave.Save;
             string skip = FlightReadyWatchSkipReason(
                 restoreScheduled: ParsekFlight.restoringActiveTree
                     || ParsekScenario.ScheduleActiveTreeRestoreOnFlightReady
                         != ParsekScenario.ActiveTreeRestoreMode.None,
                 hasActiveTree: host.activeTree != null,
-                hasPendingTree: PendingTreeSlot.HasPendingTree,
+                hasPendingTree: PendingTreeSlot.HasPendingTree && !crashedFlightWaits,
                 reFlyActive: RewindInvokeContext.Pending
                     || ParsekScenario.Instance?.ActiveReFlySessionMarker != null,
                 onThePad: WaitsForItsLaunch(vessel.situation, vessel.isEVA),
                 freshRollout: pid != 0u && pid == SceneEntryVesselScope.SceneEntryFreshRolloutVesselPid,
-                savedFlightOwnsVessel: ParsekFlight.TryFindCommittedTreeForSpawnedVessel(
+                savedFlightOwnsVessel: !crashedFlightWaits && ParsekFlight.TryFindCommittedTreeForSpawnedVessel(
                     RecordingStore.CommittedTrees, pid, out _, out _,
                     vessel.id != Guid.Empty ? vessel.id.ToString("N") : null),
                 armDecision: armDecision);

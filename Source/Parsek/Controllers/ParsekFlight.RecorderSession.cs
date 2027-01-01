@@ -1409,6 +1409,11 @@ namespace Parsek
                 return;
             }
 
+            // Every start with no flight live comes through here, so this is where the ship flown
+            // after a crash takes over from the crashed flight (design 5.4 game rule 11).
+            if (SaveWaitingFlightAndContinueShip("recording start"))
+                return;
+
             recorder = new FlightRecorder();
 
             // Bug #271: always-tree mode. When no tree exists, wrap the new recording

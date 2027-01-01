@@ -174,6 +174,18 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True while a Re-Fly or its merge owns how flights are committed: a session marker, an
+        /// invocation in progress, or a merge journal. Nothing commits a waiting flight then.
+        /// </summary>
+        internal static bool IsReFlyOrMergeJournalLive()
+        {
+            if (IsReFlySessionActiveForQuickloadDiscard())
+                return true;
+            var scenario = Instance;
+            return !object.ReferenceEquals(null, scenario) && scenario.ActiveMergeJournal != null;
+        }
+
+        /// <summary>
         /// True when quickload discard must treat a re-fly session as active.
         /// This includes the normal persisted marker and the retry/invoke window
         /// before <see cref="RewindInvoker.AtomicMarkerWrite"/> recreates the

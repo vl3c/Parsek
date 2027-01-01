@@ -159,6 +159,9 @@ namespace Parsek.TestCommands
             bool targetIsActiveVessel = activePidBefore != 0u && activePidBefore == target.persistentId;
             bool hasActiveRecording = flight != null && flight.HasActiveTree;
             bool targetIsUnloaded = !target.loaded;
+            // As the Prefix: a crashed flight that waits is saved before any other case is read.
+            if (!targetIsUnloaded && scenarioReady && canSwitchVesselsFar)
+                MapFocusObjectOnSelectPatch.SettleWaitingFlightBeforeSwitch(target);
             SwitchSegmentSession session = scenario != null ? scenario.ActiveSwitchSegmentSession : null;
             bool anotherDialogOpen = ParsekScenario.MergeDialogPending;
             bool targetIsSeparateCommittedVessel =
