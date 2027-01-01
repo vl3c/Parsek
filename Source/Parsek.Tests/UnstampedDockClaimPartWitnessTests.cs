@@ -467,8 +467,8 @@ namespace Parsek.Tests
             Assert.Contains("CollectSpaceObjectGuids(protoVessels), CollectRootPartWitnesses(protoVessels),", scenario);
 
             string invoke = ReadSourceFile("Rewind/RewindInvoker.StripActivate.cs").Replace("\r\n", "\n");
-            Assert.Contains("ReFlyInvokeHold.AdoptPartWitnessedClaimLaunches(\n                changeClaims, ParsekScenario.CollectRootPartWitnesses(flightState.protoVessels),",
-                invoke);
+            Assert.Contains("rootParts =\n                ParsekScenario.CollectRootPartWitnesses(flightState.protoVessels);", invoke);
+            Assert.Contains("ReFlyInvokeHold.AdoptPartWitnessedClaimLaunches(\n                changeClaims, rootParts,", invoke);
             Assert.Contains("partWitnessClaims={partWitnessClaims.ToString(ic)}", invoke);
 
             string gate = ReadSourceFile("Patches/ClaimedVesselDisposalGate.cs").Replace("\r\n", "\n");
