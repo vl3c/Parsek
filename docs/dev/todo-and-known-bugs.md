@@ -72,13 +72,12 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Left, low: a part attached to a ship in the background is not watched for its own changes (a lamp switched, a panel opened) until the ship's next recording starts.
 - Tests: `ForeignInventoryTransferTests`, `HeldPartTrackTests`, `BackgroundPartEventAuditTests`; lanes EVA-32 (new) and EVA-11 (held part near him).
 
-## DROPPED-STAGE-ENGINE-LIT-AGAIN-AFTER-A-CUT: a stage dropped with its engine burning is noted as burning again in later pieces of the flight [FOUND 2027-01-01 in the owner's save, by the recording check after his playtest; optimizer and ghosts, low; not fixed]
+## ~~DROPPED-STAGE-ENGINE-LIT-AGAIN-AFTER-A-CUT: a stage dropped with its engine burning is noted as burning again in later pieces of the flight~~ [FOUND 2027-01-01 in the owner's save, by the recording check after his playtest; ghosts, low; FIXED 2027-01-01, live-proven by GS-14]
 
 - Should: what left the ship does nothing on its later recordings.
-- Is: a cut restates the state of every engine at the start of the second piece. `RecordingOptimizer.BuildTransientStateSeeds` does not read `Decoupled`, so an engine whose last event is an ignition is lit again there although its stage is gone. 15 such seeds in 9 of 794 recordings of that save.
-- Seen by: no flame, because the part is not drawn. By reading, its sound can play, since a ghost's sounds hang on the camera point and not on the part; in space it is silent, on a way down through air it is not. Not heard in a game.
-- Fix idea: drop the seed of an engine or RCS part that left before the cut. The `Decoupled` event names only the part whose joint broke, so the parts behind it come from the snapshot's parent links.
-- A recording already cut keeps its seeds; playback would have to ignore them (an ignition of a part that is not on the ghost any more).
+- Was: a cut restates the state of every engine at the start of the second piece, and `RecordingOptimizer.BuildTransientStateSeeds` does not read `Decoupled`. So an engine whose last event is an ignition was lit again there although its stage was gone: 15 such seeds in 9 of 794 recordings of that save. No flame showed, because the part is not drawn, but its sound hangs on the camera point and not on the part, so in air it could play. Found by reading, not heard in a game.
+- Fix, in playback, so flights already cut are right too: an engine or thruster event above zero on a part the ghost has lost is not applied (`GhostPlaybackLogic.IsFiringOnAPartThatLeft`; the apply line says `ignored-recorded-signal`). The recordings keep their seeds.
+- Tests: `PartEventApplyCharacterizationTests.AnIgnitionOnAPartThatLeft_LightsNothing`; lane GS-14, on `dres-orbit-recorded`.
 
 ## CREW-SEATS-NAME-A-STAND-IN-AS-HIS-KERBAL: with a kerbal and his stand-in both aboard, the cabin view's seat list names the same kerbal twice [FOUND 2027-01-01 in the owner's save, by the recording check after his playtest; crew and watch, low; not fixed]
 
@@ -87,11 +86,12 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Seen by: the cabin view and the step from kerbal to kerbal can take one for the other. Crew, careers and who comes back are right.
 - Fix idea: leave the stand-in his own name while the kerbal he stands in for is aboard the same ship.
 
-## FIRST-LOAD-AFTER-AN-UPDATE-READS-EVERYTHING: the first load with a new build of Parsek takes 33 s in a career of 754 recordings and 103 saves [FOUND 2027-01-01 in the log of the owner's playtest; performance, medium; not fixed]
+## FIRST-LOAD-AFTER-AN-UPDATE-READS-EVERYTHING: the first load with a new build of Parsek takes 33 s in a career of 754 recordings and 103 saves [FOUND 2027-01-01 in the log of the owner's playtest; performance, low: once per update; not fixed]
 
 - 18.7 s went into the recordings and 13.6 s into reading all 103 saves again: the list of LOAD-SLOW-MANY-SAVES is thrown away when another build wrote it (`SaveReferenceListFile`, `reason=other-build`).
 - Later loads of the same build read only the saves that changed.
-- Fix idea: key the list on a version of its own that moves only when what it holds or how it is read changes, not on the build.
+- On purpose so far: what the scanner collects may change with a build, and a list written by other rules could let a kept file be taken for unused. So it costs this once after each update.
+- Fix idea: key the list on a version of its own that moves only when what it holds or how it is read changes, with a test that fails when the scanner changes and the version does not.
 
 ## BIG-SHIP-SNAPSHOT-HITCH: recording a ship of about 180 parts stalls 25 to 28 ms every 10 s [FOUND 2027-01-01 in the log of the owner's playtest; performance, low; not fixed]
 
