@@ -555,11 +555,25 @@ namespace Parsek.Tests.Logistics
         private sealed class ReturningStationEnv : IRouteRuntimeEnvironment, IRouteShipAwayProbe
         {
             internal double ReturnUT;
-            internal bool InWorld;
+            internal bool InWorld
+            {
+                get { return inWorld; }
+                set
+                {
+                    if (value && !inWorld)
+                        RouteEndpointChainHold.NoteReturnedAt(OnlyPid == 0u ? 42u : OnlyPid, ReturnUT);
+                    inWorld = value;
+                }
+            }
+            private bool inWorld;
+            internal Func<Route, bool> OriginFull;
+            internal uint OnlyPid; // the other ends always stand; 0: every end is the station
+            private bool IsStation(RouteEndpoint endpoint) => OnlyPid == 0u || endpoint.VesselPersistentId == OnlyPid;
             public bool TryResolveEndpoint(RouteEndpoint endpoint, out string reason)
             {
-                reason = InWorld ? string.Empty : RouteEndpointChainHold.FormatReason(double.NaN);
-                return InWorld;
+                bool there = InWorld || !IsStation(endpoint);
+                reason = there ? string.Empty : RouteEndpointChainHold.FormatReason(double.NaN);
+                return there;
             }
             public bool TryResolveEndpointVessel(RouteEndpoint endpoint, out Vessel vessel, out string reason)
             {
@@ -568,15 +582,20 @@ namespace Parsek.Tests.Logistics
             }
             public bool WasAwayAt(RouteEndpoint endpoint, double runUT, bool found, out string reason)
             {
-                bool away = runUT < ReturnUT;
-                reason = away ? RouteEndpointChainHold.FormatReason(ReturnUT) : string.Empty;
-                return away;
+                bool away = IsStation(endpoint) && runUT < ReturnUT;
+                reason = RouteEndpointChainHold.FormatReason(away ? ReturnUT : double.NaN);
+                return away || (!found && IsStation(endpoint));
+            }
+            public bool CameBackSince(RouteEndpoint endpoint, int seenReturns, out double returnUT)
+            {
+                returnUT = ReturnUT;
+                return InWorld && IsStation(endpoint) && RouteEndpointChainHold.ReturnCount > seenReturns;
             }
             public bool OriginHasCargo(Route route, out string lackingResource, out double shortfall)
             {
                 lackingResource = string.Empty;
                 shortfall = 0.0;
-                return true;
+                return OriginFull == null || OriginFull(route);
             }
             public bool DestinationHasCapacity(Route route, out string fullResource) { fullResource = string.Empty; return true; }
             public bool RouteHasValidSourcesInErs(Route route) => true;
@@ -643,6 +662,245 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(3, Live("route-warp").SkippedCycles);
             RouteEvent held = Assert.Single(Rows(RouteEventType.RouteHeld));
             Assert.Equal("stop-0-" + RouteEndpointChainHold.FormatReason(env.ReturnUT), held.RouteEndpointReason);
+        }
+
+        // catches: runs lost in a time warp in flight. The station is back from run 2 on, but stands in the
+        // world only when the warp ends, after run 5: at normal speed runs 3 to 5 would have delivered.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void StationBackInsideAWarp_TheRunsAfterItsReturnWaitForIt(bool byJump)
+        {
+            var env = new ReturningStationEnv { ReturnUT = DockInstant(2) + 10.0 };
+            RouteStore.AddRoute(SingleStop(ksc: false));
+            InstallUnit(Unit());
+            InstallFakeDelivery(null);
+            RouteOrchestrator.Tick(DockInstant(0) - 1.0, env);
+
+            if (byJump)
+                RouteOrchestrator.NoteTimeJump("test", DockInstant(0) - 1.0, DockInstant(5) + 1.0);
+            else
+                RouteOrchestrator.SetClockRate(1000.0);
+            for (long run = byJump ? 5 : 2; run <= 5; run++)
+                RouteOrchestrator.Tick(DockInstant(run) + 1.0, env);
+            Assert.Equal(2L, Live("route-warp").LastObservedLoopCycleIndex);
+            Assert.True(RouteOrchestrator.HasOpenCatchUpBacklog);
+            Assert.Empty(Rows(RouteEventType.RouteCargoDelivered));
+
+            RouteOrchestrator.SetClockRate(1.0);
+            RouteOrchestrator.Tick(DockInstant(5) + 2.0, env);
+            Assert.Equal(2L, Live("route-warp").LastObservedLoopCycleIndex);
+            env.InWorld = true;
+            RouteOrchestrator.Tick(DockInstant(5) + 2.1, env);
+
+            Assert.Equal(new[] { DockInstant(3), DockInstant(4), DockInstant(5) },
+                Rows(RouteEventType.RouteCargoDelivered).Select(e => e.RunUT).ToArray());
+            Assert.Equal(3, Live("route-warp").SkippedCycles);
+            Assert.False(RouteOrchestrator.HasOpenCatchUpBacklog);
+        }
+
+        // catches: a return that stays blocked keeping its runs owed for good. At normal speed they are held,
+        // so they are after a warp too, once the ship had its time to come back.
+        [Fact]
+        public void ReturnThatStaysBlocked_HoldsItsRunsAfterTheGrace()
+        {
+            var env = new ReturningStationEnv { ReturnUT = DockInstant(0) - 10.0 };
+            RouteStore.AddRoute(SingleStop(ksc: false));
+            InstallUnit(Unit());
+            InstallFakeDelivery(null);
+            RouteOrchestrator.SetClockRate(1000.0);
+            RouteOrchestrator.Tick(DockInstant(1) + 1.0, env);
+            RouteOrchestrator.SetClockRate(1.0);
+
+            // The warp's last step can be longer than the grace: it counts from the first tick at normal speed.
+            double normal = DockInstant(1) + 41.0;
+            RouteOrchestrator.Tick(normal, env);
+            RouteOrchestrator.Tick(normal + RouteOrchestrator.ReturnWaitGraceSeconds, env);
+            Assert.Equal(-1L, Live("route-warp").LastObservedLoopCycleIndex);
+            RouteOrchestrator.Tick(normal + 0.1 + RouteOrchestrator.ReturnWaitGraceSeconds, env);
+            Assert.Equal(1L, Live("route-warp").LastObservedLoopCycleIndex);
+            Assert.Equal(2, Live("route-warp").SkippedCycles);
+            Assert.False(RouteOrchestrator.HasOpenCatchUpBacklog);
+
+            // At normal speed nothing waits.
+            RouteOrchestrator.Tick(DockInstant(2) + 1.0, env);
+            Assert.Equal(2L, Live("route-warp").LastObservedLoopCycleIndex);
+        }
+
+        // catches: a waiting route holding up every other one, or a route that shares a ship or its turn with
+        // it running ahead of it and reading tanks the waiting run has not emptied or filled.
+        [Fact]
+        public void RouteThatSharesNothing_GoesOnWhileAnotherWaits()
+        {
+            var env = new ReturningStationEnv { ReturnUT = DockInstant(0) - 10.0, OnlyPid = 42u };
+            Route waits = SingleStop("a-waits", ksc: false);
+            Route sharesOrigin = SingleStop("b-shares", ksc: false);
+            sharesOrigin.Stops[0].Endpoint = new RouteEndpoint { VesselPersistentId = 43u };
+            Route free = SingleStop("c-free", ksc: false);
+            free.Origin = new RouteEndpoint { VesselPersistentId = 78u, RootPartUId = 2u };
+            free.Stops[0].Endpoint = new RouteEndpoint { VesselPersistentId = 44u };
+            Route linked = SingleStop("d-linked");
+            linked.Stops[0].Endpoint = new RouteEndpoint { VesselPersistentId = 45u };
+            linked.LinkedRouteId = "a-waits";
+            foreach (Route route in new[] { waits, sharesOrigin, free, linked })
+                RouteStore.AddRoute(route);
+            InstallUnit(Unit());
+            InstallFakeDelivery(null);
+
+            RouteOrchestrator.SetClockRate(1000.0);
+            RouteOrchestrator.Tick(DockInstant(1) + 1.0, env);
+            Assert.Equal(2, Rows(RouteEventType.RouteCargoDelivered).Count);
+            Assert.Equal(2, Rows(RouteEventType.RouteCargoDelivered, "c-free").Count);
+            Assert.Empty(Rows(RouteEventType.RouteHeld));
+
+            env.InWorld = true;
+            RouteOrchestrator.Tick(DockInstant(1) + 2.0, env);
+            Assert.Equal(2, Rows(RouteEventType.RouteCargoDelivered, "a-waits").Count);
+            Assert.Equal(2, Rows(RouteEventType.RouteCargoDelivered, "b-shares").Count);
+            Assert.NotEmpty(Rows(RouteEventType.RouteCargoDelivered, "d-linked"));
+        }
+
+        // catches: the launch of a route that shares a ship with a waiting one judged before the waiting run has
+        // flown: its ship stays home for cargo that run brings, and its own run is lost.
+        [Fact]
+        public void LaunchAfterAWaitingRun_IsJudgedByWhatThatRunLeaves()
+        {
+            var env = new ReturningStationEnv { ReturnUT = DockInstant(0) - 10.0, OnlyPid = 42u };
+            env.OriginFull = route => route.Id != "b-later"
+                || Rows(RouteEventType.RouteCargoDelivered, "a-waits").Count > 0;
+            Route later = SingleStop("b-later", ksc: false, anchor: 1200.0);
+            later.Stops[0].Endpoint = new RouteEndpoint { VesselPersistentId = 43u };
+            RouteStore.AddRoute(SingleStop("a-waits", ksc: false));
+            RouteStore.AddRoute(later);
+            RouteOrchestrator.LoopUnitResolverForTesting = (route, ut) => Unit(route.Id == "b-later" ? 1200.0 : 1000.0);
+            InstallFakeDelivery(null);
+            RouteOrchestrator.Tick(1100.0, env);
+
+            RouteOrchestrator.SetClockRate(1000.0);
+            RouteOrchestrator.Tick(1400.0, env);
+            Assert.Null(Live("b-later").HeldLaunches);
+            env.InWorld = true;
+            RouteOrchestrator.Tick(1401.0, env);
+
+            Assert.Equal(new[] { 1350.0 },
+                Rows(RouteEventType.RouteCargoDelivered, "b-later").Select(e => e.RunUT).ToArray());
+            Assert.Empty(Rows(RouteEventType.RouteHeld));
+        }
+
+        private static GhostPlaybackLogic.LoopUnit ListedUnit(double floorUT, double spanUT = double.NaN)
+        {
+            spanUT = double.IsNaN(spanUT) ? floorUT : spanUT;
+            var schedule = new MissionRelaunchSchedule(floorUT, 700.0, null, null, floorUT: floorUT, lookaheadMultiples: 100);
+            return new GhostPlaybackLogic.LoopUnit(
+                ownerIndex: 0, memberIndices: new[] { 0 }, spanStartUT: spanUT, spanEndUT: spanUT + Cadence,
+                cadenceSeconds: 700.0, phaseAnchorUT: schedule.FirstLaunchUT,
+                overlapCadenceSeconds: 700.0, memberWindows: null, relaunchSchedule: schedule);
+        }
+
+        private static double[] ListedDocks(GhostPlaybackLogic.LoopUnit unit, double afterUT, double untilUT) =>
+            Enumerable.Range(0, 20).Select(k => unit.Launches.LaunchUT(k) + 150.0)
+                .Where(ut => ut > afterUT && ut <= untilUT).Select(ut => Math.Round(ut, 2)).ToArray();
+
+        private double[] Delivered(string id) =>
+            Rows(RouteEventType.RouteCargoDelivered, id).Select(e => Math.Round(e.RunUT, 2)).ToArray();
+
+        // catches: a station in orbit gives its route the launch list back when it returns, and the cursors were
+        // moved onto that list as of now: every waiting run but the newest was dropped. returnCycle 1: the list
+        // begins after the return. jump: the station stands before the routes look for the first time.
+        [Theory]
+        [InlineData(3, false)]
+        [InlineData(1, false)]
+        [InlineData(3, true)]
+        [InlineData(1, true)]
+        public void StationThatGivesTheRouteItsLaunchListBack_OwesEveryLaunchSinceItsReturn(int returnCycle, bool jump)
+        {
+            var env = new ReturningStationEnv { ReturnUT = DockInstant(returnCycle) + 10.0 };
+            GhostPlaybackLogic.LoopUnit listed = ListedUnit(1000.0);
+            RouteStore.AddRoute(SingleStop(ksc: false));
+            RouteOrchestrator.LoopUnitResolverForTesting = (route, ut) => env.InWorld ? listed : Unit();
+            InstallFakeDelivery(null);
+            RouteOrchestrator.SetClockRate(1000.0);
+            double end = listed.Launches.LaunchUT(3) + 200.0;
+            for (double ut = DockInstant(0) - 1.0; ut < (jump ? env.ReturnUT : end); ut += 250.0)
+                RouteOrchestrator.Tick(ut, env);
+            Assert.Empty(Rows(RouteEventType.RouteCargoDelivered));
+
+            env.InWorld = true;
+            RouteOrchestrator.Tick(end, env);
+            RouteOrchestrator.Tick(end + 1.0, env);
+
+            double[] docks = ListedDocks(listed, env.ReturnUT, end);
+            Assert.Equal(returnCycle == 3 ? 3 : 4, docks.Length);
+            Assert.Equal(docks, Delivered("route-warp"));
+        }
+
+        // catches: a warp that ends before the route's next plain run is due: nothing of it had waited, so the launch
+        // flown since the return was taken for one before it. The same at normal speed, one step late.
+        [Theory]
+        [InlineData(1000.0)]
+        [InlineData(1.0)]
+        public void WarpThatEndsBeforeTheNextRunIsDue_OwesTheLaunchSinceTheReturn(double rate)
+        {
+            var env = new ReturningStationEnv { ReturnUT = 2060.0 };
+            GhostPlaybackLogic.LoopUnit listed = ListedUnit(1300.0, spanUT: 1000.0);
+            RouteStore.AddRoute(SingleStop(ksc: false));
+            RouteOrchestrator.LoopUnitResolverForTesting = (route, ut) => env.InWorld ? listed : Unit();
+            InstallFakeDelivery(null);
+            RouteOrchestrator.SetClockRate(rate);
+            double real = rate > 1.0 ? 2340.0 : 2061.0, step = rate > 1.0 ? 40.0 : 1.0;
+            for (double ut = 1149.0; ut < real; ut += step)
+                RouteOrchestrator.Tick(ut, env);
+
+            env.InWorld = true;
+            for (double ut = real; ut < 2345.0; ut += step)
+                RouteOrchestrator.Tick(ut, env);
+
+            Assert.Equal(2150.0, listed.Launches.LaunchUT(0) + 150.0, 3);
+            Assert.Equal(new[] { 2150.0 }, Delivered("route-warp"));
+        }
+
+        // catches: a return that was blocked for long at normal speed and comes at last: the runs held meanwhile were
+        // used up and are not owed again by the new launch list.
+        [Fact]
+        public void ReturnBlockedAtNormalSpeed_OwesNothingThatWasHeldMeanwhile()
+        {
+            var env = new ReturningStationEnv { ReturnUT = 1060.0 };
+            GhostPlaybackLogic.LoopUnit listed = ListedUnit(1000.0);
+            RouteStore.AddRoute(SingleStop(ksc: false));
+            RouteOrchestrator.LoopUnitResolverForTesting = (route, ut) => env.InWorld ? listed : Unit();
+            InstallFakeDelivery(null);
+            double back = listed.Launches.LaunchUT(3) + 200.0;
+            for (double ut = 1001.0; ut < back; ut += 1.0)
+                RouteOrchestrator.Tick(ut, env);
+            env.InWorld = true;
+            for (double ut = back; ut < back + 700.0; ut += 1.0)
+                RouteOrchestrator.Tick(ut, env);
+            Assert.Equal(ListedDocks(listed, back, back + 700.0), Delivered("route-warp"));
+        }
+
+        // catches: the second route to the same station, whose next event is a launch: it waited for the first one
+        // without noting the return, and its own runs were dropped with its old clock.
+        [Fact]
+        public void SecondRouteToTheReturningStation_OwesItsLaunchesToo()
+        {
+            var env = new ReturningStationEnv { ReturnUT = 2300.0 };
+            GhostPlaybackLogic.LoopUnit listedA = ListedUnit(1000.0), listedB = ListedUnit(1160.0);
+            RouteStore.AddRoute(SingleStop("a-first", ksc: false));
+            RouteStore.AddRoute(SingleStop("b-second", ksc: false, anchor: 1160.0));
+            RouteOrchestrator.LoopUnitResolverForTesting = (route, ut) => route.Id == "a-first"
+                ? (env.InWorld ? listedA : Unit()) : (env.InWorld ? listedB : Unit(1160.0));
+            InstallFakeDelivery(null);
+            RouteOrchestrator.SetClockRate(1000.0);
+            for (double ut = 1149.0; ut < 4160.0; ut += 250.0)
+                RouteOrchestrator.Tick(ut, env);
+            Assert.Empty(Rows(RouteEventType.RouteCargoDelivered));
+
+            env.InWorld = true;
+            RouteOrchestrator.Tick(4160.0, env);
+
+            Assert.Equal(ListedDocks(listedA, env.ReturnUT, 4160.0), Delivered("a-first"));
+            Assert.Equal(ListedDocks(listedB, env.ReturnUT, 4160.0), Delivered("b-second"));
+            Assert.Equal(3, Delivered("b-second").Length);
         }
 
         // catches: a jump path that sets the clock without telling the routes (Warp to Real did), so its

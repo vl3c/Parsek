@@ -92,6 +92,14 @@ namespace Parsek.Logistics
             return true;
         }
 
+        public bool CameBackSince(RouteEndpoint endpoint, int seenReturns, out double returnUT)
+        {
+            returnUT = double.NaN;
+            return RouteEndpointChainHold.ReturnCount > seenReturns
+                && RouteEndpointResolver.TryResolveEndpoint(endpoint, out Vessel vessel, out _) && vessel != null
+                && RouteEndpointChainHold.CameBackSince(vessel.persistentId, seenReturns, out returnUT);
+        }
+
         public bool TryResolveEndpointVessel(RouteEndpoint endpoint, out Vessel vessel, out string reason)
         {
             // Same resolver as the bool-only overload above, but exposes the

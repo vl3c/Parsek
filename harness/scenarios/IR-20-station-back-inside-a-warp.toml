@@ -1,0 +1,124 @@
+schema = 1
+id = "IR-20-station-back-inside-a-warp"
+tier = "operator"
+# =====================================================================================
+# IR-20: SUPPLY RUNS DUE DURING A TIME WARP, AFTER THEIR BASE CAME BACK IN THE MIDDLE OF IT. Todo
+# RUNS-LOST-WHILE-A-WARP-KEEPS-THE-STATION-AWAY. Authored 2027-01-01, flights in
+# docs/dev/autotest-status/2027-01-01-runs-wait-for-a-returning-station.md.
+#
+# THE PLAYER'S STORY. IR-15's: a relay route brings fuel from base B to base A, the player flew A for a while and
+# went back to the start of that flight, so A is a replay until about 1080. Now they sit at base B and warp past
+# that date at high speed. In flight a ship becomes real only when the warp ends (or a second later), and the run
+# of 1160 found no base and was left out. At normal speed it delivers, so it must after the warp too (owner,
+# 2026-12-16: "warping adds everything that was theoretically delivered in the time interval").
+#
+# THE HOST, the clock and the steps up to the rewind are IR-15's (live-proven 2026-12-23): a run lasts 116.02 s from
+# about 1000, pickup at B about 44.5 s into it, delivery to A at its end. So the run of 1044.5 is held for A, the one
+# of 1160.5 waits for it, delivers at 1232 and fills A (200 to 400 of 400); later ones find A full.
+#
+# RED WITHOUT THE FIX: `BLOCKED kind=EndpointLost` at runUT 1160.5.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: IR-15's host and first half. 2 explicit
+# UTs. 3 no dwells. 4 one warp at up to 1000x. 5 no burns. 6 retry once. 7 exact counts for what fires. 8 operator until
+# measured. 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+description = "On rover-relay-c-recorded a relay route brings fuel from base B to base A; A's own flight is recorded and the player goes back to its start; from base B a warp at up to 1000x passes the moment A becomes real: the run due before it is held, the run due after it waits for A, costs B its fuel and fills A."
+instanceProfile = "stock-minimal"
+tags = ["IR-20", "logistics", "route", "multi-stop", "rewind-to-launch", "timeline-ops", "warp", "recorded-fixture"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/rover-relay-c-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",     args = { save = "${runSave}", name = "persistent", focusPid = "4280917262" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                      expect = "OK" },
+  { cmd = "DiscardTree",                                                        expect = "OK" },
+  { cmd = "SetSetting",   args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",   args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "SealSlot",     args = { tree = "88c012a6eed94bf09ff73397a4a31410" },   expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "create", tree = "88c012a6eed94bf09ff73397a4a31410", name = "IR20 Relay" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump",     args = { ut = "1000" },                               expect = "OK", budget = 300 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "IR20 Relay" },  expect = "OK", budget = 120 },
+  { cmd = "TimeJump",     args = { ut = "1030" },                               expect = "OK", budget = 300 },
+  # The window's first refresh looks for every stop and binds A's end to its own ids, before
+  # the rewind save StartRecording writes. In flight a sub-window draws only while the main
+  # window is open.
+  { cmd = "UiAction",     args = { op = "open", window = "main" },              expect = "OK" },
+  { cmd = "UiAction",     args = { op = "open", window = "logistics" },         expect = "OK" },
+  { cmd = "DumpGuiTree",  args = { label = "ir20-logistics-bound" },            expect = "OK" },
+  { cmd = "UiAction",     args = { op = "close", window = "logistics" },        expect = "OK" },
+  { cmd = "UiAction",     args = { op = "close", window = "main" },             expect = "OK" },
+  { cmd = "MissionMark",  args = { label = "ir20-bound" },                      expect = "OK" },
+  # THE SAVED FLIGHT OF THE DESTINATION: A itself, from ~1030 to ~1080.
+  { cmd = "StartRecording",                                                     expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",     args = { ut = "1080" },                               expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                      expect = "OK" },
+  { cmd = "CommitTree",                                                         expect = "OK", budget = 120 },
+  # CommitTree takes the committed tree back for the still-active A; stop it (RC-6).
+  { cmd = "StopRecording",                                                      expect = "OK" },
+  { cmd = "MissionMark",  args = { label = "ir20-committed" },                  expect = "OK" },
+  # THE REWIND to that flight's start, at the Space Center: A is out of the world.
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                   expect = "OK", budget = 300 },
+  { cmd = "MissionMark",  args = { label = "ir20-rewound" },                    expect = "OK" },
+  # Into flight at base B: the deferral belongs to the flight scene.
+  { cmd = "SaveGame",     args = { name = "ir20-rewound" },                     expect = "OK", budget = 120 },
+  { cmd = "LoadGame",     args = { save = "${runSave}", name = "ir20-rewound", focusPid = "90564594" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                      expect = "OK" },
+  { cmd = "DiscardTree",                                                        expect = "OK" },
+  { cmd = "SetSetting",   args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "MissionMark",  args = { label = "ir20-warp" },                       expect = "OK" },
+  { cmd = "WarpToUT",     args = { ut = "1700", maxRate = "1000" },             expect = "OK", budget = 300 },
+  # Six seconds more than the wait lasts after a warp.
+  { cmd = "WarpToUT",     args = { ut = "1711", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "MissionMark",  args = { label = "ir20-done" },                       expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
+  { cmd = "SaveGame",                                                           expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                       expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's 10 committed recordings plus the flight of A.
+count = { min = 11, max = 12 }
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=activate route=.* name='IR20 Relay' match=name statusBefore=Paused status=Active",
+  "Captured rewind save at UT 10[3-4][0-9]",
+  "invokerewindtolaunch complete ",
+  # Due while A was a replay: held, with the date.
+  "(?s)MISSIONMARK label=ir20-rewound (?:(?!MISSIONMARK label=ir20-done ).)*LoopRoute\\(multi\\): route [0-9a-f]{8} cycle=cycle-0 cMin=[0-9]+ BLOCKED kind=EndpointLost reason=stop-1-endpoint-chain-ghosted:10[7-9][0-9][^\\r\\n]* runUT=104[0-9]\\.",
+  # Due after its return, in the warp: waits, then flies at its own time.
+  "(?s)MISSIONMARK label=ir20-warp (?:(?!MISSIONMARK label=ir20-done ).)*Deferred spawn during warp: #[0-9]+ \"A\"",
+  "(?s)MISSIONMARK label=ir20-warp (?:(?!MISSIONMARK label=ir20-done ).)*Route catch-up: route [0-9a-f]{8} waits at runUT=11[56][0-9]\\.[0-9]+ for its ship, which is due back; nothing is left out, ut=1[1-7][0-9]{2}",
+  "(?s)MISSIONMARK label=ir20-warp (?:(?!MISSIONMARK label=ir20-done ).)*Route catch-up: route [0-9a-f]{8} waits at (?:(?!MISSIONMARK label=ir20-done ).)*LoopRoute\\(multi\\): route [0-9a-f]{8} cycle=cycle-1 cMin=[0-9]+ dispatch fired [^\\r\\n]*runUT=11[56][0-9]\\.",
+  "(?s)MISSIONMARK label=ir20-warp (?:(?!MISSIONMARK label=ir20-done ).)*Delivery write: route=\\S+ dest=A pid=[0-9]+ resource=LiquidFuel ",
+  "(?s)MISSIONMARK label=ir20-done (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR20 Relay' status=Active completed=1 skipped=[1-9] [^\\r\\n]* delivered=1 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand (?:rejected|refused)",
+  "listhandles rejected",
+  # THE DEFECT: a run due after A was back is left out because the warp still kept A away.
+  "BLOCKED kind=EndpointLost [^\\r\\n]*runUT=1[1-9][0-9]{2}\\.",
+  "endpoint-destroyed-at-delivery",
+]
+
+[runtime]
+budgetSeconds = 3400
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

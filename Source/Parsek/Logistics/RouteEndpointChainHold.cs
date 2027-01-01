@@ -58,6 +58,13 @@ namespace Parsek.Logistics
         // read it, so the entries go with the routes' other catch-up state at every route load.
         private static readonly Dictionary<uint, double> returnedAt = new Dictionary<uint, double>();
 
+        // The same pid -> its place in the order the ships were put back in, from 1.
+        private static readonly Dictionary<uint, int> returnOrder = new Dictionary<uint, int>();
+
+        /// <summary>How many times a ship was put back since the last route load.</summary>
+        internal static int ReturnCount => returnCount;
+        private static int returnCount;
+
         /// <summary>
         /// Parsek put the ship of <paramref name="end"/> back into the world as the vessel
         /// <paramref name="pid"/>. It is back from the end of its flight on, also when the spawn came
@@ -73,11 +80,19 @@ namespace Parsek.Logistics
         internal static void NoteReturnedAt(uint pid, double returnUT)
         {
             returnedAt[pid] = returnUT;
+            returnOrder[pid] = ++returnCount;
         }
 
         internal static void ForgetReturned()
         {
             returnedAt.Clear();
+            returnOrder.Clear();
+            returnCount = 0;
+        }
+
+        internal static bool CameBackSince(uint pid, int seenReturns, out double returnUT)
+        {
+            return returnedAt.TryGetValue(pid, out returnUT) && returnOrder[pid] > seenReturns;
         }
 
         internal static bool AnyShipReturnedAfter(double runUT)
@@ -142,6 +157,21 @@ namespace Parsek.Logistics
                     + " runUT=" + runUT.ToString("R", IC) + " reason=" + away, 5.0);
             reason = away;
             return true;
+        }
+
+        /// <summary>
+        /// Is the ship of <paramref name="endpoint"/> due back before <paramref name="runUT"/>, but not put
+        /// into the world yet? A time warp in flight puts ships back only when it ends, and a time
+        /// jump in the frames after it. False for a run due while the ship was still away.
+        /// </summary>
+        internal static bool IsReturnOutstanding(
+            IRouteRuntimeEnvironment env, RouteEndpoint endpoint, double runUT)
+        {
+            if (env.TryResolveEndpoint(endpoint, out string reason) || !IsHold(reason))
+                return false;
+            return !(env is IRouteShipAwayProbe probe)
+                || !probe.WasAwayAt(endpoint, runUT, false, out reason)
+                || !TryParseUntil(reason, out _);
         }
 
         /// <summary>The resolver's reason for a held endpoint. <paramref name="untilUT"/> is NaN
