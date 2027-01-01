@@ -124,6 +124,16 @@ take the station farther off, or to another speed, than a push of 5 m/s can. The
 `PushedStationTests.APushFartherThanTheShipReaches_HoldsARoute` on computed flights (the named orbit is the one before the push).
 Not done: a base on the ground says how far away it is, not the coordinates of its place.
 
+## ~~MAP-BRIDGE-OVER-A-LONG-COAST: the map draws a second, straight line beside the orbit of a replayed ship where a coast of days ends in a burn~~ [FOUND 2027-01-01 by the owner, watching a supply route from Minmus to Kerbin (`logs/steam-playtest-2027-01-01_1845` on the PC); map, medium; FIXED 2027-01-01, unit tests; not flown]
+
+- Should: one line per stretch. The short curve that closes the gap between an orbit and a burn lies on the orbit (`design-map-lines-by-section.md` 3.6).
+- Was: a straight line of 2,278 km from the burn back into the coast, up to 40 km beside the orbit, on the whole way in to Kerbin. Log: `Seam bridge drawn: ... join=1 gapKm=8.2 joinLenKm=30.8`, so 31 km were wanted.
+- Cause: the curve can only join the orbit at one of its samples, and the samples follow the length of the coast. This one lasted 185,170 s, so they stood 1,029 s apart, and the first one was 2,278 km away. The longer the coast, the farther, at its start and at its end: computed over the committed flights, a coast of 1.3 hours round the Mun joins at 3 times the wanted length, one of 2 days round Kerbin at 120 times.
+- Fix: when no sample is near the wanted length, the orbit is sampled again close to the seam (`ResolveBridgeSpanHalvings`), and if that fails no curve is drawn. An orbit line Parsek draws itself now ends at the join also between two of its samples (`TrimArcToJoinPoint`). Short coasts keep their samples.
+- Tests: `SeamBridgeCurveTests` (`LongCoast_*` with the numbers of the flight, both ends; short coasts; a conic of 660 laps; the trim; a source gate on the order of the draw).
+- Left as it is: the gap itself. The last recorded point before the burn has the same instant as the end of the orbit and is given to the orbit (`IsInsideAnyOrbitalInterval` takes both ends), so the burn's line starts one sample later, here 2.8 s and 8.2 km. Giving it back to the burn changes more than the line: the same test splits a flight into what the map draws as an orbit and as a path (`ChainAssembler`), and who draws the icon at that instant. The curve closes the gap.
+- Owed: a flight. `V49M-minmus-duna-player-loop` has nearly the same coast (Minmus to a burn low over Kerbin, 183,781 s, a gap of 4.5 km, samples 2,249 km apart) with the map open and its tracing on: one more stop about 300 s before that burn, a `DumpMapGeometry`, and a required `Seam bridge drawn: ... side=start ... halvings=[1-9]` line.
+
 ## ~~SEAT-LEFT-UNRECORDED-KERBAL-TWICE: a kerbal who leaves an outside seat of a ship nothing records yet is replayed twice, and gets a rewind point~~ [FOUND 2027-01-01 by lane SEAT-4, run `2027-01-01_0910` on main 15389d6e88 (in the run archive on the PC); recorder, high; FIXED 2027-01-01, unit tests; flown green in SEAT-5 `2027-01-01_1003`, DKN-15 `2027-01-01_1008`, SEAT-4 `2027-01-01_1012` and SEAT-1 `2027-01-01_1016`]
 
 - Should: a kerbal leaving a seat is one EVA, never an undock, and an EVA never gets a rewind point (recorder design 5.4; owner rulings 2026-10-24 and 2026-09-27).

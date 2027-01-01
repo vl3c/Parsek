@@ -106,6 +106,8 @@ Not released yet.
   row stays selected. (MAP-GHOST-MADE-ANEW-AT-THE-END)
 - **A ship that waits for its next flight stays in view when you launch the same craft again,** and
   two waiting ships of one craft are both shown.
+- **The map no longer draws a second line beside the orbit of a ship on a long way home:** it stood
+  there when a coast of days ended in a burn. (MAP-BRIDGE-OVER-A-LONG-COAST)
 - **A waiting ship keeps its map icon and orbit when another launch of the same craft ends** its
   replay in the same flight. (MAP-STAND-IN-TAKEN-BY-ANOTHER-LAUNCH)
 - **The launch window that lists missing parts can now buy them,** above "Unable to Launch": every

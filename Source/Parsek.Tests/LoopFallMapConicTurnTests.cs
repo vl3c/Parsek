@@ -373,7 +373,7 @@ namespace Parsek.Tests
             string bridges = MethodBody(poly, "private int DecideSeamBridges(");
             AssertBefore(bridges, "\"bridge-conic\", segTurnBack)", "sampleSegment = sampleSeg,", "bridge");
             string bridgeSource = ReadSource("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.SeamBridges.cs");
-            Assert.Contains("new BridgeConicKey(recordingId, seg, tail)",
+            Assert.Contains("new BridgeConicKey(recordingId, seg, tail, halvings)",
                 MethodBody(bridgeSource, "private static Vector3d[] GetBridgeConicSamples("));
             Assert.Contains("System.Math.Round(seg.longitudeOfAscendingNode,",
                 MethodBody(bridgeSource, "internal BridgeConicKey("));
