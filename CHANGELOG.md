@@ -44,6 +44,8 @@ Not released yet.
   place of the main window's "Logistics" button until you press one.
 - **A looped flight or supply run watched far away at time warp stays in the middle of the view:**
   the camera stood beside it or jumped at the next launch. (FAR-WATCH-DRONE-OFF-AT-WARP)
+- **A watched supply run shows its end also when the next launch is held:** the camera stays at the
+  dock and counts down, where it was cut off at once. (WATCH-CUT-AT-A-HELD-LAUNCH)
 - **Smooth time warp with a landed base or miner while recording:** no more stutter, and recordings
   of a parked ship stay small. (WARP-STANDING-SHIP-POINT-PER-STEP)
 - **Radiators and lamps that switch back and forth nonstop no longer swell a recording:** the replay

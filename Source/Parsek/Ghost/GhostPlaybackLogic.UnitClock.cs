@@ -12,7 +12,9 @@ namespace Parsek
         /// the clock is added here and reaches every reader. Pure.
         /// </summary>
         internal static SpanLoopFrame ComputeUnitLoopFrame(in LoopUnit unit, double ut)
-            => WithSecondWait(unit, ut, ComputeUnitLoopFrameWithoutSecondWait(unit, ut));
+            => unit.Launches?.EndedLaunch >= 0
+                ? new SpanLoopFrame(true, unit.SpanEndUT, unit.Launches.EndedLaunch, true, false, unit.SpanStartUT, 0)
+                : WithSecondWait(unit, ut, ComputeUnitLoopFrameWithoutSecondWait(unit, ut));
 
         private static SpanLoopFrame ComputeUnitLoopFrameWithoutSecondWait(in LoopUnit unit, double ut)
         {
