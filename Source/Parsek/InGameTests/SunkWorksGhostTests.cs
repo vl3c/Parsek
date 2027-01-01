@@ -18,7 +18,8 @@ namespace Parsek.InGameTests
     public class SunkWorksGhostTests
     {
         // One category for each lane: the diver's cell needs a kerbal outside as the active vessel.
-        private const string Category = "SunkWorksParts", DiverCategory = "SunkWorksDiver";
+        private const string Category = "SunkWorksParts";
+        private const string DiverCategory = "SunkWorksDiver";
         private const string Colours = GhostMeshSwitches.WildBlueSubvariants;
         private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;

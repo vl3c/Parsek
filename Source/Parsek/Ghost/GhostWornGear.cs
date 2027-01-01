@@ -36,7 +36,7 @@ namespace Parsek
 
         internal readonly List<WornGearPiece> pieces = new List<WornGearPiece>();
         internal readonly HashSet<string> hidden = new HashSet<string>(StringComparer.Ordinal);
-        /// <summary>Stock's packs are not drawn while this is worn.</summary>
+        /// <summary>Stock's packs but the jetpack are not drawn while this is worn.</summary>
         internal bool hidesPacks;
         /// <summary>The parachute pack it asks for (Stock, Standalone, Jetpack or Container), which then stays
         /// drawn; null for none.</summary>
@@ -71,7 +71,7 @@ namespace Parsek
             return plan;
         }
 
-        /// <summary>Pure: the packs stock's kerbal still shows under his gear.</summary>
+        /// <summary>Pure: the packs stock's kerbal still shows under his gear. The jetpack is never among those the mod hides.</summary>
         internal static EvaPackModels PacksUnder(EvaPackModels shown, IList<WornGearPlan> worn)
         {
             const EvaPackModels chutes = EvaPackModels.ChuteJetpack | EvaPackModels.ChuteSt | EvaPackModels.ChuteContainer;
@@ -90,7 +90,7 @@ namespace Parsek
                     : shown & chutes;
                 shown = (shown & ~chutes) | asked;
             }
-            return !hides ? shown : chute != null ? shown & chutes : EvaPackModels.None;
+            return !hides ? shown : shown & (EvaPackModels.Jetpack | (chute != null ? chutes : EvaPackModels.None));
         }
     }
 

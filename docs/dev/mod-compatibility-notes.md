@@ -276,10 +276,10 @@ Angel-125's Sunk Works Maritime 1.4.4, read from its public source after the own
 | `WBIAquaticRCS` | as `ModuleRCSFX` | the screw turns at `propellerRPM` and the nozzle's power, above 0.1 of it (`GhostModSpin`) |
 | `WBISupercavitator` + `WBISupercavitatorFX` | `CavityScale`, in tenths: ModulePoseSet, below 0 while the bubble is hidden | `GhostSupercavity`: a bubble of the same outline in the colours of the config, foam running along it, the jets at the nose |
 | `WBIBallastTank` | `ventState` VentingBallast: ModulePoseSet | the particles of `ventBallastEffect` |
-| `WBIModuleWearableItem` (WildBlueCore; scuba gear, liquid breathing pack, fins) | nothing (the inventory in the snapshot) | `GhostWornGear`: each model on its bone, stock's packs hidden where it asks for it |
+| `WBIModuleWearableItem` (WildBlueCore; scuba gear, liquid breathing pack, fins) | nothing (the inventory in the snapshot) | `GhostWornGear`: each model on its bone, stock's packs but the jetpack hidden where it asks for it |
 | `ModuleParafoil` (WildBlueCore) | as a stock parachute | as a stock parachute |
 
-- Known gaps: foam switched in flight keeps its look from the start; the sounds of pumps, flooding, sonar and the dive computer are not replayed; gear changed during a flight shows from the next recording on.
+- Known gaps: a vent left open out of the water, or with the flow switched off, sprays on (the mod stops the spray, not the vent); foam switched in flight keeps its look from the start; the sounds of pumps, flooding, sonar and the dive computer are not replayed; gear changed during a flight shows from the next recording on.
 
 **Status:** xUnit-proven (`SunkWorksTests`). Lanes PP-190 to PP-193 on `modded-sunkworks` have not flown yet.
 

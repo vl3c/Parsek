@@ -127,9 +127,9 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData(false, null, "Jetpack, ChuteJetpack")]
-        [InlineData(true, null, "None")]
-        [InlineData(true, "Stock", "ChuteJetpack")]
-        [InlineData(true, "Standalone", "ChuteSt")]
+        [InlineData(true, null, "Jetpack")]
+        [InlineData(true, "Stock", "Jetpack, ChuteJetpack")]
+        [InlineData(true, "Standalone", "Jetpack, ChuteSt")]
         [InlineData(false, "Container", "Jetpack, ChuteContainer")]
         public void StocksPacks_GiveWayToTheGear(bool hides, string chute, string expected)
         {
@@ -213,7 +213,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TheBubblesMesh_FacesOutward()
+        public void TheBubblesMesh_FacesItsAxisLikeTheMods()
         {
             int[] triangles = GhostPlaybackLogic.SupercavityTriangles();
             Vector3 At(int i)
@@ -228,7 +228,7 @@ namespace Parsek.Tests
                 Vector3 a = At(triangles[i]), b = At(triangles[i + 1]), c = At(triangles[i + 2]);
                 Vector3 u = b - a, v = c - a, middle = a + b + c;
                 float outward = (u.y * v.z - u.z * v.y) * middle.x + (u.z * v.x - u.x * v.z) * middle.y;
-                Assert.True(outward > 0f, "triangle " + i);
+                Assert.True(outward < 0f, "triangle " + i);
             }
         }
 

@@ -181,7 +181,8 @@ namespace Parsek
             mesh.RecalculateBounds();
         }
 
-        /// <summary>Pure: two triangles for each side of each pair of rings, seen from outside.</summary>
+        /// <summary>Pure: two triangles for each side of each pair of rings. Like the mod's they face the axis, so a
+        /// shader that skips back faces shows the far wall of the bubble.</summary>
         internal static int[] SupercavityTriangles()
         {
             const int across = SupercavityGhost.Sides + 1;
@@ -190,7 +191,7 @@ namespace Parsek
                 for (int side = 0; side < SupercavityGhost.Sides; side++)
                 {
                     int here = ring * across + side, aft = here + across;
-                    triangles.AddRange(new[] { here, here + 1, aft, here + 1, aft + 1, aft });
+                    triangles.AddRange(new[] { here, aft, here + 1, here + 1, aft, aft + 1 });
                 }
             return triangles.ToArray();
         }

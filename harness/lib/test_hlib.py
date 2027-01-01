@@ -24059,7 +24059,7 @@ class WildBlueLanesShapeTests(unittest.TestCase):
         self.assertGreaterEqual(len(lanes), 3)
         for name in lanes:
             with self.subTest(lane=name):
-                loads = [s["args"] for s in load_spec(name)["driver"]["steps"] if s["cmd"] == "LoadGame"]
+                loads = [s["args"] for s in load_spec(name)["driver"]["steps"] if s.get("cmd") == "LoadGame"]
                 self.assertEqual("spacecenter", loads[0].get("scene"))
 
     def test_the_landing_light_line_matches_its_pin(self):
