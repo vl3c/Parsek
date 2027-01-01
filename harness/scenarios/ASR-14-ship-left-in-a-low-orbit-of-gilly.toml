@@ -3,7 +3,7 @@ id = "ASR-14-ship-left-in-a-low-orbit-of-gilly"
 tier = "operator"
 # =====================================================================================
 # ASR-14: A SHIP LEFT IN AN ORBIT LOWER THAN THE HIGHEST GROUND OF ITS MOON BECOMES REAL.
-# AUTHORED 2027-01-01, NEVER FLOWN. (Todo LOW-ORBIT-GROUND-CHECK-NOT-FLOWN.)
+# LIVE-PROVEN 2027-01-01, first attempt: 2027-01-01_1739, 113 s. (Todo LOW-ORBIT-GROUND-CHECK-NOT-FLOWN.)
 #
 # WHAT THE PLAYER DOES. The crewed Kerbal X flies 7 km above Gilly, whose highest ground is at
 # 8,150 m, and he leaves for the Space Center. Parsek reads the ground under the orbit, finds no
@@ -29,7 +29,7 @@ tier = "operator"
 # FAST-LANE CHECKLIST: 1 reuse: no lane flies round Gilly in the flight scene; the host is CHEAT-3's
 # and its teleport. 2 explicit UTs. 3 dwells 3 s and 10 s. 4 no burn. 5 none. 6 every step answers.
 # 7 count exact 1. 8 operator until measured. 9 flight_efficiency.py after the first green flight.
-# Wall time estimate: 2.5 minutes.
+# Wall time: 113 s.
 # =====================================================================================
 description = "The crewed Kerbal X is put into a circular orbit 7 km above Gilly, lower than its highest ground (8,150 m), and left for the Space Center. The ground under the orbit is read, no crash is found, and the recording ends Orbiting there; after a Rewind to Launch and a warp past that end the ship comes back once in the Tracking Station, on its orbit. Owner ruling Q15, todo LOW-ORBIT-GROUND-CHECK-NOT-FLOWN."
 instanceProfile = "stock-minimal"

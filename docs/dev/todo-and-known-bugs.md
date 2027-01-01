@@ -468,11 +468,11 @@ Each was checked against the code and the design first; two turned out to be ano
 - No time paradox: a run due while the ship was still a replay is held as before, and the cargo of a later one goes into the real ship after it stands.
 - Tests: `RouteWarpCatchUpTests.StationBackInsideAWarp_TheRunsAfterItsReturnWaitForIt`, `ReturnThatStaysBlocked_HoldsItsRunsAfterTheGrace`, `RouteThatSharesNothing_GoesOnWhileAnotherWaits`, `LaunchAfterAWaitingRun_IsJudgedByWhatThatRunLeaves`, `StationThatGivesTheRouteItsLaunchListBack_OwesEveryLaunchSinceItsReturn`, `SecondRouteToTheReturningStation_OwesItsLaunchesToo`, `WarpThatEndsBeforeTheNextRunIsDue_OwesTheLaunchSinceTheReturn`, `ReturnBlockedAtNormalSpeed_OwesNothingThatWasHeldMeanwhile`.
 
-## LOW-ORBIT-GROUND-CHECK-NOT-FLOWN: no lane leaves a ship in an orbit lower than the highest ground of its body [FOUND 2027-01-01 while fixing lane RSC-12; test lanes only, low]
+## ~~LOW-ORBIT-GROUND-CHECK-NOT-FLOWN: no lane leaves a ship in an orbit lower than the highest ground of its body~~ [FOUND 2027-01-01 while fixing lane RSC-12; test lanes only, low; FIXED 2027-01-01, lane ASR-14 green `2027-01-01_1739`]
 
 - The rule (owner, 2026-11-22, ruling Q15; `docs/parsek-recording-finalization-design.md`, edge case 39): a flight left with its low point between the ground and the highest ground of an airless body is checked against the ground at its end, and becomes a real ship when no crash is found (`Recording.GroundScanEndOrbit`, which skips the periapsis floor of the spawn).
 - Only unit tests cover it (`GroundScanEndOrbitTests`, `AbandonedStageAccuracyTests`). RSC-12 showed the other side: a written recording at 7.8 km round Gilly (highest ground 8,150 m) has no such check and is refused with `periapsis-below-safe-altitude`, as it should be.
-- **Fix:** lane ASR-14 leaves a crewed ship at 7 km round Gilly, goes back to the Space Center, rewinds to the launch, warps past the end of the ground check (40 laps, about 250,000 s) and requires the ship real once. Written 2027-01-01, not flown yet.
+- **Fix:** lane ASR-14 leaves a crewed ship at 7 km round Gilly, goes back to the Space Center, rewinds to the launch, warps past the end of the ground check (40 laps, about 250,000 s) and requires the ship real once. Green on its first flight: the check ended at UT 247,677 with no crash found, and the ship came back once, where it was left.
 
 ## ESCAPE-END-SHIP-NOT-SHOWN-WHILE-IT-WAITS: a ship last seen leaving the Sun's reach is not shown until its next flight [FOUND 2026-12-30 by reading; flight, map and relays, very rare, low]
 
