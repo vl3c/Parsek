@@ -114,6 +114,9 @@ namespace Parsek.Tests
             Assert.Equal(new[]
             {
                 "bdock-relative-recorded: Kerbal X beside Kerbal X 8854.71..8855.65" + Rule,
+                // The depot is no station by its vessel type and the ship is the first of its mission, so the
+                // order they joined in is all that speaks. In the uncut flight the ship's piece came later.
+                "depot-route-two-missions: Depot beside Transporter 17594.51..17606.19 (" + UndockStationHalf.RuleDockOrder + ")",
                 "duna-two-stations-recorded: Duna Supply 1 beside Duna Station II 72353590.14..72353604.96" + Rule,
                 "ike-station-recorded: Duna Supply 1 beside Ike Station 72365455.01..72365470.07" + Rule,
                 "minmus-station-recorded: Kerbal X beside Minmus Station 279579.93..279595.09" + Rule,

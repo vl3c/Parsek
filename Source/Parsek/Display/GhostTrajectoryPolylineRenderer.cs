@@ -3217,11 +3217,10 @@ namespace Parsek.Display
                         seg.meanAnomalyAtEpoch, seg.epoch, body);
                     Vector3d world = orbit.getPositionAtUT(ut);
                     if (!IsFiniteVec(world)) return false;
-                    lat = body.GetLatitude(world);
+                    body.GetLatLonAlt(world, out lat, out double lonNow, out alt);
                     lon = RecordedLongitudeAtUT(
-                        body.GetLongitude(world), ut, Planetarium.GetUniversalTime(),
+                        lonNow, ut, Planetarium.GetUniversalTime(),
                         body.rotationPeriod);
-                    alt = body.GetAltitude(world);
                 }
                 catch (Exception)
                 {

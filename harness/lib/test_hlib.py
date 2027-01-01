@@ -8381,9 +8381,10 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         # its map-focus cell (todo WATCH-MAP-FOCUS-GHOST-LOOKUP) needs a live orbiting
         # ghost near the active vessel, which this host's preset has. GhostCommNetLive
         # stays pinned whole off reading run 2026-09-26_2030; Watch off 2026-11-29_1344.
-        # 2026-12-31: TargetMarker needs the same live orbiting ghost.
+        # 2026-12-31: TargetMarker and MapMenus need a live orbiting ghost near a real vessel too.
         "CN-2-ghost-commnet-live-probe": ("FLIGHT", {
             "GhostCommNetLive": 3,
+            "MapMenus": 1,
             "TargetMarker": 1,
             "Watch": 3,
         }),
@@ -28385,6 +28386,9 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         # LLS-1, 2026-12-26. MWS-1's sibling on the same save, for the Timeline, the Kerbals
         # flights and the Recordings tab.
         "LLS-1-long-lists-scroll-steam-career.toml",
+        # MINE-19, 2026-12-31. The operator-local `hot-miner-minmus`; its subject is what high warp
+        # adds to a recording, in a career whose recording was flooded before the fix.
+        "MINE-19-hot-radiators-high-warp-steam.toml",
         # SVC-1, 2026-12-26. The operator-local `steam-c1-save42`; its subject is what a save and
         # a flight frame cost in that career.
         "SVC-1-save-and-frame-cost-steam-career.toml",

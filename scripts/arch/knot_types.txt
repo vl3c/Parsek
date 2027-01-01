@@ -76,6 +76,7 @@ DamagedShips                            core
 DebrisParentStateGate                   core
 DeferredContractPatch                   core
 DepartureTurnSolution                   cut 2
+DeployClipModule                        core
 DeployLimitPoll                         core
 DescentMemberEngineRender               core
 DescentRenderTrace                      cut 2
@@ -90,7 +91,7 @@ DiscardReFlyLoadIntent                  core
 DiscardSidecarReap                      cut 3
 DockEventGraph                          core
 DockEventGraphCache                     core
-DockedShips                             cut 2
+DockedShips                             cut 4
 DockedStay                              core
 DrawnBy                                 core
 DrawnTail                               with DrawnTail
@@ -143,6 +144,7 @@ GhostChainWalker                        core
 GhostCommNetDerivation                  core
 GhostCommNetManager                     core
 GhostCommNetMath                        core
+GhostFirespitterThrottle                cut 2
 GhostHullCentre                         cut 2
 GhostHullMarkerPass                     cut 1
 GhostIconClickPatch                     cut 1
@@ -168,6 +170,7 @@ GhostTrajectoryPolylineRenderer         core
 GhostVisualBuilder                      core
 GhostingTriggerClassifier               core
 GreyLedger                              with ButtonEntry
+GroundDepartureFinder                   core
 GroundPartPlacement                     core
 GroundTurn                              cut 4
 GroundVisit                             core
@@ -193,6 +196,7 @@ IncompleteBallisticSceneExitFinalizer   core
 InertRecordingTrees                     core
 InheritedEngineState                    core
 InventoryPayloadItem                    with InventoryPayloadItem
+JoinedFlight                            core
 KerbalDeathRepPenalty                   core
 KerbalDismissalPatch                    with FacilityMenuUpgradeBlockPatch
 KerbalRosterFacade                      core
@@ -324,8 +328,9 @@ MoonStationLock                         core
 MoonTripPieces                          core
 MoonTurn                                cut 4
 MoonWay                                 core
-MoonsArrivalAim                         cut 2
+MoonsArrivalAim                         cut 4
 NoSaveSceneExit                         cut 3
+NoTurn                                  cut 4
 OneLaunch                               cut 4
 OrbitArrivalTurn                        with AimedMoonExit
 OrbitDepartureTurn                      cut 2
@@ -354,6 +359,8 @@ ParsekTrackingStation                   core
 ParsekUI                                cut 1
 ParsekWindowSet                         core
 PartLoaderPrecondition                  core
+PartPollSink                            with PartPollSink
+PartStateFlickerGate                    with PartPollSink
 PartStatePoller                         core
 PartStateSeeder                         core
 PartedLaunches                          core
@@ -577,6 +584,7 @@ SettingsWindowPresentation              cut 1
 SettingsWindowUI                        core
 ShadowRenderDriver                      core
 ShipDamage                              core
+ShipDepartureFinder                     core
 ShipInTheAir                            core
 ShipLaunches                            core
 ShipPlan                                core

@@ -321,6 +321,13 @@ namespace Parsek
         // Zero if the scene was loaded from a save / revert (RESUME_SAVED_*).
         private uint freshRolloutVesselPid;
 
+        // The player came back to that vessel after its own flight was saved
+        // (NoteSwitchBackToFreshRollout): from then on it is the end of a saved flight like any
+        // other, and the committed-tree restore takes it. The pid above stays as captured: the
+        // crew placement and the quickload and chain guards ask whether the vessel rolled out in
+        // this scene, which a saved flight does not change.
+        private bool freshRolloutFlightSaved;
+
         // Deferred watch target after fast-forward — the ghost needs one frame
         // to be positioned after the time jump before we can enter watch mode.
         // Uses recording ID (not index) to be safe against list reordering.
@@ -362,6 +369,8 @@ namespace Parsek
             public float time;
             /// <summary>The ship the ghost shows: its next flight's ghost goes on from this sample.</summary>
             public uint shipPid;
+            /// <summary>The player's ship was on rails (<see cref="JumpedRows.CanCompare"/>).</summary>
+            public bool onRails;
         }
 
         internal struct RelativeAnchorPose
@@ -420,6 +429,8 @@ namespace Parsek
         internal int proximityCheckGeneration;
         internal int ProximityCheckGeneration => proximityCheckGeneration;
         internal List<NearbySpawnCandidate> NearbySpawnCandidates => nearbySpawnCandidates;
+        /// <summary>Rows of before a time jump have no speed again yet: Real Spawn Control stays open.</summary>
+        internal bool nearbySpawnRowsSettling;
 
         // --- Floating-origin correction ---
         // Ghosts are plain GameObjects not registered with KSP's FloatingOrigin.
@@ -803,6 +814,8 @@ namespace Parsek
             // recorder.TrackSections into the tree. Without this, mid-flight saves drop the
             // active sparse trajectory chunk, and quickload playback can freeze or drift
             // across the missing interval (#327).
+            // A held part state goes first: it can date back into the section this closes.
+            recorder.SettlePartStateFlickerForSave();
             recorder.CheckpointOpenTrackSectionForSerialization(Planetarium.GetUniversalTime());
 
             int prevPointCount = treeRec.Points.Count;
@@ -810,6 +823,13 @@ namespace Parsek
 
             RecordedDataAppend.Append(treeRec, recorder);
             RecordedDataAppend.FillStart(treeRec, recorder);
+            // What the ship mined so far: the recorder that made these windows does not
+            // survive a load of this save.
+            MergeHarvestWindowsInto(
+                treeRec,
+                recorder.BuildHarvestWindowsForSave(Planetarium.GetUniversalTime()),
+                "recorder",
+                "FlushRecorderIntoActiveTreeForSerialization");
 
             LiftStampedExplicitEndToTrajectoryEnd(treeRec, "FlushRecorderIntoActiveTreeForSerialization");
 
@@ -1244,8 +1264,8 @@ namespace Parsek
         // UI and test-command entry points; the bodies live on SpawnHost.
         internal void WarpToRecordingEnd(int recordingIndex, string drawnKey = null) =>
             SpawnHost.WarpToRecordingEnd(recordingIndex, drawnKey);
-        internal void WarpToDeparture(int recordingIndex, double departureUT) =>
-            SpawnHost.WarpToDeparture(recordingIndex, departureUT);
+        internal void WarpToDeparture(int recordingIndex, double departureUT, string drawnKey = null) =>
+            SpawnHost.WarpToDeparture(recordingIndex, departureUT, drawnKey);
         internal void FastForwardToRecording(Recording rec) => SpawnHost.FastForwardToRecording(rec);
         internal void FastForwardToEventUT(double eventUT, string label) => SpawnHost.FastForwardToEventUT(eventUT, label);
         internal void WarpToNextCraftSpawn() => SpawnHost.WarpToNextCraftSpawn();

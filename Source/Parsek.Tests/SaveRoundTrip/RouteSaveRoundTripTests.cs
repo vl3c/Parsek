@@ -102,7 +102,7 @@ namespace Parsek.Tests.SaveRoundTrip
                 new FieldSpec(typeof(LaunchTimingEntry)).Fill("Path", () => null),
                 new FieldSpec(typeof(LadderCircling))
                     .Fill("Laps", () => 7L)
-                    .NotPersisted("the build finds the orbit again from the recording", "Orbit"),
+                    .NotPersisted("the build finds the orbit and where it begins again from the recording", "Orbit", "BeginsAside"),
                 new FieldSpec(typeof(RouteStop))
                     .Then(o =>
                     {

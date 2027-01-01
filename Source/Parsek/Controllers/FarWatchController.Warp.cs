@@ -90,7 +90,7 @@ namespace Parsek
         /// </summary>
         private void SampleGroundSpeeds(CelestialBody body, Vector3d world, double dt)
         {
-            double lat = body.GetLatitude(world), lon = body.GetLongitude(world), alt = body.GetAltitude(world);
+            body.GetLatLonAlt(world, out double lat, out double lon, out double alt);
             if (!double.IsNaN(dt))
                 WatchedShipReadings.GroundSpeeds(prevGroundLat, prevGroundLon, prevGroundAlt, lat, lon, alt,
                     body.Radius, dt, out ghostGroundVertical, out ghostGroundHorizontal);

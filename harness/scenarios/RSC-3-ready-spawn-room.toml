@@ -92,6 +92,9 @@ required = [
   # Frame F: the spawn spot at the click offset is inside the Kerbal X, so the group slides
   # back along the orbit until the spawn's padded box clears every member.
   "\\[TimeJump\\] Placement spawn room: ref=srm-target-rec slide=-[1-9][0-9]\\.[0-9]m cleared=true steps=[0-9]+ members=2 spawnHalfExtent=[0-9]+\\.[0-9]m padding=5\\.0m firstOverlap=Kerbal X",
+  # The press comes when a mouse press does, a physics step ahead of the measured orbits, and the jump
+  # still keeps the distance the player saw (todo WARP-TO-REAL-ONE-STEP-OFF).
+  "\\[TimeJump\\] Placement capture: pid=3620499050 name=Kerbal X captured=[0-9]{1,3}\\.[0-9]m drawn=[0-9]{1,3}\\.[0-9]m off=[0-4]\\.[0-9]m refGapToDrawn=[0-9]{1,2}\\.[0-9]m orbitBehind=0\\.0[1-9][0-9]s ",
   "\\[TimeJump\\] Placement jump armed: ref=srm-target-rec kind=Ready T0=4[23][0-9]\\.[0-9] T1=481\\.2 group=2 hold=60 frame=[0-9]+",
   # Frame F+1: the reference is the spawner's own resolve of the end orbit; both members
   # placed at their slid offsets, then the summary line carrying the slide.
@@ -108,6 +111,7 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "warp-button-disabled",
   "warp-no-candidate-row",
+  "the jump changes this distance",
   "Placement jump refused",
   "Placement jump dropped",
   # The old freeze-in-place jump and the retired ghost shift.

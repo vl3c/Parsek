@@ -8,8 +8,22 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
-- **REKT, Recycled Parts, Retro Future, PLANA and Critter Crawler are supported:** their wheels roll
-  and steer on replays, and Critter Crawler's legs walk. (KSPWHEEL-PACKS)
+- **A miner is offered as a supply route also when you flew another ship on the way,** and so is
+  a flight already saved in several missions because of it. (MINER-ROUTE-NOT-OFFERED)
+- **A ship that waits over half an hour on the pad before launch is no longer listed as "cancelled
+  rollout"** in the Timeline.
+- **The Missions window opens at your newest mission,** at the end of the list, instead of the
+  oldest at the top. After that it stays where you scroll it. (MISSIONS-OPENS-AT-NEWEST)
+- **Smooth time warp with a landed base or miner while recording:** no more stutter, and recordings
+  of a parked ship stay small. (WARP-STANDING-SHIP-POINT-PER-STEP)
+- **Radiators and lamps that switch back and forth nonstop no longer swell a recording:** the replay
+  shows a steady glow until they settle. (WARP-FLICKER-FLOODS-RECORDING)
+- **No more long freeze when a very busy recording is saved to the timeline:** one with 137,000
+  part changes stopped the game for a minute. (WARP-FLICKER-SPLIT-FREEZE)
+- **A replayed ship's map menu works when stock's "Add Maneuver" menu opens with it:** both stand
+  side by side and take clicks. (GHOST-MENU-DEAD-UNDER-ADD-MANEUVER)
+- **REKT, Recycled Parts, Retro Future, PLANA and Critter Crawler are supported:** wheels, walking
+  legs, folding wings, bay doors and nozzles move on replays. (KSPWHEEL-PACKS)
 - **Real Spawn Control works at a station that later flights still use, and in Basic mode too:** its
   button is there within 200 m of any ghost. (WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION)
 - **Real Spawn Control says what Warp needs:** under 100 m and 1 m/s. A ship that never becomes
@@ -18,8 +32,12 @@ Not released yet.
   ship with RCS after the jump. (WARP-STARTS-A-RECORDING-WITH-RCS-ON)
 - **A miner that has just become real keeps drilling through a time jump** made in its first
   seconds; that time could be lost. (JUMP-RIGHT-AFTER-A-SPAWN-LOSES-THE-MINING)
-- **Real Spawn Control also warps to a ship that changes its orbit before it becomes real:** you
-  arrive beside it on the new orbit.
+- **Warp in Real Spawn Control keeps your distance to the ship exactly:** it could put you up to
+  43 m farther along the orbit. (WARP-TO-REAL-ONE-STEP-OFF)
+- **Real Spawn Control sees when a later flight takes a ship to another orbit or place:** Warp
+  goes to its departure; follow it there to warp to the real one.
+- **The Real Spawn Control window stays open after a Warp** while the ship is still beside you.
+  (SPAWN-CONTROL-CLOSES-AFTER-A-WARP)
 - **A long replayed station is drawn on its orbit whichever way it is turned:** it could lie up to
   20 m beside its true place. (HULL-ASIDE-IN-MID-COAST)
 - **The target marker of a replayed ship sits in the middle of its hull,** where it floated up to a
@@ -66,8 +84,8 @@ Not released yet.
   the ship waits docked at each until the next is in place. (SEVERAL-MOON-STATIONS-DOCKED-WAIT)
 - **Loops and supply routes to two stations round one moon, or to one, the ground and another,**
   meet them all and leave every few days, not once a year. (TWO-STATIONS-OF-ONE-MOON)
-- **Loops and routes from a station to the Mun or Minmus, back and on to a second one** dock with it
-  without a jump; loops missed it by up to 1,900 km before. (LOOP-BACK-AT-ITS-START-AND-ON)
+- **Loops and routes by two Kerbin stations and the Mun or Minmus** dock with every one, also when
+  the orbits are tilted; they missed by up to 1,900 km. (LOOP-BACK-AT-ITS-START-AND-ON)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
   end it stays with the station and counts down the end. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
 - **A watched looped ship stays in view when it leaves a station that was moved meanwhile:** the

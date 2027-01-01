@@ -20,6 +20,13 @@ namespace Parsek
         /// <summary>The list a new part event is appended to (read at each append).</summary>
         internal abstract List<PartEvent> Events { get; }
 
+        /// <summary>Holds back a state of the polled vessel that swings back and forth.</summary>
+        internal abstract PartStateFlickerGate Flicker { get; }
+
+        /// <summary>Writes a polled event, or keeps it back; true when it was written and the caller
+        /// logs it.</summary>
+        internal bool Write(PartEvent evt) => Flicker.Offer(evt, this);
+
         /// <summary>What each kerbal of the polled vessel last wore (<see cref="KerbalHelmet"/>); null for a
         /// poll that does not follow it.</summary>
         internal virtual Dictionary<uint, int> KerbalHelmets => null;
@@ -105,9 +112,9 @@ namespace Parsek
                     p.persistentId, p.partInfo?.name ?? "unknown", state, parachuteStates, ut);
                 if (evt.HasValue)
                 {
-                    sink.Events.Add(evt.Value);
-                    ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
-                        $"pid={evt.Value.partPersistentId}{sink.EventSuffix()}");
+                    if (sink.Write(evt.Value))
+                        ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
+                            $"pid={evt.Value.partPersistentId}{sink.EventSuffix()}");
                 }
             }
         }
@@ -177,9 +184,9 @@ namespace Parsek
                         p.persistentId, c, partName, state, canopyStates, ut);
                     if (evt.HasValue)
                     {
-                        sink.Events.Add(evt.Value);
-                        ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
-                            $"pid={evt.Value.partPersistentId} canopy={c} (RealChute){sink.EventSuffix()}");
+                        if (sink.Write(evt.Value))
+                            ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
+                                $"pid={evt.Value.partPersistentId} canopy={c} (RealChute){sink.EventSuffix()}");
                     }
                 }
             }
@@ -370,9 +377,9 @@ namespace Parsek
                     p.persistentId, p.partInfo?.name ?? "unknown", isJettisoned, jettisonedShrouds, ut);
                 if (evt.HasValue)
                 {
-                    sink.Events.Add(evt.Value);
-                    ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
-                        $"pid={evt.Value.partPersistentId}{sink.EventSuffix()}");
+                    if (sink.Write(evt.Value))
+                        ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
+                            $"pid={evt.Value.partPersistentId}{sink.EventSuffix()}");
                     if (carriedOffBy != null || carriedOffState != JettisonCarrierState.NoReference)
                         ParsekLog.Verbose(sink.Tag, FormatJettisonCarriedOff(
                             evt.Value.partName, evt.Value.partPersistentId, carriedOffState, carriedOffBy));
@@ -494,19 +501,19 @@ namespace Parsek
                 PartEvent? changed = ConverterSet.CheckChange(p.persistentId, partName, running, runningConverters, ut);
                 if (changed.HasValue)
                 {
-                    sink.Events.Add(byItself
-                        ? ConverterSet.MarkSwitchedThemselves(changed.Value, running) : changed.Value);
-                    ParsekLog.Verbose(sink.Tag, $"Part event: ConvertersChanged '{partName}' " +
-                        $"pid={p.persistentId} running={running}{(byItself ? " by-itself" : "")}{sink.VesselFirstLabelSuffix("converter")}");
+                    if (sink.Write(byItself
+                        ? ConverterSet.MarkSwitchedThemselves(changed.Value, running) : changed.Value))
+                        ParsekLog.Verbose(sink.Tag, $"Part event: ConvertersChanged '{partName}' " +
+                            $"pid={p.persistentId} running={running}{(byItself ? " by-itself" : "")}{sink.VesselFirstLabelSuffix("converter")}");
                 }
                 var evt = FlightRecorder.CheckConverterTransition(
                     p.persistentId, partName, running != 0, activeConverterParts, ut);
                 if (evt.HasValue)
                 {
-                    sink.Events.Add(byItself
-                        ? ConverterSet.MarkSwitchedThemselves(evt.Value, running) : evt.Value);
-                    ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
-                        $"pid={evt.Value.partPersistentId}{(byItself ? " by-itself" : "")}{sink.VesselFirstLabelSuffix("converter")}");
+                    if (sink.Write(byItself
+                        ? ConverterSet.MarkSwitchedThemselves(evt.Value, running) : evt.Value))
+                        ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
+                            $"pid={evt.Value.partPersistentId}{(byItself ? " by-itself" : "")}{sink.VesselFirstLabelSuffix("converter")}");
                 }
                 if (activeConverterParts.Contains(p.persistentId))
                     presentActive++;
@@ -536,9 +543,9 @@ namespace Parsek
                     FlightRecorder.IsAnyWheelDamagedOnPart(p), damagedWheelParts, ut);
                 if (evt.HasValue)
                 {
-                    sink.Events.Add(evt.Value);
-                    ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
-                        $"pid={evt.Value.partPersistentId}{sink.VesselFirstLabelSuffix("wheel damage")}");
+                    if (sink.Write(evt.Value))
+                        ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
+                            $"pid={evt.Value.partPersistentId}{sink.VesselFirstLabelSuffix("wheel damage")}");
                 }
             }
         }
@@ -558,7 +565,7 @@ namespace Parsek
                 if (cargo == null) continue;
 
                 // Resolve the linked ModuleAnimateGeneric via DeployModuleIndex
-                int deployIdx = cargo.DeployModuleIndex;
+                int deployIdx = FlightRecorder.BayDoorIndex(p, cargo);
                 if (deployIdx < 0 || deployIdx >= p.Modules.Count)
                 {
                     if (loggedDeployIndexIssues.Add(p.persistentId))
@@ -603,9 +610,9 @@ namespace Parsek
                     p.persistentId, p.partInfo?.name ?? "unknown", isOpen, openCargoBays, ut);
                 if (evt.HasValue)
                 {
-                    sink.Events.Add(evt.Value);
-                    ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
-                        $"pid={evt.Value.partPersistentId}{sink.EventSuffix()}");
+                    if (sink.Write(evt.Value))
+                        ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
+                            $"pid={evt.Value.partPersistentId}{sink.EventSuffix()}");
                 }
             }
         }
@@ -644,9 +651,9 @@ namespace Parsek
                     p.persistentId, p.partInfo?.name ?? "unknown", isDeployed, deployedFairings, ut);
                 if (evt.HasValue)
                 {
-                    sink.Events.Add(evt.Value);
-                    ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
-                        $"pid={evt.Value.partPersistentId}{sink.EventSuffix()}");
+                    if (sink.Write(evt.Value))
+                        ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
+                            $"pid={evt.Value.partPersistentId}{sink.EventSuffix()}");
                 }
             }
         }
@@ -686,9 +693,9 @@ namespace Parsek
                         isDeployed, deployedLadders, ut, m);
                     if (evt.HasValue)
                     {
-                        sink.Events.Add(evt.Value);
-                        ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
-                            $"pid={evt.Value.partPersistentId}{sink.LabelSuffix("ladder")}");
+                        if (sink.Write(evt.Value))
+                            ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
+                                $"pid={evt.Value.partPersistentId}{sink.LabelSuffix("ladder")}");
                     }
 
                     break; // one RetractableLadder module per ladder part
@@ -734,9 +741,9 @@ namespace Parsek
                         isDeployed, deployedAnimationGroups, ut, m);
                     if (evt.HasValue)
                     {
-                        sink.Events.Add(evt.Value);
-                        ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
-                            $"pid={evt.Value.partPersistentId} midx={evt.Value.moduleIndex}{sink.LabelSuffix("animation-group")}");
+                        if (sink.Write(evt.Value))
+                            ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
+                                $"pid={evt.Value.partPersistentId} midx={evt.Value.moduleIndex}{sink.LabelSuffix("animation-group")}");
                     }
                 }
             }
@@ -781,9 +788,9 @@ namespace Parsek
                     if (evt.HasValue)
                     {
                         PartEvent surfaceEvt = WithSurfaceDeployDeflection(evt.Value, module, v, sink.Tag);
-                        sink.Events.Add(surfaceEvt);
-                        ParsekLog.Verbose(sink.Tag, $"Part event: {surfaceEvt.eventType} '{surfaceEvt.partName}' " +
-                            $"pid={surfaceEvt.partPersistentId} midx={surfaceEvt.moduleIndex}{sink.LabelSuffix("aero-surface")}");
+                        if (sink.Write(surfaceEvt))
+                            ParsekLog.Verbose(sink.Tag, $"Part event: {surfaceEvt.eventType} '{surfaceEvt.partName}' " +
+                                $"pid={surfaceEvt.partPersistentId} midx={surfaceEvt.moduleIndex}{sink.LabelSuffix("aero-surface")}");
                     }
                 }
             }
@@ -851,9 +858,9 @@ namespace Parsek
                     if (evt.HasValue)
                     {
                         PartEvent surfaceEvt = WithSurfaceDeployDeflection(evt.Value, module, v, sink.Tag);
-                        sink.Events.Add(surfaceEvt);
-                        ParsekLog.Verbose(sink.Tag, $"Part event: {surfaceEvt.eventType} '{surfaceEvt.partName}' " +
-                            $"pid={surfaceEvt.partPersistentId} midx={surfaceEvt.moduleIndex}{sink.LabelSuffix("control-surface")}");
+                        if (sink.Write(surfaceEvt))
+                            ParsekLog.Verbose(sink.Tag, $"Part event: {surfaceEvt.eventType} '{surfaceEvt.partName}' " +
+                                $"pid={surfaceEvt.partPersistentId} midx={surfaceEvt.moduleIndex}{sink.LabelSuffix("control-surface")}");
                     }
                 }
             }
@@ -897,9 +904,9 @@ namespace Parsek
                         isDeployed, deployedModules, ut, m);
                     if (evt.HasValue)
                     {
-                        sink.Events.Add(evt.Value);
-                        ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
-                            $"pid={evt.Value.partPersistentId} midx={evt.Value.moduleIndex}{sink.LabelSuffix("robot-arm-scanner")}");
+                        if (sink.Write(evt.Value))
+                            ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
+                                $"pid={evt.Value.partPersistentId} midx={evt.Value.moduleIndex}{sink.LabelSuffix("robot-arm-scanner")}");
                     }
                 }
             }
@@ -940,10 +947,10 @@ namespace Parsek
                         normalizedHeat, animateHeatLevels, ut, m);
                     if (evt.HasValue)
                     {
-                        sink.Events.Add(evt.Value);
-                        ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
-                            $"pid={evt.Value.partPersistentId} midx={evt.Value.moduleIndex}" +
-                            sink.AnimateHeatEventSuffix(normalizedHeat, sourceField));
+                        if (sink.Write(evt.Value))
+                            ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
+                                $"pid={evt.Value.partPersistentId} midx={evt.Value.moduleIndex}" +
+                                sink.AnimateHeatEventSuffix(normalizedHeat, sourceField));
                     }
                 }
             }
@@ -994,9 +1001,9 @@ namespace Parsek
                         isDeployed, deployedAnimateGenericModules, ut, m);
                     if (evt.HasValue)
                     {
-                        sink.Events.Add(evt.Value);
-                        ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
-                            $"pid={evt.Value.partPersistentId} midx={evt.Value.moduleIndex}{sink.LabelSuffix("anim-generic")}");
+                        if (sink.Write(evt.Value))
+                            ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
+                                $"pid={evt.Value.partPersistentId} midx={evt.Value.moduleIndex}{sink.LabelSuffix("anim-generic")}");
                     }
                 }
             }
@@ -1019,9 +1026,9 @@ namespace Parsek
                     FlightRecorder.EncodeEngineKey(p.persistentId, m), p.persistentId,
                     p.partInfo?.name ?? "unknown", extended, deployedModules, ut, m);
                 if (!evt.HasValue) continue;
-                sink.Events.Add(evt.Value);
-                ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
-                    $"pid={evt.Value.partPersistentId} midx={evt.Value.moduleIndex}{sink.LabelSuffix("further-deployable")}");
+                if (sink.Write(evt.Value))
+                    ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
+                        $"pid={evt.Value.partPersistentId} midx={evt.Value.moduleIndex}{sink.LabelSuffix("further-deployable")}");
             }
         }
 
@@ -1053,9 +1060,9 @@ namespace Parsek
                     p.persistentId, partName, isBroken, brokenDeployables, extendedDeployables, ut);
                 if (brokenEvt.HasValue)
                 {
-                    sink.Events.Add(brokenEvt.Value);
-                    ParsekLog.Verbose(sink.Tag, $"Part event: {brokenEvt.Value.eventType} '{brokenEvt.Value.partName}' " +
-                        $"pid={brokenEvt.Value.partPersistentId}{sink.DeployableBrokenSuffix(ds)}");
+                    if (sink.Write(brokenEvt.Value))
+                        ParsekLog.Verbose(sink.Tag, $"Part event: {brokenEvt.Value.eventType} '{brokenEvt.Value.partName}' " +
+                            $"pid={brokenEvt.Value.partPersistentId}{sink.DeployableBrokenSuffix(ds)}");
                 }
 
                 // While BROKEN there is no extended/retracted opinion to form: the subtree is
@@ -1083,9 +1090,9 @@ namespace Parsek
                     p.persistentId, partName, isExtended, extendedDeployables, ut);
                 if (evt.HasValue)
                 {
-                    sink.Events.Add(evt.Value);
-                    ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
-                        $"pid={evt.Value.partPersistentId}{sink.EventSuffix()}");
+                    if (sink.Write(evt.Value))
+                        ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
+                            $"pid={evt.Value.partPersistentId}{sink.EventSuffix()}");
                 }
             }
 
@@ -1119,9 +1126,9 @@ namespace Parsek
                         p.persistentId, p.partInfo?.name ?? "unknown", isDeployed, deployedGear, ut);
                     if (evt.HasValue)
                     {
-                        sink.Events.Add(evt.Value);
-                        ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
-                            $"pid={evt.Value.partPersistentId}{sink.EventSuffix()}");
+                        if (sink.Write(evt.Value))
+                            ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
+                                $"pid={evt.Value.partPersistentId}{sink.EventSuffix()}");
                     }
                     break; // one deployment module per part
                 }
@@ -1155,9 +1162,9 @@ namespace Parsek
                         p.persistentId, p.partInfo?.name ?? "unknown", light.isOn, lightsOn, ut);
                     if (evt.HasValue)
                     {
-                        sink.Events.Add(evt.Value);
-                        ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
-                            $"pid={evt.Value.partPersistentId}{sink.EventSuffix()}");
+                        if (sink.Write(evt.Value))
+                            ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
+                                $"pid={evt.Value.partPersistentId}{sink.EventSuffix()}");
                     }
 
                     eventBuffer.Clear();
@@ -1167,9 +1174,9 @@ namespace Parsek
                         blinkingLights, lightBlinkRates, ut, eventBuffer);
                     for (int e = 0; e < eventBuffer.Count; e++)
                     {
-                        sink.Events.Add(eventBuffer[e]);
-                        ParsekLog.Verbose(sink.Tag, $"Part event: {eventBuffer[e].eventType} '{eventBuffer[e].partName}' " +
-                            $"pid={eventBuffer[e].partPersistentId} val={eventBuffer[e].value.ToString("F2", CultureInfo.InvariantCulture)}{sink.EventSuffix()}");
+                        if (sink.Write(eventBuffer[e]))
+                            ParsekLog.Verbose(sink.Tag, $"Part event: {eventBuffer[e].eventType} '{eventBuffer[e].partName}' " +
+                                $"pid={eventBuffer[e].partPersistentId} val={eventBuffer[e].value.ToString("F2", CultureInfo.InvariantCulture)}{sink.EventSuffix()}");
                     }
                 }
 
@@ -1193,10 +1200,10 @@ namespace Parsek
                             p.persistentId, p.partInfo?.name ?? "unknown", cc.animState, lightsOn, ut);
                         if (ccEvt.HasValue)
                         {
-                            sink.Events.Add(ccEvt.Value);
-                            ParsekLog.Verbose(sink.Tag,
-                                $"ColorChanger state change: pid={p.persistentId} animState={cc.animState} " +
-                                $"event={ccEvt.Value.eventType} '{ccEvt.Value.partName}'");
+                            if (sink.Write(ccEvt.Value))
+                                ParsekLog.Verbose(sink.Tag,
+                                    $"ColorChanger state change: pid={p.persistentId} animState={cc.animState} " +
+                                    $"event={ccEvt.Value.eventType} '{ccEvt.Value.partName}'");
                         }
                         break; // Only one toggleable ColorChanger per part matters
                     }
@@ -1260,9 +1267,9 @@ namespace Parsek
                 pid, partName, false, 0f, blinkingLights, lightBlinkRates, ut, eventBuffer);
             for (int e = 0; e < eventBuffer.Count; e++)
             {
-                sink.Events.Add(eventBuffer[e]);
-                ParsekLog.Verbose(sink.Tag, $"Part event: {eventBuffer[e].eventType} '{partName}' " +
-                    $"pid={pid} (light module removed){sink.EventSuffix()}");
+                if (sink.Write(eventBuffer[e]))
+                    ParsekLog.Verbose(sink.Tag, $"Part event: {eventBuffer[e].eventType} '{partName}' " +
+                        $"pid={pid} (light module removed){sink.EventSuffix()}");
             }
         }
 
@@ -1333,10 +1340,10 @@ namespace Parsek
 
                 for (int e = 0; e < events.Count; e++)
                 {
-                    sink.Events.Add(events[e]);
-                    ParsekLog.Verbose(sink.Tag, $"Part event: {events[e].eventType} '{events[e].partName}' " +
-                        $"pid={events[e].partPersistentId} midx={events[e].moduleIndex} " +
-                        $"val={events[e].value:F3}{sink.EventSuffix()}");
+                    if (sink.Write(events[e]))
+                        ParsekLog.Verbose(sink.Tag, $"Part event: {events[e].eventType} '{events[e].partName}' " +
+                            $"pid={events[e].partPersistentId} midx={events[e].moduleIndex} " +
+                            $"val={events[e].value:F3}{sink.EventSuffix()}");
                 }
             }
         }

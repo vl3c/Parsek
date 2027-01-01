@@ -37,6 +37,8 @@ namespace Parsek.Tests.LoopRules
                 at = next;
                 ship = then;
             }
+            // A look at the ship under way plays it by its own unit.
+            flight.SetUnit(built);
         }
 
         // Returns the first instant after the change nearest to `from` that halving finds.

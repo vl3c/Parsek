@@ -259,7 +259,7 @@ members = [
 "Parsek.TestCommands.ParsekTestCommandAddon::TrackingStationTerminateImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["DRONE-NA"], audit = "TestCommands/ParsekTestCommandAddon.TrackingStationTerminate.cs: refuses a Parsek ghost map vessel as the target; the verb runs in the Tracking Station only, where no far watch exists" }
 "Parsek.TimeJumpManager::CaptureOrbitalStates(CelestialBody,Parsek.EpochShiftFrameOutcome&)" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/TimeJumpManager.cs:489; the rotating-frame pack (todo ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP) packs only a vessel in physics, and the drone is always packed, so it is never packed here" }
 "Parsek.TimeJumpManager::CollectDestinationOthers(System.Collections.Generic.List`1<Parsek.PlacementMember>,CelestialBody,float64)" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/TimeJumpManager.Placement.cs:776" }
-"Parsek.TimeJumpManager::CollectGroup(Vessel,Parsek.Recording,System.Collections.Generic.List`1<Parsek.PlacementMember>,bool&,string&)" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/TimeJumpManager.Placement.cs:713" }
+"Parsek.TimeJumpManager::CollectGroup(Vessel,Parsek.Recording,float64,System.Collections.Generic.List`1<Parsek.PlacementMember>,bool&,string&)" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/TimeJumpManager.Placement.cs:713" }
 "Parsek.TimeJumpManager::PutLoadedVesselsOnRails()" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/TimeJumpManager.cs:572" }
 "Parsek.VesselNameLiveSync::OnDockCouple(Vessel,Vessel)" = { count = 1, codes = ["DRONE-NA"], audit = "C Missions/VesselNameLiveSync.cs:649" }
 "Parsek.VesselNameLiveSync::OnUndockSplit(Vessel)" = { count = 1, codes = ["DRONE-NA"], audit = "C Missions/VesselNameLiveSync.cs:678" }
@@ -359,12 +359,13 @@ members = [
 "Parsek.ParsekFlightPlaybackHost::UpdateTimelinePlaybackViaEngine()" = { count = 2, codes = ["CAMERA-OK"], audit = "A ParsekFlightPlaybackHost.cs:1945,1946" }
 "Parsek.ParsekFlightPostSwitchAutoRecord::HandleDeferredAutoRecordEva()" = { count = 4, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightPostSwitchAutoRecord.cs:1649,1654,1657" }
 "Parsek.ParsekFlightPostSwitchAutoRecord::ReadActiveVesselPid()" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "todo SHIPS-LOST-UNPROVEN-SHAPES: compared with the watched ship's pid, which the drone never has, so while the drone is active a dock starts no recording, as every other first change" }
+"Parsek.ParsekFlightSpawnHost::BuildCandidate(Parsek.ParsekFlightSpawnHost/DrawnShipGhost,Parsek.NearbySpawnTarget,float64,float64,Vector3d,float64)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "new 2026-12-31: the departure of a row, asked by the scan UpdateProximityCheck leaves out while the drone flies" }
 "Parsek.ParsekFlightSpawnHost::CleanupOrphanedSpawnedVessels(System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.HashSet`1<uint32>)" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlightSpawnHost.cs:319" }
 "Parsek.ParsekFlightSpawnHost::DetermineRecordingBlockReason()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlightSpawnHost.cs:686" }
-"Parsek.ParsekFlightSpawnHost::EvaluateLeavesMoveGateForScan(Parsek.Recording,float64,float64)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSpawnHost.cs:1396" }
+"Parsek.ParsekFlightSpawnHost::EvaluateLeavesMoveGateForScan(Parsek.Recording,Parsek.PlacementReferencePath,float64,Parsek.ShipDeparture)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSpawnHost.cs:1396" }
 "Parsek.ParsekFlightSpawnHost::EvaluateReadyMoveGateForScan(Parsek.Recording,Parsek.PlacementReferencePath,float64)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSpawnHost.cs:1406" }
-"Parsek.ParsekFlightSpawnHost::UpdateProximityCheck()" = { count = 3, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSpawnHost.cs:772,774,775" }
-"Parsek.ParsekFlightSpawnHost::WarpToDeparture(int32,float64)" = { count = 1, codes = ["GREY"], audit = "A ParsekFlightSpawnHost.cs:1161" }
+"Parsek.ParsekFlightSpawnHost::CheckProximity()" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSpawnHost.cs:772,774,775" }
+"Parsek.ParsekFlightSpawnHost::WarpToDeparture(int32,float64,string)" = { count = 1, codes = ["GREY"], audit = "A ParsekFlightSpawnHost.cs:1161" }
 "Parsek.ParsekFlightSpawnHost::WarpToRecordingEnd(int32,string)" = { count = 1, codes = ["GREY"], audit = "A ParsekFlightSpawnHost.cs:1020" }
 "Parsek.ParsekFlightSplitBrancher::CreateSplitBranchFromBackgroundParent(string,uint32,Vessel,Vessel,float64,string,uint32,string)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSplitBrancher.cs:665,669" }
 "Parsek.ParsekFlightSplitBrancher::HandleTreeBoardMerge()" = { count = 4, codes = ["UNREACHABLE"], audit = "A ParsekFlightSplitBrancher.cs:3492,3493,3506,3515" }

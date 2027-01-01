@@ -91,7 +91,7 @@ namespace Parsek
 
         /// <summary>How far the station is so long after <paramref name="recordedUT"/> from where it was in the recording then, turned by
         /// <paramref name="angle"/> (radians). Pure.</summary>
-        internal double GapMeters(double recordedUT, double offsetSeconds, double angle)
+        internal virtual double GapMeters(double recordedUT, double offsetSeconds, double angle)
         {
             orbit.GetStateAtUT(recordedUT + offsetSeconds, out Vector3d at, out _);
             orbit.GetStateAtUT(recordedUT - biasSeconds, out Vector3d was, out _);
@@ -140,6 +140,32 @@ namespace Parsek
 
         public override string ToString()
             => "lap=" + PeriodSeconds.ToString("F2", CultureInfo.InvariantCulture) + "s";
+    }
+
+    /// <summary>The turn of a path that is not turned at all: the ship leaves the station on whole laps of it, at its recorded place. That
+    /// holds for a station on any orbit. Pure.</summary>
+    internal sealed class NoTurn : StationTurn
+    {
+        private readonly StationTurn station;
+
+        internal NoTurn(StationTurn station) : base(station.BodyName, station.PeriodSeconds)
+        {
+            this.station = station;
+        }
+
+        internal override double Radians(double offsetSeconds) => 0.0;
+
+        internal override bool TakesTheShipAlong(double offsetSeconds) => station.IsWhereAPathBegins(offsetSeconds, 0.0);
+
+        internal override bool IsWhereAPathBegins(double offsetSeconds, double angle) => station.IsWhereAPathBegins(offsetSeconds, angle);
+
+        internal override StationTurn LeftWithin(double meters) => new NoTurn(station.LeftWithin(meters));
+
+        internal override double GapMeters(double recordedUT, double offsetSeconds, double angle) => station.GapMeters(recordedUT, offsetSeconds, angle);
+
+        internal override double ShareOfTheGround(double offsetSeconds, double daySeconds) => 0.0;
+
+        public override string ToString() => "whole laps, " + base.ToString();
     }
 
     /// <summary>The turn of a path that leaves the ground, a launch place or a base: it goes with the ground, which is under it

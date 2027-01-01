@@ -689,8 +689,14 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
 - A flight that docks with two stations round the planet on its way to the moon, or after its way home (12-25): the way between the two is flown when the
   second stands to the first as recorded, once each time the lower one gains a lap on the higher (every 2.5 hours at 150 and 300 km over Kerbin). The ship waits for that docked beside the
   first, in the low orbit flown there, and beside the second for the way to the moon to begin. From the ground it leaves on a pass of the first station over the launch site. No fuel but the small burn
-  on the way. When the first station's orbit is tilted by over some 2 degrees, or its orbit seen from a tilted moon is (home from Minmus), the second one hardly ever stands to it as
-  recorded: the flight is then timed by the first alone. So is one that starts docked at a station whose orbit is tilted or stretched now. A ship that has left the
+  on the way. When the first station's orbit is tilted by over some 2 degrees or stretched, or its orbit seen from a tilted moon is (home from Minmus), the second one hardly ever stands to it as
+  recorded once the path is turned. Home from the moon (12-31, lane FFL-195) the way between the two then keeps its recorded place: the ship goes round beside the first for whole laps of
+  it until the second is where it was recorded, and the coast takes the last seconds. By the Mun it launches every 14 to 29 days (stations at 150 and 300 km, or 200 and 360), by Minmus every
+  50; two stations whose laps nearly repeat (200 and 350 km) every 38 to 58, by Minmus 95 to 121, at times only after 160. A pair that would wait over 1,200 laps is timed by the first alone.
+  On the way out (12-31, lane FFL-196) it is the same: the path from the first station to the second keeps its recorded place, and the ship goes round beside the first for whole laps
+  of it, after a start docked there as after a climb from the ground. From the ground that climb is flown on a pass of the first station over the launch site, as always, so the ship
+  meets it beside its recorded place and moves over to it during those laps. At the second station it waits for the way to the moon, docked and in low orbit: that way is turned by as much
+  as the moon has moved on. It launches every 2 to 57 days; stations at 200 and 360 km at times after 134. A ship that has left the
   first station flies on as drawn when that station is moved after. Three stations round the planet on one way, and two at the same height, are not timed yet.
 - A flight that meets a station round the moon and the moon's own ground (12-25). The Mun takes its ground along; Minmus and Gilly turn under the
   ship. There the station is met first, and the ship then goes round until the ground fits, or the other way round after a start on that ground: less than a lap from a level orbit,

@@ -25,7 +25,7 @@ namespace Parsek.Tests
         public void TheScan_StandsDownBeforeItReadsTheActiveVesselOrNotifies()
         {
             string src = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlightSpawnHost.cs"));
-            string body = FarWatchSource.Body(src, "internal void UpdateProximityCheck()");
+            string body = FarWatchSource.Body(src, "private void CheckProximity()");
             int clear = body.IndexOf("host.nearbySpawnCandidates.Clear();", StringComparison.Ordinal);
             int skip = body.IndexOf("if (SkipProximityForWatch()) return;", StringComparison.Ordinal);
             int active = body.IndexOf("BorrowedFocus.FlownVessel()", StringComparison.Ordinal);

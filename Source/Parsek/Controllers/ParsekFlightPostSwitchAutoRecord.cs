@@ -841,7 +841,7 @@ namespace Parsek
 
                     if (module is ModuleCargoBay cargoBay)
                     {
-                        int deployIdx = cargoBay.DeployModuleIndex;
+                        int deployIdx = FlightRecorder.BayDoorIndex(p, cargoBay);
                         if (deployIdx >= 0 && deployIdx < p.Modules.Count
                             && p.Modules[deployIdx] is ModuleAnimateGeneric animate)
                         {

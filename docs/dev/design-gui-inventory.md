@@ -3,13 +3,18 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-31, a ship that a later flight moves to another orbit (3.9, todo
+WARP-TO-REAL-CARRIES-THE-PLAYER-TO-A-NEW-ORBIT): wording and state only. Its row reads `Leaves` (it read `Ready` for
+some hours that day), and a grey line under a live `Leaves` row says that `Warp` goes to the departure and that the
+player has to follow. `Leaving` starts 15 s before the departure. A player on the ground has the same row
+beside a parked ship that goes away before it becomes real, so the words no longer say "orbit". No new control or window.
+
 SURFACE CHANGE 2026-12-31, Real Spawn Control beside any ghost (owner, 3.1, 3.9, todo
 WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION). The main window draws the `Real Spawn Control (N)` button only while a
 ghost is within 200 m at up to 20 m/s, in Basic mode too, and never greyed; with no ghost near there
 is no button. The window lists every such ghost, a ship that later flights still use included, and one
 that never becomes real with the new word `Never`; a new word `Too far` covers 100 to 200 m, and `Later` a ship that comes back only
-after another ship's flight reaches it. A player on the ground beside a ship that leaves has a greyed `Warp`
-with its reason. A line
+after another ship's flight reaches it. A line
 above the table says what a Warp needs (100 m, 1 m/s; before 250 m and 2 m/s), and every row with a
 greyed `Warp` has its reason in a grey line under it. `Settings > Advanced` no longer names the window. No new
 window.
@@ -1204,6 +1209,11 @@ names it and in the expanded `after undock: X left` line (a ship KSP re-pidded a
 the same vessel and keeps its name). Empty state: `No missions recorded yet.`, one sentence in the
 house muted grey (`ParsekUI.GetEmptyStateStyle`, the empty-list voice of every window).
 
+The first time the list is drawn in a scene it stands at its end, on the newest mission, whose
+title bar is at the top of the view when its rows do not all fit (owner request 2026-12-31,
+`OpenAtLastBlock`, todo MISSIONS-OPENS-AT-NEWEST). After that the scroll is the player's, also
+over a close and a reopen; a Go to that opens the window wins. The Recordings tab opens at its top.
+
 Only the rows in view are drawn, with an empty space of the exact height for the rest
 (`VisibleRowWindow`, 2026-12-26); a GUI tree dump still lists every row. When the list opens, the
 rows below the view are measured 16 a frame, so for about a second the scroll bar can grow a
@@ -2197,8 +2207,8 @@ Status words (`SpawnCandidateStatus`), in priority order, with the hover each ca
 | `Never` | plain | greyed | why it never becomes real (`NeverRealReasonText`), e.g. `It is recovered later, so it never becomes real` or `A replay of a looped mission or supply route never becomes real` |
 | `Too far` | plain | greyed | `Warp needs you within 100 m; it is 140 m away` |
 | `Too fast` | plain | greyed | `Warp needs less than 1 m/s relative speed; it is passing at 8.1 m/s` |
-| `Leaves` | countdown amber | live | `Leaves this orbit on <date> for Mun; it does not spawn here`; the Warp hover is `Warps to just before <craft> leaves orbit on <date>; it does not spawn here.` |
-| `Leaving` | orange | greyed | `Leaving this orbit now for Mun; it does not spawn here` |
+| `Leaves` | countdown amber | live | `Leaves on <date> for Mun; it does not spawn here`; the Warp hover is `Warps to just before <craft> leaves on <date>; it does not spawn here.` The line under the row, which other live rows do not have: `Warp goes to its departure for a new orbit; follow it there to warp to its spawn` |
+| `Leaving` | orange | greyed | `Leaving now for Mun; it does not spawn here` |
 | `Ready` | green | live | `Close and slow enough to warp; it becomes real on <date>`; the Warp hover is `Warps to <date>, when <craft> becomes real.` |
 | `Passed` | plain | greyed | `Its spawn time, <date>, has passed` |
 
@@ -2211,10 +2221,9 @@ Warp, by `SpawnWarpOutcomeWatch` (`<craft> did not spawn: <reason>.` or `<craft>
 spawned yet: <reason>.`; a spawn that works keeps the spawner's `has appeared!` and adds
 nothing). The departure
 destination is words, never a raw value (`SelectiveSpawnUI.FormatDepartureDestination` over
-`DepartureKind`): `for Mun` (another body), `for a new orbit` (same body), `to land on Kerbin`
-(Landed or Splashed terminal), `to come down on Kerbin` (Destroyed terminal). A surface
-terminal is decided before any orbit comparison, and its body is the one the flight ended on
-(`SelectiveSpawnUI.TerminalSurfaceBody`: terminal position, endpoint body, last point).
+`DepartureKind`): `for Mun` (another body), `for a new orbit` (same body), `for orbit` and `for another place` (from the ground), `to land on Kerbin`
+(Landed or Splashed terminal), whose body is the one the flight ended on
+(`ShipDepartureFinder.TerminalSurfaceBody`: terminal position, endpoint body, last point).
 
 Which craft are listed: every ship's ghost drawn within `ParsekFlight.NearbySpawnRadius` (200 m) and at
 most `MaxListRelativeSpeed` (20 m/s) from the player (`SelectiveSpawnUI.IsListedCandidate`), stand-ins of
@@ -2227,7 +2236,7 @@ changes (`Nearby ghost: ...`: the drawn recording, the one that spawns, or the r
 Footer: the single-line tooltip echo strip, then `Warp to Next Spawn` (expands; greyed when no
 listed craft can be warped to, with the hover `No craft here can be warped to right now; its row says
 why.`, or the camera drone's reason; else its hover, `Warps to when <craft> becomes real, in 56s.` or
-`Warps to just before <craft> leaves orbit in 2m 0s; it does not spawn here.`, is handed to
+`Warps to just before <craft> leaves in 2m 0s; it does not spawn here.`, is handed to
 the strip explicitly, because the button draws below it; a jump that loses other ships names them in
 this hover and in a row's Warp hover, SURFACE CHANGE 2026-12-30) and `Close` (132 px), the resize
 handle and drag.
@@ -2327,7 +2336,7 @@ The three cursor ghost menus are exempt and leave the windows drawn.
 | `Action Blocked` | `ParsekResourceBlock` | `CommittedActionDialog` | the stock-control click-blocks (3.13) | 1: `OK` |
 | `Confirm: Re-Fly` | `ParsekRewindInvoke` | `RewindInvoker` | the Recordings-table, Missions-tab and Timeline `Fly` buttons | 2: `Fly`, `Cancel` |
 | `Save failed` | `ParsekSceneExitSaveFailed` | `SceneExitInterceptor` | a throwing `SaveGame` on a flight -> main-menu exit | 1: `OK` |
-| ghost icon context menu (title = vessel name) | `ParsekGhostIconMenu` | `Patches/GhostVesselLoadPatch.cs` | left-click on a ghost orbit node in map view | 3: `Focus`, `Set As Target`, one dynamic third (2 while the camera drone is the active vessel, in a far watch or a Mission Rewatch flight: no `Set As Target`) |
+| ghost icon context menu (title = vessel name) | `ParsekGhostIconMenu` | `Patches/GhostVesselLoadPatch.cs` | left-click on a ghost orbit node in map view | 3: `Focus`, `Set As Target`, one dynamic third (2 while the camera drone is the active vessel, in a far watch or a Mission Rewatch flight: no `Set As Target`). SURFACE CHANGE 2026-12-31: when the same click also opens stock's Add Maneuver menu (the icon lies on the player's orbit line), both take presses and this menu stands below the stock one (`Patches/MapMenuPairPatch.cs`, for the marker menu too) |
 | `Ghost` (Tracking Station popup) | `ParsekTrackingStationGhostMenu` | `ParsekTrackingStation` (spawned through `GhostMarkerPopup.Show`) | left-click on a ghost's map icon or Parsek marker (`UpdateSelectedGhostPopup`); a list row click only selects and focuses | 1: `Warp to Spawn` or a duration-suffixed label, greyed when nothing can spawn (a looped replay always). The text above it ends with `Lost on the way: ...` when the jump loses other ships |
 | flight map ghost marker menu (title = ghost name; owner ruling 2026-11-29) | `ParsekFlightGhostMarkerMenu` | `ParsekFlightMapMarkers.GhostMenu.cs` (spawned through `GhostMarkerPopup.Show`) | left-click on a Parsek-drawn ghost marker (no map ProtoVessel) in map view; closes on an outside press, Escape, the pause menu, the map closing, a scene change, the marker going away or its committed slot shifting | 1: the map Watch entry (`Watch`, `Stop Watching`, `Watch (Inactive)`, `Refresh Watch`), greyed with the far-watch reason as its hover |
 | `Confirm: Seal Unfinished Flight` | - | `UnfinishedFlightSealHandler` | any `Seal` button | 2: `Seal Permanently`, `Cancel` |

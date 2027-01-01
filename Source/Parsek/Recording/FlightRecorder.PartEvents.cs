@@ -305,13 +305,14 @@ namespace Parsek
 
             Vector3 velocity = (Vector3)(vessel.rb_velocityD + Krakensbane.GetFrameVelocity());
             Vector3d worldPos = part.transform.position;
+            body.GetLatLonAlt(worldPos, out double latitude, out double longitude, out double altitude);
 
             point = new TrajectoryPoint
             {
                 ut = ut,
-                latitude = body.GetLatitude(worldPos),
-                longitude = body.GetLongitude(worldPos),
-                altitude = body.GetAltitude(worldPos),
+                latitude = latitude,
+                longitude = longitude,
+                altitude = altitude,
                 // Consumers accept this seed only when this part becomes the new
                 // vessel root, so the part's surface-relative rotation is the
                 // child vessel's initial srfRelRotation contract.
@@ -889,7 +890,7 @@ namespace Parsek
                 ModuleCargoBay cargoBay = p.FindModuleImplementing<ModuleCargoBay>();
                 if (cargoBay != null)
                 {
-                    int cargoIdx = cargoBay.DeployModuleIndex;
+                    int cargoIdx = BayDoorIndex(p, cargoBay);
                     ModuleAnimateGeneric cargoAnim = cargoIdx >= 0 && cargoIdx < p.Modules.Count
                         ? p.Modules[cargoIdx] as ModuleAnimateGeneric
                         : null;
@@ -898,7 +899,7 @@ namespace Parsek
                         ? $",limitStop={limitStop.Value.ToString("F2", CultureInfo.InvariantCulture)}"
                         : "";
                     coverage.CargoBayParts.Add(
-                        $"{partRef}(deployIdx={cargoBay.DeployModuleIndex},closed={cargoBay.closedPosition:F2}{limitText})");
+                        $"{partRef}(deployIdx={cargoIdx},closed={cargoBay.closedPosition:F2}{limitText})");
                 }
 
                 if (p.FindModuleImplementing<ModuleProceduralFairing>() != null)
@@ -906,8 +907,6 @@ namespace Parsek
 
                 bool hasRetractableLadder = false;
                 bool hasAnimationGroup = false;
-                bool hasAeroSurface = false;
-                bool hasControlSurface = false;
                 bool hasRobotArmScanner = false;
                 bool hasDedicatedAnimateHandler =
                     deployable != null ||
@@ -951,13 +950,11 @@ namespace Parsek
                     if (string.Equals(moduleName, "ModuleAeroSurface", StringComparison.Ordinal))
                     {
                         coverage.AeroSurfaceModules.Add($"{partRef}(midx={m})");
-                        hasAeroSurface = true;
                     }
 
                     if (string.Equals(moduleName, "ModuleControlSurface", StringComparison.Ordinal))
                     {
                         coverage.ControlSurfaceModules.Add($"{partRef}(midx={m})");
-                        hasControlSurface = true;
                     }
 
                     if (string.Equals(moduleName, "ModuleRobotArmScanner", StringComparison.Ordinal))
@@ -975,8 +972,7 @@ namespace Parsek
                 // Mirror of HasDedicatedAnimateHandler: ModuleAnimateHeat owns only its heat
                 // clip, so it does not hide a standalone animate generic (a thrust reverser).
                 int bayModuleIndex = -1;
-                if ((hasDedicatedAnimateHandler || hasRetractableLadder || hasAnimationGroup ||
-                    hasAeroSurface || hasControlSurface || hasRobotArmScanner)
+                if ((hasDedicatedAnimateHandler || hasRetractableLadder || hasAnimationGroup || hasRobotArmScanner)
                     && SkipsStandaloneAnimateGeneric(p, out bayModuleIndex))
                     continue;
 
@@ -1996,6 +1992,7 @@ namespace Parsek
             paintPoll.Forget();
             deployLimitPoll.Forget();
             animateHeatLevels.Clear();
+            partStateFlicker.Clear();
             loggedLadderClassificationMisses.Clear();
             loggedAnimationGroupClassificationMisses.Clear();
             loggedAnimateGenericClassificationMisses.Clear();

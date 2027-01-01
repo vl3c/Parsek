@@ -107,7 +107,7 @@ namespace Parsek
 
         /// <summary>Stock's per-step factor is <c>responseSpeed * 25 * fixedDeltaTime</c>.</summary>
         internal const float NozzleGlowResponseScale = 25f;
-        private const double NozzleGlowPhysicsStepSeconds = 0.02;
+        internal const double NozzleGlowPhysicsStepSeconds = 0.02;
         /// <summary>A level this close to its target is there (stock snaps at 0.00005).</summary>
         internal const float NozzleGlowSettledEpsilon = 0.0005f;
         /// <summary>A smaller level change is not worth a material write.</summary>

@@ -787,6 +787,8 @@ namespace Parsek
         // when the tree has no mission yet.
         internal static Mission FindOriginalMission(string treeId)
         {
+            // A flight saved as several missions goes by the name of the one it was launched in.
+            treeId = JoinedFlight.FirstTreeId(treeId);
             if (string.IsNullOrEmpty(treeId))
                 return null;
             for (int i = 0; i < missions.Count; i++)

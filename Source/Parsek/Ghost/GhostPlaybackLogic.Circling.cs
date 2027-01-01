@@ -73,7 +73,7 @@ namespace Parsek
                 unit.DrawsEachLaunch ? unit.LaunchCutAt(currentUT)?.TurnAt(insert.AtUT) : null, aside ? from : leftOn, aside ? circles : (OrbitSegment?)null,
                 // Debris goes round beside the ship it came off.
                 units?.BesideStations?.AsideAtWait(units, traj.LoopSyncParentIdx >= 0 ? traj.LoopSyncParentIdx : memberIndex, unit,
-                    currentUT, insert.AtUT) ?? Vector3d.zero);
+                    currentUT, insert.AtUT) ?? Vector3d.zero, aside || leftOn.HasValue);
             return true;
         }
 
@@ -156,7 +156,10 @@ namespace Parsek
                     out Vector3d place, out double gapSeconds))
                 return false;
             double gravity = body.Value.Rotation.GravParameter / place.sqrMagnitude;
-            return (orbit.GetPositionAtUT(insert.AtUT) - place).magnitude
+            orbit.GetStateAtUT(insert.AtUT, out Vector3d begins, out Vector3d along);
+            if (insert.BeginsAside != Vector3d.zero)
+                begins += OrbitPointJoin.ToFrame(insert.BeginsAside, begins, along);
+            return (begins - place).magnitude
                 <= CirclingShipNearMeters + (gravity + CirclingBurnAcceleration) * gapSeconds * gapSeconds / 8.0;
         }
 
@@ -356,9 +359,9 @@ namespace Parsek
                 || !TryComputeTailWorldOffset(
                     drawsTheRecording ? circling.PlannedOrbit : circling.Orbit, gravParameter, circling.OrbitUT, out Vector3d to, out Vector3d velocity))
                 return false;
+            from += circling.PathAside(from.xzy, along.xzy, drawsTheRecording).xzy;
             // Such a scene draws no ship beside the real station.
-            if (!drawsTheRecording)
-                to += circling.AsideAt(circling.OrbitUT, to.xzy, velocity.xzy).xzy;
+            to += circling.AsideAt(circling.OrbitUT, to.xzy, velocity.xzy, drawsTheRecording).xzy;
             return LoopCirclingCarry.TryCreate(
                     turn.Apply(Vector3d.zero, from), turn.Apply(Vector3d.zero, along),
                     turn.Apply(Vector3d.zero, to), turn.Apply(Vector3d.zero, velocity), out carry);

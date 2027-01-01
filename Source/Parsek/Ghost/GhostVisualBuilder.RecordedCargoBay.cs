@@ -27,7 +27,11 @@ namespace Parsek
             ModuleCargoBay own = prefab.FindModuleImplementing<ModuleCargoBay>();
             if (own != null)
                 return RecordedWithFerram(partNode) ? null
-                    : new RecordedCargoBay { closedPosition = own.closedPosition, deployModuleIndex = own.DeployModuleIndex };
+                    : new RecordedCargoBay
+                    {
+                        closedPosition = own.closedPosition,
+                        deployModuleIndex = FlightRecorder.BayDoorIndex(prefab, own)
+                    };
             if (FindModuleNode(partNode, nameof(ModuleCargoBay)) == null || CollectSeveralDeployModules(prefab) != null)
                 return null;
             return ReadCargoBay(PristinePartFxResolver.GetForPart(

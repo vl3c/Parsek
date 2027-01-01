@@ -153,8 +153,7 @@ namespace Parsek.Logistics
             {
                 StateVersion = version, UntilUT = route.LastUsedUndockUT, Ends = new RouteBaseReadings.End[count],
             };
-            RecordingTree tree = RecordingStore.CommittedTrees?.Find(
-                t => t != null && string.Equals(t.Id, route.BackingMissionTreeId, StringComparison.Ordinal));
+            RecordingTree tree = RouteTreeGuard.FindCommittedTree(route.BackingMissionTreeId);
             IReadOnlyList<RecordingSupersedeRelation> supersedes = EffectiveState.CurrentSupersedesOrEmpty();
             var flown = new List<Recording>();
             if (tree?.Recordings != null)

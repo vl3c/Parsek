@@ -25,6 +25,10 @@ namespace Parsek
         // window rect, resize, drag, and input lock; this tab only keeps its own scroll.
         private Vector2 scrollPos;
 
+        // The first time the list is drawn it stands at its end, on the newest mission.
+        private readonly OpenAtLastBlock openAtNewest = new OpenAtLastBlock();
+        internal bool OpenAtNewestPendingForTesting => openAtNewest.Pending;
+
         // Cross-link target from the Timeline GoTo button (see RevealMissionForRecording).
         // Mirrors the recordings tab's two-frame handshake (pendingScrollToRecordingId ->
         // pendingScrollRowIndex): the row is FOUND during a draw pass and the scroll is
@@ -84,7 +88,11 @@ namespace Parsek
         internal Vector2 ScrollPosForTesting
         {
             get { return scrollPos; }
-            set { scrollPos = value; }
+            set
+            {
+                openAtNewest.Cancel();
+                scrollPos = value;
+            }
         }
 
         // ----- GUI-census seam accessors (UiAction op=expand) -----
@@ -1153,6 +1161,7 @@ namespace Parsek
             }
 
             pendingRevealMissionId = mission.Id;
+            openAtNewest.Cancel();
             ParsekLog.Verbose("UI",
                 $"Cross-link: reveal requested for mission '{mission.Name}' id={mission.Id} " +
                 $"tree={rec.TreeId} from recording \"{rec.VesselName}\" id={recordingId}");
@@ -1161,9 +1170,10 @@ namespace Parsek
         /// <summary>
         /// Records the target mission header's position during a draw pass. Only the Repaint
         /// pass carries real rects (Layout reports zeros), so the capture is Repaint-only and
-        /// the scroll it produces lands on a LATER pass.
+        /// the scroll it produces lands on a LATER pass. The last header of the list also places
+        /// the list the first time it is drawn (<see cref="openAtNewest"/>).
         /// </summary>
-        private void CaptureRevealAnchor(Mission mission)
+        private void CaptureRevealAnchor(Mission mission, bool isLast)
         {
             if (Event.current.type != EventType.Repaint)
                 return;
@@ -1191,10 +1201,18 @@ namespace Parsek
                 revealFirstHeaderSeen = true;
             }
 
+            float listOffset = Mathf.Max(0f, headerRect.y - revealFirstHeaderY);
+            if (isLast && openAtNewest.Measured(listOffset))
+            {
+                ParsekLog.Verbose("UI",
+                    $"Missions open scroll: newest mission '{mission.Name}' id={mission.Id} at list offset " +
+                    $"{listOffset.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)}px");
+            }
+
             if (pendingRevealMissionId == null || mission.Id != pendingRevealMissionId)
                 return;
 
-            pendingRevealScrollY = Mathf.Max(0f, headerRect.y - revealFirstHeaderY);
+            pendingRevealScrollY = listOffset;
             pendingRevealScrollFrame = Time.frameCount;
             LastRevealScrollOffsetForTesting = pendingRevealScrollY;
             pendingRevealMissionId = null;
@@ -1383,6 +1401,9 @@ namespace Parsek
             if (Event.current.type == EventType.Layout)
                 missionsLayoutFrame = Time.frameCount;
 
+            if (Event.current.type == EventType.ScrollWheel || Event.current.type == EventType.MouseDown)
+                openAtNewest.Cancel();
+            scrollPos.y = openAtNewest.ScrollY(scrollPos.y);
             scrollPos = GUILayout.BeginScrollView(scrollPos, false, true, GUILayout.ExpandHeight(true));
 
             // Dark list-area background (matches the recordings window) with no
@@ -1390,9 +1411,9 @@ namespace Parsek
             GUILayout.BeginVertical(tableBodyBoxStyle);
 
             // Only the rows in view are drawn; each row asks BeginRow first.
-            // A reveal measures real rects, so it draws them all.
+            // A reveal and the first draw measure real rects, so they draw them all.
             rowList.BeginRows(scrollPos.y, windowHeight, (int)ParsekUI.AppliedUiComplexityMode,
-                pendingRevealMissionId != null, OpenEditFieldName());
+                pendingRevealMissionId != null || openAtNewest.Pending, OpenEditFieldName());
 
             // Snapshot + sort for display, so a store change made from inside the draw loop
             // takes effect next frame.
@@ -1436,7 +1457,7 @@ namespace Parsek
                     DrawMissionHeader(mission, ordered[i].index, view, periodicity,
                         GetSummaryFacts(tree), startEventText, collapsed);
                     EndRow();
-                    CaptureRevealAnchor(mission);
+                    CaptureRevealAnchor(mission, i == ordered.Count - 1);
                 }
                 if (collapsed)
                     continue;
