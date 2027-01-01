@@ -3473,10 +3473,7 @@ namespace Parsek.Display
                     {
                         double kmScale = ScaledSpace.ScaleFactor / 1000.0;
                         ParsekLog.VerboseRateLimited(DriverTag, "bridge-far." + lineKey,
-                            string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                                "Seam bridge skipped (no join near the wanted length): rec={0} leg={1} side={2} " +
-                                "joinAtKm={3:F1} joinLenKm={4:F1} halvings={5} sampled={6}",
-                                bridge.legRecordingId, bridge.legIndex, sideName,
+                            FormatSeamBridgeNoNearJoin(bridge.legRecordingId, bridge.legIndex, sideName,
                                 joinAt * kmScale, joinLength * kmScale, halvings, sampled),
                             5.0);
                         return false;
@@ -3564,13 +3561,10 @@ namespace Parsek.Display
                 // scratches are consumed synchronously within this call, so the capture is safe.
                 double kmPerUnit = ScaledSpace.ScaleFactor / 1000.0;
                 ParsekLog.VerboseRateLimited(DriverTag, "bridge-draw." + lineKey,
-                    () => string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "Seam bridge drawn: rec={0} leg={1} side={2} src={3} angleDeg={4:F2} body={5} " +
-                        "shape=hermite join={6} gapKm={7:F1} joinLenKm={8:F1} joinAtKm={14:F1} halvings={15} seamDt={9:F1}s " +
-                        "tangentKm={10:F1} curveDevKm={11:F1} anchored={12} seamTurnDeg={13:F2}",
+                    () => FormatSeamBridgeDrawn(
                         bridge.legRecordingId, bridge.legIndex, sideName,
                         bridge.arcIndex >= 0 ? "cached-arc" : "sampled-conic",
-                        angleDeg, bodyName ?? "?", join,
+                        angleDeg, bodyName, join,
                         gapLength * kmPerUnit, joinLength * kmPerUnit, bridge.seamTimeGapSeconds,
                         tangentScale * kmPerUnit,
                         MaxChordDeviation(bridgePointScratch, BridgeMergeSampleCount + 1) * kmPerUnit,

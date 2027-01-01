@@ -402,6 +402,27 @@ namespace Parsek.Display
             return along;
         }
 
+        /// <summary>The line of a drawn bridge. Harness lanes read it (MAPBR-1, V49M).</summary>
+        internal static string FormatSeamBridgeDrawn(
+            string recordingId, int legIndex, string side, string source, double angleDeg, string bodyName,
+            int join, double gapKm, double joinLengthKm, double seamTimeGapSeconds, double tangentKm,
+            double curveDeviationKm, bool anchored, double seamTurnDeg, double joinAtKm, int halvings)
+            => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Seam bridge drawn: rec={0} leg={1} side={2} src={3} angleDeg={4:F2} body={5} " +
+                "shape=hermite join={6} gapKm={7:F1} joinLenKm={8:F1} joinAtKm={14:F1} halvings={15} seamDt={9:F1}s " +
+                "tangentKm={10:F1} curveDevKm={11:F1} anchored={12} seamTurnDeg={13:F2}",
+                recordingId, legIndex, side, source, angleDeg, bodyName ?? "?", join, gapKm, joinLengthKm,
+                seamTimeGapSeconds, tangentKm, curveDeviationKm, anchored, seamTurnDeg, joinAtKm, halvings);
+
+        /// <summary>The line of a bridge left out because no sample is near the wanted join length.</summary>
+        internal static string FormatSeamBridgeNoNearJoin(
+            string recordingId, int legIndex, string side, double joinAtKm, double joinLengthKm,
+            int halvings, bool sampled)
+            => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Seam bridge skipped (no join near the wanted length): rec={0} leg={1} side={2} " +
+                "joinAtKm={3:F1} joinLenKm={4:F1} halvings={5} sampled={6}",
+                recordingId, legIndex, side, joinAtKm, joinLengthKm, halvings, sampled);
+
         /// <summary>
         /// PURE: does the join at <paramref name="joinAt"/> along the conic keep to the wanted
         /// <paramref name="joinLength"/>? At most <see cref="BridgeJoinMaxOvershootFactor"/> times it: a

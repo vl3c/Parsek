@@ -43,16 +43,25 @@ id = "V49M-minmus-duna-player-loop"
 #      from 20 s before the burn to 40 s into it. The line needs the turn and a placed ghost. Flight
 #      `2026-12-23_0810` stopped inside the burn with no watch and was red on that line alone: the game
 #      does not place a ship nobody can see (`hiddenByZone`). GREEN with the watch: `2026-12-23_0827`.
+#   5. ADDED 2027-01-01, NOT FLOWN YET WITH IT (todo MAP-BRIDGE-OVER-A-LONG-COAST): 300 s before the burn
+#      low over Kerbin that ends the coast of 183,781 s from Minmus, the map's bridge from that coast to
+#      the burn joins close to the seam (`Seam bridge drawn: ... side=start ... halvings=[1-9]`; the
+#      coast's own samples stand 1,021 s apart, 1,829 km at the burn, for a gap of 4.5 km) and no seam of
+#      the lane is left without a near join. A picture and a map dump of it, `v49m-kerbin-burn-ahead`. What the lines must
+#      read there is worked out headless on both launches
+#      (`ReaimTurnedArrivalBurnTests.V49MsStopBeforeTheKerbinBurn_BridgesACoastOfDays`).
+#      The camera is moved after the dwell, so the 12 s are read as at the other stops; it stays on
+#      Kerbin until the map is closed for the watch.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: no other lane loops this host.   2 waits: explicit-UT, maxRate=1.
 #   3 dwells: 12 s, sized above.              4/5 not applicable.
 #   6 fail fast: retry "none", deterministic. 7 windows: exact recording count.
-#   8 tier: operator; expected wall about 230 s (144 s of 1x dwell, boot and load).
+#   8 tier: operator; expected wall about 250 s (156 s of 1x dwell, one picture, boot and load).
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Loops B49's recorded flight from Minmus to Duna (minmus-duna-recorded) and stops at every sphere change of launch 0 and at the Minmus and Kerbin exits of launch 1: each launch goes when Minmus stands where its climb points the ship at the window's Sun leg, so the drawn path joins at Minmus, at Kerbin's edge and at Duna. Green 2026-12-23 on whole Minmus orbits; green 2026-12-23 on the turned launches with the watched capture burn."
+description = "Loops B49's recorded flight from Minmus to Duna (minmus-duna-recorded) and stops at every sphere change of launch 0, before the burn that ends its coast of two days round Kerbin, and at the Minmus and Kerbin exits of launch 1: each launch goes when Minmus stands where its climb points the ship at the window's Sun leg, so the drawn path joins at Minmus, at Kerbin's edge and at Duna. Green 2026-12-23 on whole Minmus orbits; green 2026-12-23 on the turned launches with the watched capture burn."
 instanceProfile = "stock-minimal"
 tags = ["V49M", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "minmus", "kerbin", "duna", "map-render"]
 
@@ -81,6 +90,12 @@ steps = [
   # And 60 s after, around Kerbin.
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+12471}" },         expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+12483}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 300 s before the burn low over Kerbin that ends the coast of two days: its line is ahead on the map.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+195892}" },         expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+195904}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MapCamera", args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "3000000", hold = "4.5" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "v49m-kerbin-burn-ahead" },  expect = "OK" },
+  { cmd = "DumpMapGeometry", args = { label = "v49m-kerbin-burn-ahead" },    expect = "OK" },
   # 60 s before Kerbin's edge.
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+278063}" },         expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+278075}", maxRate = "1" }, expect = "OK", budget = 120 },
@@ -138,6 +153,8 @@ required = [
   # The ship flies its capture burn on the turned path (todo REAIM-MAP-LEG-TURN-LEFTOVERS); it stood still.
   "Orbit-turned re-aim ghost placed on its recorded section: rec=\\S+ ut=[0-9.]+ section=\\d+ \\[[^\\]]*\\] body=Duna ",
   "\\[FarWatch\\] follow body=Duna recordingBody=Duna match=True rec=#[0-9]+",
+  # The bridge at the end of the coast of two days took its samples again, close to the burn.
+  "\\[GhostMap\\] Seam bridge drawn: rec=[0-9a-f-]{32,36} leg=[0-9]+ side=start src=\\S+ angleDeg=[0-9.]+ body=Kerbin [^\\r\\n]*halvings=[1-9]",
   # The moon is in place on both launches, no jump at Kerbin's edge on either, and Duna is met.
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=u0 from=Minmus to=Kerbin verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=u0 from=Sun to=Duna verdict=clean ",
@@ -158,6 +175,7 @@ forbidden = [
   "from=Sun to=Duna verdict=jump",
   "drone follow target jumped kind=SameBody",
   "farwatch rejected reason=",
+  "Seam bridge skipped \\(no join near the wanted length\\)",
 ]
 
 [runtime]
