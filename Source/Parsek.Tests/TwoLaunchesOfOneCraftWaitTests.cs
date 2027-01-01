@@ -268,6 +268,65 @@ namespace Parsek.Tests
             Assert.Equal(500, ParsekFlightPlaybackHost.LookPastHiddenFlights(claim, 550, ownUse).FirstClaimUT);
         }
 
+        // B hidden, maybe D hidden after it, then the drawn Tug docks at 700 and the joined ship J flies on as the Tug; the
+        // relay leaves it at 900. The docking is named by the last flight's mark, or by the branch point alone.
+        private static void DockAfterHiddenFlights(bool second, bool byBranchPoint)
+        {
+            Recording last = Saved("B", 500, 600, shown: false);
+            if (second)
+            {
+                last.TerminalSpawnSupersededByRecordingId = "D";
+                last = Saved("D", 650, 680, shown: false);
+            }
+            if (!byBranchPoint)
+                last.TerminalSpawnSupersededByRecordingId = "J";
+            Recording joined = Saved("J", 700, 900, launch: LaunchC);
+            joined.VesselPersistentId = 77u;
+            joined.ParentBranchPointId = "dock";
+            if (byBranchPoint)
+                RecordingStore.CommittedTrees.First(t => t.Id == joined.TreeId).BranchPoints.Add(new BranchPoint
+                {
+                    Id = "dock", UT = 700, Type = BranchPointType.Dock, ChildRecordingIds = new List<string> { "J" },
+                    TargetVesselPersistentId = Craft, TargetVesselGuid = LaunchA,
+                });
+            Saved("after undock", 900, 1000);
+            EffectiveState.ResetCachesForTesting();
+        }
+
+        // catches: the stand-in on its old orbit beside the joined ship that has it inside, until its next own flight.
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        [InlineData(true, true)]
+        public void ADockingAfterTheHiddenFlight_EndsTheWaitInEveryView(bool second, bool byBranchPoint)
+        {
+            DockAfterHiddenFlights(second, byBranchPoint);
+            Assert.Null(HideReason(Hold(LaunchA, 500), 699));
+            Assert.Equal("claimed", HideReason(Hold(LaunchA, 500), 750));
+            foreach (string held in new[] { LaunchA, null })
+            {
+                ParsekFlight host = SceneHolding(held, Hold(LaunchA, 500));
+                int Shown(double ut)
+                {
+                    host.PlaybackHost.UpdateClaimedVesselHoldGhosts(ut);
+                    return host.PlaybackHost.claimedVesselHoldGhosts.Count + host.PlaybackHost.siblingHoldGhosts.Count;
+                }
+                Assert.Equal(1, Shown(699));
+                Assert.Equal(0, Shown(750));
+            }
+        }
+
+        // A docking of another launch of the craft says nothing about this one.
+        [Fact]
+        public void ADockingOfAnotherLaunch_LeavesTheWait()
+        {
+            DockAfterHiddenFlights(second: false, byBranchPoint: true);
+            RecordingStore.CommittedTrees.SelectMany(t => t.BranchPoints).Single().TargetVesselGuid = LaunchB;
+            Assert.Null(HideReason(Hold(LaunchA, 500), 750));
+            Assert.Equal("claimed", HideReason(Hold(LaunchA, 500), 900));
+        }
+
         // catches: the icon of the docking of one launch not drawn while the other waits under their number.
         [Fact]
         public void AChainOfTheOtherLaunch_GetsTheNumberOnTheMap()

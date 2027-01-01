@@ -647,7 +647,7 @@ namespace Parsek
         /// orbit, instead of being removed for the create loop of the same tick to build another
         /// there? The row selection and the map camera stay only with the same vessel. Only outside
         /// a loop replay, past the end, and where the create loop would draw the ghost
-        /// (<paramref name="hiddenAsNeverReplayed"/> is its own last refusal).
+        /// (<paramref name="hiddenAsNeverReplayed"/>: its own last refusals).
         /// </summary>
         internal static bool ShouldStayOnEndOrbitInPlace(
             TrackingStationGhostSource source, string fromReason, double effUT, double endUT,
@@ -667,9 +667,10 @@ namespace Parsek
             double currentUT, double effUT, GhostPlaybackLogic.LoopUnitSet loopUnits, string fromReason)
         {
             bool loopReplay = effUT != currentUT || rec.LoopPlayback;
-            bool neverReplayed = !loopReplay && GhostPlaybackLogic.ResolveReplayScope(
-                rec, onLoopClock: false, currentUT,
-                SessionSuppressionState.ActiveMarker, notePlayhead: false).HidesGhost;
+            bool neverReplayed = !loopReplay && (IsSuppressedByActiveSession(idx)
+                || GhostPlaybackLogic.ResolveReplayScope(
+                    rec, onLoopClock: false, currentUT,
+                    SessionSuppressionState.ActiveMarker, notePlayhead: false).HidesGhost);
             if (!ShouldStayOnEndOrbitInPlace(
                     source, fromReason, effUT, rec.EndUT, loopReplay, neverReplayed))
                 return false;
