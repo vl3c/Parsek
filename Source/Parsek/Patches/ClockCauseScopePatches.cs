@@ -32,7 +32,7 @@ namespace Parsek.Patches
     /// any contract it completes belong to no flight. A loaded vessel outside the tree stays
     /// the flight's: the flight's EVA kerbal can run and transmit its experiment
     /// (<c>DeployExperimentExternal</c>). A recovery (its own scope names the owner) and a
-    /// submission with no live recorder are left alone.</para>
+    /// submission no live flight would claim are left alone.</para>
     /// </summary>
     [HarmonyPatch]
     internal static class DeployedScienceSubmitScopePatch
@@ -96,7 +96,7 @@ namespace Parsek.Patches
             bool inFlight = GameStateRecorder.IsLiveFlightVessel(pid)
                 || (refPid != 0u && refPid != pid && GameStateRecorder.IsLiveFlightVessel(refPid));
             if (!GameStateRecorder.IsVesselEventOutsideTheFlight(
-                    GameStateRecorder.HasLiveRecorder(), RecoveryDispatchScope.IsOpen, loaded, inFlight))
+                    GameStateRecorder.LiveFlightClaimsEvents(), RecoveryDispatchScope.IsOpen, loaded, inFlight))
                 return;
             GameStateRecorder.EnterClockCauseScope(string.Format(CultureInfo.InvariantCulture,
                 "science {0} from unloaded vessel '{1}' pid={2}, which the live flight does not record",
@@ -221,8 +221,8 @@ namespace Parsek.Patches
         {
             if (ReferenceEquals(vessel, null)) return false;
             // Read before the vessel's name: these handlers run for every vessel's every
-            // situation change, and most find no live recorder or the flight's own ship.
-            if (!GameStateRecorder.HasLiveRecorder()) return false;
+            // situation change, and most find no flight to claim it or the flight's own ship.
+            if (!GameStateRecorder.LiveFlightClaimsEvents()) return false;
             return TryEnter(vessel.persistentId, vessel.vesselName, vessel.loaded,
                 handler != null && handler.DeclaringType != null ? handler.DeclaringType.Name : "progress node");
         }
@@ -231,7 +231,7 @@ namespace Parsek.Patches
         internal static bool TryEnter(uint pid, string vesselName, bool loaded, string node)
         {
             if (!GameStateRecorder.IsVesselEventOutsideTheFlight(
-                    GameStateRecorder.HasLiveRecorder(), RecoveryDispatchScope.IsOpen,
+                    GameStateRecorder.LiveFlightClaimsEvents(), RecoveryDispatchScope.IsOpen,
                     loaded, GameStateRecorder.IsLiveFlightVessel(pid)))
                 return false;
             if (ReFlyAwardTagging.IsSessionLive())
@@ -371,11 +371,11 @@ namespace Parsek.Patches
         }
 
         /// <summary>Pure: true when a resource unlock belongs to no flight because no stock
-        /// scanner call is open (a mod's scan), while a live recorder would claim it and no
+        /// scanner call is open (a mod's scan), while the live flight would claim it and no
         /// recovery owns it.</summary>
-        internal static bool IsUnlockByNoFlight(bool hasLiveRecorder, bool recoveryScopeOpen, bool stockScannerOpen)
+        internal static bool IsUnlockByNoFlight(bool flightClaimsEvents, bool recoveryScopeOpen, bool stockScannerOpen)
         {
-            return hasLiveRecorder && !recoveryScopeOpen && !stockScannerOpen;
+            return flightClaimsEvents && !recoveryScopeOpen && !stockScannerOpen;
         }
 
         static void Prefix(out bool __state)
@@ -406,7 +406,7 @@ namespace Parsek.Patches
         /// causes it (<see cref="IsUnlockByNoFlight"/>), else as today.</summary>
         internal static void CaptureUnlock(double ut, string bodyName, string biomeName)
         {
-            bool noFlight = IsUnlockByNoFlight(GameStateRecorder.HasLiveRecorder(),
+            bool noFlight = IsUnlockByNoFlight(GameStateRecorder.LiveFlightClaimsEvents(),
                 RecoveryDispatchScope.IsOpen, OpenScannerCalls > 0);
             if (!noFlight)
             {

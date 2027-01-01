@@ -219,6 +219,31 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The recording of the ship or kerbal the player flies while it waits for its first
+        /// change (flight recorder design 5.4, row 3): the live flight records it in the
+        /// background and no recorder runs. Empty in every other case.
+        /// </summary>
+        internal static string GetWaitingFlownRecordingIdForTagging()
+        {
+            RecordingTree tree = Instance?.activeTree;
+            if (tree == null || !string.IsNullOrEmpty(tree.ActiveRecordingId) || HasLiveRecorderForTagging())
+                return "";
+            Vessel flown = FarWatchPlayerVessel.Resolve();
+            return flown == null ? "" : ResolveWaitingFlownRecordingId(tree, flown.persistentId);
+        }
+
+        /// <summary>Pure half of <see cref="GetWaitingFlownRecordingIdForTagging"/>.</summary>
+        internal static string ResolveWaitingFlownRecordingId(RecordingTree tree, uint flownPid)
+        {
+            string recordingId;
+            return flownPid != 0u && tree != null && string.IsNullOrEmpty(tree.ActiveRecordingId)
+                && tree.BackgroundMap != null
+                && tree.BackgroundMap.TryGetValue(flownPid, out recordingId)
+                ? recordingId ?? ""
+                : "";
+        }
+
+        /// <summary>
         /// #466: returns true whenever the flight scene is carrying an uncommitted tree,
         /// including outsider-state restores where <see cref="recorder"/> is intentionally
         /// null until the player returns to a tracked vessel.
