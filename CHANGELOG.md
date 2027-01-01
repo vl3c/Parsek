@@ -30,6 +30,8 @@ Not released yet.
   out of the valve. (DRAINED-FUEL-BACK-AFTER-A-REWIND)
 - **Warp to next... in a supply route's details** warps to just before its next run starts, so you
   can watch a run from start to end. (ROUTE-WARP-TO-NEXT-RUN)
+- **A supply route's details say how often it runs as a time you can type,** also in Basic mode. The
+  Every column with its "2x" is gone, and Priority shows in Basic too. (ROUTE-EVERY-COLUMN-REMOVED)
 - **"Link round-trip..." is gone from supply routes:** a route runs when it has cargo and room.
   Routes you linked before keep taking turns until you press Unlink. (ROUTE-LINK-REMOVED)
 - **Parts a kerbal attaches or takes off your own ship show on replays when it happened,** not only
@@ -310,6 +312,8 @@ Not released yet.
   recorded the flight. (TURNED-PORT-VISITS)
 - **Ships welded with Konstruction stay whole on the replay,** and the welded half moves up as it
   did. (KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP)
+- **Kaboom! is supported:** a part blown up with its glue on leaves the ship whole on the replay,
+  closed up as yours was. (KABOOM-GLUE-HIDES-HALF-THE-SHIP)
 - **Konstruction's arms and shipyard frames move on replays,** and so do MKS's habitat ring and
   inflatable tank. (USI-KONSTRUCTION-AND-MKS)
 - **MKS colony rewards and WOLF payments count once after a rewind,** and a Wild Blue laboratory's

@@ -216,12 +216,12 @@ namespace Parsek.Tests.Logistics
         // the run allows. 599 (just under two spans) still ceils to 2; an exact span
         // boundary (300, 600) lands on the lower multiple (1, 2).
         [Theory]
-        [InlineData("301", 300.0, 2)]
-        [InlineData("599", 300.0, 2)]
-        [InlineData("600", 300.0, 2)]
-        [InlineData("300", 300.0, 1)]
-        [InlineData("900", 300.0, 3)]
-        [InlineData("700", 300.0, 3)]
+        [InlineData("301s", 300.0, 2)]
+        [InlineData("599s", 300.0, 2)]
+        [InlineData("600s", 300.0, 2)]
+        [InlineData("300s", 300.0, 1)]
+        [InlineData("900s", 300.0, 3)]
+        [InlineData("700s", 300.0, 3)]
         public void ParseAndSnapInterval_CeilsToNextMultiple(string text, double span, int expectedN)
         {
             bool ok = RouteCadence.ParseAndSnapInterval(text, span, out int n);
@@ -232,7 +232,7 @@ namespace Parsek.Tests.Logistics
         }
 
         // M1 (units): the typed value may carry a trailing unit (s / m / min / h /
-        // d = one calendar day, 21600 s on Kerbin time); a plain number is read as seconds. The target in
+        // d = one calendar day, 21600 s on Kerbin time). The target in
         // seconds is number * unit, then ceiled to the next whole span multiple. The
         // older decimal display form (e.g. "14.0m") still parses.
         [Theory]
@@ -243,7 +243,6 @@ namespace Parsek.Tests.Logistics
         [InlineData("2h", 3600.0, 2)]     // 2 h = 7200 s = 2 x 3600
         [InlineData("1d", 21600.0, 1)]    // 1 Kerbin day = 21600 s = 1 x 21600
         [InlineData("14.0m", 840.0, 1)]   // friendly-display round-trip: 14 min = 840 s
-        [InlineData("1200", 600.0, 2)]    // plain number still = seconds (backward compat)
         public void ParseAndSnapInterval_ParsesUnitSuffix(string text, double span, int expectedN)
         {
             bool ok = RouteCadence.ParseAndSnapInterval(text, span, out int n);
@@ -295,7 +294,7 @@ namespace Parsek.Tests.Logistics
         [InlineData("2 h", 7200.0)]
         [InlineData("20 min", 1200.0)]
         [InlineData("1.5h", 5400.0)]
-        [InlineData("90", 90.0)]
+        [InlineData("1h30m", 5400.0)]
         [InlineData("2y", 2.0 * 426.0 * 21600.0)]
         public void TryParseDurationText_ReadsHouseFormatAndSingleUnits(string text, double expectedSeconds)
         {
@@ -303,9 +302,17 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(expectedSeconds, seconds, 6);
         }
 
-        // catches: a multi-part text with a unitless part, an unknown unit, a negative
-        // part or a zero total being accepted.
+        // catches: a text in any other form being accepted (owner ruling 2027-01-01): a number with
+        // no unit, an unknown unit, a unit twice or out of order, a sign, an exponent, a zero total.
         [Theory]
+        [InlineData("90")]
+        [InlineData("1m 1h")]
+        [InlineData("1h 1h")]
+        [InlineData("1e3s")]
+        [InlineData("+5m")]
+        [InlineData("5m!")]
+        [InlineData("1.2.3h")]
+        [InlineData(".h")]
         [InlineData("4m 42")]
         [InlineData("4 42s")]
         [InlineData("1 2")]
@@ -320,6 +327,36 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(0.0, seconds);
         }
 
+        // catches: a letter, sign, line break or control character reaching the field, a comma whose
+        // loss turns 1,5h into 15h, or a pasted text of any length.
+        [Theory]
+        [InlineData("2h", "2h")]
+        [InlineData("1D 6H", "1d 6h")]
+        [InlineData("1,5h", "1.5h")]
+        [InlineData("20 min", "20 m")]
+        [InlineData("  2h\t<b>30m</b>\r\n", "2h30m")]
+        [InlineData("-5m; x=1", "5m 1")]
+        [InlineData("1d   6h", "1d 6h")]
+        [InlineData("\u0662h", "h")]
+        [InlineData("abc", "")]
+        [InlineData(null, "")]
+        public void SanitizeDurationText_KeepsOnlyATime(string typed, string kept)
+        {
+            Assert.Equal(kept, RouteCadence.SanitizeDurationText(typed));
+            Assert.Equal(kept, RouteCadence.SanitizeDurationText(kept));
+        }
+
+        // catches: the cap or the filter cutting a time the field itself shows.
+        [Fact]
+        public void SanitizeDurationText_KeepsWhatTheFieldShows_AndCapsAPaste()
+        {
+            string longest = LogisticsRoutePresentation.StepperSampleLongestTime;
+            Assert.Equal(longest, RouteCadence.SanitizeDurationText(longest));
+            Assert.True(RouteCadence.TryParseDurationText(longest, out _));
+            Assert.Equal(RouteCadence.DurationTextMaxLength,
+                RouteCadence.SanitizeDurationText(new string('9', 5000)).Length);
+        }
+
         // catches: a year that does not follow the calendar setting.
         [Fact]
         public void TryParseDurationText_EarthYear()
@@ -332,9 +369,9 @@ namespace Parsek.Tests.Logistics
         // catches: a typed time below a single span snapping below the 1x floor. Any
         // positive target under one span (50, 0.5 over a 300 span) ceils to 1.
         [Theory]
-        [InlineData("50", 300.0)]
-        [InlineData("0.5", 300.0)]
-        [InlineData("1", 300.0)]
+        [InlineData("50s", 300.0)]
+        [InlineData("0.5s", 300.0)]
+        [InlineData("1s", 300.0)]
         public void ParseAndSnapInterval_BelowOneSpan_FloorsAtOne(string text, double span)
         {
             bool ok = RouteCadence.ParseAndSnapInterval(text, span, out int n);
@@ -351,10 +388,10 @@ namespace Parsek.Tests.Logistics
         [InlineData("abc")]
         [InlineData("NaN")]
         [InlineData("Infinity")]
-        [InlineData("1e15")]     // more runs than an int holds: was read as 1x
-        [InlineData("1e300y")]
-        [InlineData("-100")]
-        [InlineData("0")]
+        [InlineData("1000000000000000s")]     // more runs than an int holds: was read as 1x
+        [InlineData("99999999999999999999y")]
+        [InlineData("-100s")]
+        [InlineData("0s")]
         public void ParseAndSnapInterval_Garbage_Rejects(string text)
         {
             bool ok = RouteCadence.ParseAndSnapInterval(text, 300.0, out int n);
@@ -365,25 +402,23 @@ namespace Parsek.Tests.Logistics
         }
 
         // catches: a comma being silently reinterpreted as a decimal point on a
-        // comma-locale system. The parse uses NumberStyles.Float (no AllowThousands)
-        // with InvariantCulture, so "1,5" is NOT parsed as 1.5 (which a comma-locale
-        // Parse would do): it is rejected outright. This pins that a comma can never
-        // sneak through to produce a wrong cadence; the player re-types with a dot.
+        // comma-locale system. The parser takes a dot only; the field itself turns a typed
+        // comma into a dot first (SanitizeDurationText), where the player sees it.
         [Fact]
         public void ParseAndSnapInterval_CommaNotTreatedAsDecimal_Rejects()
         {
-            bool ok = RouteCadence.ParseAndSnapInterval("1,5", 300.0, out int n);
-            Assert.False(ok); // NOT parsed as 1.5; comma rejected under InvariantCulture Float
+            bool ok = RouteCadence.ParseAndSnapInterval("1,5s", 300.0, out int n);
+            Assert.False(ok); // NOT parsed as 1.5
             Assert.Equal(0, n);
         }
 
         // catches: a non-positive / non-finite span being snapped against (a divide
         // that would yield 0 / NaN / Infinity). Reject regardless of the text.
         [Theory]
-        [InlineData("600", 0.0)]
-        [InlineData("600", -300.0)]
-        [InlineData("600", double.NaN)]
-        [InlineData("600", double.PositiveInfinity)]
+        [InlineData("600s", 0.0)]
+        [InlineData("600s", -300.0)]
+        [InlineData("600s", double.NaN)]
+        [InlineData("600s", double.PositiveInfinity)]
         public void ParseAndSnapInterval_BadSpan_Rejects(string text, double span)
         {
             bool ok = RouteCadence.ParseAndSnapInterval(text, span, out int n);
@@ -399,7 +434,7 @@ namespace Parsek.Tests.Logistics
         {
             Route route = RouteWithSpan(span: 300.0, multiplier: 1);
 
-            bool ok = RouteCadence.ParseAndSnapInterval("700", route.TransitDuration, out int n);
+            bool ok = RouteCadence.ParseAndSnapInterval("700s", route.TransitDuration, out int n);
             Assert.True(ok);
             Assert.Equal(3, n);
 

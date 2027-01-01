@@ -1636,6 +1636,11 @@ default = "scoped"
 reason = "the depth one draw of the mod's site window opened at, closed by the patch's Finalizer"
 
 [[type]]
+name = "Parsek.Patches.KaboomWeldPatch"
+default = "process"
+reason = "the installed mod's property lookups, set once when its patch is applied"
+
+[[type]]
 name = "Parsek.Patches.KonstructionWeldPatch"
 default = "process"
 reason = "the installed mod's property lookups, set once when its patch is applied"
@@ -1809,7 +1814,7 @@ reason = "opened around one ModuleGrappleNode.Grapple call by ClawGrabScopePatch
 [[type]]
 name = "Parsek.JointWeld"
 default = "scoped"
-reason = "opened around one call of Dock Rotate's JointWelder (staticizeJoints, destroy) or of Konstruction's PerformWeld by the DockRotateWeld / KonstructionWeld patches' Prefix, closed by their Finalizer"
+reason = "opened around one call of Dock Rotate's JointWelder (staticizeJoints, destroy) or of Konstruction's or Kaboom!'s PerformWeld by the DockRotateWeld / KonstructionWeld / KaboomWeld patches' Prefix, closed by their Finalizer"
 
 [[type]]
 name = "Parsek.EvaConstructionPickupScope"
