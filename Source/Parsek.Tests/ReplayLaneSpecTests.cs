@@ -40,6 +40,7 @@ namespace Parsek.Tests
         {
             { @"Anchor leg: rec=\S+ leg=\S+ body=Eve anchored=true basis=flown ", "Display/GhostTrajectoryPolylineRenderer.Anchoring.cs" },
             { @"Anchor leg: rec=\S+ leg=\S+ body=Duna anchored=true basis=flown ", "Display/GhostTrajectoryPolylineRenderer.Anchoring.cs" },
+            { @"farwatch vkey state=[A-Za-z]+ modeBefore=Free modeAfter=HorizonLocked", "TestCommands/ParsekTestCommandAddon.FarWatch.cs" },
             { @"Watch camera horizon is the ghost's, not the ship's: rec=#[0-9]+ turnDeg=", "Controllers/WatchModeController.GhostHorizon.cs" },
             { @"Watch camera horizon check: rec=#[0-9]+ level=True leanDeg=[0-9.]+ mode=[A-Za-z]+ farWatch=False", "Controllers/WatchModeController.GhostHorizon.cs" },
             { @"Watch camera horizon check: rec=#[0-9]+ level=True leanDeg=[0-9.]+ mode=[A-Za-z]+ farWatch=True", "Controllers/WatchModeController.GhostHorizon.cs" },
@@ -472,6 +473,9 @@ namespace Parsek.Tests
                             log.AddRange(BodyLines(bodies));
                             log.Add("[Parsek][INFO][TestRunner] OuterPlanetsReplay (FLIGHT) bodies PASS: bodies=" + bodies.Length.ToString(IC) + " checked=3");
                             log.Add("[Parsek][INFO][TestRunner] " + InGameTestRunner.FormatBatchCompleteLine(2, 1, 0, 1, s.Args["category"], "FLIGHT"));
+                            break;
+                        case "FarWatch" when s.Args["op"] == "vkey": // only the camera's mode
+                            Assert.True(watching || watchingNear, "V with no ghost watched at " + now.ToString("R", IC));
                             break;
                         case "FarWatch":
                             Assert.True(watching != (s.Args["op"] == "start"), "far watch " + s.Args["op"] + " at " + now.ToString("R", IC)

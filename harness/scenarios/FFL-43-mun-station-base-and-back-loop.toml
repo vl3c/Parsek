@@ -5,6 +5,8 @@ id = "FFL-43-mun-station-base-and-back-loop"
 # AGAIN, TWO LAUNCHES RUNNING.
 # AUTHORED 2026-12-25. Flown dry by `ReplayLaneSpecTests`. First flight 2026-12-25_1012: INVALID, the lane stopped itself. It
 # started a far watch 85 km from the player's station, which hands back to the near watch at once. GREEN 2026-12-25_1027, 633 s.
+# Changed for the watch of a low ship, 2027-01-01_1700: red on its two near-watch lines only, because that watch began 6.6 km
+# over the ground and in Free. The made-up base stands at 70 m, 2.7 km under the Mun's ground there; it is drawn on the ground.
 #
 # RULES (docs/dev/route-and-loop-rules.md sections 3 and 5): each launch leaves the station when that passes over the
 # recorded ground, and only on a pass after which the way back meets it too (method `ground-between-stations`, "leaves
@@ -32,9 +34,10 @@ id = "FFL-43-mun-station-base-and-back-loop"
 # ship onto it, and by the dock at Station M afterwards, which stands on the same launch time.
 #
 # TWO WATCHES A LAUNCH. Over the landing Station M is 78 to 93 km away: the owner's case of 2027-01-01 (todo
-# WATCH-LANDED-GHOST-FAR-FROM-SHIP), a ship on the ground watched from a station in orbit. The watch starts near, above 10 km
-# over the ground, with its horizon at the ship and not at the station. Under 10 km the far watch takes over for the ground
-# round the ship, and keeps it over the landing and the dock. The lane ends it before the undock: there the camera stays with
+# WATCH-LANDED-GHOST-FAR-FROM-SHIP), a ship on the ground watched from a station in orbit. On launch 0 the watch starts near,
+# 21 km up, with its horizon at the ship and not at the station. Under 10 km over the ground the far watch takes over for the
+# ground round the ship, and keeps it over the landing and the dock. On launch 1 it starts 11 km up, which is 6.6 km over the
+# ground there, so the far watch takes over at once. The lane ends it before the undock: there the camera stays with
 # the base (the ship leaves under a new launch id and the base keeps the docked pair's). A far watch starts on the ship 3 s
 # after its lift-off, 213 to 255 km away. (Until 2027-01-01 the landing was a near watch, which became a far one at 190 km.)
 #
@@ -96,12 +99,19 @@ steps = [
   # Launch 0: the burn off its orbit (+50 to +70), at 10x.
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+80}", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
-  # Launch 0: a near watch from above 10 km, which becomes a far watch by itself before the last burn (+1378.9) and goes over
+  # Launch 0: a near watch from 21 km up, in Horizon by a V press (the way down still is an orbit, so the camera itself picks
+  # Free), which becomes a far watch by itself before the last burn (+1378.9) and goes over
   # the landing (+1436.9) and the dock at the base (+1468.9); then a far watch from its lift-off (+2082.9) over the burn into
   # the low orbit (+2182.6 to +2232.5).
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1200}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+900}", maxRate = "1000" }, expect = "OK", budget = 300 },
   { cmd = "EnterWatchMode", args = { tree = "003b233ad82b0aa129eed3b76f57e130" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1208}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+908}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "ffl43-near-watch" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1040}", maxRate = "100" }, expect = "OK", budget = 120 },
+  # A far watch picture from high up: the ground slopes at the base, so only the edge of the Mun shows that it is level.
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1300}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "ffl43-far-watch-high" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1485}", maxRate = "10" }, expect = "OK", budget = 300 },
   { cmd = "CaptureScreenshot", args = { label = "ffl43-at-the-base" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "ffl43-at-base0" }, expect = "OK" },
@@ -136,7 +146,6 @@ steps = [
   # Launch 1: beside the ship over the landing and the dock at the base, then from its lift-off into the low orbit.
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+1200}", maxRate = "1000" }, expect = "OK", budget = 300 },
   { cmd = "EnterWatchMode", args = { tree = "003b233ad82b0aa129eed3b76f57e130" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+1208}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+1485}", maxRate = "10" }, expect = "OK", budget = 300 },
   { cmd = "MissionMark", args = { label = "ffl43-at-base1" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+2000}", maxRate = "100" }, expect = "OK", budget = 300 },
@@ -184,6 +193,7 @@ required = [
   "MissionLoopUnit: mission='[^']*' tree=003b233ad82b0aa129eed3b76f57e130 turns with Mun: \\[leaves its station every=3146\\.[0-9]{2}s and comes back to it, every=3146\\.[0-9]{2}s [^\\r\\n]*firstLaunch=11648[3-7]\\.[0-9]{2} [^\\r\\n]*from station to station by the ground",
   "MissionLoopUnit: mission='[^']*' tree=003b233ad82b0aa129eed3b76f57e130 station approach plan: mode=LiveApproach station=2710512000 [^\\r\\n]* dock=112557\\.36 ",
   # THE WATCH OVER THE LANDING: near with the ship's own horizon, then far for the ground round it, 85 km from the station.
+  "farwatch vkey state=[A-Za-z]+ modeBefore=Free modeAfter=HorizonLocked",
   "Watch camera horizon is the ghost's, not the ship's: rec=#[0-9]+ turnDeg=",
   "Watch camera horizon check: rec=#[0-9]+ level=True leanDeg=[0-9.]+ mode=[A-Za-z]+ farWatch=False",
   "Watch camera horizon check: rec=#[0-9]+ level=True leanDeg=[0-9.]+ mode=[A-Za-z]+ farWatch=True",
