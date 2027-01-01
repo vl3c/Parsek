@@ -8829,7 +8829,8 @@ def _snapshot_named_saves(run_id: str, spec: Dict, verdict: str,
 def _prune_named_save_snapshot_dirs(protect_names: Sequence[str],
                                     logger: HarnessLogger) -> None:
     """Retention for ``results/<runId>_save-<suffix>`` dirs (multiplayer T-04): the
-    run save's window per scenario and suffix (hlib.select_snapshot_save_dirs_to_prune)
+    run save's window per scenario and suffix (hlib.select_snapshot_save_dirs_to_prune; a
+    cited run's dir stays, ``_drop_cited_runs``)
     and the stale ``.harness-tmp`` sweep (hlib.select_stale_snapshot_save_tmp_dirs).
     Touches no other name under results/. Skipped in a ``--slot`` child."""
     if _CTX.slot_mode or not os.path.isdir(RESULTS_DIR):
@@ -8851,7 +8852,8 @@ def _prune_named_save_snapshot_dirs(protect_names: Sequence[str],
         entries.append((name, _scenario_id_of_snapshot_dir(
             name, hlib.SNAPSHOT_SAVE_DIR_INFIX + parsed[1]), mtime))
     removed = []
-    for name in (hlib.select_snapshot_save_dirs_to_prune(entries, protect_names)
+    for name in (_drop_cited_runs(hlib.select_snapshot_save_dirs_to_prune(entries, protect_names),
+                                  "Snapshot", logger)
                  + hlib.select_stale_snapshot_save_tmp_dirs(names, protect_names)):
         if _rmtree_contained(os.path.join(RESULTS_DIR, name), RESULTS_DIR):
             removed.append(name)
@@ -8949,7 +8951,7 @@ def _prune_save_snapshot_dirs(protect_name: str, logger: HarnessLogger) -> None:
 def _prune_race_snapshot_dirs(protect_name: str, logger: HarnessLogger) -> None:
     """Retention for ``results/<runId>_race`` dirs (multiplayer T-03): the produced-
     save rules (hlib.select_save_snapshot_dirs_to_prune, newest 3 per scenario, the
-    current run's kept) and the stale ``_race.harness-tmp`` sweep. Touches nothing
+    current run's and a cited one's kept) and the stale ``_race.harness-tmp`` sweep. Touches nothing
     under results/ but those two name shapes. Skipped in a ``--slot`` child."""
     if _CTX.slot_mode or not os.path.isdir(RESULTS_DIR):
         return
@@ -8968,7 +8970,8 @@ def _prune_race_snapshot_dirs(protect_name: str, logger: HarnessLogger) -> None:
                 continue
             entries.append((name, _scenario_id_of_snapshot_dir(name, suffix), mtime))
     removed = []
-    for name in hlib.select_save_snapshot_dirs_to_prune(entries, protect_name=protect_name):
+    for name in _drop_cited_runs(
+            hlib.select_save_snapshot_dirs_to_prune(entries, protect_name=protect_name), "Snapshot", logger):
         if name.endswith(suffix) and _rmtree_contained(os.path.join(RESULTS_DIR, name),
                                                        RESULTS_DIR):
             removed.append(name)

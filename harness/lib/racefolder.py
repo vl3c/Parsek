@@ -340,7 +340,7 @@ _MODULE = _allowed(
     "savedRotation currentModeIndex CurrentCharge status color slot blinkEnabled onMillis "
     "offMillis springRating invertTrackTexture steeringLocked steeringLimit isFlipped "
     "strutRotation wheelRotation strutExtension ControlValue isClone "
-    "Deployed EngineIgnited IsDeployed SavedState deployed deploymentState lightsOn "
+    "rcsIsOn Deployed EngineIgnited IsDeployed SavedState deployed deploymentState lightsOn "
     "nextIsReverse reverseAnimation scanning fairingEnabled broken Rotating fullyDeployed "
     "flameout experimentNumber experimentsNumber parsekPanelKept primaryDeployed turbineSpeed "
     "Enabled flapTarget leadingEdgeExtended positionOnVesselSet wingIsPointingLeft "

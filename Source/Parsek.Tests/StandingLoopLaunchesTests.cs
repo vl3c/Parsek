@@ -511,7 +511,7 @@ namespace Parsek.Tests
         [InlineData("slides", "38.25", "bad-value:wayIn")]
         [InlineData("slides", "15 600000", "bad-value:wayIn")]
         [InlineData("slides", "38.25 0", "bad-value:wayIn")]
-        [InlineData("slides", "38.25 1E+30", "bad-number:wayIn")]
+        [InlineData("slides", "38.25 1E+30", "bad-value:wayIn")]
         [InlineData("slidesBack", "38.25 600000", "bad-value:wayIn")]
         [InlineData(null, "38.25 600000", "bad-value:wayIn")]
         public void AWayIn_NeedsTheDatesItGoesBetween_AMeetingAfterThem_AndAHeight(string slides, string way, string why)
