@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Priority keeps fuel for your important supply route:** their shared depot always saves it one
+  full load. The higher number is now the more important route. (ROUTE-PRIORITY-AT-A-SHARED-DEPOT)
 - **The view through a kerbal's eyes stays with that kerbal** when they and their stand-in are both
   aboard, and shows each by their own name. (CREW-SEATS-NAME-A-STAND-IN-AS-HIS-KERBAL)
 - **A looped ship that waits is drawn once:** its lamps could shine twice as bright during the

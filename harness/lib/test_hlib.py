@@ -5868,7 +5868,8 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # (docked-origin competitor holds; short pickup caps the delivery).
         # 5 -> 6 on 2026-12-24: the launch check cell (a launch waits while a ship on the
         # way will fill the station).
-        "H60-route-escrow-contention": ("RouteEscrowContention", 6),
+        # 6 -> 7 on 2027-01-01: the depot keeps a load for the more important route.
+        "H60-route-escrow-contention": ("RouteEscrowContention", 7),
         # THE FOURTH RECORDED `Logistics` HOST, and the first THREE-TREE,
         # NINE-RECORDING, TWO-WINDOW forest any isolated batch has booted. Its
         # fixture `rover-relay-recorded` is the operator's 2026-09-02 two-hop
@@ -6563,6 +6564,10 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
     # pins it whole and the id left this set.
     # `DKN-15-events-of-one-frame` was here on 2026-12-31 until its reading run
     # (`2026-12-31_1617`) measured 7/7/0/0; the spec pins it whole.
+    # NON-EMPTY AGAIN 2027-01-01 for `H60-route-escrow-contention`: the never-flown priority cell
+    # (ROUTE-PRIORITY-AT-A-SHARED-DEPOT) moved its total 6 -> 7.
+    # EMPTY AGAIN 2027-01-01: the reading run (`2027-01-01_2254`) measured 7/7/0/0; the spec
+    # pins it whole and the id left this set.
     INTERIM_PIN_IDS: set = set()
 
     # id -> measured `skipped=` for members whose RUN-TIME InGameAssert.Skip guards

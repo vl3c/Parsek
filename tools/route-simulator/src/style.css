@@ -1069,3 +1069,76 @@ body > .band:first-child {
 #ptab thead tr:first-child th:last-child {
   border-left: 1px solid var(--line);
 }
+/* the tab "Shared depot" */
+#dex {
+  max-width: 100%;
+}
+.sf input,
+#drt input,
+#drt select {
+  display: block;
+  font:
+    600 16px Overpass,
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1.5px solid color-mix(in srgb, var(--ink) 45%, transparent);
+  min-height: 44px;
+  width: 112px;
+  padding: 0 8px;
+  margin-top: 3px;
+}
+#drt input,
+#drt select {
+  margin: 0 0 0 auto;
+}
+#drt select {
+  width: 76px;
+}
+#drt {
+  width: auto;
+}
+#drt td {
+  border: 0;
+  padding: 4px 10px;
+}
+#drt td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+#drt i {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  margin-right: 8px;
+  vertical-align: -1px;
+}
+.dh {
+  margin-top: 26px;
+}
+#d0,
+#d1 {
+  cursor: pointer;
+  margin-top: 6px;
+}
+.ax2 {
+  font-size: 13px;
+  font-weight: 400;
+  fill: var(--soft);
+}
+#dsay0,
+#dsay1 {
+  min-height: 2.8em;
+  margin-inline: auto;
+}
+#dtab b {
+  font-weight: 800;
+}
+#dtab td {
+  font-weight: 400;
+}
+#dtab tr.on td {
+  background: color-mix(in srgb, var(--ship) 18%, transparent);
+}

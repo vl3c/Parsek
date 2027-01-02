@@ -1861,7 +1861,8 @@ with the block's label style from the widest value (`99th window`, `99y 425d 5h 
 so both `-` buttons share a column and both `+` buttons another whatever the values; both rows
 take one height, a slot-button line's (`StepperRowHeight`), whether or not the block's slot
 column reaches them, and the line above them keeps the same distance (`GapAboveSteppers`); a `-` at its
-floor (the fastest time / 0) is greyed with its reason on hover. Advanced adds `Flights used:` (the vessels, named as
+floor (the fastest time / -99) is greyed with its reason on hover. Priority reads `+1` / `0` / `-1`,
+the higher number the more important route, and its label's hover says what the number does at a shared depot. Advanced adds `Flights used:` (the vessels, named as
 the Missions tab names them: one number per vessel, `Name`, `Name [2]`, two legs of one vessel
 listed once) and the manual-looping clause after
 `Built from mission 'X'.`. The route's runs are the Route History's, not the block's.

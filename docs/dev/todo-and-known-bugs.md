@@ -22,6 +22,29 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~ROUTE-PRIORITY-AT-A-SHARED-DEPOT: a busy supply route empties the depot, and a rare, important one never gets to run~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; flown green in H60 `2027-01-01_2254`]
+
+- Asked: "if we have a high cadence route which takes all the fuel from a depot.. and a low cadence but important route that never gets to run.. i think priority is needed". Ruled on a card: "Always".
+- Cause: each ship was checked alone against the cargo of that moment, and the priority number decided only between two runs due at the same instant.
+- Fix: the depot keeps one full load of each route with a higher number; a less important ship leaves, or loads on its way, only when its cargo fits above that (`RouteKeptCargo`, `RouteOrchestrator.Kept.cs`). In tanks too small for everything the first half of the wait is free.
+- The number may be negative now, and the window shows the higher one as the more important. The saved key and its order are unchanged, so no format step; a build before 1.0.7 reads a negative number as 0.
+- Equal numbers, the default: the new code returns at once.
+- Rules: logistics design 6.5 rule 9; `docs/dev/route-and-loop-rules.md` "Several routes at one depot"; numbers and the plan in `docs/dev/plans/plan-route-priority.md`.
+- Found in its review and fixed before the merge: a ship on its way lost what its start depot had promised it while a later depot kept a load; the asking ship counted as filling the important route's station; a linked pair of an older save could stop for good. Then, from three more sides: a shortage forgotten after an F9, a rewind or a docking at the depot, and counted for every cargo; full container slots read as room; circling fuel given away; half a second for one check with 30 routes (plan section 8).
+
+## ROUTE-PRIORITY-SAME-INTERVAL-STANDSTILL: two routes with the same interval at a depot too small for both loads, and the less important one never leaves [FOUND 2027-01-01 in the review of ROUTE-PRIORITY-AT-A-SHARED-DEPOT; supply routes, low; OPEN, follows the rule as written, the owner decides]
+
+- Tanks too small for both loads are free in the first half of the wait for the important launch. With equal intervals (or one a multiple of the other) the less important ship always leaves in the same half, so in the second half it never leaves. Also when the important route's station is always full and its ship never leaves either.
+- Worse when that route fills a second depot of the important one out of the first: then the important route waits for the second depot for good too. Seen with 800 and 200 to load, a tank of 1,000, both routes every 10 days.
+- The waiting row names the route the load is kept for, and giving both the same number ends it.
+- Ways: nothing is kept from a route that fills a depot of the important one; or the first launch of a less important route after each important launch counts as being in the first half. The second costs the important route up to every second launch in such a depot.
+
+## ROUTE-PROMISED-CARGO-LOST-WHEN-A-PICKUP-IS-SHORT: a supply ship on its way loses the cargo its start depot promised it while a pickup further on is short [FOUND 2027-01-01 in the review of ROUTE-PRIORITY-AT-A-SHARED-DEPOT; supply routes; OPEN, read from a played case, not seen in a save]
+
+- A route starts at depot D with 300 and loads 100 more at E on its way. While its ship flies, E has less than 100. Another route launches at D in that time and takes the 300; when E has filled up again the first ship finds D empty at its dock and is held.
+- Cause: `RouteOrchestrator.ReserveForEarlierShips` reserves only for ships whose checks pass now (`WillFly`), and a short pickup fails the whole run, not only its load at E. So since 2026-12-24, with any priority.
+- Fix to try: a pickup source that is short drops only the ship's share there, while it is still on its way; the dock judges it.
+
 ## ~~CREW-SEATS-NAME-A-STAND-IN-AS-HIS-KERBAL~~: the view through a kerbal's eyes can go over to his stand-in when both are aboard [FOUND 2027-01-01 reading the code; FIXED 2027-01-01 (1.0.7); watch, visual, low]
 
 - What the player sees: a kerbal comes back to a ship where a stand-in holds his place, so both are aboard. In the cabin view both are called by the kerbal's name, and when one of them changes cabin or climbs out the view can go with the other.
