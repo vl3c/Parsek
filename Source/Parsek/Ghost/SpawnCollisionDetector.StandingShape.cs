@@ -205,16 +205,21 @@ namespace Parsek
         /// The loaded ships' side of the same question: does the ship, put at <paramref name="placeWorldPos"/>
         /// where it was recorded, meet a collider of a loaded one? By its own shape when that and its
         /// attitude are known; else the box around it with the 5 m of every other spawn check.
-        /// <paramref name="standing"/> false (an end that is not on the surface) takes the 5 m too.
+        /// <paramref name="standing"/> false (an end that is not on the surface) takes the 5 m too, and is
+        /// asked against the ships that are not loaded at once (<see cref="CheckOverlapOffTheGround"/>); for
+        /// one on the surface the caller reads those by their saved parts.
         /// </summary>
         internal static (bool overlap, float closestDistance, string blockerName, Vessel blockerVessel) CheckRecordedPlace(
             Vector3d placeWorldPos, SpawnBox spawnBox, bool standing, uint exemptVesselPid,
-            Recording spawningRecording, string site)
+            Recording spawningRecording, string site, CelestialBody body, double ut)
         {
-            bool ownShape = standing && spawnBox.Shape != null && spawnBox.WorldRotation.HasValue;
+            if (!standing)
+                return CheckOverlapOffTheGround(placeWorldPos, spawnBox, VesselGhoster.SpawnCollisionPadding,
+                    exemptVesselPid, spawningRecording, site, body, ut);
+            bool ownShape = spawnBox.Shape != null && spawnBox.WorldRotation.HasValue;
             return CheckOverlapAgainstLoadedVessels(placeWorldPos, spawnBox,
                 ownShape ? OwnShapeMarginMeters : VesselGhoster.SpawnCollisionPadding,
-                exemptVesselPid, spawningRecording, site, byOwnShape: ownShape, surfaceReturn: standing);
+                exemptVesselPid, spawningRecording, site, byOwnShape: ownShape, surfaceReturn: true);
         }
 
         /// <summary>The colliders within <paramref name="margin"/> of any part box of the ship.</summary>

@@ -194,7 +194,7 @@ namespace Parsek
         /// Clears every end-of-recording spawn bookkeeping field as one set: the spawn claim
         /// (<see cref="VesselSpawned"/>, <see cref="SpawnedVesselPersistentId"/>), the attempt
         /// and death counters and the abandon family (<see cref="SpawnAbandoned"/>,
-        /// <see cref="WalkbackExhausted"/>, <see cref="CollisionBlockCount"/>,
+        /// <see cref="CollisionBlockCount"/>,
         /// <see cref="DuplicateBlockerRecovered"/>, <see cref="SpawnedDebrisGone"/>). The resets that put a recording back to
         /// "no vessel yet" (the in-session load, the Re-Fly strip reconcile, a rewind) all go
         /// through here, so none leaves a stale abandon behind: a stale
@@ -225,7 +225,6 @@ namespace Parsek
             SpawnDeathCount = 0;
             CollisionBlockCount = 0;
             SpawnAbandoned = false;
-            WalkbackExhausted = false;
             DuplicateBlockerRecovered = false;
             SpawnedDebrisGone = false;
         }
@@ -809,9 +808,8 @@ namespace Parsek
         public uint SpawnedVesselPersistentId;  // persistentId of spawned vessel (0 = not yet spawned)
         public string TerminalSpawnSupersededByRecordingId; // Later continuation owns the real terminal spawn
         public int SpawnAttempts;               // Number of failed spawn attempts (give up after 3)
-        public int CollisionBlockCount;         // Consecutive collision-blocked frames (give up after MaxCollisionBlocks)
-        public bool SpawnAbandoned;              // True after collision/death limit reached — prevents vessel-gone check from resetting (transient)
-        public bool WalkbackExhausted;           // True after TryWalkbackForEndOfRecordingSpawn scanned entire trajectory with no clear sub-step — distinct from SpawnAbandoned for diagnostics (transient, #264)
+        public int CollisionBlockCount;         // Times in a row its taken place was asked for with nothing free: over 0, the ship waits (transient)
+        public bool SpawnAbandoned;              // True after a refusal for good or the death limit — prevents vessel-gone check from resetting (transient)
         public bool DuplicateBlockerRecovered;   // True after a same-name blocker was recovered once — prevents recovery loops (transient, #112)
         public int SpawnDeathCount;              // Spawn-then-die cycles: vessel spawned but immediately destroyed (persisted as spawnDeathCount so the cap binds across loads)
 
@@ -2010,7 +2008,6 @@ namespace Parsek
             clone.SpawnAttempts = source.SpawnAttempts;
             clone.CollisionBlockCount = source.CollisionBlockCount;
             clone.SpawnAbandoned = source.SpawnAbandoned;
-            clone.WalkbackExhausted = source.WalkbackExhausted;
             clone.DuplicateBlockerRecovered = source.DuplicateBlockerRecovered;
             clone.SpawnedDebrisGone = source.SpawnedDebrisGone;
             clone.SpawnDeathCount = source.SpawnDeathCount;

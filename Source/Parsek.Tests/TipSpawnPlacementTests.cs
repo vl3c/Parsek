@@ -223,7 +223,9 @@ namespace Parsek.Tests
             string chainWalk = ExtractMethodBody(ghoster, "private uint TryWalkbackSpawn(");
             Assert.Contains("SpawnCollisionDetector.ResolveWalkbackPointsOnBody(", chainWalk);
             Assert.DoesNotContain("tipRecording.Points,\n                    walkbackBody.Radius", chainWalk.Replace("\r", ""));
-            Assert.Contains("walkPt = walkPoints[validIdx];", chainWalk);
+            // Without a body there is no place to ask for, so nothing is put down.
+            Assert.Contains("WalkbackAlongTrajectorySubdividedDetailed(", chainWalk);
+            Assert.DoesNotContain("WalkbackAlongTrajectory(", chainWalk);
         }
 
         [Fact]
@@ -302,7 +304,7 @@ namespace Parsek.Tests
             Assert.Contains("ResolveSplashedSpawnAltitude(alt, body.TerrainAltitude(lat, lon, true),", refloor);
             Assert.DoesNotContain("ClampSplashedSpawnAltitude", eor);
 
-            string helper = ExtractMethodBody(eor, "private static void ApplyEndOfRecordingLandedDeOverlap(");
+            string helper = ExtractMethodBody(eor, "private static bool ApplyEndOfRecordingLandedDeOverlap(");
             Assert.Contains("spawnAlt = place.Altitude;", helper);
             string ksc = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Controllers", "ParsekKSC.cs")));
             Assert.Contains("spawnAlt = place.Altitude;", ksc);
@@ -588,7 +590,7 @@ namespace Parsek.Tests
                 "RespawnValidatedRecording(", "SpawnOrRecoverIfTooClose");
 
             string ghoster = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Ghost", "VesselGhoster.cs")));
-            foreach (string sig in new[] { "internal uint SpawnAtChainTip(", "internal uint TrySpawnBlockedChain(" })
+            foreach (string sig in new[] { "internal uint SpawnAtChainTip(", "private uint RetryBlockedTipFromSnapshot(" })
             {
                 AssertGuardBeforeEachCall(ExtractMethodBody(ghoster, sig),
                     "VesselSpawner.TryAbandonChainTipForDeadCrew(", "VesselSpawner.RespawnValidatedRecording(", sig);
@@ -625,8 +627,15 @@ namespace Parsek.Tests
             Assert.True(resolve >= 0 && check >= 0);
             Assert.True(resolve < check,
                 "SpawnAtChainTip must resolve the propagated orbit state before the collision check");
-            Assert.Contains("haveOrbitalSpawnState\n                ? spawnBody.GetWorldSurfacePosition(orbitLat, orbitLon, orbitAlt)",
-                body.Replace("\r", ""));
+            // One place for both: the orbit state or the tip's end is resolved first, asked about, and is
+            // where the ship is put. The place its snapshot names is asked only when that is where it goes.
+            int start = body.IndexOf("double spawnLat = orbitLat, spawnLon = orbitLon, spawnAlt = orbitAlt;", StringComparison.Ordinal);
+            int end = body.IndexOf("VesselSpawner.ResolveSpawnPosition(", StringComparison.Ordinal);
+            int place = body.IndexOf("spawnBody.GetWorldSurfacePosition(spawnLat, spawnLon, spawnAlt)", StringComparison.Ordinal);
+            int put = body.IndexOf("SpawnChainTipWithResolvedState(", StringComparison.Ordinal);
+            Assert.True(resolve < start && start < end && end < place && place < check && check < put);
+            Assert.Equal(end, body.LastIndexOf("VesselSpawner.ResolveSpawnPosition(", StringComparison.Ordinal));
+            Assert.DoesNotContain("ResolveSpawnPosition(vesselSnapshot", ghoster);
         }
 
         // ---- landed de-overlap on the end-of-recording spawn (SPAWN-TS-STACK-NO-DE-OVERLAP) ----
@@ -718,7 +727,7 @@ namespace Parsek.Tests
             Assert.True(orbit < decide && decide < apply && apply < pos && pos < check,
                 "the de-overlap must run after the endpoint is resolved and before the spawn position and collision check");
 
-            string helper = ExtractMethodBody(eor, "private static void ApplyEndOfRecordingLandedDeOverlap(");
+            string helper = ExtractMethodBody(eor, "private static bool ApplyEndOfRecordingLandedDeOverlap(");
             Assert.Contains("ResolveSurfaceSpawnPlace(rec, index, body, rec.VesselSnapshot,", helper);
             Assert.Contains("includeLoadedVessels: false", helper);
 

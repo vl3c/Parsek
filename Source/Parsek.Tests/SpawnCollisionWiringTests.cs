@@ -158,8 +158,9 @@ namespace Parsek.Tests
             Assert.True(SpawnCollisionDetector.ShouldTriggerWalkback(
                 chain.BlockedSinceUT, 17155.0, 5.0, 0f, 1.0f));
 
+            // The taken place, and the respawn from the snapshot that waits for its own.
             Assert.Equal(
-                1,
+                2,
                 ILCallSet.CallCount(
                     ILCallSet.Method(typeof(VesselGhoster), "SpawnAtChainTip"),
                     typeof(VesselGhoster), "MarkSpawnBlocked"));

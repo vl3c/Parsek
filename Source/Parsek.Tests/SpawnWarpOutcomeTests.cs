@@ -71,7 +71,6 @@ namespace Parsek.Tests
             input.VesselSpawned = true;
             input.SpawnAbandoned = true;
             input.KscRetired = true;
-            input.WalkbackExhausted = true;
 
             var outcome = Eval(input);
 
@@ -82,33 +81,18 @@ namespace Parsek.Tests
                 SpawnWarpOutcomeWatch.FormatMessage(outcome.Kind, "Rover", outcome.Reason));
         }
 
+        // A taken place is never a refusal: however often it was found taken, the ship only waits.
         [Fact]
-        public void WalkbackExhausted_NamesTheBlockedSpot()
+        public void ATakenPlace_IsNeverARefusal()
         {
-            var input = Fresh();
-            input.VesselSpawned = true;
-            input.SpawnAbandoned = true;
-            input.WalkbackExhausted = true;
+            var input = Fresh(SpawnWarpOutcomeWatch.TimeoutSeconds);
+            input.CollisionBlockCount = 1000;
 
             var outcome = Eval(input);
 
-            Assert.Equal(SpawnWarpOutcomeKind.Refused, outcome.Kind);
-            Assert.Equal(SpawnWarpOutcomeWatch.ReasonWalkbackExhausted, outcome.Reason);
-            Assert.Equal("walkback-exhausted", outcome.Cause);
-        }
-
-        [Fact]
-        public void CollisionLimit_NamesTheBlockedSpot()
-        {
-            var input = Fresh();
-            input.VesselSpawned = true;
-            input.SpawnAbandoned = true;
-            input.CollisionBlockCount = VesselSpawner.MaxCollisionBlocks;
-
-            var outcome = Eval(input);
-
-            Assert.Equal(SpawnWarpOutcomeKind.Refused, outcome.Kind);
+            Assert.Equal(SpawnWarpOutcomeKind.Held, outcome.Kind);
             Assert.Equal(SpawnWarpOutcomeWatch.ReasonCollisionBlocked, outcome.Reason);
+            Assert.True(SpawnWarpOutcomeWatch.TimeoutSeconds > SpawnPlaceWait.RetrySeconds);
         }
 
         [Fact]
@@ -276,16 +260,14 @@ namespace Parsek.Tests
         }
 
         // An in-session load (quickload, revert) resets VesselSpawned and the pid but leaves
-        // SpawnAbandoned / WalkbackExhausted / CollisionBlockCount from an earlier abandon, so
+        // SpawnAbandoned / CollisionBlockCount from an earlier abandon, so
         // the row is listed again with them still set.
         private static SpawnWarpOutcomeInput StaleAbandonFlags(double elapsed = 0.5)
         {
             var input = Fresh(elapsed);
             input.SpawnAbandoned = true;
-            input.WalkbackExhausted = true;
-            input.WalkbackExhaustedAtArm = true;
-            input.CollisionBlockCount = VesselSpawner.MaxCollisionBlocks;
-            input.CollisionBlockCountAtArm = VesselSpawner.MaxCollisionBlocks;
+            input.CollisionBlockCount = 150;
+            input.CollisionBlockCountAtArm = 150;
             return input;
         }
 
@@ -350,17 +332,16 @@ namespace Parsek.Tests
             SpawnWarpOutcomeWatch.NoteAbandonReason(rec, "noted");
 
             var atTarget = ParsekFlight.BuildSpawnWarpOutcomeInput(rec, 1000, 3.0, chainSpawnBlocked: true,
-                walkbackExhaustedAtArm: true, collisionBlockCountAtArm: 3);
+                collisionBlockCountAtArm: 3);
             var beforeTarget = ParsekFlight.BuildSpawnWarpOutcomeInput(rec, 1000.5, 3.0, chainSpawnBlocked: false,
-                walkbackExhaustedAtArm: false, collisionBlockCountAtArm: 0);
+                collisionBlockCountAtArm: 0);
             var missing = ParsekFlight.BuildSpawnWarpOutcomeInput(null, 1000, 3.0, chainSpawnBlocked: false,
-                walkbackExhaustedAtArm: false, collisionBlockCountAtArm: 0);
+                collisionBlockCountAtArm: 0);
 
             Assert.True(atTarget.RecordingFound);
             Assert.Equal(2, atTarget.SpawnAttempts);
             Assert.Equal(7, atTarget.CollisionBlockCount);
             Assert.True(atTarget.ChainSpawnBlocked);
-            Assert.True(atTarget.WalkbackExhaustedAtArm);
             Assert.Equal(3, atTarget.CollisionBlockCountAtArm);
             Assert.True(atTarget.TerminalDecisionAfterWarp);
             Assert.False(atTarget.KscRetired);

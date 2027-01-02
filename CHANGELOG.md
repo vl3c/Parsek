@@ -8,8 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
-- **A ship or kerbal that comes back is no longer put into wreckage, a kerbal or another ship,** and
-  a launch first clears kerbals off its pad. (SHIPS-PUT-BACK-INTO-WRECKAGE-AND-KERBALS)
+- **A ship never comes back inside another ship, a wreck or a kerbal,** in orbit either, but beside
+  it, or later when there is room. (SHIPS-PUT-BACK-INTO-WRECKAGE-AND-KERBALS)
 - **The view through a kerbal's eyes stays with that kerbal** when they and their stand-in are both
   aboard, and shows each by their own name. (CREW-SEATS-NAME-A-STAND-IN-AS-HIS-KERBAL)
 - **A looped ship that waits is drawn once:** its lamps could shine twice as bright during the

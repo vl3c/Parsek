@@ -17,13 +17,6 @@ namespace Parsek
         // overlap check via SpawnCollisionDetector (same system as chain-tip spawns).
 
         /// <summary>
-        /// Maximum consecutive collision-blocked frames before abandoning spawn.
-        /// ~2.5 seconds at 60fps. After this many frames the spawn is abandoned
-        /// to prevent infinite retry loops (bug #110).
-        /// </summary>
-        internal const int MaxCollisionBlocks = 150;
-
-        /// <summary>
         /// Failed attempts after which the shared end-of-recording spawn stops trying
         /// (<see cref="SpawnOrRecoverIfTooClose(Recording, int, bool, bool)"/>).
         /// </summary>

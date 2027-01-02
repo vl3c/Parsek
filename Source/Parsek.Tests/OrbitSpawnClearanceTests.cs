@@ -269,26 +269,24 @@ namespace Parsek.Tests
         // ---- the blocked outcome ----
 
         [Fact]
-        public void BlockedOrbitSpawn_RetriesThenAbandonsAtTheLimit_NeverSpawning()
+        public void BlockedOrbitSpawn_WaitsForEver_NeverSpawningAndNeverGivenUp()
         {
             var rec = new Recording { RecordingId = "orbit-blocked", VesselName = "Station Visitor" };
+            SpawnPlaceWait.RealTimeOverrideForTesting = () => 1f;
+            SpawnPlaceWait.VesselCountOverrideForTesting = () => 1;
 
-            for (int i = 1; i < VesselSpawner.MaxCollisionBlocks; i++)
+            for (int i = 1; i <= 400; i++)
             {
                 var r = VesselSpawner.BlockOrbitRouteSpawn(rec, 3, "Station", 1, 2, 3, Vector3d.zero);
                 Assert.True(r.blocked);
+                Assert.Equal(i, rec.CollisionBlockCount);
                 Assert.False(rec.SpawnAbandoned);
                 Assert.False(rec.VesselSpawned);
             }
-            Assert.Contains(logLines, l => l.Contains("[Spawner]")
-                && l.Contains("Spawn blocked for #3 (Station Visitor): overlaps 'Station' (orbit spawn, no clear spot within 1000m along its orbit)"));
-
-            var last = VesselSpawner.BlockOrbitRouteSpawn(rec, 3, "Station", 1, 2, 3, Vector3d.zero);
-            Assert.True(last.blocked);
-            Assert.True(rec.SpawnAbandoned);
-            Assert.True(rec.VesselSpawned);
-            Assert.Contains(logLines, l => l.Contains("[WARN][Spawner]")
-                && l.Contains("Spawn ABANDONED for #3 (Station Visitor): orbit spawn collision-blocked for 150 consecutive frames by 'Station'"));
+            Assert.Contains(logLines, l => l.Contains("[Spawner]") && l.Contains("(Station Visitor)")
+                && l.Contains("no clear spot within 1000m along its orbit"));
+            Assert.DoesNotContain(logLines, l => l.Contains("ABANDONED"));
+            SpawnPlaceWait.ResetForTesting();
         }
 
         // ---- wiring: every orbit-route spawn site uses the clearance, never the walkback ----
@@ -362,7 +360,7 @@ namespace Parsek.Tests
             Assert.Contains("TryFindRockBlocker(candidatePos,", phase);
             string full = Body(clearance, "internal static OrbitSpawnClearanceResult ResolveOrbitSpawnClearance(");
             int rock = full.IndexOf("TryResolveRockAtOrbitSpawn(", StringComparison.Ordinal);
-            int overlap = full.IndexOf("CheckOverlapAgainstLoadedVessels(", StringComparison.Ordinal);
+            int overlap = full.IndexOf("CheckOverlapOffTheGround(", StringComparison.Ordinal);
             Assert.True(rock >= 0 && rock < overlap, "a rock is pushed out from before any phase search");
             string push = Body(clearance, "internal static OrbitSpawnClearanceResult ResolveRockPushOut(");
             Assert.Contains("rock.Vessel.orbit.getOrbitalVelocityAtUT(spawnUT)", push);

@@ -793,9 +793,8 @@ namespace Parsek.Tests
                 VesselName = "Abandoned Rover",
                 VesselSnapshot = snapshot,
                 TerminalStateValue = TerminalState.Landed,
-                // Walkback exhausted: abandon, claim spawned with no vessel.
+                // Abandoned: claim spawned with no vessel.
                 SpawnAbandoned = true,
-                WalkbackExhausted = true,
                 CollisionBlockCount = 2,
                 DuplicateBlockerRecovered = true,
                 VesselSpawned = true,
@@ -816,7 +815,6 @@ namespace Parsek.Tests
 
             Assert.False(rec.VesselSpawned);
             Assert.False(rec.SpawnAbandoned);
-            Assert.False(rec.WalkbackExhausted);
             Assert.Equal(0, rec.CollisionBlockCount);
             Assert.False(rec.DuplicateBlockerRecovered);
             // A later failed spawn attempt is not read as spawned...
@@ -839,7 +837,6 @@ namespace Parsek.Tests
             Assert.False(rec.VesselSpawned);
             Assert.Equal(0u, rec.SpawnedVesselPersistentId);
             Assert.False(rec.SpawnAbandoned);
-            Assert.False(rec.WalkbackExhausted);
             Assert.Equal(0, rec.CollisionBlockCount);
             Assert.False(rec.DuplicateBlockerRecovered);
         }

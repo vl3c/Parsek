@@ -1651,7 +1651,7 @@ namespace Parsek
                 bool rewatchHold = IsHeldForRewatchHandOver(info.recordingId, index, ref holdRestarts);
 
                 bool spawnBlockedChainTip = index >= 0 && index < committed.Count
-                    && IsSpawnBlockedChainTipForHold(committed[index]);
+                    && WaitsForItsPlaceForHold(committed[index]);
                 bool holdForWarpWatch = ShouldHoldWatchedGhostForWarp(
                     warpActive,
                     index,
@@ -1666,7 +1666,8 @@ namespace Parsek
                     currentUT,
                     spawnBlockedChainTip,
                     holdForWarpWatch,
-                    rewatchHold || TimeJumpManager.IsSpawnDeferredForPendingPlacement(info.recordingId));
+                    rewatchHold || TimeJumpManager.IsSpawnDeferredForPendingPlacement(info.recordingId)
+                        || (index >= 0 && index < committed.Count && VesselSpawner.WaitsForNextAsk(committed[index])));
                 if (holdForWarpWatch && decision == HeldGhostAction.Hold)
                 {
                     ParsekLog.VerboseRateLimited("Policy",
@@ -1914,10 +1915,11 @@ namespace Parsek
                         timelineInactiveIds,
                         currentUT,
                         // Its blocker can move away at any time: the ship comes when the place is free (13.5).
-                        spawnBlockedChainTip: IsSpawnBlockedChainTipForHold(committed[index]),
+                        spawnBlockedChainTip: WaitsForItsPlaceForHold(committed[index]),
                         holdForWarpWatch: false,
                         spawnDeferredForPlacement: rewatchHold
-                            || TimeJumpManager.IsSpawnDeferredForPendingPlacement(id));
+                            || TimeJumpManager.IsSpawnDeferredForPendingPlacement(id)
+                            || VesselSpawner.WaitsForNextAsk(committed[index]));
 
                 if (decision == HeldGhostAction.RetrySpawn && warpActive)
                 {
@@ -2004,6 +2006,13 @@ namespace Parsek
         {
             return GhostPlaybackEngine.IsAnyWarpActiveFromGlobals();
         }
+
+        /// <summary>
+        /// The place of the ship is taken, so its ghost stays for as long as that takes (design 13.5): a
+        /// blocked chain tip, or any other end (<see cref="VesselSpawner.WaitsForItsPlace"/>).
+        /// </summary>
+        private bool WaitsForItsPlaceForHold(Recording rec)
+            => IsSpawnBlockedChainTipForHold(rec) || VesselSpawner.WaitsForItsPlace(rec);
 
         /// <summary>
         /// True when the held recording is the tip of an active ghost chain whose spawn is

@@ -887,7 +887,7 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData("Ghost/VesselGhoster.cs", 2)]
+        [InlineData("Ghost/VesselGhoster.cs", 1)]
         [InlineData("Controllers/VesselSpawner.cs", 2)]
         public void EverySpawnOverlapCheck_PassesTheSpawningRecording(string file, int expectedSites)
         {
@@ -909,7 +909,7 @@ namespace Parsek.Tests
                     Assert.Contains("candidateUT: candidateUT", args);
                 }
             }
-            Assert.Equal(tips ? 2 : 1, walkbackSites);
+            Assert.Equal(1, walkbackSites);
         }
 
         [Fact]
@@ -922,7 +922,7 @@ namespace Parsek.Tests
                 Args("Controllers/ParsekKSC.cs", "VesselSpawner.ResolveSurfaceSpawnPlace"));
             string eor = ReadSource("Controllers/VesselSpawner.SpotBeside.cs");
             Assert.Contains("GatherExistingLandedVesselPositions(\n                body, 0u, rec, lat, lon,", eor);
-            Assert.Contains("ResolveLandedDeOverlap(lat, lon, existing, exempt, body.Radius, footprint, search.Judge)", eor);
+            Assert.Contains("ResolveLandedDeOverlap(lat, lon, existing, exempt, body.Radius, footprint, search.Judge, search.IsNoSpot)", eor);
             // Every search knows the size of the ships.
             List<string> searches = CallArgumentLists(eor, "SpawnCollisionDetector.FindSpotBeside");
             Assert.Equal(3, searches.Count);

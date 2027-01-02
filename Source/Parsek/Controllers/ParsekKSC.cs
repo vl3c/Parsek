@@ -3277,6 +3277,7 @@ namespace Parsek
                     currentUT: currentUT,
                     recordingEndUT: rec.EndUT,
                     alreadyAttempted: attempted)
+                || VesselSpawner.WaitsForNextAsk(rec)
                 || (!attempted && WaitsForDamageAtKsc(recIdx, rec, currentUT)))
                 return;
 
@@ -3323,8 +3324,8 @@ namespace Parsek
         /// <summary>
         /// Attempt to spawn a real vessel when a recording's ghost reaches end-of-timeline
         /// at KSC. Uses the same eligibility checks as Flight scene but simplified:
-        /// no active chain concept, no collision detection (vessels are unloaded at KSC),
-        /// no deferred spawn queue (no warp concern — KSC spawns are one-shot).
+        /// no active chain concept, no deferred spawn queue (no warp concern: a KSC spawn is tried
+        /// once, and again only while the ship waits for its taken place).
         /// The spawned vessel will appear in Tracking Station and persist in the save,
         /// but won't be loaded/physical at KSC (no physics range). Bug #99.
         /// </summary>
@@ -3353,6 +3354,10 @@ namespace Parsek
             if (rec.SpawnedVesselPersistentId == 0 && !rec.VesselSpawned
                 && (rec.RecordingId == null || !kscSpawnAttempted.Contains(rec.RecordingId))
                 && WaitsForDamageAtKsc(recIdx, rec, Planetarium.GetUniversalTime()))
+                return;
+
+            // A ship whose place is taken is asked about again, but not every frame.
+            if (VesselSpawner.WaitsForNextAsk(rec))
                 return;
 
             // Dedup: only attempt once per recording per scene session.
@@ -3387,6 +3392,8 @@ namespace Parsek
                     "KSCSpawn", "SPACECENTER", recIdx, rec, Planetarium.GetUniversalTime(), true);
 
             RunKscEndSpawn(rec, recIdx);
+            if (VesselSpawner.WaitsForItsPlace(rec) && rec.RecordingId != null)
+                kscSpawnAttempted.Remove(rec.RecordingId);
         }
 
         /// <summary>Test seam replacing the Space Center end-spawn body (rec, recIdx, replacement in progress or null).</summary>
@@ -3500,6 +3507,7 @@ namespace Parsek
             Vector3d spawnVelocity = Vector3d.zero;
             Orbit orbitalSpawnOrbit = null;
             bool haveResolvedSpawnState = false;
+            bool placeAsked = false;
             Quaternion? groundTurn = null;
 
             if (lastPt.HasValue)
@@ -3578,6 +3586,12 @@ namespace Parsek
                         rec, recIdx, body, spawnSnapshot, spawnLat, spawnLon, spawnAlt,
                         includeLoadedVessels: true, site: "ksc-de-overlap", existingCount: out int existingLanded);
                     SpawnCollisionDetector.DeOverlapResult deOverlap = place.Spot;
+                    placeAsked = true;
+                    if (deOverlap.Exhausted)
+                    {
+                        VesselSpawner.WaitForItsPlace(rec, recIdx, "ships around it", "no clear spot beside its place");
+                        return;
+                    }
                     if (deOverlap.Nudged)
                     {
                         // The ground at the new spot is higher or lower: a Landed ship moves
@@ -3589,7 +3603,7 @@ namespace Parsek
                             $"nearest now={deOverlap.NearestBlockerMeters.ToString("F1", CultureInfo.InvariantCulture)}m, " +
                             $"min={SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters.ToString("F0", CultureInfo.InvariantCulture)}m" +
                             (deOverlap.NudgedForSize ? ", ships' size" : "") +
-                            (deOverlap.Exhausted ? ", spiral-exhausted" : "") + ") " +
+                            ") " +
                             $"lat {spawnLat.ToString("F6", CultureInfo.InvariantCulture)}->{deOverlap.Latitude.ToString("F6", CultureInfo.InvariantCulture)} " +
                             $"lon {spawnLon.ToString("F6", CultureInfo.InvariantCulture)}->{deOverlap.Longitude.ToString("F6", CultureInfo.InvariantCulture)} " +
                             $"alt {spawnAlt.ToString("F1", CultureInfo.InvariantCulture)}->{place.Altitude.ToString("F1", CultureInfo.InvariantCulture)}");
@@ -3604,6 +3618,13 @@ namespace Parsek
                             $"De-overlap for #{recIdx} \"{rec.VesselName}\": clear " +
                             $"(existing landed={existingLanded}, {VesselSpawner.FormatClearDistance(deOverlap)})");
                     }
+                }
+                else if (body != null)
+                {
+                    if (!VesselSpawner.TakePlaceOffTheGround(rec, recIdx, body, spawnSnapshot, spawnUT, "ksc-spawn",
+                            ref orbitalSpawnOrbit, ref spawnVelocity, ref spawnLat, ref spawnLon, ref spawnAlt))
+                        return;
+                    placeAsked = true;
                 }
 
                 if (isEva)
@@ -3742,6 +3763,10 @@ namespace Parsek
                     return;
                 }
 
+                // The snapshot carries the place asked for above, except an orbital end's own orbit.
+                if ((!placeAsked || orbitalSpawnOrbit != null)
+                    && !VesselSpawner.TakeCopyPlace(rec, recIdx, ref validatedSpawnSnapshot, "ksc-snapshot-place"))
+                    return;
                 spawnSnapshot = validatedSpawnSnapshot;
                 spawnedPid = VesselSpawner.RespawnVessel(
                     validatedSpawnSnapshot, excludeCrew, preserveIdentity: replacedStaleVessel,

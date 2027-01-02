@@ -426,7 +426,7 @@ namespace Parsek
             return rec != null
                 && (rec.VesselSpawned || rec.SpawnedVesselPersistentId != 0 || rec.SpawnAttempts > 0
                     || rec.SpawnDeathCount > 0 || rec.CollisionBlockCount > 0 || rec.SpawnAbandoned
-                    || rec.WalkbackExhausted || rec.DuplicateBlockerRecovered || rec.SpawnedDebrisGone);
+                    || rec.DuplicateBlockerRecovered || rec.SpawnedDebrisGone);
         }
 
         /// <summary>

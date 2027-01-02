@@ -46,13 +46,9 @@ namespace Parsek
         /// <summary><see cref="VesselSpawner.IsSettledAsKscRetirement"/>; read only once the
         /// recording reads abandoned.</summary>
         internal bool KscRetired;
-        internal bool WalkbackExhausted;
         internal int CollisionBlockCount;
-        /// <summary><see cref="WalkbackExhausted"/> and <see cref="CollisionBlockCount"/>
-        /// when the watch armed. An in-session load resets <c>VesselSpawned</c> but leaves
-        /// these (and <c>SpawnAbandoned</c>) as an earlier abandon set them, so only a change
-        /// after the Warp names this spawn's cause.</summary>
-        internal bool WalkbackExhaustedAtArm;
+        /// <summary><see cref="CollisionBlockCount"/> when the watch armed: only a change after the
+        /// Warp names this spawn's cause.</summary>
         internal int CollisionBlockCountAtArm;
         /// <summary>The recording is a ghost-chain tip whose spawn is blocked by a vessel
         /// in the way (<c>GhostChain.SpawnBlocked</c>); the chain path keeps retrying.</summary>
@@ -87,8 +83,8 @@ namespace Parsek
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         /// <summary>Real seconds the watch waits for a spawn that neither succeeds nor
-        /// reports a refusal. Covers the collision retry window
-        /// (<see cref="VesselSpawner.MaxCollisionBlocks"/> frames) at ordinary frame rates.</summary>
+        /// reports a refusal. Longer than the pause between two questions for a taken place
+        /// (<see cref="SpawnPlaceWait.RetrySeconds"/>).</summary>
         internal const double TimeoutSeconds = 10.0;
 
         /// <summary>How long the outcome message stays on screen.</summary>
@@ -96,8 +92,6 @@ namespace Parsek
 
         internal const string ReasonKscRetired =
             "its flight ended parked at the launch site, which leaves no vessel";
-        internal const string ReasonWalkbackExhausted =
-            "something is in the way of its spawn spot, and no clear spot was found near it";
         internal const string ReasonCollisionBlocked =
             "something is in the way of its spawn spot";
         internal const string ReasonLoadFailed =
@@ -173,11 +167,6 @@ namespace Parsek
             {
                 if (input.KscRetired)
                     return Outcome(SpawnWarpOutcomeKind.Refused, ReasonKscRetired, "ksc-retired");
-                if (input.WalkbackExhausted && !input.WalkbackExhaustedAtArm)
-                    return Outcome(SpawnWarpOutcomeKind.Refused, ReasonWalkbackExhausted, "walkback-exhausted");
-                if (input.CollisionBlockCount >= VesselSpawner.MaxCollisionBlocks
-                    && input.CollisionBlockCountAtArm < VesselSpawner.MaxCollisionBlocks)
-                    return Outcome(SpawnWarpOutcomeKind.Refused, ReasonCollisionBlocked, "collision-blocked");
                 if (!string.IsNullOrEmpty(input.AbandonNote))
                     return Outcome(SpawnWarpOutcomeKind.Refused, input.AbandonNote, "noted-abandon");
                 return Outcome(SpawnWarpOutcomeKind.Refused, ReasonAbandonedUnknown, "abandoned");

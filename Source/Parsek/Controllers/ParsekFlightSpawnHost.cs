@@ -32,8 +32,6 @@ namespace Parsek
 
         private float spawnWarpWatchArmedRealtime;
 
-        private bool spawnWarpWatchWalkbackAtArm;
-
         private int spawnWarpWatchCollisionCountAtArm;
 
         private const float ProximityCheckIntervalSec = 1.5f;
@@ -1078,6 +1076,11 @@ namespace Parsek
                         ParsekLog.Warn("Flight",
                             $"SpawnTreeLeaves: abandoned leaf '{leaf.VesselName}' without a spawned vessel");
                     }
+                    else if (VesselSpawner.WaitsForItsPlace(leaf))
+                    {
+                        ParsekLog.Info("Flight",
+                            $"SpawnTreeLeaves: leaf '{leaf.VesselName}' waits for its place; its end spawn asks again");
+                    }
                     else
                     {
                         ParsekLog.Warn("Flight", $"SpawnTreeLeaves: failed to spawn leaf '{leaf.VesselName}'");
@@ -1884,7 +1887,6 @@ namespace Parsek
             spawnWarpWatchVesselName = rec.VesselName;
             spawnWarpWatchTargetUT = targetUT;
             spawnWarpWatchArmedRealtime = Time.realtimeSinceStartup;
-            spawnWarpWatchWalkbackAtArm = rec.WalkbackExhausted;
             spawnWarpWatchCollisionCountAtArm = rec.CollisionBlockCount;
             ParsekLog.Info("Flight",
                 string.Format(CultureInfo.InvariantCulture,
@@ -1908,7 +1910,7 @@ namespace Parsek
             GhostChain chain = rec != null ? ParsekFlight.FindChainTipForRecording(host.activeGhostChains, rec) : null;
             SpawnWarpOutcomeInput input = ParsekFlight.BuildSpawnWarpOutcomeInput(
                 rec, spawnWarpWatchTargetUT, elapsed, chain != null && chain.SpawnBlocked,
-                spawnWarpWatchWalkbackAtArm, spawnWarpWatchCollisionCountAtArm);
+                spawnWarpWatchCollisionCountAtArm);
             SpawnWarpOutcome outcome = SpawnWarpOutcomeWatch.Evaluate(
                 input, SpawnControlUI.FormatRowDate);
             if (!SpawnWarpOutcomeWatch.IsResolved(outcome.Kind))

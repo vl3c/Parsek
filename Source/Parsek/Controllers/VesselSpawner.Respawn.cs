@@ -247,13 +247,19 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// Puts the ship of <paramref name="rec"/> where its own snapshot says, after asking whether that
+        /// place is free (<see cref="TakeCopyPlace"/>); 0 with <see cref="WaitsForItsPlace"/> when it is not.
+        /// <paramref name="placeAsked"/>: the caller wrote the place it has asked about into the snapshot.
+        /// </summary>
         internal static uint RespawnValidatedRecording(
             Recording rec,
             string logContext,
             HashSet<string> excludeCrew = null,
             bool preserveIdentity = false,
             double currentUT = double.NaN,
-            bool allowExistingSourceDuplicate = false)
+            bool allowExistingSourceDuplicate = false,
+            bool placeAsked = false)
         {
             if (RefusesShipRow(rec, logContext))
                 return 0;
@@ -301,6 +307,8 @@ namespace Parsek
                 return 0;
             }
 
+            if (!placeAsked && !TakeCopyPlace(rec, -1, ref snapshot, "snapshot-place"))
+                return 0;
             return RespawnVessel(snapshot, excludeCrew, preserveIdentity, nameSource: rec);
         }
 

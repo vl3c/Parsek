@@ -1914,6 +1914,11 @@ reason = "only the missing-parts message latch is tagged"
 missingPartsAnnounced = "process: recording ids whose missing parts the player was told about; the installed parts change only with a game restart, so the message is once per ship and game start"
 
 [[type]]
+name = "Parsek.SpawnPlaceWait"
+default = "process"
+reason = "when a ship that waits for its place was last asked about, in real time of this process: an entry left by another save only delays one question by at most 5 seconds; and the ships whose unknown place the log has named"
+
+[[type]]
 name = "Parsek.StandingShipCapture"
 reason = "the ship-on-ship rule keeps nothing; the note is in the recording and the world is read at each spawn"
 [type.fields]

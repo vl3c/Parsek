@@ -216,7 +216,7 @@ namespace Parsek.Tests
                 "AutoAssignedStandaloneGroupName")
             .Add("progress of one spawn attempt, started over on a new row",
                 CutFate.FirstHalf, JoinFate.Earlier,
-                "SpawnAttempts", "CollisionBlockCount", "SpawnAbandoned", "WalkbackExhausted",
+                "SpawnAttempts", "CollisionBlockCount", "SpawnAbandoned",
                 "DuplicateBlockerRecovered", "SpawnDeathCount", "SpawnedDebrisGone", "LastAppliedResourceIndex",
                 "TerminalSpawnSafetyDeferred", "TerminalSpawnCannotSpawnSafely", "TerminalSpawnSafetyReasonCode",
                 "TerminalSpawnSafetyReason", "TerminalSpawnSafetyDecisionUT", "TerminalSpawnNextAttemptUT",

@@ -13088,7 +13088,8 @@ namespace Parsek.InGameTests
                         endpointWorldPos,
                         Parsek.VesselSpawner.ResolveSpawnBox(
                             rec, snapshot, rec.Points[pointCount - 1], body, placedByOrbit: false),
-                        standing: true, exemptVesselPid: 0, spawningRecording: rec, site: "in-game-test");
+                        standing: true, exemptVesselPid: 0, spawningRecording: rec, site: "in-game-test",
+                        body: body, ut: double.NaN);
                 if (!endpointOverlap)
                 {
                     // No blocker at the endpoint means the spawner will place the kerbal at the
@@ -13110,8 +13111,8 @@ namespace Parsek.InGameTests
 
                 InGameAssert.IsTrue(rec.VesselSpawned,
                     "Recording.VesselSpawned should be true after walkback");
-                InGameAssert.IsFalse(rec.WalkbackExhausted,
-                    "Walkback should have found a clear position, not exhausted");
+                InGameAssert.IsFalse(Parsek.VesselSpawner.WaitsForItsPlace(rec),
+                    "Walkback should have found a clear position, not wait for one");
 
                 spawnedVessel = Parsek.FlightRecorder.FindVesselByPid(rec.SpawnedVesselPersistentId);
                 InGameAssert.IsNotNull(spawnedVessel,
@@ -13344,7 +13345,8 @@ namespace Parsek.InGameTests
                         endpointWorldPos,
                         Parsek.VesselSpawner.ResolveSpawnBox(
                             rec, donor, rec.Points[pointCount - 1], body, placedByOrbit: false),
-                        standing: true, exemptVesselPid: 0, spawningRecording: rec, site: "in-game-test");
+                        standing: true, exemptVesselPid: 0, spawningRecording: rec, site: "in-game-test",
+                        body: body, ut: double.NaN);
                 if (!endpointOverlap)
                 {
                     InGameAssert.Skip(
@@ -13370,7 +13372,7 @@ namespace Parsek.InGameTests
                 yield return new WaitForFixedUpdate();
 
                 InGameAssert.IsTrue(rec.VesselSpawned, "Recording.VesselSpawned should be true after walkback");
-                InGameAssert.IsFalse(rec.WalkbackExhausted, "Walkback should have found a clear position");
+                InGameAssert.IsFalse(Parsek.VesselSpawner.WaitsForItsPlace(rec), "Walkback should have found a clear position");
                 InGameAssert.IsFalse(rec.DuplicateBlockerRecovered,
                     "The active vessel must never be recovered as a duplicate blocker");
                 InGameAssert.IsTrue(FlightGlobals.ActiveVessel == activeVessel,

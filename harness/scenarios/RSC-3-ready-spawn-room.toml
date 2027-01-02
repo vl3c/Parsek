@@ -119,7 +119,7 @@ forbidden = [
   "Terminal-orbit jump shift armed",
   # The spawn found its spot taken: the slide did not clear it, or the spawn ran before the
   # placement.
-  "Spawn blocked for #[0-9]+ \\(SRM Target\\)",
+  "Spawn of #[0-9]+ \\(SRM Target\\) rec=[^ ]+ waits: ",
   "walkback rewrote spawn position for #[0-9]+ \\(SRM Target\\)",
   "Spawn ABANDONED for #[0-9]+ \\(SRM Target\\)",
   "Duplicate blocker detected for #[0-9]+ \\(SRM Target\\)",

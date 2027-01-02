@@ -1344,11 +1344,6 @@ namespace Parsek
                 incoming.SpawnAbandoned = true;
                 otherPreserved++;
             }
-            if (!incoming.WalkbackExhausted && existing.WalkbackExhausted)
-            {
-                incoming.WalkbackExhausted = true;
-                otherPreserved++;
-            }
             if (!incoming.DuplicateBlockerRecovered && existing.DuplicateBlockerRecovered)
             {
                 incoming.DuplicateBlockerRecovered = true;

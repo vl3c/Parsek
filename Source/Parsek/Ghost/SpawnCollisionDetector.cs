@@ -1331,13 +1331,14 @@ namespace Parsek
         /// filtered only while <paramref name="spawnWorldPos"/> is the recorded place.</para>
         /// <para><paramref name="byOwnShape"/> tests each part's own box instead of the one around the
         /// ship (<see cref="CheckRecordedPlace"/>). <paramref name="surfaceReturn"/>: wreckage and standing
-        /// kerbals block too (<see cref="ShouldSkipVesselType"/>).</para>
+        /// kerbals block too (<see cref="ShouldSkipVesselType"/>). <paramref name="offTheGround"/>: they do as
+        /// well, those of the ship's own flight left out (<see cref="CheckOverlapOffTheGround"/>).</para>
         /// </summary>
         internal static (bool overlap, float closestDistance, string blockerName, Vessel blockerVessel) CheckOverlapAgainstLoadedVessels(
             Vector3d spawnWorldPos, SpawnBox spawnBox, float padding,
             uint exemptVesselPid = 0, Recording spawningRecording = null, string site = null,
             double candidateUT = double.NaN, Part ignorePart = null, bool byOwnShape = false,
-            bool surfaceReturn = false)
+            bool surfaceReturn = false, bool offTheGround = false)
         {
             ResolveSpawnOverlapBox(spawnWorldPos, spawnBox, padding,
                 out Vector3 worldCenter, out Vector3 halfExtents, out Quaternion worldRotation);
@@ -1400,7 +1401,8 @@ namespace Parsek
                         spawningRecording, other.persistentId, other.id.ToString("N", IC)) ? 0u : exemptVesselPid,
                     other.vesselType,
                     isIgnoredPart: ignorePart != null && part == ignorePart,
-                    surfaceReturn: surfaceReturn);
+                    surfaceReturn: surfaceReturn || (offTheGround && !CoexistingTreeSiblingSpawn.IsOfOwnFlight(
+                        spawningRecording, other.persistentId, other.id.ToString("N", IC))));
                 if (verdict == LoadedVesselHitVerdict.NotLoaded
                     || verdict == LoadedVesselHitVerdict.GhostMapVessel
                     || verdict == LoadedVesselHitVerdict.IgnoredPart)

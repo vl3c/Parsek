@@ -370,7 +370,7 @@ namespace Parsek.Tests
                 attitude ? (Quaternion?)Quaternion.identity : null, shape ? Module() : null);
             try
             {
-                SpawnCollisionDetector.CheckRecordedPlace(default, box, standing, 0u, null, "test");
+                SpawnCollisionDetector.CheckRecordedPlace(default, box, standing, 0u, null, "test", null, double.NaN);
             }
             catch (Exception ex) when (VesselSpawner.IsHeadlessKspAccessFailure(ex) || ex is TypeInitializationException)
             {
@@ -395,7 +395,7 @@ namespace Parsek.Tests
             // A chain tip and a held ship ask for the place of the loaded and the unloaded ships in one.
             Assert.Equal(2, Count(tips, "VesselSpawner.AskPlace("));
             Assert.Equal(0, Count(tips, "CheckRecordedPlace("));
-            Assert.Equal(1, Count(Read("Controllers", "VesselSpawner.HeldShipPlace.cs"), "= AskPlace("));
+            Assert.Equal(2, Count(Read("Controllers", "VesselSpawner.HeldShipPlace.cs"), "= AskPlace(")); // standing, flying
             Assert.Equal(1, Count(beside, "SpawnCollisionDetector.CheckRecordedPlace("));
             Assert.Equal(2, Count(beside, "= ShipsAtPlace("));
             Assert.Equal(1, Count(eor, "ResolveSurfaceSpawnPlace(rec, index, body, rec.VesselSnapshot,"));

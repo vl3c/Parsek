@@ -4792,7 +4792,7 @@ namespace Parsek
 
         internal static SpawnWarpOutcomeInput BuildSpawnWarpOutcomeInput(
             Recording rec, double targetUT, double elapsedSeconds, bool chainSpawnBlocked,
-            bool walkbackExhaustedAtArm, int collisionBlockCountAtArm)
+            int collisionBlockCountAtArm)
         {
             if (rec == null)
                 return new SpawnWarpOutcomeInput { RecordingFound = false, ElapsedSeconds = elapsedSeconds };
@@ -4804,9 +4804,7 @@ namespace Parsek
                 SpawnAbandoned = rec.SpawnAbandoned,
                 KscRetired = rec.VesselSpawned && rec.SpawnedVesselPersistentId == 0
                     && VesselSpawner.IsSettledAsKscRetirement(rec),
-                WalkbackExhausted = rec.WalkbackExhausted,
                 CollisionBlockCount = rec.CollisionBlockCount,
-                WalkbackExhaustedAtArm = walkbackExhaustedAtArm,
                 CollisionBlockCountAtArm = collisionBlockCountAtArm,
                 ChainSpawnBlocked = chainSpawnBlocked,
                 SpawnAttempts = rec.SpawnAttempts,

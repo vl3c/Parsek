@@ -1359,7 +1359,7 @@ namespace Parsek
                 currentUT,
                 chains,
                 timelineInactiveIds);
-            if (!needsSpawn)
+            if (!needsSpawn || VesselSpawner.WaitsForNextAsk(rec))
                 return false;
 
             // BUG-B: in the unconditional per-frame Tracking Station lifecycle, do NOT
