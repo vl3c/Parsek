@@ -776,6 +776,7 @@ reason = "the runtime read of the game's launch sites and its cache"
 cachedRuntimeCircles = "process: a cache of site positions keyed on the home center's version and the site list's version, dropped at the main menu"
 cachedRuntimeCirclesHomeVersion = "process: a version key of cachedRuntimeCircles, dropped with it"
 cachedRuntimeCirclesListVersion = "process: a version key of cachedRuntimeCircles, dropped with it"
+LowerLevelRunwayStarts = "process: a constant table of stock positions, never written"
 
 [[type]]
 name = "Parsek.LaunchSiteRegistry"

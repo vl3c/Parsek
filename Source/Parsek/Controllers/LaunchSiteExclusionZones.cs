@@ -244,11 +244,13 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The circles a launch from the site stock calls <paramref name="siteName"/> starts in, every
-        /// start of the KSC Runway included (<see cref="WithEveryRunwayStart"/>). Empty for a name that is
-        /// no launch site, a building's for one. <paramref name="altCircles"/>: <see cref="GetAltSiteCircles"/>.
+        /// The circles a launch from the site stock calls <paramref name="siteName"/> starts in. On the KSC
+        /// Runway that is the one start of the level it stands at, <paramref name="runwayLevel"/>
+        /// (<see cref="RunwayLevel"/>): the starts of its other levels are ordinary parking there. Empty for a name
+        /// that is no launch site, a building's for one. <paramref name="altCircles"/>: <see cref="GetAltSiteCircles"/>.
         /// </summary>
-        internal static List<LaunchSiteCircle> CirclesOfSite(string siteName, IList<LaunchSiteCircle> altCircles)
+        internal static List<LaunchSiteCircle> CirclesOfSite(
+            string siteName, IList<LaunchSiteCircle> altCircles, float runwayLevel = 1f)
         {
             var own = new List<LaunchSiteCircle>();
             if (string.IsNullOrEmpty(siteName))
@@ -256,21 +258,29 @@ namespace Parsek
             bool pad = string.Equals(siteName, "LaunchPad", StringComparison.Ordinal);
             bool runway = string.Equals(siteName, "Runway", StringComparison.Ordinal);
             HomeSpaceCenter home = LiveHomeSpaceCenter.Current;
-            if (pad || runway)
+            // The measured lower-level starts are the stock KSC's; on a moved one they are open ground.
+            if (runway && home.Version == 0 && runwayLevel < 0.75f)
+                own.Add(LowerLevelRunwayStarts[runwayLevel < 0.25f ? 0 : 1]);
+            else if (pad || runway)
                 own.Add(new LaunchSiteCircle
                 {
                     SiteName = KscSiteName, Kind = pad ? KscExclusionZone.Pad : KscExclusionZone.Runway,
                     Latitude = pad ? home.PadLatitude : home.RunwayStartLatitude,
                     Longitude = pad ? home.PadLongitude : home.RunwayStartLongitude,
                 });
-            foreach (LaunchSiteCircle c in (runway ? WithEveryRunwayStart(altCircles) : altCircles) ?? NoFallbackCircles)
-            {
-                if (string.Equals(c.SiteName, siteName, StringComparison.Ordinal)
-                    || (runway && string.Equals(c.SiteName, KscSiteName, StringComparison.Ordinal)))
+            foreach (LaunchSiteCircle c in altCircles ?? NoFallbackCircles)
+                if (string.Equals(c.SiteName, siteName, StringComparison.Ordinal))
                     own.Add(c);
-            }
             return own;
         }
+
+        /// <summary>
+        /// The level the KSC Runway stands at, 0 (first) to 1 (fully built), as stock keeps it:
+        /// <c>ScenarioUpgradeableFacilities.GetFacilityLevel</c> reads a static list that outlives the scenario
+        /// module between two scenes, and answers 1 where a game has no levels (decompiled KSP 1.12.5).
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static float RunwayLevel() => ScenarioUpgradeableFacilities.GetFacilityLevel(SpaceCenterFacility.Runway);
 
         /// <summary>
         /// The recording <paramref name="rec"/>'s flight began with, its committed tree's root.

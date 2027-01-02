@@ -259,9 +259,9 @@ namespace Parsek.Tests
             BodyName = "Kerbin", BodyIsHome = true, BodyRadius = R, Latitude = lat, Longitude = lon,
         };
 
-        private static bool StandsOn(string site, LaunchSiteUnnamedVessels.Row row) =>
+        private static bool StandsOn(string site, LaunchSiteUnnamedVessels.Row row, float runwayLevel = 1f) =>
             LaunchSiteUnnamedVessels.StandsUnnamed(row,
-                LaunchSiteExclusionZones.CirclesOfSite(site, LaunchSiteExclusionZones.GetAltSiteCircles()));
+                LaunchSiteExclusionZones.CirclesOfSite(site, LaunchSiteExclusionZones.GetAltSiteCircles(), runwayLevel));
 
         [Fact]
         public void AKerbalOnThePad_IsFoundForThePadOnly()
@@ -276,14 +276,39 @@ namespace Parsek.Tests
             Assert.False(StandsOn("LaunchPad", Row(PadLat + 60.0 / PerDegree, PadLon)));
         }
 
+        // A ship parked on the start of another level of the runway is an ordinary parked one.
         [Theory]
-        [InlineData(HomeSpaceCenter.StockRunwayStartLatitude, HomeSpaceCenter.StockRunwayStartLongitude)]
-        [InlineData(HomeSpaceCenter.FirstLevelRunwayStartLatitude, HomeSpaceCenter.FirstLevelRunwayStartLongitude)]
-        [InlineData(HomeSpaceCenter.SecondLevelRunwayStartLatitude, HomeSpaceCenter.SecondLevelRunwayStartLongitude)]
-        public void EveryStartOfTheRunwayCounts(double lat, double lon)
+        [InlineData(1f, HomeSpaceCenter.StockRunwayStartLatitude, HomeSpaceCenter.StockRunwayStartLongitude)]
+        [InlineData(0f, HomeSpaceCenter.FirstLevelRunwayStartLatitude, HomeSpaceCenter.FirstLevelRunwayStartLongitude)]
+        [InlineData(0.5f, HomeSpaceCenter.SecondLevelRunwayStartLatitude, HomeSpaceCenter.SecondLevelRunwayStartLongitude)]
+        public void OnlyTheStartOfTheRunwaysPresentLevelCounts(float level, double lat, double lon)
         {
-            Assert.True(StandsOn("Runway", Row(lat, lon)));
-            Assert.False(StandsOn("LaunchPad", Row(lat, lon)));
+            Assert.True(StandsOn("Runway", Row(lat, lon), level));
+            Assert.False(StandsOn("LaunchPad", Row(lat, lon), level));
+            if (level == 1f)
+            {
+                Assert.False(StandsOn("Runway", Row(lat, lon), 0f));
+                Assert.False(StandsOn("Runway", Row(lat, lon), 0.5f));
+            }
+            else
+                Assert.False(StandsOn("Runway", Row(lat, lon), 1f));
+            string patch = SourceScanText.ReadCode(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "Parsek", "Patches", "LaunchSiteUnnamedVesselPatches.cs"));
+            Assert.Contains("LaunchSiteExclusionZones.RunwayLevel()", patch);
+        }
+
+        [Theory]
+        [InlineData(VesselType.Base, false)]
+        [InlineData(VesselType.DeployedScienceController, false)]
+        [InlineData(VesselType.DeployedSciencePart, false)]
+        [InlineData(VesselType.DeployedGroundPart, false)]
+        [InlineData(VesselType.DroppedPart, true)]
+        [InlineData(VesselType.Rover, true)]
+        [InlineData(VesselType.Ship, true)]
+        [InlineData(VesselType.EVA, true)]
+        public void WhatThePlayerPlacedToStay_IsNotCleared(VesselType type, bool cleared)
+        {
+            Assert.Equal(cleared, StandsOn("LaunchPad", Row(PadLat, PadLon, type)));
         }
 
         [Fact]
