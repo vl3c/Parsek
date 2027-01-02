@@ -16,7 +16,11 @@ WHAT IT HOLDS.
   every tank but the batteries empty) with the ReStock modules stripped, `vesselType = Probe`
   (as KSP saved it, so the heavier miner stays the root of the dock), `type = VAB` (the pad is
   that editor's site) and a Clamp-O-Tron Jr on the free top node of its front adapter: the same
-  port at the same place as `build_miner_rover_depot.py` gives the saved miner.
+  port at the same place as `build_miner_rover_depot.py` gives the saved miner. Its four wheels
+  are braked (`brakeInput = 1`; the field is persistent and `ModuleWheelBrakes.OnStart` keeps a
+  value that is not negative, decompiled 1.12.5), so it stands where it rolls out. The wheels have
+  next to no drag: with the brakes off it creeps away by itself, and after a drive it rolls on at
+  9 m/s for more than 20 s. `DriveVessel` lets braked wheels go and brakes them again at its end.
   THE NEIGHBOUR, index 0 and active: `Miner Watcher`, put where its donor `rover fuel 0` stood
   on the start of the runway (`pad-runway-pair` boots on that pose). It is 1.8 km from the pad:
   inside the 2.25 km a landed ship is loaded at, so the switch to it from the pad finds a LOADED
@@ -130,6 +134,10 @@ def build_craft() -> str:
     _one(lines, "ship = Mining Rover RC", "ship = " + CRAFT_NAME)
     _one(lines, "type = SPH", "type = VAB")
     _one(lines, "vesselType = Debris", "vesselType = Probe")
+    wheels = [i for i, l in enumerate(lines) if l == "\t\tbrakeInput = 0"]
+    assert len(wheels) == 4, len(wheels)
+    for i in wheels:
+        lines[i] = "\t\tbrakeInput = 1"
     # The root stands over the spawn point only when it is at x = z = 0.
     first = lines[_craft_parts(lines)[0][0]:_craft_parts(lines)[0][1]]
     assert "\tpart = probeStackSmall_4294412160" in first and "\tpos = 0,10,0" in first
