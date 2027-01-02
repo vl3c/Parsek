@@ -311,7 +311,7 @@ namespace Parsek
         internal Func<bool> OwnVesselForTesting;
 
         /// <summary>Stands for <see cref="FlightBodyOf"/> in a test, which has no planets; null counts no flight there.</summary>
-        internal Func<string, FlightBody?> BodyForTesting;
+        internal Func<string, FlightBody> BodyForTesting;
 
         /// <summary>
         /// A craft of the player is in the loaded game's world. An asteroid or comet is nobody's, and a ghost
@@ -378,7 +378,7 @@ namespace Parsek
 
         /// <summary>A body of the loaded game for the reading of flights (<see cref="FlightFactsPass"/>); null for a name it does not have.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static FlightBody? FlightBodyOf(string name)
+        internal static FlightBody FlightBodyOf(string name)
         {
             CelestialBody body = FlightGlobals.fetch != null ? FlightGlobals.Bodies.Find(b => b.name == name) : null;
             if (body == null)

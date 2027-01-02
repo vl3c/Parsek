@@ -73,10 +73,10 @@ namespace Parsek
             if (Facts.Ending != FlightEnding.Orbiting || Facts.EndingIsPredicted)
                 return;
             OrbitSegment end = Read.Rec.TerminalOrbitAsSegment();
-            FlightBody? body = string.IsNullOrEmpty(end.bodyName) ? null : Read.BodyOf(end.bodyName);
+            FlightBody body = string.IsNullOrEmpty(end.bodyName) ? null : Read.BodyOf(end.bodyName);
             // Stock called it an orbit; without the path its word stands.
             Facts.EndsInStableOrbit = body == null || !(end.semiMajorAxis > 0)
-                || new FlightOrbit { Body = body.Value, Elements = end }.Stable;
+                || new FlightOrbit { Body = body, Elements = end }.Stable;
             if (Facts.EndsInStableOrbit && !isInOrbit && body != null)
                 FlightSpans.Extend(Facts.Orbits, end.bodyName, Facts.EndUT, Facts.EndUT, true);
         }
@@ -200,13 +200,13 @@ namespace Parsek
             int deep = 0;
             while (body.Around != null)
             {
-                FlightBody? around = Read.BodyOf(body.Around);
+                FlightBody around = Read.BodyOf(body.Around);
                 BallisticExtrapolator.TwoBodyOrbit path;
                 if (around == null || ++deep > MostWorlds
-                    || !BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(body.Orbit, around.Value.GravParameter, out path))
+                    || !BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(body.Orbit, around.GravParameter, out path))
                     return;
                 sum += path.GetPositionAtUT(ut);
-                body = around.Value;
+                body = around;
             }
             Add(ut, sum.magnitude, off);
         }

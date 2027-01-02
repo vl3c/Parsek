@@ -9,10 +9,10 @@ namespace Parsek.Tests
     {
         private static readonly Dictionary<string, FlightBody> Stock = Make();
 
-        internal static FlightBody? Of(string name)
+        internal static FlightBody Of(string name)
         {
             FlightBody body;
-            return Stock.TryGetValue(name, out body) ? body : (FlightBody?)null;
+            return Stock.TryGetValue(name, out body) ? body : null;
         }
 
         internal static IReadOnlyCollection<string> Names => Stock.Keys;
