@@ -60,19 +60,6 @@ namespace Parsek.Tests.Race
             ParsekLog.Verbose("FlightNotes", cost.Line(recordingId));
         }
 
-        /// <summary>The rig has no planets, so its exchange counts no flight; this is the pass that the game runs beside it.</summary>
-        private static void CountFlights()
-        {
-            List<RecordingTree> trees = RecordingStore.CommittedTrees.ToList();
-            List<Recording> flights = FlightFactsCorpus.FlightsOf(trees);
-            var memory = new FlightFactsMemory();
-            var pass = new OwnStatsPass("k", new FlightFactsPass(flights, memory, FlightFactsBodies.Of), memory, () => FlightLinkReader.Steps(trees, null, null),
-                new OwnFacts { Worlds = FlightFactsBodies.Names, StartWorld = "Kerbin" }, FlightFactsCorpus.Worlds, GameCalendar.StockKerbin);
-            while (pass.Step())
-            {
-            }
-        }
-
         private void MoveTo(string at, double alt, string label, params string[] stockIds)
         {
             ParsekLog.Info(Seam, TestCommandCheatTeleportPosition.FormatLine("Jumping Flea", "Kerbin", at, alt, -0.1, 105.4, TeleportUT));
@@ -120,8 +107,6 @@ namespace Parsek.Tests.Race
             BookMilestones(flight.RecordingId, "ReachedSpace", "POIKerbinMonolith01", "RunwayLanding", "LaunchPadLanding", "KSCLanding");
             Begin();
             Sync();
-            CountFlights();
-            SyncNow();
             ListHandles(ListHandlesKind.Board);
             Label("race54-b-flew");
 

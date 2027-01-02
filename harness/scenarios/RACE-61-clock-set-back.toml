@@ -103,11 +103,11 @@ required = [
   # ---- the clock goes back: nothing new goes out ----
   "MISSIONMARK label=race61-over ut=[^\\n]*\\n[\\s\\S]*?racecommand clock: ahead=-\\d+ now=2026-12-22T18:45:0\\dZ(?:(?!\\[RaceSync\\] exported seq=)[\\s\\S])*?MISSIONMARK label=race61-back ut=",
 
-  # ---- the stop is dated like her first share ----
-  "\\[RaceSync\\] exported seq=1 [^\\n]* stamp=(\\S+) [\\s\\S]*?MISSIONMARK label=race61-back ut=[\\s\\S]*?\\[RaceSync\\] exported seq=2 [^\\n]* stamp=\\1 [^\\n]* stopped=true clockSlow=true lastByClock=\\1\\s[\\s\\S]*?\\[RaceSync\\] copied out seq=2 [\\s\\S]*?MISSIONMARK label=race61-menu ut=",
+  # ---- the stop is dated like her last share before it, the one with the numbers of her flights ----
+  "\\[RaceSync\\] exported seq=(\\d+) [^\\n]* stamp=(\\S+) (?:(?!\\[RaceSync\\] exported seq=)[\\s\\S])*?MISSIONMARK label=race61-back ut=[\\s\\S]*?\\[RaceSync\\] exported seq=(?!\\1 )(\\d+) [^\\n]* stamp=\\2 [^\\n]* stopped=true clockSlow=true lastByClock=\\2\\s[\\s\\S]*?\\[RaceSync\\] copied out seq=\\3 [\\s\\S]*?MISSIONMARK label=race61-menu ut=",
 
   # ---- loaded again: first the look, then the share ----
-  "MISSIONMARK label=race61-menu ut=[\\s\\S]*?not shared: reason=clock-unsure\\s[\\s\\S]*?\\[RaceSync\\] exported seq=3 (?:(?!stopped=true)[^\\n])* clockSlow=true lastByClock=[\\s\\S]*?\\[RaceSync\\] copied out seq=3 [\\s\\S]*?MISSIONMARK label=race61-again ut=",
+  "MISSIONMARK label=race61-menu ut=[\\s\\S]*?not shared: reason=clock-unsure\\s[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) (?:(?!stopped=true)[^\\n])* clockSlow=true lastByClock=[\\s\\S]*?\\[RaceSync\\] copied out seq=\\1 [\\s\\S]*?MISSIONMARK label=race61-again ut=",
 
   # ---- Bob is the winner to the end ----
   "racecommand clock: ahead=0 [\\s\\S]*?listhandles board row index=\\d id=ReachedSpace holders=p_1{32} names='Ana' [^\\n]* marks='p_1{32}@[0-9.]+:after-the-end' [\\s\\S]*?MISSIONMARK label=race61-end ut=",

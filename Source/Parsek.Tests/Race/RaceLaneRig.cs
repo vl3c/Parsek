@@ -51,6 +51,7 @@ namespace Parsek.Tests.Race
         {
             RaceGate.Clear(out _);
             RaceFreeze.ResetForTesting();
+            RaceClock.AheadForTesting = TimeSpan.Zero;
             ParsekGameModeGate.ResetForTesting();
             RecordingPaths.SaveRootOverrideForTesting = null;
             RecordingStore.ResetForTesting();
@@ -145,7 +146,7 @@ namespace Parsek.Tests.Race
             session?.Sync.Stop();
             // lastSyncRealTime counts whole seconds, and between two scenes of the game there is more than one.
             if (session != null)
-                Thread.Sleep(1000 - DateTime.UtcNow.Millisecond);
+                RaceClock.AheadForTesting += TimeSpan.FromMilliseconds(1000 - new RaceClock().UtcNow.Millisecond);
             session = RaceSession.Open(links[save], RaceFolder.ForSave(SaveDirectory(save)));
             boot.StartSync(session, save, inFlight, loadedSave);
         }
@@ -177,7 +178,7 @@ namespace Parsek.Tests.Race
                 Assert.True((DateTime.UtcNow - began).TotalSeconds < 20, "the exchange does not end:\n" + string.Join("\n", log));
             }
             while (!TestCommandRaceCommand.IsSyncDone(session.Local.LastSyncRealTime, lastSync,
-                (DateTime.UtcNow - began).TotalSeconds + (afterADoing ? 0 : TestCommandRaceCommand.SyncMinSeconds), session.Sync.Step() || session.Sync.HasNumbersToShare));
+                (DateTime.UtcNow - began).TotalSeconds + (afterADoing ? 0 : TestCommandRaceCommand.SyncMinSeconds), StepToTheLastShare()));
             LogSync(lastSync);
         }
 
@@ -187,12 +188,23 @@ namespace Parsek.Tests.Race
             session.Sync.RequestSyncNow();
             DateTime began = DateTime.UtcNow;
             while (!TestCommandRaceCommand.IsRequestedSyncDone(session.Sync.IsSyncRequested, TestCommandRaceCommand.SyncMinSeconds,
-                session.Sync.Step() || session.Sync.HasNumbersToShare))
+                StepToTheLastShare()))
             {
                 Thread.Sleep(5);
                 Assert.True((DateTime.UtcNow - began).TotalSeconds < 20, "the exchange does not end:\n" + string.Join("\n", log));
             }
             LogSync(session.Runtime.ReadLastSync());
+        }
+
+        /// <summary>A frame of the applier. The numbers of a flight go out at the next look, up to a second after they are counted: the clock runs ahead to it.</summary>
+        private bool StepToTheLastShare()
+        {
+            if (session.Sync.Step())
+                return true;
+            if (!session.Sync.HasNumbersToShare)
+                return false;
+            RaceClock.AheadForTesting += TimeSpan.FromSeconds(0.1);
+            return true;
         }
 
         private void LogSync(string lastSync)
