@@ -125,6 +125,17 @@ namespace Parsek.Tests
             Assert.All(Ships(), s => Assert.Single(s.Docks));
         }
 
+        // catches: the time docked counted for both ships, where the station stood alone before the dock and was flown on after it.
+        [Fact]
+        public void ACoastThatNobodyFlewEndsWithADock()
+        {
+            Supply(200);
+            facts["s1"] = new FlightMaker("s1", 500).At("Kerbin", 0, 0, 90000).Space(300, 90000).Ends(TerminalState.Orbiting).Facts();
+            Add(new FlightMaker("s2", 1400).At("Kerbin", 0, 0, 90000).Space(100, 90000), "station", "s1");
+            // As above, but the station's 500 s that nobody flew are in the 800 s, and 100 s after the undocking come to them.
+            Assert.InRange(Value("time-in-flight").Value, 1296, 1298);
+        }
+
         [Fact]
         public void KerbalsWhoLeft()
         {

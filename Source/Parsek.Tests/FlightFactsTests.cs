@@ -139,6 +139,18 @@ namespace Parsek.Tests
             Near(120, Value("time-in-flight", FlightMaker.Ship(first, second)), 0.6);
         }
 
+        // catches: months on the way to another planet that count nowhere, because the player warped at the Space Center.
+        [Theory]
+        [InlineData(TerminalState.Orbiting, 1001350.0)]
+        [InlineData(TerminalState.SubOrbital, 1001350.0)]
+        [InlineData(TerminalState.Docked, 1350.0)]
+        public void ACoastThatNobodyFlewIsTimeInFlight(TerminalState left, double seconds)
+        {
+            var first = new FlightMaker("a").Stand(3).Air(100, 0, 1, 69000).Space(50, 90000).Orbit(600, 80000, 90000).Ends(left);
+            var second = new FlightMaker("b", first.UT + 1e6).At("Kerbin", 0, 0, 90000).Orbit(600, 80000, 90000);
+            Near(seconds, Value("time-in-flight", FlightMaker.Ship(first, second)), 5);
+        }
+
         // ------------------------------------------------------------------ heights
 
         [Fact]

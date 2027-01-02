@@ -110,8 +110,22 @@ namespace Parsek
 
         internal IEnumerable<ShipStay> Landings => Stays.Where(s => s.IsLanding);
 
-        /// <summary>Seconds off the ground, without the longer times that nobody knows.</summary>
-        internal double TimeOffGround => Spells.Where(s => s.IsOff && !IsGlitch(s)).Sum(s => s.Seconds);
+        /// <summary>Seconds off the ground up to its last flight, the coasts too that nobody flew.</summary>
+        internal double TimeOffGround => Spells.Where(s => s.IsOff && !IsGlitch(s)).Sum(s => s.Seconds) + Enumerable.Range(1, Math.Max(0, Spells.Count - 1)).Sum(CoastBefore);
+
+        /// <summary>
+        /// Seconds between two times off the ground with no flight between them, when it was left in space: nothing lands by itself. Up to the
+        /// dock of another ship, from which on the two count as one.
+        /// </summary>
+        private double CoastBefore(int at)
+        {
+            ShipSpell left = Spells[at - 1], next = Spells[at];
+            FlightEnding ending = left.Parts[left.Parts.Count - 1].Flight.Facts.Ending;
+            if (!left.IsOff || !next.IsOff || left.IsCut || ending != FlightEnding.Orbiting && ending != FlightEnding.SubOrbital)
+                return 0;
+            double until = Docks.Where(d => d.UT >= left.UntilUT && d.UT < next.FromUT).Select(d => d.UT).DefaultIfEmpty(next.FromUT).Min();
+            return Math.Max(0, until - left.UntilUT);
+        }
 
         private bool IsGlitch(ShipSpell spell)
         {

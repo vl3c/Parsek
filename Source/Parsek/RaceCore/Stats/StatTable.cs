@@ -50,7 +50,7 @@ namespace Parsek
                 "How many ships were destroyed. Debris does not count, and neither does a stage that was dropped with nobody aboard and not flown afterwards.",
                 FlightRules.ShipsCrashed, readsShips: true),
             new StatEntry("time-in-flight", StatTab.Statistics, null, "Time in flight", StatUnit.Duration, StatBest.None, 1,
-                "The time that each ship was off the ground, in space too, added up. Two docked ships count as one.",
+                "The time that each ship was off the ground, in space too, up to its last flight, added up. Two docked ships count as one.",
                 FlightRules.TimeInFlight, readsShips: true),
             new StatEntry("distance-driven", StatTab.Statistics, null, "Distance driven", StatUnit.Distance, StatBest.None, 1,
                 "How far ships drove on their wheels. The roll before a takeoff and after a landing does not count.",
@@ -123,7 +123,7 @@ namespace Parsek
                 "How near to the middle of the Sun a ship came.",
                 FlightRules.ClosestToSun, readsShips: true),
             new StatEntry("longest-drive", StatTab.Records, StatGroups.Distance, "Longest drive", StatUnit.Distance, StatBest.Most, 1,
-                "The longest way that a ship drove on its wheels without a stop. The roll before a takeoff and after a landing does not count.",
+                "The longest way that a ship drove on its wheels from one flight to the next, with stops. The roll before a takeoff and after a landing does not count.",
                 FlightRules.LongestDrive, readsShips: true),
             new StatEntry("longest-glide", StatTab.Records, StatGroups.Distance, "Longest glide", StatUnit.Distance, StatBest.Most, 1,
                 "The longest way of a ship through the air to its landing with no engine and no parachute, at least 1 km and twice as far as it came down. "

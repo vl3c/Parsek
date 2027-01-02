@@ -134,7 +134,7 @@ W = one for each world that fits. Source: F the saved flight, N a note of the wa
 | Dockings | two ships become one in space or on the ground, each once | F |
 | Kerbals outside | each time a kerbal left a ship | F |
 | Ships recovered, ships crashed | how a ship's last flight ended; debris and kerbals do not count, and neither does a crashed stage that was let go with nobody aboard and not flown afterwards (4a) | F |
-| Time in flight | of each ship the time off the ground, added up | F |
+| Time in flight | of each ship the time off the ground up to its last flight, added up; a coast in space that nobody flew counts, up to a dock in it (4a) | F |
 | Distance driven | way over ground of a ship that has wheels, wheels down; a kerbal on foot, a sliding lander, the roll before a takeoff and after a landing do not count | F |
 | Debris left in orbit | each dropped stage or broken-off piece whose recording ends in a stable orbit, also when it was deleted later. Pieces that break off debris itself are not recorded and so not counted | F |
 | Worlds visited, worlds landed on | of the game's worlds without the own one; visited = a ship or kerbal was in its sphere of influence, the Sun's too; landed = a ship was down for 10 s | F |
@@ -193,6 +193,9 @@ Found on the committed fixtures while building R9-02. Each limit has a test.
 - **Round by air:** past 170 degrees from its start, back to within 50 km; more than 60 s between two samples in the air breaks it.
 - **A stable orbit** clears the air (or the ground) by 2 km, because an orbit read from two samples half a second apart is not exact.
 - **Deepest dive** is the depth of the ship's middle; under 10 m it is a hull that floats.
+- **A coast that nobody flew** is in no recording. Of a ship that was left in space and is in space in its next flight, it is time in flight: nothing lands by itself. After a ship's last
+  flight nothing is added.
+- **Longest drive** is all the way on wheels between two flights, stops within it: where a recording ends says only when the player left the rover.
 - **Cargo:** less than one unit is what a tank loses by rounding; electric charge is no cargo. Stored parts are one row, "parts".
 - **Most science in one transmission** is in no recording (stock pays a transmission out in pieces), so it waits for the watch (R9-03).
 
