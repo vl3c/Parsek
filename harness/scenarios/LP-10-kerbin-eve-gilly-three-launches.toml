@@ -44,7 +44,7 @@ id = "LP-10-kerbin-eve-gilly-three-launches"
 tier = "operator"
 description = "STOPS OF LAUNCH 1 MOVED 2026-12-26, RE-FLOWN GREEN 2026-12-26_0105. RE-TIMED 2026-12-24 for the windows' own paths, RE-FLOWN GREEN 2026-12-24_2256 (see the top of this file). Loops the recorded flight from Kerbin through Eve to Gilly (eve-gilly-recorded) for three launches running and stops on both sides of Gilly's edge, with a save and an F9 after the second: Gilly is in place each time."
 instanceProfile = "stock-minimal"
-tags = ["LP-10", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "quickload", "kerbin", "eve", "gilly", "map-render", "flown"]
+tags = ["LP-10", "player-loop", "loop-playback", "tour", "seam-census", "quickload", "kerbin", "eve", "gilly", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eve-gilly-recorded"
@@ -64,25 +64,36 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924", loop = "true" }, label = "mc", expect = "OK" },
   # "Warp to...": the first launch, from the pad.
   { cmd = "StartLoopPlayback", args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: 60 s before the edge Kerbin to the Mun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+26125}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+26137}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+26365}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+26377}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: 60 s before the edge Mun to Kerbin, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+29369}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+29381}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+29609}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+29621}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0: 60 s before the edge Sun to Eve, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+3114643}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3114655}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+3114883}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3114895}", maxRate = "1" }, expect = "OK", budget = 180 },
-  # Launch 0: 60 s before the edge Eve to Gilly, then 60 s after it (on an orbit; from 170 s on the
-  # map draws recorded points, which no crossing line reads).
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+3320475}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3320487}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+3320595}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3320607}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+3545900}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3545912}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+3546140}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3546152}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: over the edge Eve to Gilly at 1x, from 15 s before it to 25 s after: the recording has one orbit for
+  # 15 s from there, and the crossing line reads no later one.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+3751778}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3751818}", maxRate = "1" }, expect = "OK", budget = 180 },
   # The next launch.
   { cmd = "StartLoopPlayback", args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924" }, label = "s1", expect = "OK", budget = 300 },
-  # Launch 1: 60 s before the edge Eve to Gilly, then 60 s after it (on an orbit; from 170 s on the
-  # map draws recorded points, which no crossing line reads).
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+4086010}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4086022}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+4086130}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4086142}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: 60 s before the edge Mun to Kerbin, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+29368}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+29380}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+29608}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+29620}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: over the edge Eve to Gilly at 1x, from 15 s before it to 25 s after: the recording has one orbit for
+  # 15 s from there, and the crossing line reads no later one.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+4017035}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4017075}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Save and load with the ship at Gilly: the loop keeps its next launch.
   { cmd = "SaveGame", args = { name = "quicksave" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "quicksave", playerLoad = "true" }, expect = "OK", budget = 300 },
@@ -91,18 +102,21 @@ steps = [
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   # And the one after it.
   { cmd = "StartLoopPlayback", args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924" }, label = "s2", expect = "OK", budget = 300 },
-  # Launch 2: 60 s before the edge Eve to Gilly, then 60 s after it (on an orbit; from 170 s on the
-  # map draws recorded points, which no crossing line reads).
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+4993948}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+4993960}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+4994068}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+4994080}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2: 60 s before the edge Mun to Kerbin, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+22489}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+22501}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+22729}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+22741}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2: over the edge Eve to Gilly at 1x, from 15 s before it to 25 s after: the recording has one orbit for
+  # 15 s from there, and the crossing line reads no later one.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+3918937}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+3918977}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
 [dimensionsCovered]
 D9  = ["fast-forward"]
-D11 = ["reaim-lambert", "arrival-hold"]
+D11 = ["reaim-lambert"]
 D14 = ["eve", "gilly", "scene-flight", "sandbox"]
 
 [expectations]
@@ -118,20 +132,26 @@ required = [
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
   "FastForwardToEventUT: jumping to UT=",
-  "ENGAGED re-aim Kerbin->Eve via Sun; ",
-  "ARRIVAL HOLD dest=Eve kind=config [^\\r\\n]*moons=1 ",
-  "landing turn ELIGIBLE \\(Kerbin->Eve\\)[^\\r\\n]* moon=Gilly\\)",
-  "last coast aimed: member=[0-9a-f]+ window=0 ",
+  "MissionLoopUnit: mission='[^']*' tree=16af6b5e546a4bef86fcd8cde1ddc924 tour=Kerbin\\*1-Eve\\*1 ",
+  "Launch plan: mission='[^']*' method=tour ",
+  "launch worked out: mission=[^\\r\\n]+ launch=0 at=[0-9.]+ plays=[0-9]+ clean=1 way=Kerbin-Eve ",
+  "launch worked out: mission=[^\\r\\n]+ launch=1 at=[0-9.]+ plays=[0-9]+ clean=1 way=Kerbin-Eve ",
+  "launch worked out: mission=[^\\r\\n]+ launch=2 at=[0-9.]+ plays=[0-9]+ clean=1 way=Kerbin-Eve ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Mun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Mun to=Kerbin verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Eve verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Eve to=Gilly verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Mun to=Kerbin verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Eve to=Gilly verdict=clean ",
-  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Eve to=Gilly verdict=clean [\\s\\S]*?loadgame [\\s\\S]*?seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Eve to=Gilly verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Eve to=Gilly verdict=clean [\\s\\S]*?loadgame [\\s\\S]*?seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Mun to=Kerbin verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Eve to=Gilly verdict=clean ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "timejump refused reason=",
   "FORCED FAITHFUL",
-  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Sun to=Eve verdict=(jump|unmeasured)",
+  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=(Kerbin to=Mun|Mun to=Kerbin) verdict=(jump|unmeasured)",
+  "recId=[0-9a-f]+ cycle=[uo]0 from=Sun to=Eve verdict=(jump|unmeasured)",
   "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Eve to=Gilly verdict=(jump|unmeasured)",
   "reaim window fell back faithful",
 ]
