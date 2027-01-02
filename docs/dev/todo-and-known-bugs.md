@@ -5170,6 +5170,8 @@ each ship in a rival's game with the one in its owner's, and mended in the merge
 - **Found in main's own code, mended here too:** a ship that waits near its station (`StationLeaveCoast.TryCircleAside`) and whose recording ends exactly where its clock stands was taken for one that had waited, and its last seconds were placed up to 27 km off. It is still on the way there (`EndsAtTheStand`). Main needs the same lines.
 
 ---
+- Lanes green 2027-01-02 on 45ee4cab78: RACE-46 (`2027-01-02_0009`), RACE-53 (`_0014`), RACE-10 (`_0018`), RACE-65 (`_0021`), RACE-64 (`_0023`), RACE-63 (`_0028`).
+- The race folder `rival-led-in-route` of RACE-59 is written again: by main's new rule its second ship follows the station's path over its last 12 minutes in steps of 20 s, where it turned twice before.
 
 ## MP-LOOP-ROW-AFTER-A-SHAKE: a loop to one example station is shared anew after its station shook a few metres [OPEN, minor; measured in unit tests 2026-12-31]
 
