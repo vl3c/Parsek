@@ -281,6 +281,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 - The mirror of cause 2 above: a burn over the limit (143 m/s for Minmus) within about the last tenth of the way to the moon leaves only the short coast behind it to aim.
 - Not as small as the way home: `MoonBend.EarlyBurn`, `TryAim` and the drawn segments all run forward from the moon's edge, so this one has to be flown backward from it.
+- Also open: with a stage let go between the moon's edge and the burn (burn at 5,000 s, stage at 2,000 s) neither way can be aimed, and a push of 0.05 m/s switches between launches timed to the stations and none. How a ship under way is drawn then is not checked.
 - The same gap just under the limit, on both ways: a burn of some 100 to 143 m/s within an hour of the edge is not kept, and such a flight leaves every 25 days or more rarely where 11 to 17 would do.
 
 ## ~~DISCARD-NAMES-DELIVERIES-OF-THE-WHOLE-MISSION: the log line about route deliveries during a discarded flight lists every delivery since the mission's first launch~~ [FOUND 2027-01-01 in the log of the owner's playtest (18:19:11 and 18:42:17); log only, low; FIXED 2027-01-01, unit test]
