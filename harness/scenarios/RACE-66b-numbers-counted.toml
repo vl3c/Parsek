@@ -2,7 +2,7 @@ schema = 1
 id = "RACE-66b-numbers-counted"
 tier = "operator"
 # =====================================================================================
-# THE NUMBERS OF THE STATISTICS AND RECORDS TABS, COUNTED IN THE GAME AND CHECKED: BOB'S HALF. NOT FLOWN YET.
+# THE NUMBERS OF THE STATISTICS AND RECORDS TABS, COUNTED IN THE GAME AND CHECKED: BOB'S HALF. FLOWN ONCE, red by the lane itself.
 # RACE-66a's header says what the pair proves, how it is started and how to read a red one. Bob flies nothing:
 # his career has a depot and a tanker that docked, gave fuel and undocked. His KSP counts them, shares the
 # numbers, and ends with the same record holders as Ana's.
@@ -33,6 +33,10 @@ kind = "seam"
 steps = [
   { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # This career was saved before the split of a launch took the first half's ship file away, and each load of it
+  # drops two of them in memory (ParsekScenario.ChainHeadRepair). Nothing of a player goes out while a file of
+  # his is not written, so save once. A multiplayer game is new, so no player's game has such files.
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
   { harness = "folderSync", args = { op = "start" } },
   { cmd = "RaceCommand", args = { action = "sync" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "race66-in" }, label = "in", expect = "OK" },
