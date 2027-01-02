@@ -67,7 +67,9 @@ namespace Parsek.InGameTests
     /// what A actually picked up.
     /// Cell 6 has no source at all: two Space Center routes deliver to ONE vessel, and
     /// the launch check (design 6.5) keeps the second one's ship at home while the first
-    /// one's is on its way to fill the room.</para>
+    /// one's is on its way to fill the room.
+    /// Cell 7 has two routes that start at the shared depot, A the more important one: the depot keeps
+    /// A's load (design 6.5 rule 9), so B's second ship stays home and A's finds its cargo.</para>
     ///
     /// <para><b>Determinism, and what is emulated.</b> The route TOPOLOGY and the loop
     /// CLOCK are synthetic (the builder shapes are ported from
@@ -80,7 +82,7 @@ namespace Parsek.InGameTests
     /// vessel, and every debit is a real resource write. Processing ORDER is pinned by
     /// the production rule that a tick flies the docks it owes in date order: each of B's
     /// docks lies 50 s after one of A's, so A's window always comes first
-    /// (<c>DispatchPriority</c>, A 0 and B 1, only decides a tie).</para>
+    /// (<c>DispatchPriority</c> is equal, or the depot would keep a load for A, which is cell 7).</para>
     ///
     /// <para><b>The numeric band, stated because a fixture outside it must SKIP.</b>
     /// With A's windows at 4 + 6 (M = 10) and B needing 8, the source's stored
@@ -186,6 +188,11 @@ namespace Parsek.InGameTests
         private const double SecondCargo = 4.0;
         private const double StationEmptiedBy = 6.0;
 
+        // Cell 7: B leaves at SecondLaunchUT0 and every SecondCadence, A at ImportantLaunchUT, after B's second
+        // launch. 15 in the depot hold A's 8 and B's 4 once (11 are left), not twice.
+        private const double ImportantLaunchUT = 1900.0;
+        private const double ImportantCargo = 8.0;
+
         /// <summary>Which competitor route an arrangement stores beside holder A.</summary>
         private enum CompetitorShape
         {
@@ -199,6 +206,9 @@ namespace Parsek.InGameTests
             /// <summary>Cell 6: no holder and no source; two Space Center routes that
             /// deliver to one station, the active vessel.</summary>
             SharedStation,
+            /// <summary>Cell 7: no holder; two routes that start docked at the shared source, the
+            /// first the more important one.</summary>
+            SharedDepot,
         }
 
         private const string IsolatedOnlyBatchSkipReason =
@@ -1063,6 +1073,118 @@ namespace Parsek.InGameTests
             yield break;
         }
 
+        // ==================================================================
+        // Cell 7: the depot keeps a load for the more important route
+        // ==================================================================
+
+        [InGameTest(Category = "RouteEscrowContention", Scene = GameScenes.FLIGHT,
+            AllowBatchExecution = false,
+            RestoreBatchFlightBaselineAfterExecution = true,
+            BatchSkipReason = IsolatedOnlyBatchSkipReason,
+            Description = "ROUTE-PRIORITY-AT-A-SHARED-DEPOT live proof: two STORED routes start at ONE depot with 15 " +
+                "LiquidFuel. The busy route takes 4 each time; the important one (priority +1) takes 8 and leaves " +
+                "later. The busy route's first ship leaves, because 4 fit above the kept 8. Its second launch finds " +
+                "11 and is HELD with source-kept:<pid>:<name>:LiquidFuel:<important route>, short of 1. Then the " +
+                "important ship leaves and delivers its 8. Skips with a named reason when the depot cannot be " +
+                "provided or falls outside the [12,18) LiquidFuel band")]
+        public IEnumerator Priority_DepotKeepsTheImportantRoutesLoad_BusyRouteWaits()
+        {
+            IEnumerator unpackWait = LogisticsOriginDebitRuntimeTests.WaitForActiveVesselUnpack();
+            while (unpackWait.MoveNext())
+                yield return unpackWait.Current;
+
+            var fixture = new UnloadedFuelVesselFixture.EnsureResult();
+            try
+            {
+                IEnumerator ensure = EnsureSharedSource(fixture);
+                while (ensure.MoveNext())
+                    yield return ensure.Current;
+
+                Vessel source = fixture.Vessel;
+                Vessel station = FlightGlobals.ActiveVessel;
+                if (!RouteOrchestrator.EndpointStoreIsLiveParts(station) || station == source)
+                    InGameAssert.Skip("PRECONDITION: no loaded active vessel to serve as the station");
+                double storedBefore = ProbeSourceStored(source);
+                var arrange = new ContentionArrangement(
+                    "priority-keeps-a-load", source, CompetitorShape.SharedDepot, SecondCadence);
+                try
+                {
+                    arrange.Arm();
+                    int ledgerStart = RouteEventLog.Events != null ? RouteEventLog.Events.Count : 0;
+                    InGameAssert.IsTrue(RouteStore.TryGetRoute(arrange.RouteAId, out Route important),
+                        "The important route is not in the store");
+                    InGameAssert.IsTrue(RouteStore.TryGetRoute(arrange.RouteBId, out Route busy),
+                        "The busy route is not in the store");
+                    string token = "source-kept:" + source.persistentId.ToString(IC) + ":";
+
+                    // ---- The busy route's first ship: its 4 fit above the kept 8. ----
+                    SetStationRoom(station, StationRoom);
+                    arrange.RunTick(SecondLaunchTickUT);
+                    arrange.AssertLogged("LaunchCheck: route " + arrange.ShortB + " loopCycle=0 leaves launchUT=1200",
+                        "the busy route's first launch line");
+                    arrange.RunTick(SecondDockTickUT);
+                    double storedAfterBusy = ProbeSourceStored(source);
+                    InGameAssert.ApproxEqual(storedBefore - SecondCargo, storedAfterBusy, ResourceTolerance,
+                        $"The busy ship must take its whole cargo (stored={storedAfterBusy.ToString("R", IC)})");
+
+                    // ---- Its second launch: the depot holds enough for it, but not above the kept load. ----
+                    arrange.RunTick(SecondRelaunchTickUT);
+                    arrange.AssertLogged(
+                        "LaunchCheck: route " + arrange.ShortB + " loopCycle=1 HELD kind=OriginLacksCargo reason=" + token,
+                        "the busy route's held launch line");
+                    arrange.AssertLogged("KeptCargo: route " + arrange.ShortB + " waits at depot pid=",
+                        "the line with the amounts of the kept load");
+                    InGameAssert.AreEqual(RouteDispatchEvaluator.EligibilityFailureKind.OriginLacksCargo, busy.LastHoldKind,
+                        "The busy route must be held for lack of cargo");
+                    InGameAssert.IsTrue(RouteKeptCargo.TryReadToken(busy.LastHoldDetail, out RouteKeptCargo.KeptToken told)
+                            && told.Route == important.Name && told.Cargo == LiquidFuelName,
+                        "The hold must name the important route and the cargo, got " + busy.LastHoldDetail);
+                    double shortBy = busy.LastHoldShortfall;
+                    InGameAssert.ApproxEqual(ImportantCargo + SecondCargo - storedAfterBusy, shortBy, ResourceTolerance,
+                        "The hold must be short by what is missing above the kept load");
+                    bool heldShipHidden = RouteLaunchGate.ShowsNoShip(busy, SecondRelaunchTickUT);
+                    InGameAssert.IsTrue(heldShipHidden, "No ship may be shown for the held launch");
+
+                    // ---- The important ship finds its cargo, leaves and delivers it. ----
+                    SetStationRoom(station, StationRoom);
+                    arrange.RunTick(ImportantLaunchUT + 1.0);
+                    arrange.AssertLogged("LaunchCheck: route " + arrange.ShortA + " loopCycle=0 leaves launchUT=1900",
+                        "the important route's launch line");
+                    arrange.RunTick(ImportantLaunchUT + DockUtA0 - SpanStartA + 1.0);
+                    double delivered = SumRouteRowAmount(ledgerStart, arrange.RouteAId, RouteEventType.RouteCargoDelivered, -1);
+                    double storedAfter = ProbeSourceStored(source);
+                    InGameAssert.AreEqual(1, important.CompletedCycles, "The important route must complete its run");
+                    InGameAssert.ApproxEqual(ImportantCargo, delivered, ResourceTolerance,
+                        $"The important ship must deliver its whole cargo (delivered={delivered.ToString("R", IC)})");
+                    InGameAssert.ApproxEqual(storedAfterBusy - ImportantCargo, storedAfter, ResourceTolerance,
+                        $"The depot must have paid for it and for nothing else (stored={storedAfter.ToString("R", IC)})");
+                    InGameAssert.AreEqual(1, busy.CompletedCycles, "The busy route must have flown once only");
+
+                    ParsekLog.Info("TestRunner",
+                        "EscrowContention: cell=priority-keeps-a-load busyHeld=1"
+                        + " heldShipShown=" + (heldShipHidden ? "0" : "1")
+                        + " routeA=" + arrange.ShortA + " routeB=" + arrange.ShortB
+                        + " sourcePid=" + source.persistentId.ToString(IC)
+                        + " stored=" + Amt(storedBefore)
+                        + " afterBusy=" + Amt(storedAfterBusy)
+                        + " kept=" + Amt(ImportantCargo)
+                        + " busyNeeds=" + Amt(SecondCargo)
+                        + " shortBy=" + Amt(shortBy)
+                        + " deliveredByA=" + Amt(delivered)
+                        + " storedAfter=" + Amt(storedAfter));
+                }
+                finally
+                {
+                    arrange.Teardown();
+                }
+            }
+            finally
+            {
+                UnloadedFuelVesselFixture.Cleanup(fixture);
+            }
+            yield break;
+        }
+
         /// <summary>
         /// Runs the production <c>onGameSceneSwitchRequested</c> escrow handler on the
         /// live scenario with a FLIGHT -&gt; FLIGHT action, without raising the stock
@@ -1132,7 +1254,8 @@ namespace Parsek.InGameTests
             {
                 Label = label;
                 this.source = source;
-                spanStartB = shape == CompetitorShape.SharedStation ? SecondLaunchUT0 : SpanStartB;
+                spanStartB = shape == CompetitorShape.SharedStation || shape == CompetitorShape.SharedDepot
+                    ? SecondLaunchUT0 : SpanStartB;
                 cadenceB = competitorCadence;
                 Shape = shape;
                 SourcePid = source != null ? source.persistentId : 0u;
@@ -1143,11 +1266,11 @@ namespace Parsek.InGameTests
                 // no ambiguity. A shorter shared prefix would truncate both to the same
                 // 8 chars and the reserving-route segment of the M6 hold token could
                 // not be pinned to A.
-                RouteAId = (shape == CompetitorShape.SharedStation ? "launchA-" : "escrowA-") + Guid.NewGuid().ToString("N").Substring(0, 8);
-                // The docked-origin competitor and the two routes of cell 6 get their own
+                RouteAId = (shape == CompetitorShape.SharedStation ? "launchA-" : shape == CompetitorShape.SharedDepot ? "depotsA-" : "escrowA-") + Guid.NewGuid().ToString("N").Substring(0, 8);
+                // The docked-origin competitor and the two routes of cells 6 and 7 get their own
                 // 8-character prefixes so a pinned token can never confuse them with the
                 // holder and the pickup-source competitor.
-                RouteBId = (shape == CompetitorShape.SharedStation ? "launchB-"
+                RouteBId = (shape == CompetitorShape.SharedStation ? "launchB-" : shape == CompetitorShape.SharedDepot ? "depotsB-"
                         : shape == CompetitorShape.DockedOrigin ? "escrowO-" : "escrowB-")
                     + Guid.NewGuid().ToString("N").Substring(0, 8);
                 ShortA = RouteIds.Short(RouteAId);
@@ -1171,8 +1294,8 @@ namespace Parsek.InGameTests
                 // to hold the manifest. Snapshot first so the teardown restores
                 // whatever the headroom drain and the delivery moved.
                 deliverySnapshot = SnapshotLoadedLiquidFuel(deliveryTarget);
-                // Cell 6 sets the station's room itself, to the exact amount.
-                if (Shape != CompetitorShape.SharedStation
+                // Cells 6 and 7 set the station's room themselves, to the exact amount.
+                if (Shape != CompetitorShape.SharedStation && Shape != CompetitorShape.SharedDepot
                     && !DestinationHeadroomFixture.TryEnsureDestinationHeadroom(
                         deliveryTarget, LiquidFuelName, ReservedTotalA, out _, out string headroomSkip))
                     InGameAssert.Skip(headroomSkip);
@@ -1202,6 +1325,13 @@ namespace Parsek.InGameTests
                     AddSpaceCenterRoute(RouteBId, treeBId, deliveryTarget, SecondCargo, 1,
                         SecondLaunchUT0, SecondDockUT0, cadenceB);
                 }
+                else if (Shape == CompetitorShape.SharedDepot)
+                {
+                    AddDepotRoute(RouteAId, treeAId, source, deliveryTarget, "Parsek Important In-Game", ImportantCargo, +1,
+                        ImportantLaunchUT, DockUtA0, CadenceA);
+                    AddDepotRoute(RouteBId, treeBId, source, deliveryTarget, "Parsek Busy In-Game", SecondCargo, 0,
+                        SecondLaunchUT0, SecondDockUT0, cadenceB);
+                }
                 else
                     RouteStore.AddRoute(BuildMultiStopHolderRoute(RouteAId, treeAId, source, deliveryTarget));
                 if (Shape == CompetitorShape.PickupSource)
@@ -1218,7 +1348,8 @@ namespace Parsek.InGameTests
                 GhostPlaybackLogic.LoopUnit unitA = new GhostPlaybackLogic.LoopUnit(
                     ownerIndex: 0, memberIndices: new[] { 0 },
                     spanStartUT: SpanStartA, spanEndUT: SpanEndA,
-                    cadenceSeconds: CadenceA, phaseAnchorUT: SpanStartA);
+                    cadenceSeconds: CadenceA,
+                    phaseAnchorUT: Shape == CompetitorShape.SharedDepot ? ImportantLaunchUT : SpanStartA);
                 GhostPlaybackLogic.LoopUnit unitB = new GhostPlaybackLogic.LoopUnit(
                     ownerIndex: 1, memberIndices: new[] { 1 },
                     spanStartUT: spanStartB, spanEndUT: spanStartB + cadenceB,
@@ -1615,7 +1746,7 @@ namespace Parsek.InGameTests
         /// Route B: the COMPETITOR. A single-stop PICKUP-only route on the same shared
         /// source. Single-stop deliberately: B is the route whose CROSSING is the
         /// subject, and the single-stop path is the one an ordinary competing route
-        /// takes. Priority 1 so it is always processed after the holder.
+        /// takes.
         /// </summary>
         private static Route BuildSingleStopCompetitorRoute(
             string routeId, string treeId, Vessel source, double cadence)
@@ -1627,7 +1758,7 @@ namespace Parsek.InGameTests
                 Status = RouteStatus.Active,
                 IsKscOrigin = false,
                 IsHarvestOrigin = false,
-                DispatchPriority = 1,
+                DispatchPriority = 0,
                 BackingMissionTreeId = treeId,
                 ExcludedIntervalKeys = new HashSet<string>(),
                 RecordedDockUT = DockUtB,
@@ -1658,7 +1789,7 @@ namespace Parsek.InGameTests
         /// shared source and whose <see cref="Route.CostManifest"/> needs
         /// <see cref="NeedB"/> LiquidFuel - the shape the origin gate
         /// (<c>OriginProvenanceHasCargo</c>) serves rather than the pickup-source gate.
-        /// Same loop clock and priority (1) as the pickup-source competitor.
+        /// Same loop clock as the pickup-source competitor.
         /// </summary>
         private static Route BuildDockedOriginCompetitorRoute(
             string routeId, string treeId, Vessel source, Vessel deliveryTarget, double cadence)
@@ -1687,6 +1818,21 @@ namespace Parsek.InGameTests
             r.DispatchPriority = priority;
             r.IsKscOrigin = true;
             r.Origin = default(RouteEndpoint);
+            r.RecordedDockUT = dockUT;
+            r.Stops = new List<RouteStop> { DeliveryStop(station, cargo, dockUT) };
+            RouteStore.AddRoute(r);
+            RouteOrchestrator.RestartLoopObservation(r, launchUT);
+        }
+
+        /// <summary>Stores one of cell 7's routes: single-stop, docked at the depot at its start.
+        /// <paramref name="shownPriority"/> as the window shows it, + = more important.</summary>
+        private static void AddDepotRoute(string routeId, string treeId, Vessel depot, Vessel station, string name,
+            double cargo, int shownPriority, double launchUT, double dockUT, double cadence)
+        {
+            Route r = BuildDockedOriginCompetitorRoute(routeId, treeId, depot, station, cadence);
+            r.Name = name;
+            r.DispatchPriority = RoutePriority.Step(0, shownPriority);
+            r.CostManifest[LiquidFuelName] = cargo;
             r.RecordedDockUT = dockUT;
             r.Stops = new List<RouteStop> { DeliveryStop(station, cargo, dockUT) };
             RouteStore.AddRoute(r);

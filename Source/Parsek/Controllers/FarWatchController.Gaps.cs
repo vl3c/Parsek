@@ -154,7 +154,7 @@ namespace Parsek
         private TerminalState? EndSpawnTerminalOf(string recordingId)
         {
             Recording rec = EndSpawnRecordingOf(recordingId);
-            return rec != null ? rec.TerminalStateValue : null;
+            return EscapingEnding.HoldEnding(rec);
         }
 
         /// <summary>The armed recording, read from the committed list by id (null when gone).</summary>
@@ -601,7 +601,7 @@ namespace Parsek
                 return;
             if (!surfaceHeld && loopCopyCoast != betweenCopies)
             {
-                TerminalState? terminal = rec.TerminalStateValue;
+                TerminalState? terminal = EscapingEnding.HoldEnding(rec);
                 bool unfinishedOnClearOrbit = betweenCopies && FarWatchGapDecisions.EndsWithVesselFlyingOn(terminal)
                     && ParsekPlaybackPolicy.EndsUnfinishedOnClearOrbit(rec, out _);
                 bool ghostCoasts = host.IsWatchedLineEndCoastingForFarWatch(index);
@@ -917,7 +917,7 @@ namespace Parsek
                 pastEndHoldIndex = index;
                 pastEndHoldTicks = 0;
                 pastEndMinAltM = double.NaN;
-                TerminalState? terminal = rec.TerminalStateValue;
+                TerminalState? terminal = EscapingEnding.HoldEnding(rec);
                 string clearOrbitEvidence = null;
                 bool fliesOn = FarWatchGapDecisions.EndsWithVesselFlyingOn(terminal);
                 bool unfinishedOnClearOrbit = fliesOn

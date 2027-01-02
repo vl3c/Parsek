@@ -5868,7 +5868,8 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # (docked-origin competitor holds; short pickup caps the delivery).
         # 5 -> 6 on 2026-12-24: the launch check cell (a launch waits while a ship on the
         # way will fill the station).
-        "H60-route-escrow-contention": ("RouteEscrowContention", 6),
+        # 6 -> 7 on 2027-01-01: the depot keeps a load for the more important route.
+        "H60-route-escrow-contention": ("RouteEscrowContention", 7),
         # THE FOURTH RECORDED `Logistics` HOST, and the first THREE-TREE,
         # NINE-RECORDING, TWO-WINDOW forest any isolated batch has booted. Its
         # fixture `rover-relay-recorded` is the operator's 2026-09-02 two-hop
@@ -6563,6 +6564,10 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
     # pins it whole and the id left this set.
     # `DKN-15-events-of-one-frame` was here on 2026-12-31 until its reading run
     # (`2026-12-31_1617`) measured 7/7/0/0; the spec pins it whole.
+    # NON-EMPTY AGAIN 2027-01-01 for `H60-route-escrow-contention`: the never-flown priority cell
+    # (ROUTE-PRIORITY-AT-A-SHARED-DEPOT) moved its total 6 -> 7.
+    # EMPTY AGAIN 2027-01-01: the reading run (`2027-01-01_2254`) measured 7/7/0/0; the spec
+    # pins it whole and the id left this set.
     INTERIM_PIN_IDS: set = set()
 
     # id -> measured `skipped=` for members whose RUN-TIME InGameAssert.Skip guards
@@ -20821,7 +20826,8 @@ class CheatTeleportSourceSyncTests(unittest.TestCase):
         self.assertIn('internal const string BodyKey = "%s";' % hlib.CHEATTELEPORT_BODY_KEY, text)
         self.assertIn('internal const string SmaKey = "%s";' % hlib.CHEATTELEPORT_SMA_KEY, text)
         self.assertIn('internal const string ConfirmKey = "%s";' % hlib.CHEATTELEPORT_CONFIRM_KEY, text)
-        self.assertEqual(("orbit", "orbit-direct"), hlib.CHEATTELEPORT_OPS)
+        self.assertEqual(("orbit", "orbit-direct", "escape-direct"), hlib.CHEATTELEPORT_OPS)
+        self.assertIn('internal const string DirectEscapeOp = "%s";' % hlib.CHEATTELEPORT_ESCAPE_OP, text)
         self.assertIn('internal const string DirectOrbitOp = "%s";' % hlib.CHEATTELEPORT_DIRECT_OP, text)
         self.assertEqual((hlib.CHEATTELEPORT_OP_KEY, hlib.CHEATTELEPORT_BODY_KEY,
                           hlib.CHEATTELEPORT_SMA_KEY, hlib.CHEATTELEPORT_CONFIRM_KEY),
@@ -20886,6 +20892,9 @@ class CheatTeleportSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(0, {"op": "orbit-direct", "body": "Mun", "sma": "300000", "confirm": "0"}))
         self.assertIn("cheatteleport-confirm-arg-invalid",
                       v(0, {"op": "orbit-direct", "body": "Mun", "sma": "300000", "confirm": "1"})[0])
+        self.assertEqual([], v(0, {"op": "escape-direct", "body": "Sun", "sma": "12500000000"}))
+        self.assertIn("cheatteleport-confirm-arg-invalid",
+                      v(0, {"op": "escape-direct", "body": "Sun", "sma": "12500000000", "confirm": "1"})[0])
         errs = v(0, {"op": "orbit", "body": "Kerbin", "sma": "1", "ecc": "0.1"})
         self.assertEqual(1, len(errs), errs)
         self.assertIn("silently ignored", errs[0])
@@ -21488,12 +21497,17 @@ class EvaMoveSourceSyncTests(unittest.TestCase):
         v = hlib.validate_eva_move_step
         self.assertEqual([], v(0, {"mode": "jetpack", "dir": "up", "seconds": 1.5, "stow": True}))
         self.assertEqual([], v(0, {"mode": "walk", "dir": "left", "seconds": "3"}))
+        self.assertEqual([], v(0, {"mode": "hull", "dir": "left", "seconds": "3"}))
+        self.assertEqual([], v(0, {"mode": "jump", "dir": "up", "seconds": "1"}))
+        self.assertEqual([], v(0, {"mode": "flag", "dir": "forward", "seconds": "20"}))
         self.assertEqual([], v(0, {"mode": "walk", "dir": "left", "seconds": "3", "lamp": "off", "helmet": "on"}))
         self.assertEqual([], v(0, {"mode": "jetpack", "dir": "down", "seconds": "${hop.seconds}"}))
         bad = [
             ({"mode": "fly", "dir": "up", "seconds": 1}, "evamove-mode-invalid"),
             ({"mode": "jetpack", "dir": "Up", "seconds": 1}, "evamove-dir-invalid"),
             ({"mode": "walk", "dir": "up", "seconds": 1}, "evamove-dir-invalid"),
+            ({"mode": "jump", "dir": "forward", "seconds": 1}, "evamove-dir-invalid"),
+            ({"mode": "flag", "dir": "up", "seconds": 1}, "evamove-dir-invalid"),
             ({"mode": "jetpack", "dir": "up"}, "evamove-seconds-invalid"),
             ({"mode": "jetpack", "dir": "up", "seconds": 0.05}, "evamove-seconds-invalid"),
             ({"mode": "jetpack", "dir": "up", "seconds": 31}, "evamove-seconds-invalid"),
@@ -23306,6 +23320,8 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
                     "Shabby", "ConformalDecals",
                     # No parts: it adds modules to other parts.
                     "KSPTethers",
+                    # One cargo part, the boots, which nobody sees outside an inventory.
+                    "G3MagnetBoots",
                     # PP-187 sweeps its six antennas under three labels (PartParityCommNetAntennasLaneShapeTests).
                     "CommNetAntennasExtension", "RemoteTechRedev"}
         swept = {s for source in self.GROUPS.values() for s in source.split(",")}

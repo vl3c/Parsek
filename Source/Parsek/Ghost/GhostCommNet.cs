@@ -892,14 +892,14 @@ namespace Parsek
 
         /// <summary>
         /// Pure: may a continuation gap hold keep a relay node at a recording's end? Not along an
-        /// escape (patched-conic) end: the watch's gap coast refuses every end that is not
-        /// Orbiting and the map keeps no orbit for a SubOrbital end, so a node held there would
-        /// relay from a vessel nothing else shows (todo ESCAPE-END-COMMNET-ONLY). Orbiting,
-        /// Docked and surface ends keep the hold.
+        /// escape from a moon or a planet: the ship goes on around the next body, which the stored orbit does
+        /// not say, so the watch's gap coast and the map hold nothing there and a node would relay from a
+        /// vessel nothing else shows (todo ESCAPE-END-COMMNET-ONLY). An escape from the Sun keeps the hold, as
+        /// Orbiting, Docked and surface ends do (<see cref="EscapingEnding.StaysOnItsPath"/>).
         /// </summary>
-        internal static bool IsContinuationHoldableEnd(bool isEscapeTrajectoryTerminal)
+        internal static bool IsContinuationHoldableEnd(bool isEscapeTrajectoryTerminal, bool staysOnItsPath = false)
         {
-            return !isEscapeTrajectoryTerminal;
+            return !isEscapeTrajectoryTerminal || staysOnItsPath;
         }
 
         /// <summary>
@@ -1352,7 +1352,7 @@ namespace Parsek
                         "real vessel exists and carries its own node");
                 return;
             }
-            if (!IsContinuationHoldableEnd(Recording.IsEscapeTrajectoryTerminal(rec)))
+            if (!IsContinuationHoldableEnd(Recording.IsEscapeTrajectoryTerminal(rec), EscapingEnding.StaysOnItsPath(rec)))
             {
                 if (ParsekLog.IsVerboseEnabled)
                     LogContinuationHold(key, rec.VesselName, scene, false, rec.EndUT, 0.0, null,

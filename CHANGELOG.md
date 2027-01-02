@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Priority keeps fuel for your important supply route:** their shared depot always saves it one
+  full load. The higher number is now the more important route. (ROUTE-PRIORITY-AT-A-SHARED-DEPOT)
 - **The view through a kerbal's eyes stays with that kerbal** when they and their stand-in are both
   aboard, and shows each by their own name. (CREW-SEATS-NAME-A-STAND-IN-AS-HIS-KERBAL)
 - **A looped ship that waits is drawn once:** its lamps could shine twice as bright during the
@@ -32,6 +34,10 @@ Not released yet.
   Rewatch plays on to the last docking. (REWATCH-STOPS-BEFORE-THE-LATER-MISSIONS)
 - **Fuel you let out through a drain valve stays out after a rewind,** and replays show it coming
   out of the valve. (DRAINED-FUEL-BACK-AFTER-A-REWIND)
+- **G3 Magnet Boots is supported:** a replayed kerbal stands, walks, golfs, welds and jumps on the
+  ship's hull as he did. (G3-MAGNET-BOOTS-ON-HULLS)
+- **Taking down a flag that has become part of a ship is refused,** because KSP would delete the
+  whole ship with it. A message says so. (G3-MAGNET-BOOTS-ON-HULLS)
 - **Warp to next... in a supply route's details** warps to just before its next run starts, so you
   can watch a run from start to end. (ROUTE-WARP-TO-NEXT-RUN)
 - **No more short stutter every 10 seconds while a very large ship is recorded.**
@@ -138,6 +144,10 @@ Not released yet.
   also between two dockings, as a ghost until the next one. (DOCKED-TO-SHIP-GONE-AFTER-REWIND)
 - **A rewind no longer removes a ship for good** when its flights are all over and one of them was
   very short. (REWIND-LOSES-A-SHIP-WITH-A-ONE-SECOND-FLIGHT)
+- **A ship that left the Sun for good stays in sight until its next flight,** in flight, on the map
+  and in the Tracking Station. (ESCAPE-END-SHIP-NOT-SHOWN-WHILE-IT-WAITS)
+- **A ship that waits for a docking has its own name and orbit on the map,** not those of the ship
+  that docks with it later. (MAP-STAND-IN-NAMED-AFTER-THE-LAST-FLIGHT)
 - **Loading a save while a ship waits for a later docking** no longer adds a second, real copy
   of it. (WAITING-SHIP-REAL-AFTER-A-LOAD)
 - **Loops and supply routes by way of a Minmus or Gilly station and one of its planet, then on,**
@@ -176,8 +186,8 @@ Not released yet.
   every one; most missed a stop by up to 1,600 km. (TWO-STATIONS-OF-ONE-MOON)
 - **Loops and routes by two Kerbin stations and the Mun or Minmus** dock with every one, also when
   the orbits are tilted; they missed by up to 1,900 km. (LOOP-BACK-AT-ITS-START-AND-ON)
-- **Loops and supply routes to another planet meet stations on stretched orbits too,** and drift
-  over to them before the dock, not in a rush. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
+- **Loops and supply routes to another planet meet stations on stretched orbits too,** and the stop
+  after them, and drift over to each in good time. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **A looped ship that heads home right after leaving a tilted station** drifts gently back to its
   path; it raced up to 60 km sideways. (LOOP-SLIDES-HOME-FROM-A-TILTED-STATION-IN-SECONDS)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
@@ -501,7 +511,7 @@ Not released yet.
 - **A looped or supply ship bound for another planet docks with a station you nudge** while it is
   on its way there, if its stay there is short. (LOOP-MISSES-A-STATION-PUSHED-WHILE-ON-ITS-WAY)
 - **A looped or supply ship with stops near home (stations, Mun, Minmus) before another planet**
-  docks at each, tilted or not, and no longer jumps. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
+  docks at each, also on one orbit, and no longer jumps. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **A looped ship that goes up to a tilted station lifts off from its own pad,** not up to 750 m
   beside it. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **A looped or supply ship to another planet no longer stands or jumps at its planet's edge** after

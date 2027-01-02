@@ -335,6 +335,7 @@ namespace Parsek.Tests.Logistics
                 (RouteDispatchEvaluator.EligibilityFailureKind.OriginLacksCargo, "origin-unresolved:pid=7", 0.0, "origin vessel could not be found"),
                 (RouteDispatchEvaluator.EligibilityFailureKind.OriginLacksCargo, "pickup-source-unresolved:pid=7", 0.0, "a pickup source vessel could not be found"),
                 (RouteDispatchEvaluator.EligibilityFailureKind.OriginLacksCargo, "source-reserved:42:Depot B:Ore:Other Run", 0.0, "Depot B has Ore reserved by route 'Other Run'"),
+                (RouteDispatchEvaluator.EligibilityFailureKind.OriginLacksCargo, "source-kept:42:Depot B:Ore:Duna supply", 200.0, "Depot B keeps one load of Ore for 'Duna supply', the more important route"),
                 (RouteDispatchEvaluator.EligibilityFailureKind.DestinationFull, "destination-full-Ore", 0.0, "destination has no room for Ore"),
                 (RouteDispatchEvaluator.EligibilityFailureKind.DestinationFull, "stored-part:", 0.0, "destination has no free inventory slot for a stored part"),
                 (RouteDispatchEvaluator.EligibilityFailureKind.EndpointLost, "origin-gone", 0.0, "origin vessel could not be found"),

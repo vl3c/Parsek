@@ -2694,10 +2694,21 @@ recorder went live. The lane pins `points=0` on the wait's own log line.
 
 #### CaptureScreenshot (additive; one PNG into the harvested directory)
 
-`CaptureScreenshot label=<filename-safe name> [superSize=<1-4>] [distance=<m>] [pitch=<deg>] [heading=<deg>]`.
+`CaptureScreenshot label=<filename-safe name> [superSize=<1-4>] [distance=<m>] [pitch=<deg>] [heading=<deg>] [side=<deg>] [above=<deg>]`.
 `distance` / `pitch` / `heading` (the `EnterWatchMode` parses and reject tokens) set the flight camera, so a real ship
 can be photographed from where its replay is. The camera glides there, so the NEXT picture has the view, not this one;
-outside flight they answer `REJECTED no-flight-camera`. Precondition
+outside flight they answer `REJECTED no-flight-camera`.
+
+`side` makes THIS picture a portrait (EVA-33): of the watched replay, or of the flown ship when nothing is
+watched, from `distance` (5 m) at `side` degrees round its own axes (0 in front, 90 at its right hand) and `above`
+(20) degrees towards its top, with its top up. So a live picture and its replay's lie side by side however the ship
+has turned. The scene's own cameras draw it into a texture, so no window of the game or a mod is in it; a weak fill
+light keeps the night side readable, and the player's camera does not move. Bad values are `REJECTED side-arg-invalid`
+/ `above-arg-invalid` (also `above` without `side`), and `pitch` or `heading` beside it
+`portrait-with-pitch-or-heading`; `superSize` is ignored. Log: `capturescreenshot portrait label= subject=watched|flown
+index= side= above= distance= cameras= ut=`.
+
+Precondition
 `AnyScene`, the `ExportRenderManifest` row: a screenshot is meaningful in every settled
 scene (a census walks KSC and FLIGHT), and the dispatcher's safe-point gate already
 refuses to dispatch during LOADING, a scene transition or the settle window - which is
@@ -6306,6 +6317,11 @@ call is made before it, as a mod's would be). SINGLE-PHASE: once the call return
 bodyIndex= sma= ut=` (Info) and answers OK with the payload `op body sma vessel from to ut`
 (`from` / `to` the active vessel's main body before and after the call).
 
+**op=escape-direct** (additive, 2027-01-02, todo ESCAPE-END-SHIP-NOT-SHOWN-WHILE-IT-WAITS, lane
+WSH-17). `orbit-direct` onto an open orbit: eccentricity 3, the ship at the low point and on its way
+out. `sma` is the length of the semi-major axis (stock gets it negative), so the low point is twice
+`sma`. Same args, refusals, line (its `sma=` is the negative one) and payload.
+
 #### Alarms (additive; alarms of the stock Alarm Clock added, deleted, read)
 
 **Why.** A Rewind, a Warp back and a Re-Fly keep every alarm (`docs/parsek-flight-recorder-design.md`
@@ -6852,8 +6868,14 @@ is the one the FSM reads that frame. `ToggleJetpack()` is a silent no-op outside
 `st_idle_b_gr`, `st_idle_fl` and `st_weldAcquireHeading`. `SetWaypoint(Vector3)` drives the walk.
 `JetpackIsThrusting` is recomputed every frame.
 
-**Grammar.** `cmd=EvaMove mode=jetpack|walk dir=forward|back|left|right|up|down
+**Grammar.** `cmd=EvaMove mode=jetpack|walk|hull|jump|flag|hold dir=forward|back|left|right|up|down
 seconds=<0.1..30> [stow=true|false] [lamp=on|off] [helmet=on|off]`, issued in FLIGHT. `walk` takes no `up` / `down`.
+The last four are for the mod G3 Magnet Boots: `hull` puts him on that side of the nearest ship, boots on, and proves that they hold him:
+a second on the hull without a break, at no more than 1 m/s against the ship (`evamove held since= puts= refDist= refSpeed=`). Boots that
+hold him elsewhere are switched off and he is moved once he floats; off again, he is put back once (`evamove not held, put back`), then
+`evamove-no-effect`. `hold` is the same proof where he stands, and puts him on side `dir` only when he is off the hull. `jump dir=up` jumps off
+it; `flag dir=forward` plants a flag on it, couples it to the ship and presses the flag's Take Down, with the ship and the flag still there as its proof
+(`evamove flag take down pressed ship= pid= partsBefore= parts= kept=`). `jump` and `flag` refuse `evamove-not-on-hull` off a hull.
 `lamp` switches the helmet lamp as he sets off, by the lights key's own call (`KerbalEVA.ToggleLamp()`),
 unless it already is as asked. `helmet` takes the helmet off or puts it on before he sets off, by the part menu's own call
 (`KerbalEVA.ToggleHelmet(bool)`); where stock refuses (no air to breathe) the step is REJECTED `evamove-helmet-refused`.

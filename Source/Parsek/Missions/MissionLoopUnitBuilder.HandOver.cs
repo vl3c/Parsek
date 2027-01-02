@@ -535,6 +535,8 @@ namespace Parsek
             Mission mission, in GhostPlaybackLogic.LoopUnit unit, IReadOnlyList<Recording> committed, IStationGeometrySource source)
         {
             double nowUT = mission.RouteLadderBuildUT;
+            if (WindowsPerLaunch(unit) > 1 && !double.IsNaN(mission.RouteShipsFromUT))
+                return KeepsShipOfSeveral(mission, unit, committed, nowUT, source);
             if (!TurnsWithStations(unit) && unit.MoonLaunch?.Station != null && nowUT > 0.0 && unit.EarlierRun == null && unit.ShipOnItsWay == null)
                 return KeepsTheWayOut(mission, unit, committed, nowUT, source as StationReadings);
             if (!TurnsWithStations(unit) || !(nowUT > 0.0) || unit.EarlierRun != null)

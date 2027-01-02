@@ -1070,6 +1070,25 @@ Todo FLEXIBLE-DOCKING-TUBE, version 8.0.1.1 (DMagic, now linuxgurugamer, MIT, ne
 
 **Status:** xUnit (`FlexoTubeTests`). In-game cells `FlexoTube` (2, FLIGHT, each skips without the mod) pass in lane PP-126 on `modded-parts` (run `2026-12-28_2123`), which also photographs the parts beside their ghosts. In the picture comparison, report only, all meshes pair and `dmFlexoTubeJr` passes, `dmFlexoTubeSr` warns (`event:color-blob-px:side-b=249`) and `dmFlexoTube` fails (`start:color-blob-px:side-a=377`). On `dmFlexoTube` the length, folds and end rings look the same and the shade differs slightly; the cause was not traced.
 
+## G3 Magnet Boots - kerbals who stand and walk on a ship's hull
+G3 Magnet Boots 0.8.2 (misterblusky9, CC BY-NC-ND 4.0, on CKAN, needs Module Manager and Harmony), read 2027-01-01 from its public source and from the released DLL. Safe to install, no serious clash. The licence allows no changed copies, so nothing of it is in Parsek.
+
+With the boots in his inventory (17 l) a kerbal holds on to a hull in space: he stands, walks, plays golf, builds and jumps off. The landing gear key switches them.
+
+| What happens in the game | What KSP and Parsek see |
+| --- | --- |
+| He stands, walks or jumps on a hull | three more states of `KerbalEVA` (`Idle (On Hull)`, `Walk (On Hull)`, `Jumping (On Hull)`) with stock's own clips. Recorded as what he does (`EvaMotionRules`, recorder design 4.16) |
+| The boots hold | while he stands, a Unity joint between him and the part; else forces. No `Part.Couple`, no dock event, still two vessels. His place is recorded against the ship, turning or not |
+| Golf and welding | stock's own states, entered from the hull. Recorded as on the ground |
+| A flag on the hull (option, off by default, "WIP" in the mod's own words) | the flag stays a vessel of its own, tied to the hull by a Unity joint, and goes round with the ship. It has no spot on the ground, so no flag event (`ParsekFlightSurfaceCapture.HasNoFixedPlace`) and no flag on the replay |
+| The switch | the Gear action group of the kerbal. Parsek records no action groups, so nothing replays it |
+
+- **Code in the mod that 0.8.2 never reaches: the flag as a part of the ship.** Its `flagPlant_OnLeave` prefix would call `flag.part.Couple(hullPart)`, but only while `_flagStartedFromHull` is set. Its own hook on `On_flagPlantComplete` clears that, and stock's `KerbalFSM.RunEvent` runs the event's hook before the state's `OnLeave` (both decompiled). A later release may mend it, so Parsek is ready: such a coupling is no dock and no flag event (`ConnectionProducerClassifier.IsFlagSetOnShip`, `FlagIsPartOfShip`).
+- **Taking down a flag that is part of a ship is refused (owner, 2027-01-01).** Stock's `FlagSite.PickUp` ends in `vessel.Die()` (decompiled), which would then be the whole ship. `TakeDown` and a failed planting call `PickUp` too; knocking the flag over only shows the `Pick Up` button. `FlagPickUpCapturePatch` refuses `PickUp` when the flag's vessel has more than one part, with one message. With 0.8.2 a flag on a hull is taken down alone, as on the ground.
+- **She leaves the hull while she plants a flag, in the mod and stock, not in Parsek.** Stock zeroes a planting kerbal's velocity on every physics step (`st_flagPlant`, `ZeroRBVelocity`, decompiled), which is right on the ground. The mod adds its hull hold (`flag_hull_OnFixedUpdate`) but leaves that running, and the hold wins back only a little on each step (4 m/s2 towards the hull). In orbit she and the ship part: 24 m/s at the end in EVA-33. Golf has the same hold without stock's zeroing, and she stays. The replay shows the drift as it was flown.
+- **Replayed ships are left alone.** The boots look for a real `Part` under his feet, and a ghost has none.
+- **Status:** xUnit (`EvaMotionRecordingTests`, `CoupleEventRecordedVesselTests`); `SurfaceCaptureUnitTests`; lane EVA-33 on `modded-parts`, PASS in `2027-01-01_2243` and, with pictures live and replayed from the same place, in `2027-01-02_0029`.
+
 ## CommNet Antennas Extension - six antennas, and the signal of a replayed ship
 Todo COMMNET-ANTENNAS-EXTENSION, version 2.1.9 (yalov, GPL-3.0, configs and models only), read in full 2027-01-01. It needs RemoteTech Redev Antennas (0.1.1, GPL-3.0, parts only, folder `RemoteTechRedev`) and ModuleManager, and cannot be installed with RemoteTech. It renames and retunes five of that mod's parts, removes the sixth (`RTLongAntenna2`) and adds one of its own.
 

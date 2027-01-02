@@ -20,7 +20,8 @@ namespace Parsek.TestCommands
     /// <summary>
     /// Pure decision / payload half of the ADDITIVE, automation-only
     /// <c>CaptureScreenshot label=&lt;name&gt; [superSize=&lt;1-4&gt;] [distance=] [pitch=]
-    /// [heading=]</c> seam verb (the last three set the flight camera for the pictures after it). The applier
+    /// [heading=] [side=] [above=]</c> seam verb (distance, pitch and heading set the flight camera for the
+    /// pictures after it; side takes this one round the watched or flown ship, without any window). The applier
     /// (<c>ParsekTestCommandAddon.CaptureScreenshot.cs</c>) owns the one Unity call
     /// (<c>UnityEngine.ScreenCapture.CaptureScreenshot</c>) and the file stats; the arg parse, the poll
     /// decision and the payload shape live here so a spec's <c>expect</c> has xUnit cells
@@ -229,6 +230,41 @@ namespace Parsek.TestCommands
             }
             superSize = parsed;
             return true;
+        }
+
+        internal const string SideArgInvalidReason = "side-arg-invalid";
+        internal const string AboveArgInvalidReason = "above-arg-invalid";
+        internal const string PortraitWithFramingReason = "portrait-with-pitch-or-heading";
+        internal const float PortraitDefaultDistance = 5f;
+        internal const float PortraitDefaultAbove = 20f;
+
+        /// <summary>
+        /// The optional <c>side=</c> / <c>above=</c> args (degrees round the subject's own axes: 0 in
+        /// front of her, 90 at her right hand, above = towards her head). <c>side</c> turns the picture
+        /// into a portrait; null or the refusal reason comes back.
+        /// </summary>
+        internal static string TryParsePortrait(
+            string sideRaw, string aboveRaw, bool hasPitchOrHeading, out bool portrait, out float side, out float above)
+        {
+            above = PortraitDefaultAbove;
+            portrait = !string.IsNullOrEmpty(sideRaw);
+            if (!TestCommandEnterWatchMode.TryParseAngleArg(sideRaw, 360f, out side))
+                return SideArgInvalidReason;
+            if (!TestCommandEnterWatchMode.TryParseAngleArg(aboveRaw, 89f, out float parsed)
+                || (!float.IsNaN(parsed) && !portrait))
+                return AboveArgInvalidReason;
+            if (!float.IsNaN(parsed)) above = parsed;
+            return portrait && hasPitchOrHeading ? PortraitWithFramingReason : null;
+        }
+
+        /// <summary>Where a portrait's camera sits, as a direction in the subject's own axes
+        /// (x right, y up, z forward).</summary>
+        internal static void PortraitDirection(float side, float above, out float x, out float y, out float z)
+        {
+            double s = side * System.Math.PI / 180.0, a = above * System.Math.PI / 180.0;
+            x = (float)(System.Math.Sin(s) * System.Math.Cos(a));
+            y = (float)System.Math.Sin(a);
+            z = (float)(System.Math.Cos(s) * System.Math.Cos(a));
         }
 
         /// <summary>The bare filename a label is written as: <c>&lt;label&gt;.png</c>.</summary>

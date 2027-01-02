@@ -164,6 +164,55 @@ namespace Parsek.Tests
                 "onPartCouple: neither ship is the recorded vessel (fromPid=6002, toPid=6003, recordedPid=6001)"));
         }
 
+        // G3 Magnet Boots makes a flag planted on a hull a part of the ship.
+        [UnityEntryFact]
+        public void FlagSetOnAShip_IsNoDock()
+        {
+            ParsekFlight host = StoppedKerbalHost();
+            GameEvents.FromToAction<Part, Part> flag = Couple(6020u, KerbalPid);
+            flag.from.vessel.vesselType = VesselType.Flag;
+
+            host.SplitBrancher.OnPartCouple(flag);
+
+            Assert.False(host.pendingTreeDockMerge);
+            Assert.Contains(logLines, l => l.Contains("[Flight]") && l.Contains("a flag became a part of")
+                && l.Contains("flagPid=6020"));
+            Assert.DoesNotContain(logLines, l => l.Contains("producer classified"));
+        }
+
+        // Such a ship may be typed Flag from then on; when it docks by a mod's own port, it docks.
+        [UnityEntryFact]
+        public void AShipWithAFlagOnItsHull_StillDocks()
+        {
+            ParsekFlight host = StoppedKerbalHost();
+            GameEvents.FromToAction<Part, Part> ship = Couple(KerbalPid, StationPid);
+            ship.from.vessel.vesselType = VesselType.Flag;
+            ship.from.vessel.parts = new List<Part> { ship.from, Alive<Part>() };
+
+            host.SplitBrancher.OnPartCouple(ship);
+
+            Assert.True(host.pendingTreeDockMerge);
+        }
+
+        [UnityEntryFact]
+        public void AFlagIsAPartOfAShipWhenItIsNotTheRoot()
+        {
+            Part flag = Alive<Part>();
+            Part root = Alive<Part>();
+            Assert.True(ConnectionProducerClassifier.FlagIsPartOfShip(flag, root));
+            Assert.False(ConnectionProducerClassifier.FlagIsPartOfShip(flag, flag));
+            Assert.False(ConnectionProducerClassifier.FlagIsPartOfShip(flag, null));
+        }
+
+        // A flag in the ground is at rest on it; one on a ship in orbit goes round with it.
+        [Fact]
+        public void AFlagThatMovesOverTheGround_HasNoPlaceToReplay()
+        {
+            Assert.False(ParsekFlightSurfaceCapture.HasNoFixedPlace(0.0));
+            Assert.False(ParsekFlightSurfaceCapture.HasNoFixedPlace(0.3));
+            Assert.True(ParsekFlightSurfaceCapture.HasNoFixedPlace(2100.0));
+        }
+
         // The mirrors: the recorded vessel is one side of the couple, so the merge is armed.
         [UnityEntryFact]
         public void RecordedVesselIsAbsorbed_StillArmsTheMerge()

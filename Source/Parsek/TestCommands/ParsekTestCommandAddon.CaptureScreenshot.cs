@@ -83,6 +83,19 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            string portraitReject = TestCommandCaptureScreenshot.TryParsePortrait(
+                ArgOrNull(cmd, "side"), ArgOrNull(cmd, "above"),
+                !float.IsNaN(framing.PitchDegrees) || !float.IsNaN(framing.HeadingDegrees),
+                out bool portrait, out float side, out float above);
+            if (portraitReject == null && portrait && FlightCamera.fetch == null)
+                portraitReject = TestCommandCaptureScreenshot.NoFlightCameraReason;
+            if (portraitReject != null)
+            {
+                ParsekLog.Warn(Tag, $"capturescreenshot rejected reason={portraitReject} label={label}");
+                SetExecResult("REJECTED", null, portraitReject);
+                return;
+            }
+
             // (2) Resolve + create the harvested directory. A PRE-CALL gate, so REJECTED
             // (the map-view-unavailable class): nothing was written and waiting could not
             // fix an unresolvable root path.
@@ -144,7 +157,11 @@ namespace Parsek.TestCommands
             // build dependency behind a string.
             try
             {
-                ScreenCapture.CaptureScreenshot(path, superSize);
+                if (portrait)
+                    StartCoroutine(CapturePortrait(path, label, side, above,
+                        framing.Distance > 0f ? framing.Distance : TestCommandCaptureScreenshot.PortraitDefaultDistance));
+                else
+                    ScreenCapture.CaptureScreenshot(path, superSize);
             }
             catch (Exception ex)
             {
@@ -155,7 +172,7 @@ namespace Parsek.TestCommands
             }
 
             // For the pictures after this one: the camera is still on its way in this one.
-            if (framing.Any)
+            if (framing.Any && !portrait)
             {
                 SetFlightCamera(camera, framing);
                 ParsekLog.Info(Tag, $"capturescreenshot camera set label={label} "
