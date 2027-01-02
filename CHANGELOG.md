@@ -36,6 +36,8 @@ Not released yet.
   out of the valve. (DRAINED-FUEL-BACK-AFTER-A-REWIND)
 - **G3 Magnet Boots is supported:** a replayed kerbal stands, walks, golfs, welds and jumps on the
   ship's hull as he did. (G3-MAGNET-BOOTS-ON-HULLS)
+- **A replayed ship no longer leaves a kerbal alone in space:** it stays while anyone from its
+  flight is beside it. Counts for new flights. (QUIET-SHIP-LEAVES-KERBAL)
 - **Taking down a flag that has become part of a ship is refused,** because KSP would delete the
   whole ship with it. A message says so. (G3-MAGNET-BOOTS-ON-HULLS)
 - **Warp to next... in a supply route's details** warps to just before its next run starts, so you
