@@ -22,6 +22,29 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~SHIPS-PUT-BACK-INTO-WRECKAGE-AND-KERBALS: wreckage and standing kerbals were no obstacle for a ship that comes back on the ground, and a kerbal who comes back was hardly checked~~ [FOUND 2027-01-02 by listing every place that makes a real ship; spawning, medium; FIXED 2027-01-02, unit tests; read in the code, no flight showed it; lane SPO-1 written, not flown]
+
+- Owner, 2027-01-02: "we have to prevent any risk of overlapping vessels on launch and explosions etc." His rule of 2026-12-29 stands: a ship comes back exactly where it stood, and only when something stands in that very place is it put down beside it.
+- F1, should: wreckage or a kerbal in the very place moves the ship beside it. Was: `SpawnCollisionDetector.ShouldSkipVesselType` left Debris and EVA out everywhere, so a lander was put into a wreck or onto a kerbal. Now they count for a surface return (loaded by their colliders, not loaded by their saved parts), at the place and in the search beside it. Only the ground they cover keeps the ship away, not the 15 m between root parts, or a field of wreckage would push it far off. Orbit spawns, flags, asteroids, map ghosts, the flight's own layout and the ship it stood on are as before; a ship that ends touching wreckage notes it like any ship it stands on.
+- In flight the live vessels alone are asked. The flight state's list is from the last save and still has the kerbal who has boarded since.
+- F2, should: a kerbal who ended standing is checked like a ship. Was: not at all at the Space Center, and in flight only against loaded ships. Now both ask for him too. His own ship stays no obstacle, but by its launch guid: a later launch of the same craft has the same pid and was taken for it.
+- F2b, should: what stands on a launch site is cleared before a ship is built there. Was: stock looks for the site's name in `landedAt` (`ShipConstruction.FindVesselsLandedAt`), which can be blank for a kerbal or a ship put back from a snapshot, so the next rocket was built into him. Now `LaunchSiteUnnamedVesselPatches` also finds vessels with a blank one by position, within 50 m of a start of the site asked about (every start of the Runway). Stock's own warning then shows, and its own recovery runs. Flags stay where they are.
+- Left: a kerbal beside a ship of his that no flight recorded is now put 15 m aside when he overlaps it; a kerbal on a wreck or on an unrecorded ship likewise. A ship with a wrong, not blank, `landedAt` is F7 below.
+- Tests: `SurfaceReturnObstacleTests`.
+
+## SPAWN-OVERLAPS-LEFT-2027-01-02: small overlap cases found in the same list, not fixed [FOUND 2027-01-02 reading the code; spawning, low; no flight showed one]
+
+- F6: a recording without points, or whose body is not known, is placed unchecked at the Space Center; and when the search beside a taken place finds no spot in either of its two passes, the ship goes to the one farthest from the others. Very rare.
+- F7: a ship moved into a launch circle keeps the `landedAt` of the place it was recorded at. A blank one is found since F2b; one that names another site is not, so the next launch there could be built into it. Needs a taken place 50 to 150 m from the start of a site.
+- F8: a flag replayed on a launch site is never cleared by stock. Low harm.
+
+## RUNWAY-SHIP-RETURNS-BEFORE-A-TAKE-OFF: a plane that stopped down the runway becomes real in front of a plane taking off [FOUND 2027-01-02 reading the code; spawning, medium; no flight showed it, lane pending]
+
+- A flight ended with its plane stopped more than 50 m from the start of the runway, so it is not put away as one that ended on the launch site (50 m rule) but comes back. The player takes off from the same runway, and the clock reaches that end while his plane rolls: the ship becomes real ahead of it.
+- Nothing overlaps at that moment, so the place check has nothing to refuse. What should happen is the owner's decision: wait until the runway is free, or something else.
+
+---
+
 ## ~~CREW-SEATS-NAME-A-STAND-IN-AS-HIS-KERBAL~~: the view through a kerbal's eyes can go over to his stand-in when both are aboard [FOUND 2027-01-01 reading the code; FIXED 2027-01-01 (1.0.7); watch, visual, low]
 
 - What the player sees: a kerbal comes back to a ship where a stand-in holds his place, so both are aboard. In the cabin view both are called by the kerbal's name, and when one of them changes cabin or climbs out the view can go with the other.

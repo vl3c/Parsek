@@ -790,6 +790,17 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # RP. Consumer:
                                         # CI-13-found-rover-destroyed-base-missing-part.
                                         "spawn-missing-part",
+                                        # return-to-taken-place: TWO committed
+                                        # single-recording trees on
+                                        # root-autostrut-stack, "Wreck Returner",
+                                        # Landed in the place of the host's nose
+                                        # cone debris, and "Bill Kerman", standing
+                                        # on the LaunchPad with a blank landedAt,
+                                        # from 60 to 660 s after the save's clock.
+                                        # `--filter InjectReturnToTakenPlace`. No
+                                        # RP. Consumer:
+                                        # SPO-1-ship-returns-onto-wreckage.
+                                        "return-to-taken-place",
                                         # spawn-below-zero: ONE committed
                                         # single-recording tree, "Basin
                                         # Lander", Landed on the Mun at 35.34,

@@ -632,14 +632,13 @@ namespace Parsek.Tests
         // ---- landed de-overlap on the end-of-recording spawn (SPAWN-TS-STACK-NO-DE-OVERLAP) ----
 
         [Fact]
-        public void EndOfRecordingDeOverlap_OnlyForANonEvaSurfaceEndAtItsEndpoint()
+        public void EndOfRecordingDeOverlap_OnlyForASurfaceEndAtItsEndpoint()
         {
-            Assert.True(VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(false, false, TerminalState.Landed));
-            Assert.True(VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(false, false, TerminalState.Splashed));
-            Assert.False(VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(true, false, TerminalState.Landed));
-            Assert.False(VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(false, true, TerminalState.Landed));
-            Assert.False(VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(false, false, TerminalState.Orbiting));
-            Assert.False(VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(false, false, null));
+            Assert.True(VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(false, TerminalState.Landed));
+            Assert.True(VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(false, TerminalState.Splashed));
+            Assert.False(VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(true, TerminalState.Landed));
+            Assert.False(VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(false, TerminalState.Orbiting));
+            Assert.False(VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(false, null));
         }
 
         [Fact]
@@ -704,7 +703,7 @@ namespace Parsek.Tests
                 "public static void SpawnOrRecoverIfTooClose(\n            Recording rec,");
             int orbit = spawn.IndexOf("TryResolveRecordedTerminalOrbitSpawnState(", StringComparison.Ordinal);
             int decide = spawn.IndexOf(
-                "ShouldDeOverlapEndOfRecordingSpawn(isEva, useRecordedTerminalOrbit, rec.TerminalStateValue)",
+                "ShouldDeOverlapEndOfRecordingSpawn(useRecordedTerminalOrbit, rec.TerminalStateValue)",
                 StringComparison.Ordinal);
             int apply = spawn.IndexOf(
                 "ApplyEndOfRecordingLandedDeOverlap(\n                    rec, index, body, ref spawnLat, ref spawnLon, ref spawnAlt, ref groundTurn)",

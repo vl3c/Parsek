@@ -9300,6 +9300,137 @@ namespace Parsek.Tests
                 });
         }
 
+        // ----- return-to-taken-place: a ship back onto wreckage, a kerbal back onto the pad -----
+        //
+        // The subject of SPO-1 (todo SHIPS-PUT-BACK-INTO-WRECKAGE-AND-KERBALS), on the host
+        // `root-autostrut-stack`: a nose cone of type Debris lies on the grass 280 m from the pad and
+        // three launch clamps of type Debris stand on the pad. "Wreck Returner" ends Landed in the very
+        // place of the nose cone. Bill ends standing on the pad between two launches, his snapshot taken
+        // in the air, so the touchdown correction leaves his landedAt blank.
+
+        internal const string ReturnToTakenPlaceHost = "root-autostrut-stack";
+        internal const string ReturnToTakenPlaceShipName = "Wreck Returner";
+        internal const string ReturnToTakenPlaceKerbalName = "Bill Kerman";
+        internal const string ReturnToTakenPlaceShipId = "return-on-wreckage";
+        internal const string ReturnToTakenPlaceKerbalId = "return-on-the-pad";
+        internal const double ReturnToTakenPlaceStartOffsetSeconds = 60.0;
+        internal const double ReturnToTakenPlaceWindowSeconds = 600.0;
+        /// <summary>7 m north of the middle of the pad, 5 m from the nearest clamp.</summary>
+        internal const double ReturnToTakenPlaceKerbalLat = -0.0972 + 7.0 / 10471.98;
+        internal const double ReturnToTakenPlaceKerbalLon = -74.5577;
+        internal const double ReturnToTakenPlaceKerbalAlt = 72.8;
+
+        private static List<ConfigNode> ReturnToTakenPlaceWreckage()
+        {
+            ConfigNode save = FixtureCorpus.LoadNode(Path.Combine(
+                FixtureCorpus.HarnessSavesRoot(), ReturnToTakenPlaceHost, "persistent.sfs"));
+            return (save.GetNode("GAME") ?? save).GetNode("FLIGHTSTATE").GetNodes("VESSEL")
+                .Where(v => v.GetValue("type") == "Debris").ToList();
+        }
+
+        /// <summary>The nose cone on the grass: the one piece that no launch site's name was written on.</summary>
+        private static (double lat, double lon, double alt) ReturnToTakenPlaceWreck()
+        {
+            ConfigNode cone = ReturnToTakenPlaceWreckage().Single(v => string.IsNullOrEmpty(v.GetValue("landedAt")));
+            double Read(string key) => double.Parse(cone.GetValue(key), CultureInfo.InvariantCulture);
+            return (Read("lat"), Read("lon"), Read("alt"));
+        }
+
+        internal static RecordingBuilder ReturnToTakenPlaceRecording(double baseUT, bool kerbal)
+        {
+            string id = kerbal ? ReturnToTakenPlaceKerbalId : ReturnToTakenPlaceShipId;
+            string name = kerbal ? ReturnToTakenPlaceKerbalName : ReturnToTakenPlaceShipName;
+            (double lat, double lon, double alt) = kerbal
+                ? (ReturnToTakenPlaceKerbalLat, ReturnToTakenPlaceKerbalLon, ReturnToTakenPlaceKerbalAlt)
+                : ReturnToTakenPlaceWreck();
+            double t0 = baseUT + ReturnToTakenPlaceStartOffsetSeconds;
+            double tEnd = t0 + ReturnToTakenPlaceWindowSeconds;
+            uint pid = ScenarioWriter.DeriveVesselPersistentId(id);
+            string guid = ScenarioWriter.DeriveVesselLaunchGuid(id);
+            VesselSnapshotBuilder Snapshot() => kerbal
+                ? VesselSnapshotBuilder.EvaKerbal(name, pid).WithLaunchGuid(guid).AsFlyingAtSurface(lat, lon, alt)
+                : VesselSnapshotBuilder.ProbeShip(name, pid).WithLaunchGuid(guid).AsLanded(lat, lon, alt);
+            var b = new RecordingBuilder(name)
+                .WithRecordingId(id)
+                .WithRecordedVesselGuid(guid)
+                .WithRecordingGroup("Synthetic");
+            if (kerbal)
+                b.WithEvaCrewName(name);
+            b.AddPoint(t0, lat, lon, alt + (kerbal ? 1.0 : 20.0));
+            b.AddPoint(t0 + (tEnd - t0) * 0.5, lat, lon, alt + (kerbal ? 0.5 : 2.0));
+            b.AddPoint(tEnd, lat, lon, alt);
+            b.WithTerminalState((int)TerminalState.Landed);
+            b.WithTerminalPosition("Kerbin", lat, lon, alt);
+            b.WithTerrainHeightAtEnd(alt - (kerbal ? 0.3 : 1.0));
+            b.WithGhostVisualSnapshot(Snapshot());
+            b.WithVesselSnapshot(Snapshot());
+            return b;
+        }
+
+        [Fact]
+        public void ReturnToTakenPlace_TheShipsPlaceIsWreckageAndTheKerbalStandsOnThePadWithoutItsName()
+        {
+            const double radius = 600000.0;
+            Recording ship = MaterializeSpawnSafetyRecording(
+                ReturnToTakenPlaceRecording(416.0, kerbal: false), ReturnToTakenPlaceShipId);
+            Recording bill = MaterializeSpawnSafetyRecording(
+                ReturnToTakenPlaceRecording(416.0, kerbal: true), ReturnToTakenPlaceKerbalId);
+            TrajectoryPoint shipEnd = ship.Points.Last(), billEnd = bill.Points.Last();
+
+            // The ship is made real (outside the 50 m circles) and only wreckage stands in its place.
+            Assert.False(SpawnCollisionDetector.IsWithinKscExclusionZone(
+                shipEnd.latitude, shipEnd.longitude, radius, SpawnCollisionDetector.DefaultKscExclusionRadiusMeters));
+            (double lat, double lon, _) = ReturnToTakenPlaceWreck();
+            Assert.Equal(0.0, SpawnCollisionDetector.SurfaceDistance(
+                shipEnd.latitude, shipEnd.longitude, lat, lon, radius), 3);
+
+            // The correction at the spawn blanks Bill's landedAt, and the launch-site search finds him.
+            ConfigNode snapshot = bill.VesselSnapshot.CreateCopy();
+            snapshot.SetValue("landedAt", "LaunchPad", true);
+            VesselSnapshotOps.CorrectUnsafeSnapshotSituation(snapshot, bill.TerminalStateValue);
+            Assert.Equal("LANDED", snapshot.GetValue("sit"));
+            Assert.Equal(string.Empty, snapshot.GetValue("landedAt"));
+            Assert.True(Parsek.Patches.LaunchSiteUnnamedVessels.StandsUnnamed(
+                new Parsek.Patches.LaunchSiteUnnamedVessels.Row
+                {
+                    Name = bill.VesselName, LandedAt = snapshot.GetValue("landedAt"), Type = VesselType.EVA,
+                    OnSurface = true, BodyName = "Kerbin", BodyIsHome = true, BodyRadius = radius,
+                    Latitude = billEnd.latitude, Longitude = billEnd.longitude,
+                },
+                LaunchSiteExclusionZones.CirclesOfSite("LaunchPad", null)));
+
+            // He stands clear of the three clamps, which carry the pad's name.
+            List<ConfigNode> clamps = ReturnToTakenPlaceWreckage().Where(v => v.GetValue("landedAt") == "LaunchPad").ToList();
+            Assert.Equal(3, clamps.Count);
+            Assert.All(clamps, c => Assert.InRange(SpawnCollisionDetector.SurfaceDistance(
+                billEnd.latitude, billEnd.longitude,
+                double.Parse(c.GetValue("lat"), CultureInfo.InvariantCulture),
+                double.Parse(c.GetValue("lon"), CultureInfo.InvariantCulture), radius), 4.0, 12.0));
+        }
+
+        /// <summary>
+        /// Injects the <c>return-to-taken-place</c> preset behind <c>SPO-1</c>:
+        /// <see cref="ReturnToTakenPlaceRecording"/> for the ship and for the kerbal as two committed
+        /// single-recording trees, no RewindPoint sidecar. Same env contract and guarded purge as every
+        /// sibling injector.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("return-to-taken-place-fixture")]
+        public void InjectReturnToTakenPlace()
+        {
+            InjectSingleSubjectPreset("return-to-taken-place-fixture",
+                (writer, baseUT) =>
+                {
+                    writer.AddRecordingAsTree(ReturnToTakenPlaceRecording(baseUT, kerbal: false));
+                    writer.AddRecordingAsTree(ReturnToTakenPlaceRecording(baseUT, kerbal: true));
+                },
+                content =>
+                {
+                    Assert.Contains("vesselName = " + ReturnToTakenPlaceShipName, content);
+                    Assert.Contains(ReturnToTakenPlaceKerbalId, content);
+                });
+        }
+
         // ----- spawn-below-zero: one lander on Mun ground below zero altitude -----
         //
         // The subject of TSS-4 (todo SPAWN-BELOW-ZERO-ALTITUDE). One committed single-recording

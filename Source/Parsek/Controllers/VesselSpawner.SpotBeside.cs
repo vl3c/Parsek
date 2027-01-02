@@ -235,7 +235,7 @@ namespace Parsek
                 var (overlap, _, _, _) = SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
                     body.GetWorldSurfacePosition(atLat, atLon, AltitudeAt(atLat, atLon, turn)),
                     new SpawnBox(box.Local, WorldAttitude(turn)), VesselGhoster.SpawnCollisionPadding,
-                    spawningRecording: null, site: site);
+                    spawningRecording: null, site: site, surfaceReturn: true);
                 if (overlap) { byLoadedShip++; return spot; }
                 spot.Usable = true;
                 spot.TiltDegrees = rec.TerminalStateValue == TerminalState.Splashed ? 0.0 : lie.TiltDegrees;

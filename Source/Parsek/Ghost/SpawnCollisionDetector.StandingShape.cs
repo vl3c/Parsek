@@ -214,7 +214,7 @@ namespace Parsek
             bool ownShape = standing && spawnBox.Shape != null && spawnBox.WorldRotation.HasValue;
             return CheckOverlapAgainstLoadedVessels(placeWorldPos, spawnBox,
                 ownShape ? OwnShapeMarginMeters : VesselGhoster.SpawnCollisionPadding,
-                exemptVesselPid, spawningRecording, site, byOwnShape: ownShape);
+                exemptVesselPid, spawningRecording, site, byOwnShape: ownShape, surfaceReturn: standing);
         }
 
         /// <summary>The colliders within <paramref name="margin"/> of any part box of the ship.</summary>

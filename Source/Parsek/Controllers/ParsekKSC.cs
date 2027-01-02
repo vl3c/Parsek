@@ -3556,12 +3556,11 @@ namespace Parsek
                 // stack on top of each other, then explode when the player loads them into
                 // physics. Nudge the new spawn clear of existing same-body landed protos
                 // BEFORE the snapshot apply so both the SpawnAtPosition and the fallback
-                // RespawnVessel paths use the corrected position. Skipped for EVA (EVAs
-                // intentionally overlap their parent) and for recorded-terminal-orbit spawns.
-                if (!isEva
-                    && !useRecordedTerminalOrbit
-                    && body != null
-                    && VesselSpawner.IsSurfaceTerminal(rec.TerminalStateValue))
+                // RespawnVessel paths use the corrected position. A standing kerbal is checked
+                // too, his own ship exempt. Skipped for recorded-terminal-orbit spawns.
+                if (body != null
+                    && VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(
+                        useRecordedTerminalOrbit, rec.TerminalStateValue))
                 {
                     // excludePid=0: at this point the recording is NOT yet materialized
                     // (ShouldSpawnAtKscEnd already rejected already-spawned recordings),

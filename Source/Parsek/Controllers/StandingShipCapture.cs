@@ -70,7 +70,7 @@ namespace Parsek
             foreach (Vessel other in FlightGlobals.Vessels)
             {
                 if (other == null || other == vessel || touched.ContainsKey(other) || !other.loaded
-                    || other.mainBody != vessel.mainBody || !IsStandingShip(other))
+                    || other.mainBody != vessel.mainBody || !IsStandingShip(other, wreckageToo: true))
                     continue;
                 // The widest range either spawn check has (the de-overlap's separation, or the two
                 // ships' size), so no ship that stood here is taken for one that came later.
@@ -95,13 +95,14 @@ namespace Parsek
             return string.Join("; ", parts.ToArray());
         }
 
-        // The blockers of the spawn checks, less the parts stock anchors to the ground.
-        private static bool IsStandingShip(Vessel v)
+        // The blockers of the spawn checks, less kerbals and the parts stock anchors to the ground. Of the
+        // other ships wreckage counts too: it is an obstacle for a surface return.
+        private static bool IsStandingShip(Vessel v, bool wreckageToo = false)
             => v.LandedOrSplashed && !v.isEVA && v.mainBody != null
                 && v.vesselType != VesselType.DeployedScienceController
                 && v.vesselType != VesselType.DeployedSciencePart
                 && v.vesselType != VesselType.DeployedGroundPart
-                && !SpawnCollisionDetector.ShouldSkipVesselType(v.vesselType)
+                && !SpawnCollisionDetector.ShouldSkipVesselType(v.vesselType, surfaceReturn: wreckageToo)
                 && !GhostMapPresence.IsGhostOrDroneVessel(v.persistentId);
 
         private static float ReachOf(Vessel v)
@@ -133,7 +134,7 @@ namespace Parsek
                     {
                         Part other = hit != null ? FlightGlobals.GetPartUpwardsCached(hit.gameObject) : null;
                         Vessel ship = other != null ? other.vessel : null;
-                        if (ship == null || ship == vessel || !ship.loaded || !IsStandingShip(ship)
+                        if (ship == null || ship == vessel || !ship.loaded || !IsStandingShip(ship, wreckageToo: true)
                             || (touched.TryGetValue(ship, out HashSet<Part> known) && known.Contains(other))
                             || !Near(own, hit))
                             continue;

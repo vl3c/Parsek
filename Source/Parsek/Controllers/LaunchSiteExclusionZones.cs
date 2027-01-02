@@ -244,6 +244,35 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The circles a launch from the site stock calls <paramref name="siteName"/> starts in, every
+        /// start of the KSC Runway included (<see cref="WithEveryRunwayStart"/>). Empty for a name that is
+        /// no launch site, a building's for one. <paramref name="altCircles"/>: <see cref="GetAltSiteCircles"/>.
+        /// </summary>
+        internal static List<LaunchSiteCircle> CirclesOfSite(string siteName, IList<LaunchSiteCircle> altCircles)
+        {
+            var own = new List<LaunchSiteCircle>();
+            if (string.IsNullOrEmpty(siteName))
+                return own;
+            bool pad = string.Equals(siteName, "LaunchPad", StringComparison.Ordinal);
+            bool runway = string.Equals(siteName, "Runway", StringComparison.Ordinal);
+            HomeSpaceCenter home = LiveHomeSpaceCenter.Current;
+            if (pad || runway)
+                own.Add(new LaunchSiteCircle
+                {
+                    SiteName = KscSiteName, Kind = pad ? KscExclusionZone.Pad : KscExclusionZone.Runway,
+                    Latitude = pad ? home.PadLatitude : home.RunwayStartLatitude,
+                    Longitude = pad ? home.PadLongitude : home.RunwayStartLongitude,
+                });
+            foreach (LaunchSiteCircle c in (runway ? WithEveryRunwayStart(altCircles) : altCircles) ?? NoFallbackCircles)
+            {
+                if (string.Equals(c.SiteName, siteName, StringComparison.Ordinal)
+                    || (runway && string.Equals(c.SiteName, KscSiteName, StringComparison.Ordinal)))
+                    own.Add(c);
+            }
+            return own;
+        }
+
+        /// <summary>
         /// The recording <paramref name="rec"/>'s flight began with, its committed tree's root.
         /// Without a tree it is <paramref name="rec"/> itself, or null when that one continues
         /// another recording.
