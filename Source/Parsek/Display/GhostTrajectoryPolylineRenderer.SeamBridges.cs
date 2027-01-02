@@ -64,56 +64,131 @@ namespace Parsek.Display
             return System.Math.Max(baseSpan / 3.0, 1.0);
         }
 
+        /// <summary>
+        /// PURE: how often the on-demand sample span is halved so its samples lie close enough together
+        /// for a join <paramref name="joinLength"/> along the conic (todo MAP-BRIDGE-OVER-A-LONG-COAST).
+        /// The span of <see cref="ComputeBridgeSampleSpanSeconds"/> follows the coast, so on a coast of
+        /// days one step is hundreds of kilometres and no sample is near the seam. The answer is the
+        /// shortest halved span that still covers twice the time the conic needs for the length at
+        /// <paramref name="conicSpeed"/> (its speed at the seam; the margin is for a conic that slows
+        /// down). Halvings, not the exact span, because the samples are cached under it and the wanted
+        /// length changes a little every frame. 0 for an unknown input: the span then stays. A span only
+        /// gets shorter here, so the one-lap clamp of a multi-lap conic holds. xUnit-testable.
+        /// </summary>
+        internal static int ResolveBridgeSpanHalvings(
+            double baseSpanSeconds, double joinLength, double conicSpeed)
+        {
+            if (!(baseSpanSeconds > 0.0) || double.IsInfinity(baseSpanSeconds)
+                || !(joinLength > 0.0) || double.IsInfinity(joinLength)
+                || !(conicSpeed > 0.0) || double.IsInfinity(conicSpeed))
+                return 0;
+            double needed = 2.0 * joinLength / conicSpeed;
+            int halvings = 0;
+            double span = baseSpanSeconds;
+            while (halvings < BridgeSpanMaxHalvings && span * 0.5 >= needed)
+            {
+                span *= 0.5;
+                halvings++;
+            }
+            return halvings;
+        }
+
+        /// <summary>
+        /// PURE: the sample span after <paramref name="halvings"/> (see
+        /// <see cref="ResolveBridgeSpanHalvings"/>).
+        /// </summary>
+        internal static double HalvedBridgeSpanSeconds(double baseSpanSeconds, int halvings)
+            => halvings > 0 ? baseSpanSeconds / System.Math.Pow(2.0, halvings) : baseSpanSeconds;
+
+        /// <summary>
+        /// PURE: the UT of on-demand sample <paramref name="index"/> of a conic's lead-in
+        /// (<paramref name="tail"/> false: the first sample is the conic's start) or tail (true: the
+        /// last sample is its end). xUnit-testable.
+        /// </summary>
+        internal static double BridgeSampleUT(
+            double segStartUT, double segEndUT, double spanSeconds, bool tail, int index)
+            => (tail ? segEndUT - spanSeconds : segStartUT) + spanSeconds * index / BridgeMergeSampleCount;
+
+        /// <summary>
+        /// PURE: a conic's speed at distance <paramref name="radius"/> from the body centre (vis-viva;
+        /// a hyperbola has a negative semi-major axis). Read from the elements because two samples of a
+        /// long coast are too far apart to give it. NaN when unknown. xUnit-testable.
+        /// </summary>
+        internal static double ConicSpeedAtRadius(double mu, double semiMajorAxis, double radius)
+        {
+            if (!(mu > 0.0) || !(radius > 0.0) || double.IsNaN(semiMajorAxis) || semiMajorAxis == 0.0)
+                return double.NaN;
+            double v2 = mu * (2.0 / radius - 1.0 / semiMajorAxis);
+            return v2 > 0.0 && !double.IsInfinity(v2) ? System.Math.Sqrt(v2) : double.NaN;
+        }
+
         /// <summary>The key of one bridge conic's samples: read per bridge per frame, so a struct
-        /// and no text. Rounded, so a segment recomputed each frame keeps its entry.</summary>
+        /// and no text. Holds everything <see cref="FillBridgeConicSamples"/> reads, so two launches of a
+        /// loop never share samples: turned on an orbit in the plane of the equator, they differ in the
+        /// argument of periapsis alone (<see cref="TrajectoryMath.AxisTurn.Turn"/>). Rounded, so a segment
+        /// recomputed each frame keeps its entry: only the node of a turned copy comes from the live
+        /// clock, and it moves in its last bits.</summary>
         internal readonly struct BridgeConicKey : System.IEquatable<BridgeConicKey>
         {
-            private readonly string recordingId;
+            private readonly string recordingId, bodyName;
             private readonly double startUT, endUT, semiMajorAxis, eccentricity, node;
+            private readonly double inclination, periapsis, meanAnomaly, epoch;
             private readonly bool tail;
+            private readonly int halvings;
 
-            internal BridgeConicKey(string recordingId, in OrbitSegment seg, bool tail)
+            internal BridgeConicKey(string recordingId, in OrbitSegment seg, bool tail, int halvings = 0)
             {
                 this.recordingId = recordingId;
                 this.tail = tail;
+                this.halvings = halvings;
                 startUT = System.Math.Round(seg.startUT, 1);
                 endUT = System.Math.Round(seg.endUT, 1);
                 semiMajorAxis = System.Math.Round(seg.semiMajorAxis);
                 eccentricity = System.Math.Round(seg.eccentricity, 6);
                 node = System.Math.Round(seg.longitudeOfAscendingNode, 2);
+                bodyName = seg.bodyName;
+                inclination = System.Math.Round(seg.inclination, 2);
+                periapsis = System.Math.Round(seg.argumentOfPeriapsis, 2);
+                meanAnomaly = System.Math.Round(seg.meanAnomalyAtEpoch, 6);
+                epoch = System.Math.Round(seg.epoch, 1);
             }
 
             public bool Equals(BridgeConicKey o) =>
-                tail == o.tail && startUT.Equals(o.startUT) && endUT.Equals(o.endUT)
+                tail == o.tail && halvings == o.halvings && startUT.Equals(o.startUT) && endUT.Equals(o.endUT)
                 && semiMajorAxis.Equals(o.semiMajorAxis) && eccentricity.Equals(o.eccentricity)
-                && node.Equals(o.node) && string.Equals(recordingId, o.recordingId, System.StringComparison.Ordinal);
+                && node.Equals(o.node) && inclination.Equals(o.inclination) && periapsis.Equals(o.periapsis)
+                && meanAnomaly.Equals(o.meanAnomaly) && epoch.Equals(o.epoch)
+                && string.Equals(recordingId, o.recordingId, System.StringComparison.Ordinal)
+                && string.Equals(bodyName, o.bodyName, System.StringComparison.Ordinal);
 
             public override bool Equals(object obj) => obj is BridgeConicKey o && Equals(o);
 
             public override int GetHashCode() =>
                 ((recordingId != null ? recordingId.GetHashCode() : 0) * 397) ^ (startUT.GetHashCode() * 31)
-                ^ endUT.GetHashCode() ^ semiMajorAxis.GetHashCode() ^ (tail ? 1 : 0);
+                ^ endUT.GetHashCode() ^ semiMajorAxis.GetHashCode() ^ (periapsis.GetHashCode() * 17)
+                ^ (tail ? 1 : 0) ^ (halvings << 1);
         }
 
         /// <summary>
         /// Returns 61 inertial body-relative samples along <paramref name="seg"/>'s lead-in
         /// (<paramref name="tail"/>=false: [startUT, startUT+span]) or tail (true:
         /// [endUT-span, endUT]), span per <see cref="ComputeBridgeSampleSpanSeconds"/> (duration- AND
-        /// period-clamped), cached per (recording|segment|side). Null on a degenerate segment / orbit
+        /// period-clamped) and halved <paramref name="halvings"/> times
+        /// (<see cref="ResolveBridgeSpanHalvings"/>), cached per (recording|segment|side|halvings). Null on a degenerate segment / orbit
         /// construction fault (the caller skips the bridge).
         /// </summary>
         private static Vector3d[] GetBridgeConicSamples(
-            string recordingId, OrbitSegment seg, CelestialBody body, bool tail)
+            string recordingId, OrbitSegment seg, CelestialBody body, bool tail, int halvings = 0)
         {
             if (body == null || seg.endUT <= seg.startUT) return null;
             // Key includes the conic's ELEMENTS (review MINOR-3): a re-aim synodic-window rollover can
             // swap a segment's Kepler elements while keeping its UT span, and a UT-only key would then
             // serve stale wrong-aimed samples (the forward-arc cache keys on the re-aim window for the
-            // same reason; sma+ecc discriminate the swapped geometry without plumbing the window index).
+            // same reason; the elements tell the windows apart without plumbing the window index).
             // The node longitude keys an R4b-turned copy of a looped ground-ending predicted tail
             // (GhostPlaybackLogic.TurnMapTailSegment), so a turned and an unturned sample set of one
             // conic never share an entry.
-            var key = new BridgeConicKey(recordingId, seg, tail);
+            var key = new BridgeConicKey(recordingId, seg, tail, halvings);
             double liveRotAngle = Planetarium.InverseRotAngle;
             if (bridgeConicSampleCache.TryGetValue(key, out var cached))
             {
@@ -121,7 +196,7 @@ namespace Parsek.Display
                 // since capture, refill the SAME array (orbit evaluation is frame-correct per call).
                 if (!HasFrameRotationDrift(cached.captureInverseRotAngle, liveRotAngle))
                     return cached.pts;
-                if (FillBridgeConicSamples(seg, body, tail, cached.pts))
+                if (FillBridgeConicSamples(seg, body, tail, halvings, cached.pts))
                 {
                     cached.captureInverseRotAngle = liveRotAngle;
                     return cached.pts;
@@ -130,7 +205,7 @@ namespace Parsek.Display
             }
 
             var pts = new Vector3d[BridgeMergeSampleCount + 1];
-            if (!FillBridgeConicSamples(seg, body, tail, pts))
+            if (!FillBridgeConicSamples(seg, body, tail, halvings, pts))
                 return null;
 
             if (bridgeConicSampleCache.Count >= BridgeConicSampleCacheCap)
@@ -152,13 +227,10 @@ namespace Parsek.Display
         /// which a cache hit guarantees).
         /// </summary>
         private static bool FillBridgeConicSamples(
-            OrbitSegment seg, CelestialBody body, bool tail, Vector3d[] pts)
+            OrbitSegment seg, CelestialBody body, bool tail, int halvings, Vector3d[] pts)
         {
-            double span = ComputeBridgeSampleSpanSeconds(
-                seg.startUT, seg.endUT,
-                ForwardRenderWindow.ComputePeriod(seg.semiMajorAxis, body.gravParameter));
+            double span = HalvedBridgeSpanSeconds(BridgeBaseSpanSeconds(seg, body), halvings);
             if (span <= 0.0) return false;
-            double t0 = tail ? seg.endUT - span : seg.startUT;
             try
             {
                 var orbit = new Orbit(
@@ -168,7 +240,7 @@ namespace Parsek.Display
                 Vector3d bodyPos = body.position;
                 for (int i = 0; i <= BridgeMergeSampleCount; i++)
                 {
-                    double ut = t0 + span * i / BridgeMergeSampleCount;
+                    double ut = BridgeSampleUT(seg.startUT, seg.endUT, span, tail, i);
                     Vector3d world = orbit.getPositionAtUT(ut);
                     if (!IsFiniteVec(world)) return false;
                     pts[i] = world - bodyPos;
@@ -180,6 +252,11 @@ namespace Parsek.Display
             }
             return true;
         }
+
+        /// <summary>The unhalved on-demand sample span of <paramref name="seg"/>.</summary>
+        private static double BridgeBaseSpanSeconds(in OrbitSegment seg, CelestialBody body)
+            => ComputeBridgeSampleSpanSeconds(seg.startUT, seg.endUT,
+                ForwardRenderWindow.ComputePeriod(seg.semiMajorAxis, body.gravParameter));
 
         /// <summary>
         /// PURE: angle (radians) between two body-relative rays, used by the seam-bridge gate.
@@ -309,6 +386,74 @@ namespace Parsek.Display
                 if (along >= joinLength) return i;
             }
             return maxIndex;
+        }
+
+        /// <summary>
+        /// PURE: the distance along the conic from the seam to the slice's sample
+        /// <paramref name="index"/>, summed as <see cref="ResolveBridgeJoinIndex"/> does. NaN for a
+        /// degenerate input. xUnit-testable.
+        /// </summary>
+        internal static double BridgeLengthToIndex(Vector3d[] slice, int index)
+        {
+            if (slice == null || index < 1 || index >= slice.Length) return double.NaN;
+            double along = 0.0;
+            for (int i = 1; i <= index; i++)
+                along += (slice[i] - slice[i - 1]).magnitude;
+            return along;
+        }
+
+        /// <summary>The line of a drawn bridge. Harness lanes read it (MAPBR-1, V49M).</summary>
+        internal static string FormatSeamBridgeDrawn(
+            string recordingId, int legIndex, string side, string source, double angleDeg, string bodyName,
+            int join, double gapKm, double joinLengthKm, double seamTimeGapSeconds, double tangentKm,
+            double curveDeviationKm, bool anchored, double seamTurnDeg, double joinAtKm, int halvings)
+            => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Seam bridge drawn: rec={0} leg={1} side={2} src={3} angleDeg={4:F2} body={5} " +
+                "shape=hermite join={6} gapKm={7:F1} joinLenKm={8:F1} joinAtKm={14:F1} halvings={15} seamDt={9:F1}s " +
+                "tangentKm={10:F1} curveDevKm={11:F1} anchored={12} seamTurnDeg={13:F2}",
+                recordingId, legIndex, side, source, angleDeg, bodyName ?? "?", join, gapKm, joinLengthKm,
+                seamTimeGapSeconds, tangentKm, curveDeviationKm, anchored, seamTurnDeg, joinAtKm, halvings);
+
+        /// <summary>The line of a bridge left out because no sample is near the wanted join length.</summary>
+        internal static string FormatSeamBridgeNoNearJoin(
+            string recordingId, int legIndex, string side, double joinAtKm, double joinLengthKm,
+            int halvings, bool sampled)
+            => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Seam bridge skipped (no join near the wanted length): rec={0} leg={1} side={2} " +
+                "joinAtKm={3:F1} joinLenKm={4:F1} halvings={5} sampled={6}",
+                recordingId, legIndex, side, joinAtKm, joinLengthKm, halvings, sampled);
+
+        /// <summary>
+        /// PURE: does the join at <paramref name="joinAt"/> along the conic keep to the wanted
+        /// <paramref name="joinLength"/>? At most <see cref="BridgeJoinMaxOvershootFactor"/> times it: a
+        /// bridge past that is a chord through empty space beside the orbit, drawn as a second line.
+        /// Nearer than wanted is fine (the conic may be shorter). False for a non-finite input.
+        /// xUnit-testable.
+        /// </summary>
+        internal static bool IsBridgeJoinWithinLength(double joinAt, double joinLength)
+            => joinAt > 0.0 && joinLength > 0.0 && joinAt <= BridgeJoinMaxOvershootFactor * joinLength;
+
+        /// <summary>
+        /// PURE: trims a forward arc of <paramref name="len"/> samples to a join that lies BETWEEN two
+        /// of its samples, <paramref name="samplesBeforeJoin"/> whole samples away from the seam
+        /// (0 = before the arc's second sample). The arc's drawn end becomes the last sample on the
+        /// seam's side of the join, and the answer true tells the caller to draw that vertex AT the
+        /// join, so the arc meets the bridge with no hole and no second line. False when a head clip
+        /// already starts the arc past the join (the clip stays, no vertex moves). xUnit-testable.
+        /// </summary>
+        internal static bool TrimArcToJoinPoint(bool atLegStart, int len, int samplesBeforeJoin,
+            ref int drawStart, ref int drawEnd)
+        {
+            int k = Math.Min(Math.Max(samplesBeforeJoin, 0), BridgeMergeSampleCount);
+            if (atLegStart)
+            {
+                int end = len - 1 - k;
+                drawEnd = Math.Max(end, drawStart + 1);
+                return drawEnd == end;
+            }
+            if (drawStart > k) return false;
+            drawStart = k;
+            return true;
         }
 
         /// <summary>

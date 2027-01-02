@@ -359,6 +359,287 @@ namespace Parsek.Tests
             Assert.DoesNotContain("bool recIsDescentMember", run);
         }
 
+        // ---------------------------------------------------------------- a long coast
+
+        // todo MAP-BRIDGE-OVER-A-LONG-COAST (owner report 2027-01-01, a supply route flight from Minmus
+        // to Kerbin): the numbers of that flight. Kerbin, a coast of 185,170 s that ends 2.82 s before the
+        // first drawn point of the capture burn, 8.2 km away.
+        private const double KerbinMu = 3.5316e12;
+        private const double KerbinRadius = 600000.0;
+        private const double CoastSma = 23210101.863596953;
+        private const double CoastEcc = 0.96536185244554162;
+        private const double CoastMeanAnomaly = 6.2809588849574336; // at CoastEpoch
+        private const double CoastEpoch = 291905531.47348231;
+        private const double CoastStartUT = 291720410.89473987;
+        private const double CoastEndUT = 291905581.02171248;
+        private const double BurnStartUT = 291905583.84170979;
+
+        private sealed class Conic
+        {
+            public double Sma, Ecc, MeanAnomaly, Epoch, StartUT, EndUT;
+            public double MeanMotion => Math.Sqrt(KerbinMu / (Sma * Sma * Sma));
+            public double Period => 2.0 * Math.PI / MeanMotion;
+            public double BaseSpan => GhostTrajectoryPolylineRenderer.ComputeBridgeSampleSpanSeconds(StartUT, EndUT, Period);
+
+            // An ellipse in the XY plane, periapsis on +x. Bisection: E - e sin E only grows.
+            public Vector3d At(double ut)
+            {
+                double m = MeanAnomaly + MeanMotion * (ut - Epoch);
+                m -= 2.0 * Math.PI * Math.Round(m / (2.0 * Math.PI));
+                double lo = -Math.PI, hi = Math.PI;
+                for (int i = 0; i < 80; i++)
+                {
+                    double mid = 0.5 * (lo + hi);
+                    if (mid - Ecc * Math.Sin(mid) < m) lo = mid; else hi = mid;
+                }
+                double e = 0.5 * (lo + hi);
+                return new Vector3d(Sma * (Math.Cos(e) - Ecc), Sma * Math.Sqrt(1.0 - Ecc * Ecc) * Math.Sin(e), 0);
+            }
+
+            // How far a point is from the ellipse itself, in its plane (first order; exact on it).
+            public double DistanceFrom(Vector3d p)
+            {
+                double b = Sma * Math.Sqrt(1.0 - Ecc * Ecc);
+                double x = p.x + Sma * Ecc, y = p.y;
+                double f = x * x / (Sma * Sma) + y * y / (b * b) - 1.0;
+                double gx = 2.0 * x / (Sma * Sma), gy = 2.0 * y / (b * b);
+                return Math.Abs(f) / Math.Sqrt(gx * gx + gy * gy);
+            }
+        }
+
+        private static Conic ArrivalCoast() => new Conic
+        {
+            Sma = CoastSma, Ecc = CoastEcc, MeanAnomaly = CoastMeanAnomaly, Epoch = CoastEpoch,
+            StartUT = CoastStartUT, EndUT = CoastEndUT,
+        };
+
+        // The same coast flown the other way: a burn close to the planet that ends 2.82 s before it.
+        private static Conic DepartureCoast() => new Conic
+        {
+            Sma = CoastSma, Ecc = CoastEcc, MeanAnomaly = -CoastMeanAnomaly, Epoch = -CoastEpoch,
+            StartUT = -CoastEndUT, EndUT = -CoastStartUT,
+        };
+
+        private struct DrawnBridge
+        {
+            public bool Drawn;
+            public double Gap, JoinLength, JoinAt;
+            public int Join, Halvings;
+            public Vector3d[] Points;
+        }
+
+        private static Vector3d[] Slice(Conic conic, bool tail, double span)
+        {
+            int n = GhostTrajectoryPolylineRenderer.BridgeMergeSampleCount;
+            var slice = new Vector3d[n + 1];
+            for (int i = 0; i <= n; i++)
+                slice[i] = conic.At(GhostTrajectoryPolylineRenderer.BridgeSampleUT(
+                    conic.StartUT, conic.EndUT, span, tail, tail ? n - i : i));
+            return slice;
+        }
+
+        // TryDrawSeamBridge's own steps over its pure helpers (SourceGate_ALongCoast... pins the order).
+        private static DrawnBridge Draw(Conic conic, bool atLegStart, Vector3d legEnd, Vector3d legOutward, double seamDt)
+        {
+            int n = GhostTrajectoryPolylineRenderer.BridgeMergeSampleCount;
+            var slice = Slice(conic, atLegStart, conic.BaseSpan);
+            var r = new DrawnBridge { Gap = (slice[0] - legEnd).magnitude };
+            double speed = GhostTrajectoryPolylineRenderer.ConicSpeedAtRadius(KerbinMu, conic.Sma, slice[0].magnitude);
+            r.JoinLength = GhostTrajectoryPolylineRenderer.ComputeBridgeJoinLength(r.Gap, slice[0].magnitude, seamDt, speed);
+            r.Join = GhostTrajectoryPolylineRenderer.ResolveBridgeJoinIndex(slice, n, r.JoinLength);
+            r.JoinAt = GhostTrajectoryPolylineRenderer.BridgeLengthToIndex(slice, r.Join);
+            if (!GhostTrajectoryPolylineRenderer.IsBridgeJoinWithinLength(r.JoinAt, r.JoinLength))
+            {
+                r.Halvings = GhostTrajectoryPolylineRenderer.ResolveBridgeSpanHalvings(conic.BaseSpan, r.JoinLength, speed);
+                slice = Slice(conic, atLegStart, GhostTrajectoryPolylineRenderer.HalvedBridgeSpanSeconds(conic.BaseSpan, r.Halvings));
+                r.Join = GhostTrajectoryPolylineRenderer.ResolveBridgeJoinIndex(slice, n, r.JoinLength);
+                r.JoinAt = GhostTrajectoryPolylineRenderer.BridgeLengthToIndex(slice, r.Join);
+                if (!GhostTrajectoryPolylineRenderer.IsBridgeJoinWithinLength(r.JoinAt, r.JoinLength)) return r;
+            }
+            if (!GhostTrajectoryPolylineRenderer.IsSeamGapAhead(legEnd, slice[0],
+                    GhostTrajectoryPolylineRenderer.ResolveSliceOnwardTangent(slice, n, 0))) return r;
+            r.Points = new Vector3d[n + 1];
+            r.Drawn = GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                legEnd, legOutward, slice[r.Join],
+                GhostTrajectoryPolylineRenderer.ResolveSliceOnwardTangent(slice, n, r.Join),
+                KerbinRadius, n, r.Points, out _);
+            return r;
+        }
+
+        [Theory]
+        [InlineData(true)]  // the coast ends in the burn (the flight of the report)
+        [InlineData(false)] // the mirror: the burn ends in the coast
+        public void LongCoast_TheBridgeJoinsNearTheSeamAndLiesOnTheOrbit(bool atLegStart)
+        {
+            Conic coast = atLegStart ? ArrivalCoast() : DepartureCoast();
+            double away = atLegStart ? 1.0 : -1.0; // from the coast into the leg
+            double legUT = atLegStart ? BurnStartUT : -BurnStartUT;
+            Vector3d legEnd = coast.At(legUT);
+            // One sample every 1,029 s: the first one is 2,278 km away.
+            Assert.Equal(1028.72, coast.BaseSpan / 60.0, 1);
+            Assert.InRange((Slice(coast, atLegStart, coast.BaseSpan)[1] - legEnd).magnitude, 2.27e6, 2.29e6);
+
+            DrawnBridge b = Draw(coast, atLegStart, legEnd, legEnd - coast.At(legUT + away * 3.0), BurnStartUT - CoastEndUT);
+            Assert.True(b.Drawn);
+            Assert.InRange(b.Gap, 8100.0, 8300.0);
+            Assert.InRange(b.JoinLength, 30000.0, 34000.0);
+            Assert.InRange(b.JoinAt, b.JoinLength, 1.07 * b.JoinLength);
+            Assert.True((b.Points[60] - b.Points[0]).magnitude < 45000.0);
+            double worst = 0.0;
+            foreach (Vector3d p in b.Points) worst = Math.Max(worst, coast.DistanceFrom(p));
+            Assert.True(worst < 100.0, "the bridge leaves the orbit by " + worst + " m");
+        }
+
+        // A short coast keeps its samples and its join: the 11 s steps of half an orbit in low orbit.
+        [Theory]
+        [InlineData(900.0, 20000.0)]
+        [InlineData(900.0, 60000.0)]
+        [InlineData(1000.0, 150000.0)]
+        public void ShortCoast_KeepsItsSamplesAndItsJoin(double duration, double gap)
+        {
+            var coast = new Conic { Sma = 700000.0, Ecc = 0.01, StartUT = 5000.0, EndUT = 5000.0 + duration };
+            foreach (bool atLegStart in new[] { true, false })
+            {
+                double seamUT = atLegStart ? coast.EndUT : coast.StartUT;
+                double away = (atLegStart ? 1.0 : -1.0) * gap / 2246.0;
+                Vector3d legEnd = coast.At(seamUT + away);
+                DrawnBridge b = Draw(coast, atLegStart, legEnd, legEnd - coast.At(seamUT + away * 1.1), 0.0);
+                Assert.True(b.Drawn);
+                Assert.Equal(0, b.Halvings);
+                Assert.Equal(GhostTrajectoryPolylineRenderer.ResolveBridgeJoinIndex(
+                    Slice(coast, atLegStart, duration / 3.0), 60, b.JoinLength), b.Join);
+            }
+        }
+
+        // A conic of 660 laps: the samples stay inside a third of one lap (the star polygon), and with a
+        // short gap they still join at the wanted length.
+        [Fact]
+        public void MultiLapConic_StaysInsideOneLap()
+        {
+            var laps = new Conic { Sma = 1350000.0, Ecc = 0.45, StartUT = 0.0 };
+            laps.EndUT = 660.3 * laps.Period;
+            foreach (bool atLegStart in new[] { true, false })
+                foreach (double seconds in new[] { 2.0, 20.0, 120.0 })
+                {
+                    double seamUT = atLegStart ? laps.EndUT : laps.StartUT;
+                    double legUT = seamUT + (atLegStart ? seconds : -seconds);
+                    Vector3d legEnd = laps.At(legUT);
+                    DrawnBridge b = Draw(laps, atLegStart, legEnd, legEnd - laps.At(legUT + (atLegStart ? 1.0 : -1.0)), seconds);
+                    Assert.True(b.Drawn);
+                    Assert.True(GhostTrajectoryPolylineRenderer.HalvedBridgeSpanSeconds(laps.BaseSpan, b.Halvings)
+                        <= laps.Period / 3.0 + 1e-9);
+                    Assert.True(b.JoinAt <= 1.25 * b.JoinLength, "joined at " + b.JoinAt + " for " + b.JoinLength);
+                }
+        }
+
+        [Fact]
+        public void SpanHalvings_CoverTwiceTheLengthAndNoMoreThanFourTimes()
+        {
+            // 61,723 s, 33 km at 3 km/s: 22 s are needed at least, 44 s at most.
+            int h = GhostTrajectoryPolylineRenderer.ResolveBridgeSpanHalvings(61723.0, 33000.0, 3000.0);
+            Assert.InRange(GhostTrajectoryPolylineRenderer.HalvedBridgeSpanSeconds(61723.0, h), 22.0, 44.0);
+            Assert.Equal(0, GhostTrajectoryPolylineRenderer.ResolveBridgeSpanHalvings(40.0, 33000.0, 3000.0));
+            Assert.Equal(0, GhostTrajectoryPolylineRenderer.ResolveBridgeSpanHalvings(61723.0, 33000.0, double.NaN));
+            Assert.Equal(0, GhostTrajectoryPolylineRenderer.ResolveBridgeSpanHalvings(61723.0, 0.0, 3000.0));
+            Assert.Equal(0, GhostTrajectoryPolylineRenderer.ResolveBridgeSpanHalvings(double.NaN, 33000.0, 3000.0));
+            Assert.Equal(61723.0, GhostTrajectoryPolylineRenderer.HalvedBridgeSpanSeconds(61723.0, 0));
+            // Each halving has its own cached samples.
+            var seg = new OrbitSegment { startUT = 1, endUT = 9000, semiMajorAxis = 7e5 };
+            Assert.False(new GhostTrajectoryPolylineRenderer.BridgeConicKey("r", seg, true, 3)
+                .Equals(new GhostTrajectoryPolylineRenderer.BridgeConicKey("r", seg, true, 4)));
+            Assert.True(new GhostTrajectoryPolylineRenderer.BridgeConicKey("r", seg, true)
+                .Equals(new GhostTrajectoryPolylineRenderer.BridgeConicKey("r", seg, true, 0)));
+        }
+
+        [Fact]
+        public void ConicSpeed_IsVisViva()
+        {
+            Assert.Equal(Math.Sqrt(KerbinMu / 700000.0),
+                GhostTrajectoryPolylineRenderer.ConicSpeedAtRadius(KerbinMu, 700000.0, 700000.0), 6);
+            // The measured speed of the arrival coast at its end, and a hyperbola is faster than escape.
+            Conic coast = ArrivalCoast();
+            double measured = (coast.At(CoastEndUT + 0.5) - coast.At(CoastEndUT - 0.5)).magnitude;
+            Assert.Equal(measured, GhostTrajectoryPolylineRenderer.ConicSpeedAtRadius(
+                KerbinMu, CoastSma, coast.At(CoastEndUT).magnitude), 0);
+            Assert.True(GhostTrajectoryPolylineRenderer.ConicSpeedAtRadius(KerbinMu, -2e6, 8e5) > Math.Sqrt(2 * KerbinMu / 8e5));
+            Assert.True(double.IsNaN(GhostTrajectoryPolylineRenderer.ConicSpeedAtRadius(0.0, 7e5, 7e5)));
+            Assert.True(double.IsNaN(GhostTrajectoryPolylineRenderer.ConicSpeedAtRadius(KerbinMu, 7e5, 2e6)));
+        }
+
+        [Fact]
+        public void JoinWithinLength_RefusesAJoinFarPastIt()
+        {
+            Assert.False(GhostTrajectoryPolylineRenderer.IsBridgeJoinWithinLength(2278000.0, 31000.0));
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeJoinWithinLength(38000.0, 31000.0));
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeJoinWithinLength(500.0, 31000.0)); // the conic ended
+            Assert.False(GhostTrajectoryPolylineRenderer.IsBridgeJoinWithinLength(double.NaN, 31000.0));
+            Assert.False(GhostTrajectoryPolylineRenderer.IsBridgeJoinWithinLength(1.0, 0.0));
+        }
+
+        // The orbit line under a bridge that joins between two of its samples starts or ends AT the
+        // join: trimmed to a whole sample it would leave a hole of a thousand seconds, untrimmed it
+        // would run beside the bridge.
+        [Fact]
+        public void TrimArcToJoinPoint_MovesTheDrawnEndToTheJoin()
+        {
+            int start = 0, end = -1;
+            Assert.True(GhostTrajectoryPolylineRenderer.TrimArcToJoinPoint(true, 180, 0, ref start, ref end));
+            Assert.Equal(0, start);
+            Assert.Equal(179, end);
+            start = 0; end = -1;
+            Assert.True(GhostTrajectoryPolylineRenderer.TrimArcToJoinPoint(true, 180, 3, ref start, ref end));
+            Assert.Equal(176, end);
+            start = 0; end = -1;
+            Assert.True(GhostTrajectoryPolylineRenderer.TrimArcToJoinPoint(false, 180, 3, ref start, ref end));
+            Assert.Equal(3, start);
+            // A head clip past the join stays.
+            start = 50; end = -1;
+            Assert.False(GhostTrajectoryPolylineRenderer.TrimArcToJoinPoint(false, 180, 3, ref start, ref end));
+            Assert.Equal(50, start);
+            start = 178; end = -1;
+            Assert.False(GhostTrajectoryPolylineRenderer.TrimArcToJoinPoint(true, 180, 3, ref start, ref end));
+            Assert.Equal(178, start);
+            Assert.Equal(179, end);
+        }
+
+        // The draw takes the steps Draw() above takes, and hands the join to the arc under it.
+        [Fact]
+        public void SourceGate_ALongCoastIsSampledAgainCloseToTheSeam()
+        {
+            string root = Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
+            string main = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", "Display",
+                GhostTrajectoryPolylineRendererSourceFiles.MainFileName)));
+            string draw = Body(main, "private bool TryDrawSeamBridge(");
+            int at = 0;
+            foreach (string step in new[]
+            {
+                "ConicSpeedAtRadius(",
+                "ComputeBridgeJoinLength(",
+                "ResolveBridgeJoinIndex(",
+                "if (!IsBridgeJoinWithinLength(joinAt, joinLength))",
+                "ResolveBridgeSpanHalvings(",
+                "TryFillBridgeSliceOnDemand(bridge, conic, body, halvings)",
+                "ScaleBridgeSlice(invScale);",
+                "ResolveBridgeJoinIndex(",
+                "if (!sampled || !IsBridgeJoinWithinLength(joinAt, joinLength))",
+                "return false;",
+                "if (!IsSeamGapAhead(legEndRel, seamRel,",
+                "TryBuildSeamBridgeCurve(",
+                "joinBetweenSamples = resampled;",
+                "joinIndex = joinBetweenSamples ? arcSamplesBeforeJoin : join;",
+            })
+            {
+                int found = draw.IndexOf(step, at, StringComparison.Ordinal);
+                Assert.True(found >= 0, "missing or out of order: " + step);
+                at = found + step.Length;
+            }
+            Assert.Contains("else if (TrimArcToJoinPoint(bridge.atLegStart, len, joinIndex,", main);
+            string arc = Body(main, "private bool DrawForwardArc(");
+            Assert.Contains("arc.scratchScaledSpace[drawStartIndex] = ScaledArcPoint(body, scaledXform, pending.startJoin);", arc);
+            Assert.Contains("arc.scratchScaledSpace[drawEndIndex] = ScaledArcPoint(body, scaledXform, pending.endJoin);", arc);
+        }
+
         private static string Body(string text, string signature)
         {
             int at = text.IndexOf(signature, StringComparison.Ordinal);

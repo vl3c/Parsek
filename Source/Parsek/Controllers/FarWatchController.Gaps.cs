@@ -30,6 +30,10 @@ namespace Parsek
         // Items 30 / 31: the copy the follow is on.
         private long followedCycle = long.MinValue;
         private FarWatchFollowSource lastFollowSource = FarWatchFollowSource.Trajectory;
+        // The recording, launch and replay UT of the last trajectory tick, for IsClockOnTheNextLaunch.
+        private string lastReplayRecordingId;
+        private long lastReplayLaunch = -1;
+        private double lastReplayUT = double.NaN;
         private int lastDrawnSampleFrame = -1;
         // The last point written for a drawn copy, body-fixed; null body when there is none.
         private CelestialBody drawnPointBody;
@@ -58,6 +62,7 @@ namespace Parsek
             endSpawnAnnounced = null;
             endSpawnSwitched = false;
             endSpawnLoadedFrames = 0;
+            lastReplayRecordingId = null;
             followedCycle = long.MinValue;
             lastFollowSource = FarWatchFollowSource.Trajectory;
             lastDrawnSampleFrame = -1;
@@ -424,18 +429,24 @@ namespace Parsek
                     watchedCycle, slotCycle));
                 lastFollowSource = src;
             }
-            if (src == FarWatchFollowSource.Trajectory)
+            bool ended = src == FarWatchFollowSource.Trajectory && IsFollowedRunOver(index, rec, cycle, playbackUT);
+            if (src == FarWatchFollowSource.Trajectory && !ended)
                 NotePredictedTailFollow(index, rec, playbackUT);
             // Past the followed recording's end nothing is authored: the drone holds where it
             // last followed the ghost, as the near watch's camera stays on the ended ghost. A ship held
             // docked is on the live station all the time, and its last sample may lie before its dock.
             if (src == FarWatchFollowSource.Trajectory
                 && host.WatchedGhostStateForFarWatch(index)?.dockedHold == null
-                && FarWatchGapDecisions.IsPastRecordingEnd(playbackUT, rec.StartUT, FollowEndUT(rec)))
+                && (ended || FarWatchGapDecisions.IsPastRecordingEnd(playbackUT, rec.StartUT, FollowEndUT(rec))))
             {
                 // Over a seam (at most a second) the last reading stands: beside a landed ship the
-                // drone coasts above it, not on its path.
-                if (CoastOverSeam(index, rec, playbackUT))
+                // drone coasts above it, not on its path. Nothing goes on with a ship whose run is over.
+                if (ended)
+                {
+                    seamCoastRecordingId = null;
+                    HoldPastRecordingEnd(index, rec, FollowEndUT(rec), loopWentOn: true);
+                }
+                else if (CoastOverSeam(index, rec, playbackUT))
                     shipSampled = shipSampledBefore;
                 else
                     HoldPastRecordingEnd(index, rec, playbackUT);
@@ -472,13 +483,39 @@ namespace Parsek
                     // The watched copy's state carries the engine's loop turn-back stamp: without
                     // it a looping ghost's body-fixed stretch on an orbit-only body resolves
                     // unturned, a body rotation away from where the engine draws it (FW-5).
-                    host.LeaveWaitForFarWatch(index, rec, playbackUT);
+                    host.StampTickForFarWatch(index, rec, playbackUT);
                     if (host.Positioner.TryResolveStationSpot(host.WatchedGhostStateForFarWatch(index), out world)
                         || host.Positioner.TryResolvePlaybackWorldPosition(index, host.PlaybackTrajectoryForFarWatch(index, rec), host.WatchedGhostStateForFarWatch(index), playbackUT, out world))
                         return true;
                     HoldUnwrittenFollow("no-position", index);
                     return false;
             }
+        }
+
+        /// <summary>
+        /// The physics ticks between the next launch of a loop and the frame that takes the watch off the
+        /// ship whose run ended with it (<see cref="FarWatchGapDecisions.IsClockOnTheNextLaunch"/>): the drone
+        /// holds as past the recording's end, where it would else go to the next ship's place. Logged once.
+        /// </summary>
+        private bool IsFollowedRunOver(int index, Recording rec, long cycle, double playbackUT)
+        {
+            bool same = lastReplayRecordingId == rec.RecordingId && lastReplayLaunch == cycle;
+            if (same && playbackUT < lastReplayUT)
+            {
+                long newest = host.NewestLaunchForFarWatch(index);
+                if (FarWatchGapDecisions.IsClockOnTheNextLaunch(playbackUT, lastReplayUT, cycle, newest))
+                {
+                    if (pastEndHeldRecordingId != rec.RecordingId)
+                        ParsekLog.Info(Tag, string.Format(ic,
+                            "the loop launched again before the watch left the ended ship rec=#{0} id={1} launch={2} newest={3} lastReplayUT={4:F2} replayUT={5:F2}; the drone holds",
+                            index, rec.RecordingId, cycle, newest, lastReplayUT, playbackUT));
+                    return true;
+                }
+            }
+            lastReplayRecordingId = rec.RecordingId;
+            lastReplayLaunch = cycle;
+            lastReplayUT = playbackUT;
+            return false;
         }
 
         /// <summary>
@@ -903,9 +940,10 @@ namespace Parsek
         /// The follow tick past the followed recording's end: the first tick picks the hold
         /// (<see cref="FarWatchGapDecisions.ChoosePastEndHold"/>) and logs it once; a body-fixed
         /// hold writes the hold point each tick, an inertial one writes nothing (the drone keeps
-        /// the ghost's orbit its last follow write gave it).
+        /// the ghost's orbit its last follow write gave it). <paramref name="loopWentOn"/>: a loop's run is
+        /// over, after which nothing spawns, so the drone stays on the orbit this launch was drawn on.
         /// </summary>
-        private void HoldPastRecordingEnd(int index, Recording rec, double playbackUT)
+        private void HoldPastRecordingEnd(int index, Recording rec, double playbackUT, bool loopWentOn = false)
         {
             if (drone == null || drone.mainBody == null)
                 return;
@@ -946,7 +984,7 @@ namespace Parsek
                     ParsekLog.Info(DroneTag, string.Format(ic,
                         "drone kept on its last follow orbit past the end: the rewatch is ending, no end-orbit placement (the camera stays where it is) rec=#{0} id={1} playbackUT={2:F2}",
                         index, rec.RecordingId, playbackUT));
-                else if (hold == FarWatchEndSpawnHold.Inertial && host.IsLoopUnitMemberForFarWatch(index))
+                else if (hold == FarWatchEndSpawnHold.Inertial && (loopWentOn || host.IsLoopUnitMemberForFarWatch(index)))
                     KeepDroneOnDrawnOrbit(index, rec, playbackUT);
                 else
                     PlaceDroneOnEndOrbit("past-end", index, rec, hold, playbackUT);

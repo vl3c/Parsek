@@ -22,7 +22,7 @@ namespace Parsek
         /// Pure apart from the log.
         /// </summary>
         private static bool KeepLoiterAfterAirPassWhole(
-            Mission mission, RecordingTree tree, MissionStructure structure, IReadOnlyList<Recording> committed,
+            in LaunchPlanRequest request, Mission mission, MissionStructure structure, IReadOnlyList<Recording> committed,
             IReadOnlyList<int> memberIndices, int transferMemberIndex, ConstraintExtraction extraction, ReaimMissionPlan plan,
             in DestinationLoiterTrim.DestinationLoiterTrimResult destTrim,
             IReadOnlyList<GhostPlaybackLogic.LoopCut> loiterCuts,
@@ -73,7 +73,7 @@ namespace Parsek
                 OrbitArrivalTurn.LandingEligibilityInputs asked = LandingTurnInputs(
                     plan, destSet, mode, bodyInfo, wholeHold, wholeCuts, spanStartUT, spanEndUT, effectiveCadence,
                     launchHoldPeriodSeconds, triggerStays, memberIndices, tm, members,
-                    CollectLoopRiders(committed, memberIndices, tree));
+                    CollectLoopRiders(request));
                 // These came with 1.0.7.
                 asked.TurnsPastMoons = turnsPastMoons;
                 asked.FollowsAnchorsThroughSplits = landsWithItsProbes;

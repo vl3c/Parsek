@@ -41,7 +41,7 @@ namespace Parsek
 
         /// <summary>True for a flight whose launches 1.0.6 worked out otherwise.</summary>
         internal bool ChangedSince106 => !Plan.Limits.AreStock || Plan.WayThere != null || Plan.FarBurns.Count > 0 || Plan.CountsLapsAnew || MeetsAMoonBesideTheGround || MeetsAMoonOnlyPassed
-            || MeetsAMoonPastTheLaunchSite || StandsBetweenFlights;
+            || MeetsAMoonPastTheLaunchSite || Plan.KeepsItsMoonsInReach || StandsBetweenFlights;
 
         /// <summary>True when it stands on the ground, in a stay a launch makes shorter or longer, through time nobody recorded: between
         /// two flights of the ship.</summary>
@@ -377,31 +377,34 @@ namespace Parsek
                 tour.DigestWithoutStations = plan.WayOn.Mix(tour.DigestWithoutStations);
             for (int i = 0; plan.WayOn == null && i < plan.Pieces.Count; i++)
             {
-                // A ship that leaves this one there starts from its recorded path.
-                if (partings != null && partings.AnyIn(plan.FromUT(i), plan.UntilUT(i)) || !(known.Source is IBodyInfo bodies))
+                if (!(known.Source is IBodyInfo bodies))
                     continue;
-                if (plan.MoonToAimAt(i, known, out bool atItsOwnTime) is string moon)
+                // A ship that leaves this one there starts from its recorded path.
+                bool parts = partings != null && partings.AnyIn(plan.FromUT(i), plan.UntilUT(i));
+                if (!parts && plan.MoonToAimAt(i, known, out bool atItsOwnTime) is string moon)
                     AimAt(i, moon, atItsOwnTime, tour, committed, bodies);
-                else if (meetsMoonsBesideTheGround && plan.MoonBesideTheGround(i, known) is string beside
+                else if (!parts && meetsMoonsBesideTheGround && plan.MoonBesideTheGround(i, known) is string beside
                     && AimAt(i, beside, true, tour, committed, bodies, passesWithThePlanet: true))
                 {
                     tour.MeetsAMoonBesideTheGround = true;
                     // The launches of one flight are kept by this, and a supply route has them without the aim.
                     tour.DigestWithoutStations = ReaimWindowDigest.Mix(tour.DigestWithoutStations, i + 1);
                 }
-                else if (meetsMoonsBesideTheGround && plan.MoonOnlyPassed(i, known) is string passed
+                else if (!parts && meetsMoonsBesideTheGround && plan.MoonOnlyPassed(i, known) is string passed
                     && AimAt(i, passed, false, tour, committed, bodies))
                 {
                     tour.MeetsAMoonOnlyPassed = true;
                     tour.DigestWithoutStations = ReaimWindowDigest.Mix(tour.DigestWithoutStations, -i - 1);
                 }
                 else if (meetsMoonsBesideTheGround && plan.MoonPastTheLaunchSite(i, known) is string atHome
-                    && AimAt(i, atHome, true, tour, committed, bodies, passesWithThePlanet: false, limitsTheLaunch: false))
+                    && AimAt(i, atHome, true, tour, committed, bodies, passesWithThePlanet: false, limitsTheLaunch: false, parts ? partings : null))
                 {
                     tour.MeetsAMoonPastTheLaunchSite = true;
                     tour.DigestWithoutStations = ReaimWindowDigest.Mix(tour.DigestWithoutStations, -plan.Pieces.Count - 1);
                 }
             }
+            plan.LeftPastAMoonOfHome = plan.PassesAMoonAtHome || tour.PartsFrom?.Plan.LeftPastAMoonOfHome == true;
+            plan.KeepsItsMoonsInReach = meetsMoonsBesideTheGround && plan.MoonAims.Any(aimed => aimed?.LimitsTheLaunch == true);
             return true;
         }
 
@@ -443,8 +446,9 @@ namespace Parsek
         private const double LeastShareInReach = 0.1;
 
         private static bool AimAt(
-            int at, string moon, bool atItsOwnTime, MissionTour tour, IReadOnlyList<Recording> committed, IBodyInfo bodies, bool? passesWithThePlanet = null, bool limitsTheLaunch = true)
-            => AimAt(tour.Plan, at, moon, atItsOwnTime, tour, committed, bodies, passesWithThePlanet, limitsTheLaunch);
+            int at, string moon, bool atItsOwnTime, MissionTour tour, IReadOnlyList<Recording> committed, IBodyInfo bodies, bool? passesWithThePlanet = null, bool limitsTheLaunch = true,
+            TourPartings partings = null)
+            => AimAt(tour.Plan, at, moon, atItsOwnTime, tour, committed, bodies, passesWithThePlanet, limitsTheLaunch, partings);
 
         // All that a side of a flight that waits at its stops is to be aimed at: both moons of a way from the one to the other, or its moon where a turn does not lead there.
         private static bool AimsAtTheMoonsOf(TourPlan side, MissionTour tour, IReadOnlyList<Recording> committed)
@@ -474,7 +478,8 @@ namespace Parsek
         }
 
         private static bool AimAt(
-            TourPlan plan, int at, string moon, bool atItsOwnTime, MissionTour tour, IReadOnlyList<Recording> committed, IBodyInfo bodies, bool? passesWithThePlanet = null, bool limitsTheLaunch = true)
+            TourPlan plan, int at, string moon, bool atItsOwnTime, MissionTour tour, IReadOnlyList<Recording> committed, IBodyInfo bodies, bool? passesWithThePlanet = null, bool limitsTheLaunch = true,
+            TourPartings partings = null)
         {
             TourPiece piece = plan.Pieces[at];
             // On the way from one moon to another each has its half of the coast.
@@ -486,6 +491,12 @@ namespace Parsek
             if (aim != null && piece.Cuts.Exists(cut => aim.AimsBetween(cut.StartUT, cut.StartUT + cut.LengthSeconds)))
             {
                 reason = "laps are left out on it";
+                aim = null;
+            }
+            // A ship that leaves this one from the new coast on would start from the recorded path; one it leaves before (its station) does not.
+            if (aim != null && partings != null && partings.At.Exists(ut => ut >= plan.FromUT(at) && ut <= plan.UntilUT(at) && aim.AimsBetween(double.NegativeInfinity, ut)))
+            {
+                reason = "another ship leaves it there";
                 aim = null;
             }
             if (aim != null)

@@ -3670,7 +3670,7 @@ an entry to `fixtures/saves/README.md` in the same commit.
 A preset of this family writes a computed flight into the host save, so a shape no save holds can be looped, run as a
 route and looked at. `forged-NAME` is the flight NAME of `Source/Parsek.Tests/LoopRules/ForgedFlights.cs` (stock
 bodies), or one of `RetouchedFlights.cs`, whose record holds one thing more than the forge writes (a flight for a lane alone,
-in no matrix); `forged-opm-NAME` one of `OuterPlanetsFlights.cs`, for `instanceProfile = "modded-planets"` only;
+in no matrix), or `HomeFromMinmus.cs` (a player's flight rebuilt from its orbits); `forged-opm-NAME` one of `OuterPlanetsFlights.cs`, for `instanceProfile = "modded-planets"` only;
 `forged-mpe-NAME` one of `MinorPlanetsFlights.cs`, for `instanceProfile = "modded-minor-planets"` only;
 `forged-x25-NAME` one of `ForgedFlights.cs` again, computed with the stock planets 2.5 times larger
 (`RescaledFlights.cs`), for `instanceProfile = "modded-rescale"` only; `forged-jnsq-NAME` one of the same or one

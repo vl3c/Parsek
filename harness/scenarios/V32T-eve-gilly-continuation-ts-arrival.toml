@@ -1,5 +1,9 @@
 schema = 1
 id = "V32T-eve-gilly-continuation-ts-arrival"
+# 2027-01-02 RE-PINNED, re-flight owed (todo LOOP-START-STILL-WAITS-AT-THE-EDGE): the recorded flight passes the Mun on its way out, and its
+# launches are now timed so that the Mun, Eve and Gilly are all in place (method=tour); before, it was timed for Eve and Gilly alone and
+# jumped behind the Mun. Launch 0 lifts off at 26,490,519.0 and enters Gilly's sphere at 30,242,311.8; the jump is 137 s after that, as
+# before. The re-aim and arrival hold lines named below are no longer written for this flight; the MoonArrivalHold batch is unchanged.
 # 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLOWN GREEN `2026-12-25_2126`
 # (docs/dev/route-and-loop-rules.md, G7): each transfer window now leaves some days before or
 # after its even step and flies a little shorter or longer than recorded. Launch 0 lifts off at
@@ -64,7 +68,7 @@ id = "V32T-eve-gilly-continuation-ts-arrival"
 tier = "operator"
 description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLOWN GREEN `2026-12-25_2126` (see the top of this file). AUTHORED 2026-11-07, NEVER FLOWN. The Tracking Station half of the Kerbin->Eve->Gilly loop (tree harvested by B37-eve-gilly-continuation): after a jump past the replayed Gilly SOI entry, the TS ghost icon sits on Gilly with the lone-moon arrival hold engaged; the live MoonArrivalHold cell runs at the Space Center."
 instanceProfile = "stock-minimal"
-tags = ["V32", "tracking-station", "loop-arrival", "reaim", "arrival-hold", "lone-moon-hold", "eve", "gilly", "moon", "map-render", "ingame-batch", "pending-flight"]
+tags = ["V32", "tracking-station", "loop-arrival", "tour", "lone-moon-hold", "eve", "gilly", "moon", "map-render", "ingame-batch", "pending-flight"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eve-gilly-recorded"
@@ -83,7 +87,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging",   value = "true" }, expect = "OK" },
   { cmd = "MissionConfig",     args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump",   args = { ut = "30235970.3" },                       expect = "OK", budget = 300 },
+  { cmd = "TimeJump",   args = { ut = "30242448.8" },                       expect = "OK", budget = 300 },
   { cmd = "SaveGame",   args = { name = "persistent" },                      expect = "OK" },
   { cmd = "StopRecording",                                                   expect = "OK" },
   { cmd = "DiscardTree",                                                     expect = "OK" },
@@ -99,7 +103,7 @@ steps = [
 ]
 
 [dimensionsCovered]
-D11 = ["arrival-hold"]
+D11 = ["reaim-lambert"]
 # `scene-flight` from V32M-eve-gilly-continuation-player-loop, absorbed 2026-12-22 with its gates.
 D14 = ["eve", "gilly", "scene-ts", "scene-ksc", "sandbox", "scene-flight"]
 
@@ -118,10 +122,9 @@ required  = [
   "missionconfig applied:",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
-  "ENGAGED re-aim Kerbin->Eve via Sun",
-  "ARRIVAL HOLD dest=Eve kind=config Talign=38858[67]\\.[0-9]+s moons=1 ",
-  "ARRIVAL HOLD dest=Eve kind=config .*\\(aligns the moon orbital phases, mode=",
-  "landing turn ELIGIBLE \\(Kerbin->Eve\\)[^\\r\\n]* moon=Gilly\\)",
+  "MissionLoopUnit: mission='[^']*' tree=16af6b5e546a4bef86fcd8cde1ddc924 tour=Kerbin\\*1-Eve\\*1 ",
+  "Launch plan: mission='[^']*' method=tour ",
+  "launch worked out: mission=[^\\r\\n]+ launch=0 at=26490[0-9]{3}\\.[0-9]+ plays=[0-9]+ clean=1 way=Kerbin-Eve ",
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=MoonArrivalHold scene=SPACECENTER",
   "loadgame trackstation route: booting to TRACKSTATION save=",
   "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",

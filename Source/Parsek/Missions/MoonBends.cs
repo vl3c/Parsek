@@ -31,6 +31,11 @@ namespace Parsek
         private const int JointsPerOrbit = 12;
         // A burn this soon after the moon's edge, as a share of the way home, is flown with the moon.
         private const double SoonShareOfTheWay = 0.1;
+        // One that comes sooner than this is kept as recorded: the coast before it is too short to be aimed on most days. Past it that
+        // coast is aimed as often as the one after the burn, and has its first launch sooner.
+        private const double KeptShareOfTheWay = 0.075;
+        // And where the ship then has this much of the way home to itself: in less there is no aim that it can pay for.
+        private const double AimedShareOfTheWay = 0.08;
         // A later place is taken only when its burn is this much cheaper. To a moon that is not tilted every place costs next to
         // nothing, and the last digits, which differ from one build to the next, would pick one.
         private const double CheaperMetersPerSecond = 0.1;
@@ -193,15 +198,9 @@ namespace Parsek
                 reason = "the flight's way to the moon is not known";
                 return null;
             }
-            var orbits = new Dictionary<uint, List<ShipOrbit>>();
-            var flown = new Dictionary<uint, List<KeyValuePair<double, double>>>();
-            var beside = new List<KeyValuePair<uint, TrackSection>>();
-            for (int i = 0; i < pieces.Count; i++)
-                Collect(pieces[i], trip.PlanetName, planetGravParameter, targets, orbits, flown, beside);
-            foreach (List<ShipOrbit> list in orbits.Values)
-                // The one that ends last comes last of two that start together: a stretch may be stored twice, once cut short.
-                list.Sort((a, b) => a.Segment.startUT != b.Segment.startUT
-                    ? a.Segment.startUT.CompareTo(b.Segment.startUT) : a.Segment.endUT.CompareTo(b.Segment.endUT));
+            Dictionary<uint, List<ShipOrbit>> orbits = ReadOrbits(
+                trip, pieces, planetGravParameter, targets, out Dictionary<uint, List<KeyValuePair<double, double>>> flown,
+                out List<KeyValuePair<uint, TrackSection>> beside);
 
             var result = new MoonBends { Limit = targets[0].Limit };
             Dictionary<uint, Rider> letGo = ways.TakesRiders ? FindRiders(trip, pieces, orbits, flown, ways) : null;
@@ -280,6 +279,63 @@ namespace Parsek
             return result;
         }
 
+        /// <summary>Whether the ships that burn for home soon after they left <paramref name="moon"/>, dearer than its limit, keep that
+        /// burn and are aimed after it (<see cref="MoonBend.Burn"/>), null without such a burn. They do where the coast before it is
+        /// too short to be aimed (<see cref="KeptShareOfTheWay"/>) and the one after it is not (<see cref="AimedShareOfTheWay"/>): a ship
+        /// that parts from another one has to be back on its recorded path by then. Says the same wherever the stations are. Pure.</summary>
+        internal static bool? KeepsAnEarlyBurn(
+            in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, double planetGravParameter, in Target moon)
+        {
+            bool? keeps = null;
+            if (trip.ShipCrossings == null || pieces == null)
+                return keeps;
+            Dictionary<uint, List<ShipOrbit>> orbits = ReadOrbits(
+                trip, pieces, planetGravParameter, new[] { moon }, out Dictionary<uint, List<KeyValuePair<double, double>>> flown,
+                out List<KeyValuePair<uint, TrackSection>> beside);
+            foreach (MoonTrip.Crossing crossing in trip.ShipCrossings)
+            {
+                if (!orbits.TryGetValue(crossing.Ship, out List<ShipOrbit> ship) || !TryFindEdge(ship, crossing.UT, out int atPlanet, out _)
+                    || !(ship[atPlanet].Segment.endUT > crossing.UT + SameInstantSeconds))
+                    continue;
+                MoonBend.EarlyBurn burn = BurnSoonAfterTheEdge(ship, atPlanet, crossing.UT, moon.Limit.BurnMetersPerSecond, out _, out double homeUT);
+                if (burn == null)
+                    continue;
+                double way = homeUT - crossing.UT;
+                double untilUT = Math.Min(homeUT, NearestOnTheRecordedPath(crossing, double.NaN, ship, false, orbits, flown, beside, new MoonBend[0]));
+                keeps = keeps != false && burn.UT - crossing.UT < KeptShareOfTheWay * way && untilUT - burn.UT >= AimedShareOfTheWay * way;
+            }
+            return keeps;
+        }
+
+        /// <summary>Whether the coasts of both keep the same burn, each ship at each crossing (<see cref="MoonBend.Burn"/>): aimed
+        /// from another place a coast is another path. Pure.</summary>
+        internal static bool KeepTheSameBurns(MoonBends a, MoonBends b)
+        {
+            foreach (MoonBend x in a.bends)
+                foreach (MoonBend y in b.bends)
+                    if (x.Ship == y.Ship && Math.Abs(x.CrossingUT - y.CrossingUT) <= SameInstantSeconds
+                        && !(Math.Abs(x.AimedFromUT - y.AimedFromUT) <= SameInstantSeconds))
+                        return false;
+            return true;
+        }
+
+        // The orbits of every ship in order, when each was flown, and what was recorded against another ship.
+        private static Dictionary<uint, List<ShipOrbit>> ReadOrbits(
+            in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, double planetGravParameter, IReadOnlyList<Target> targets,
+            out Dictionary<uint, List<KeyValuePair<double, double>>> flown, out List<KeyValuePair<uint, TrackSection>> beside)
+        {
+            var orbits = new Dictionary<uint, List<ShipOrbit>>();
+            flown = new Dictionary<uint, List<KeyValuePair<double, double>>>();
+            beside = new List<KeyValuePair<uint, TrackSection>>();
+            for (int i = 0; i < pieces.Count; i++)
+                Collect(pieces[i], trip.PlanetName, planetGravParameter, targets, orbits, flown, beside);
+            foreach (List<ShipOrbit> list in orbits.Values)
+                // The one that ends last comes last of two that start together: a stretch may be stored twice, once cut short.
+                list.Sort((a, b) => a.Segment.startUT != b.Segment.startUT
+                    ? a.Segment.startUT.CompareTo(b.Segment.startUT) : a.Segment.endUT.CompareTo(b.Segment.endUT));
+            return orbits;
+        }
+
         private static double Sooner(double a, double b) => double.IsNaN(a) || b < a ? b : a;
 
         private static bool TryFindTarget(IReadOnlyList<Target> targets, string moon, out Target target)
@@ -326,7 +382,8 @@ namespace Parsek
         }
 
         // One instant for all ships of the leg at which each stands on a recorded orbit, for the clock to change at:
-        // the first a tenth of the way on, clear of the burn and of the edge of the moon's space, else an earlier one.
+        // the first a tenth of the way on, clear of the burn and of the edge of the moon's space, else an earlier one. What is
+        // flown before a burn that stays takes as long as recorded.
         private bool TryFindHold(MoonLeg leg, IReadOnlyList<MoonTrip.Piece> pieces, string planetName)
         {
             double from = double.NegativeInfinity, to = double.PositiveInfinity;
@@ -334,7 +391,7 @@ namespace Parsek
             foreach (MoonBend b in bends)
                 if (b.Leg == leg)
                 {
-                    from = Math.Max(from, b.StartUT);
+                    from = Math.Max(from, b.AimedFromUT);
                     to = Math.Min(to, b.EndUT);
                     ships.Add(b.Ship);
                 }
@@ -504,7 +561,7 @@ namespace Parsek
             double bestBurn = double.PositiveInfinity, dearest = 0.0;
             int nearestOrbit = planetSide;
             MoonBend.EarlyBurn burn = arrives || !ways.KeepsEarlyBurn ? null
-                : BurnSoonAfterTheEdge(ship, planetSide, crossing.UT, limit.BurnMetersPerSecond, out nearestOrbit);
+                : BurnSoonAfterTheEdge(ship, planetSide, crossing.UT, limit.BurnMetersPerSecond, out nearestOrbit, out _);
             double coastUT = burn?.UT ?? crossing.UT;
             // From the edge outward, as long as the recorded burns between are small ones.
             for (int i = nearestOrbit; i >= 0 && i < ship.Count && ship[i].AtPlanet; i += arrives ? -1 : 1)
@@ -568,11 +625,13 @@ namespace Parsek
         }
 
         // The last burn dearer than `dearMetersPerSecond` that a ship makes soon after it left the moon, with the smaller ones before
-        // it; `after` is the orbit it is burned onto. Null without one.
+        // it; `after` is the orbit it is burned onto, and `homeUT` when that one first comes down to the planet: however long the ship
+        // stays there then, its way home is no longer. Null without one.
         private static MoonBend.EarlyBurn BurnSoonAfterTheEdge(
-            List<ShipOrbit> ship, int planetSide, double edgeUT, double dearMetersPerSecond, out int after)
+            List<ShipOrbit> ship, int planetSide, double edgeUT, double dearMetersPerSecond, out int after, out double homeUT)
         {
             after = planetSide;
+            homeUT = double.NaN;
             int last = planetSide;
             while (last + 1 < ship.Count && ship[last + 1].AtPlanet)
                 last++;
@@ -588,8 +647,12 @@ namespace Parsek
                 ship[k].Orbit.GetStateAtUT(at, out _, out Vector3d then);
                 uts.Add(at);
                 burns.Add(then - before);
-                if ((then - before).magnitude > dearMetersPerSecond)
+                double downUT = BallisticExtrapolator.TryGetNextPeriapsisUT(ship[k].Orbit, at, ship[last].Segment.endUT, out double periapsisUT) ? periapsisUT : ship[last].Segment.endUT;
+                if ((then - before).magnitude > dearMetersPerSecond && at - edgeUT <= SoonShareOfTheWay * (downUT - edgeUT))
+                {
                     after = k;
+                    homeUT = downUT;
+                }
             }
             if (after == planetSide)
                 return null;

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Parsek.Display;
 using Parsek.MapRender;
 using Parsek.Reaim;
 using Xunit;
@@ -39,15 +40,19 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
         }
 
+        internal const string V49M = "V49M-minmus-duna-player-loop";
+        /// <summary>V49M's flight: the end of its coast of 183,781 s from Minmus, in a burn low over Kerbin.</summary>
+        internal const double V49MKerbinBurnUT = 5474692.4234880293;
+
         // The spec without its comment lines, so a value quoted in a comment never stands in for one.
-        private static string Spec(string id)
+        internal static string Spec(string id)
         {
             string path = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "harness", "scenarios", id + ".toml"));
             return string.Join("\n", File.ReadAllLines(path).Where(l => !l.TrimStart().StartsWith("#", StringComparison.Ordinal)));
         }
 
-        private static List<string> Patterns(string spec, string key)
+        internal static List<string> Patterns(string spec, string key)
         {
             Match block = Regex.Match(spec, @"(?ms)^" + key + @"\s*=\s*\[\s*$(.*?)^\]");
             Assert.True(block.Success, key + " block not found");
@@ -102,12 +107,17 @@ namespace Parsek.Tests
                     (Off: launch1 + Off(planetExitUT) - 60.0, Body: "Kerbin", Cycle: 1L),
                     (Off: launch1 + Off(planetExitUT) + 180.0, Body: "Sun", Cycle: 1L),
                 }.ToList();
-                // V49M also watches the ship into its capture burn, where the ghost stood still.
-                if (id.StartsWith("V49M", StringComparison.Ordinal))
+                // V49M also stops on its coast of two days before the burn that ends it, and watches the ship
+                // into its capture burn, where the ghost stood still.
+                int watched = id == V49M ? 8 : -1;
+                if (id == V49M)
                 {
+                    Assert.Contains(u.Committed.SelectMany(r => r.OrbitSegments), s => s.bodyName == "Kerbin"
+                        && Math.Abs(s.endUT - V49MKerbinBurnUT) < 0.01 && Math.Abs(s.endUT - s.startUT - 183781.0) < 1.0);
+                    want.Insert(3, (Off: Off(V49MKerbinBurnUT) - 300.0, Body: "Kerbin", Cycle: 0L));
                     const double captureBurnUT = 11604675.489;
                     Assert.Contains(u.Committed.SelectMany(r => r.OrbitSegments), s => Math.Abs(s.endUT - captureBurnUT) < 0.01);
-                    want.Insert(7, (Off: Off(captureBurnUT) - 20.0, Body: "Duna", Cycle: 0L));
+                    want.Insert(watched, (Off: Off(captureBurnUT) - 20.0, Body: "Duna", Cycle: 0L));
                 }
                 output.WriteLine(id + ": " + string.Join(" ", want.Select(w => Math.Round(w.Off).ToString("F0", IC))));
 
@@ -115,7 +125,7 @@ namespace Parsek.Tests
                 Assert.Contains("saveTemplate       = \"fixtures/saves/" + fixture + "\"", spec);
                 List<long> jumps = Stops(spec, "TimeJump"), dwells = Stops(spec, "WarpToUT");
                 Assert.Equal(want.Select(w => (long)Math.Round(w.Off)), jumps);
-                Assert.Equal(jumps.Select((j, i) => j + (i == 7 && id.StartsWith("V49M", StringComparison.Ordinal) ? 60 : 12)), dwells);
+                Assert.Equal(jumps.Select((j, i) => j + (i == watched ? 60 : 12)), dwells);
                 // A crossing is measured only between two drawn frames this close (V49M / V49K / V50M of
                 // 2026-12-23 stopped 20,600 s apart at Kerbin's edge and read `reaimed-seam-instant-unknown`).
                 for (int i = 1; i < want.Count; i++)
@@ -150,6 +160,8 @@ namespace Parsek.Tests
                     Crossing(targetRec, "u0", "Sun", "Duna", "clean"),
                     Crossing(moonRec, "u1", moon, "Kerbin", "clean"),
                 };
+                if (id == V49M)
+                    TheBridgePatternsReadTheCodesOwnLines(spec, moonRec, good);
                 string[] flightOnly = { "missionconfig applied:", "re-aimed transfer ready:", "Orbit-turned re-aim ghost placed", "\\[FarWatch\\]" }; // written by the seam, the resolver, the positioner and the watch
                 List<string> required = Patterns(spec, "required"), forbidden = Patterns(spec, "forbidden");
                 Assert.True(required.Count >= 7);
@@ -182,6 +194,32 @@ namespace Parsek.Tests
                 Assert.Contains(forbidden, p => Regex.IsMatch("departure turn declined: member=x window=0 reason=y", p));
                 Assert.Contains(forbidden, p => Regex.IsMatch("moon turn not eligible reason=bodies-not-loaded at=" + moon + ": leaves " + moon, p));
             }
+        }
+
+        // The map's bridge over the end of the coast of two days: the lane asks for one that took its samples
+        // again, at the burn's start, and refuses a seam with no near join. What the numbers are at the stop:
+        // ReaimTurnedArrivalBurnTests.V49MsStopBeforeTheKerbinBurn_BridgesACoastOfDays.
+        private static void TheBridgePatternsReadTheCodesOwnLines(string spec, string rec, List<string> good)
+        {
+            string Line(string side, string body, int halvings) => "[Parsek][VERBOSE][GhostMap] "
+                + GhostTrajectoryPolylineRenderer.FormatSeamBridgeDrawn(rec, 1, side, "sampled-conic", 0.37, body, 30,
+                    4.5, 18.0, 1.5, 22.5, 0.1, true, 64.3, 18.3, halvings);
+            string wanted = Patterns(spec, "required").Single(p => p.Contains("Seam bridge drawn"));
+            Assert.Matches(wanted, Line("start", "Kerbin", 7));
+            Assert.Matches(wanted, Line("start", "Kerbin", 11));
+            Assert.DoesNotMatch(wanted, Line("start", "Kerbin", 0));
+            Assert.DoesNotMatch(wanted, Line("end", "Kerbin", 7));
+            Assert.DoesNotMatch(wanted, Line("start", "Duna", 7));
+            Assert.Contains(Patterns(spec, "forbidden"), p => Regex.IsMatch(
+                GhostTrajectoryPolylineRenderer.FormatSeamBridgeNoNearJoin(rec, 1, "start", 2249.0, 18.0, 0, true), p));
+            good.Add(Line("start", "Kerbin", 7));
+
+            // The bridge lines are Verbose ones, and the map is open at the stop.
+            int verbose = spec.IndexOf("name = \"verboseLogging\",     value = \"true\"", StringComparison.Ordinal);
+            int map = spec.IndexOf("cmd = \"EnterMapView\"", StringComparison.Ordinal);
+            int picture = spec.IndexOf("cmd = \"MapCamera\", args = { focus = \"Kerbin\"", StringComparison.Ordinal);
+            int closed = spec.IndexOf("cmd = \"ExitMapView\"", StringComparison.Ordinal);
+            Assert.True(0 <= verbose && verbose < map && map < picture && picture < closed);
         }
 
         /// <summary>

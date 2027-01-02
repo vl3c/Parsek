@@ -357,7 +357,7 @@ namespace Parsek
                     && string.Equals(e.key, milestoneId, StringComparison.Ordinal)
                     && e.ut == slot.EventUT
                     && e.captureSequence == slot.CaptureSequence
-                    && (!hasCutoff || e.ut > cutoffUT))
+                    && (!hasCutoff || (e.ut > cutoffUT && !CommittedTreeRestoreAttempt.IsStoredBeforeAttempt(e))))
                 {
                     index = slot.EventIndex;
                     rowIndex = slot.RowIndex;
@@ -391,7 +391,7 @@ namespace Parsek
                 }
                 if (!string.Equals(e.key, milestoneId, StringComparison.Ordinal)) continue;
                 if (!string.Equals(e.recordingId ?? "", scopeTag, StringComparison.Ordinal)) continue;
-                if (hasCutoff && !(e.ut > cutoffUT)) continue;
+                if (hasCutoff && (!(e.ut > cutoffUT) || CommittedTreeRestoreAttempt.IsStoredBeforeAttempt(e))) continue;
                 return i;
             }
             return -1;

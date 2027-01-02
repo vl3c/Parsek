@@ -53,7 +53,10 @@
 # STATUS: first flight `2027-01-01_2243` PASS (264 s), with windows over her in the pictures. Second,
 # `2027-01-01_2310`, INVALID: the seam had moved her while the boots held her at the hatch, and she was thrown
 # off a second later. Third, `2027-01-02_0029`, PASS (263 s): her pose is the live one in stand, golf and jump.
-# The ship itself goes from the replay after the stand picture (todo QUIET-SHIP-LEAVES-KERBAL).
+# The ship itself went from the replay after the stand picture (todo QUIET-SHIP-LEAVES-KERBAL, lane EVA-34);
+# with that fixed it stays under her. Fourth, `2027-01-02_0116` on b7847bc4: the ship is under her in every picture, but
+# PARSEK-FAIL on the `quiet end of` line: no cut was due this time (`terminal-mismatch`), so each end passes now.
+# Fifth, `2027-01-02_0224` on c8df2322: PASS, the ship is cut at UT 491.1, her own end, instead of 433.9.
 # =============================================================================
 # Budget: load 300, warps and EVA verbs 1300, commit and exit 240, rewatch 420 + 420, its waits 540.
 schema = 1
@@ -131,6 +134,7 @@ steps = [
   { cmd = "CaptureScreenshot", args = { label = "eva33-replay-golf", distance = "4", side = "40", above = "25" }, expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${jp.endUT}", maxRate = "1" },               expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "eva33-replay-jump", distance = "4", side = "40", above = "25" }, expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "eva33-replay-done" },                     expect = "OK" },
   { cmd = "Rewatch",           args = { op = "stop" },                                     expect = "OK", budget = 420 },
   { cmd = "FlushAndQuit",                                                                  expect = "OK" },
 ]
@@ -173,6 +177,9 @@ required = [
   "capturescreenshot portrait label=eva33-replay-walk subject=watched ",
   # Her place and the ship's are kept against each other.
   "MISSIONMARK label=eva33-hull [\\s\\S]*TrackSection closed: env=ExoBallistic ref=Relative frames=[1-9][0-9]+ [\\s\\S]*committree committed=true",
+  # The ship stays on the replay under her. Each end is right: kept for her, cut at her end, or no cut was due, because the ship
+  # has no recorded orbit that is the one it ends on (that hangs on how far the flag threw her). EVA-34 proves the rule.
+  "(?:quiet end of 'Kerbal X' \\([0-9a-z_]+\\) (?:kept: 'Valentina Kerman' |cut later: 'Valentina Kerman' \\([0-9a-z_]+\\) is recorded beside it until ut=([0-9.]+), its end is ut=\\1 )|TrimBoringTail skipped [0-9]+ recording\\(s\\) [^\\r\\n]*terminal-mismatch=)",
   # REPLAYED: the same five, from the record.
   "\\[Rewatch\\] Adopted drone=",
   "MISSIONMARK label=eva33-replay [\\s\\S]*Kerbal motion shown: rec=\\S+ pid=[0-9]+ motion=Idle [^\\n]*source=recorded",
@@ -186,6 +193,7 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "evamove rejected reason=",
   "kept=false",
+  "MISSIONMARK label=eva33-replay [\\s\\S]*Ghost #[0-9]+ \"Kerbal X\" destroyed[\\s\\S]*MISSIONMARK label=eva33-replay-done",
   "Flag event captured",
   # The flag must not land the ship in orbit.
   "Environment transition: [^\\n]*-> Surface",

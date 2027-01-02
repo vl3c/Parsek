@@ -177,6 +177,53 @@ namespace Parsek.Tests
                 && l.Contains("ledgerRecalcReason='unit-recalc'"));
         }
 
+        // catches: the teardown of a restore clone reporting every delivery made since the
+        // mission's first launch. Only the recordings that go are the discarded flight.
+        [Theory]
+        [InlineData(true, 1)]
+        [InlineData(false, 0)]
+        public void AutoDiscard_ReportsRouteDeliveriesOfTheDiscardedPiecesOnly(bool withNewPiece, int reported)
+        {
+            var committed = new Recording
+            {
+                RecordingId = "r-committed", TreeId = "t", VesselName = "Lab",
+                ExplicitStartUT = 100.0, ExplicitEndUT = 5000.0,
+            };
+            RecordingStore.AddCommittedInternal(committed);
+            var tree = withNewPiece
+                ? Tree(committed, new Recording
+                {
+                    RecordingId = "r-new", TreeId = "t", VesselName = "Lab",
+                    ExplicitStartUT = 9000.0, ExplicitEndUT = 9036.0,
+                })
+                : Tree(committed);
+            foreach (double ut in new[] { 3000.0, 9010.0 })
+                Parsek.Logistics.RouteEventLog.Add(new Parsek.Logistics.RouteEvent
+                {
+                    Type = Parsek.Logistics.RouteEventType.RouteCargoDelivered, UT = ut,
+                    RouteId = "fuel-run", RouteCycleId = "at-" + ut.ToString("F0"),
+                    RouteResourceManifest = new Dictionary<string, double> { { "LiquidFuel", 5.0 } },
+                });
+            try
+            {
+                Flight(tree).MergeFlow.AutoDiscardActiveTreeWithMessage(
+                    "unit-test", null, "unit-recalc", reapSidecars: false);
+            }
+            finally
+            {
+                Parsek.Logistics.RouteEventLog.ResetForTesting();
+            }
+
+            var lines = logLines.FindAll(l => l.Contains("Rec-3 residual"));
+            Assert.Equal(reported, lines.Count);
+            if (withNewPiece)
+            {
+                Assert.Contains("1 route physical mutation(s)", lines[0]);
+                Assert.Contains("[9000.0..9036.0]", lines[0]);
+                Assert.Contains("at-9010", lines[0]);
+            }
+        }
+
         // ================= extracted helpers =================
 
         [Fact]

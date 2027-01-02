@@ -394,6 +394,16 @@ namespace Parsek
                 this.flightOwnerIndex = flightOwnerIndex;
             }
 
+            private LoopUnit(in LoopUnit from, LaunchTimings launches)
+            {
+                this = from;
+                Launches = launches;
+            }
+
+            /// <summary>This unit with what its launches answer for the run it stands behind
+            /// (<see cref="LaunchTimings.EndedLaunch"/>). Pure.</summary>
+            internal LoopUnit WithLaunches(LaunchTimings launches) => new LoopUnit(this, launches);
+
             /// <summary>This unit's clock for some of its members: a run is finished by all the ships of a flight on the clock
             /// it was started with, and from the next launch on each has a unit of its own (<see cref="Parted"/>). Pure.</summary>
             /// <param name="flightOwnerIndex"><see cref="FlightOwnerIndex"/></param>
@@ -577,6 +587,8 @@ namespace Parsek
             /// (<see cref="BeginningLater"/>); null when this unit's own clock runs. Pure.</summary>
             internal EarlierLoopRun EarlierRunAt(double ut)
             {
+                if (Launches?.EndedLaunch >= 0)
+                    return null;
                 EarlierLoopRun flying = null;
                 for (EarlierLoopRun run = EarlierRun; run != null && ut < run.UntilUT; run = run.Unit.EarlierRun)
                     flying = run;
@@ -1707,6 +1719,17 @@ namespace Parsek
                         keptOwnerByIndex.Add(kv.Key, kv.Value);
                 }
                 return new LoopUnitSet(kept, keptOwnerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, BesideStations, WaysOut);
+            }
+
+            /// <summary>This set with <paramref name="unit"/> in it again, for the rows that no unit of it has. Pure.</summary>
+            internal LoopUnitSet WithUnitBack(in LoopUnit unit)
+            {
+                var units = new Dictionary<int, LoopUnit>(unitsByOwner) { [unit.OwnerIndex] = unit };
+                var owners = new Dictionary<int, int>(ownerByIndex);
+                foreach (int row in unit.MemberIndices)
+                    if (!owners.ContainsKey(row))
+                        owners.Add(row, unit.OwnerIndex);
+                return new LoopUnitSet(units, owners, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, BesideStations, WaysOut);
             }
 
             /// <summary>

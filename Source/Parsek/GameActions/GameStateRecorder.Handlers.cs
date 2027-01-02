@@ -2251,7 +2251,8 @@ namespace Parsek
                 if (e.eventType != GameStateEventType.MilestoneAchieved) continue;
                 if (e.key != milestoneId) continue;
                 if ((e.recordingId ?? "") != recordingId) continue;
-                if (hasAttemptCutoff && !(e.ut > attemptCutoffUT))
+                if (hasAttemptCutoff && (!(e.ut > attemptCutoffUT)
+                    || CommittedTreeRestoreAttempt.IsStoredBeforeAttempt(e)))
                 {
                     skippedHistory++;
                     continue;

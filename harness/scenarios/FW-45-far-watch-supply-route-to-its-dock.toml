@@ -133,7 +133,8 @@ required = [
   # The stop at 115700 asks for warp while the ship is put back: it waits, and the parked ship stands where it stood.
   "(?s)MISSIONMARK label=fw45-pass3 (?:(?!MISSIONMARK label=fw45-docked1 ).)*?\\[FarWatchWarp\\] warp stays as it is while the ship comes back: requested=[1-9] current=0 (?:(?!MISSIONMARK label=fw45-docked1 ).)*?ship after the far watch verdict=Settled shipPid=95298807 ",
   "LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle ",
-  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  # And it read no jump of the ship it follows (todo FAR-WATCH-DRONE-OFF-AT-WARP; not flown with this yet).
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ghostRec=[0-9a-f]{32} followJumps=0 jumpSkips=0",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
