@@ -72,7 +72,10 @@ namespace Parsek
             return state.With(ofFlights == null ? OwnStats.Ask(facts, worlds, calendar) : OwnStats.Ask(facts, worlds, calendar, EntriesOfRows).With(ofFlights));
         }
 
-        /// <summary>Null while they are not there for just this state; then it has begun to work them out.</summary>
+        /// <summary>
+        /// Null while they are not there for just this state; then it has begun to work them out. Without a flight there is nothing to read and
+        /// no reason for a second share, so a new game's first one has them.
+        /// </summary>
         private OwnStats StatsOfFlights(OwnFacts facts, PublicState state, Reading reading)
         {
             // Before the game has its planets every flight would be one that cannot be read.
@@ -80,12 +83,15 @@ namespace Parsek
                 return null;
             string key = KeyOf(facts, state, reading);
             if (key == countedKey)
-                return counted;
-            if (counting?.Key != key)
+                counting = null;
+            else if (counting?.Key != key)
                 counting = new OwnStatsPass(key, new FlightFactsPass(reading.Visible, factsOfFlights, BodyOf, DensityOf), factsOfFlights,
                     () => FlightLinkReader.Steps(reading.Missions.Keys, EffectiveState.Supersedes, VesselNameStore.GuidLinks()), facts, worlds, calendar,
                     ships => meetingsOfFlights.Steps(ships, reading.Visible, BodyOf));
-            return null;
+            while (reading.Visible.Count == 0 && CountStats())
+            {
+            }
+            return key == countedKey ? counted : null;
         }
 
         public bool CountStats()

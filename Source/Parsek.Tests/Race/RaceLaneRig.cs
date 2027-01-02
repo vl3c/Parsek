@@ -18,7 +18,7 @@ namespace Parsek.Tests.Race
     {
         private protected readonly List<string> log = new List<string>();
         private protected readonly List<string> messages = new List<string>();
-        private protected readonly ParsekRaceBoot boot = new ParsekRaceBoot { OwnVesselForTesting = () => false };
+        private protected readonly ParsekRaceBoot boot = new ParsekRaceBoot { OwnVesselForTesting = () => false, BodyForTesting = FlightFactsBodies.Of };
         // Short: the game refuses a shared folder with too long a path, and a build machine's temp folder is deep.
         private protected readonly string root = Path.Combine(Path.GetTempPath(), "prl-" + Guid.NewGuid().ToString("N").Substring(0, 12));
         private protected RaceSession session;
@@ -177,7 +177,7 @@ namespace Parsek.Tests.Race
                 Assert.True((DateTime.UtcNow - began).TotalSeconds < 20, "the exchange does not end:\n" + string.Join("\n", log));
             }
             while (!TestCommandRaceCommand.IsSyncDone(session.Local.LastSyncRealTime, lastSync,
-                (DateTime.UtcNow - began).TotalSeconds + (afterADoing ? 0 : TestCommandRaceCommand.SyncMinSeconds), session.Sync.Step()));
+                (DateTime.UtcNow - began).TotalSeconds + (afterADoing ? 0 : TestCommandRaceCommand.SyncMinSeconds), session.Sync.Step() || session.Sync.HasNumbersToShare));
             LogSync(lastSync);
         }
 
@@ -186,7 +186,8 @@ namespace Parsek.Tests.Race
         {
             session.Sync.RequestSyncNow();
             DateTime began = DateTime.UtcNow;
-            while (!TestCommandRaceCommand.IsRequestedSyncDone(session.Sync.IsSyncRequested, TestCommandRaceCommand.SyncMinSeconds, session.Sync.Step()))
+            while (!TestCommandRaceCommand.IsRequestedSyncDone(session.Sync.IsSyncRequested, TestCommandRaceCommand.SyncMinSeconds,
+                session.Sync.Step() || session.Sync.HasNumbersToShare))
             {
                 Thread.Sleep(5);
                 Assert.True((DateTime.UtcNow - began).TotalSeconds < 20, "the exchange does not end:\n" + string.Join("\n", log));

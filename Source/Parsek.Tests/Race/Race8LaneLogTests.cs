@@ -145,7 +145,8 @@ namespace Parsek.Tests.Race
             CutOff("online", false);
             SyncNow();
             Dictionary<string, string> before = Files();
-            Assert.Equal(6, before.Count);
+            // Three files of the flight, her player.cfg, and three shares: the empty save, the flight, the flight with its numbers.
+            Assert.Equal(7, before.Count);
             Damage();
             Assert.NotEqual(before, Files());
             SyncNow();
@@ -164,13 +165,13 @@ namespace Parsek.Tests.Race
         /// <summary>What each kind of defect would write instead; every one turns the lane red.</summary>
         [Theory]
         [InlineData("the switch is on already", "offline: changed=true", "offline: changed=false")]
-        [InlineData("the flight is not shared", "exported seq=2 flights=1 trees=1", "exported seq=2 flights=0 trees=0")]
+        [InlineData("the flight is not shared", "flights=1 trees=1", "flights=0 trees=0")]
         [InlineData("the game does not say that the folder is away", ".*state=Offline.*\n", "")]
-        [InlineData("the share is lost", "(racecommand offline[\\s\\S]*?)ownSeq=2 ownFlights=1", "$1ownSeq=1 ownFlights=0")]
+        [InlineData("the share is lost", "(racecommand offline[\\s\\S]*?)ownSeq=3 ownFlights=1", "$1ownSeq=1 ownFlights=0")]
         [InlineData("copied out while the folder is away", "(.*racecommand online: )", "[Parsek][INFO][RaceSync] copied out seq=2 files=3 of=3\n$1")]
         [InlineData("a file of the flight stays behind", "seq=2 files=3 of=3", "seq=2 files=2 of=3")]
         [InlineData("it never goes out", ".*copied out seq=2 .*\n", "")]
-        [InlineData("another number once it is out", "(copied out seq=2 [\\s\\S]*?)ownSeq=2", "$1ownSeq=3")]
+        [InlineData("another number once it is out", "(copied out seq=3 [\\s\\S]*?)ownSeq=3", "$1ownSeq=4")]
         [InlineData("shared again with nothing new", "(.*label=race8-quiet)", "[Parsek][INFO][RaceSync] exported seq=3 flights=1 trees=1 \n$1")]
         [InlineData("shared anew instead of put back", "(.*put back into the shared folder)", "[Parsek][INFO][RaceSync] exported seq=3 flights=1 trees=1 \n$1")]
         [InlineData("put back after one look", "(.*label=race8-damaged)", "[Parsek][INFO][RaceSync] put back into the shared folder: files=5 first=x\n$1")]
