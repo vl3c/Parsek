@@ -595,13 +595,20 @@ namespace Parsek
                     view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
                     spanStartFloorUT, routeFocus, supersedes, mission.RouteHiddenRecordingIds,
                     leavesOutBases: !timing.EarlierRules, ownShips: ownShips);
-                departureExtraction = extraction;
-                stationConstraintState = ClassifyStationConstraintState(extraction, out emittedStationPid);
                 // The lock is focused only when the extraction was: a cross-parent route keeps
                 // today's extraction and lock, which the re-aim arrival hold reads.
                 StationLockFocus lockFocus = extraction.RendezvousFocusApplied
                     ? routeFocus
                     : StationLockFocus.None;
+                bool leavesOutBases = !timing.EarlierRules;
+                if (settings.LeavesOutPassedShips && !routeFocus.IsSet
+                    && TryTimeByItsOneStation(ref extraction, readTrip, ownShips, focus => ExtractPeriodicityConstraints(
+                        view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
+                        spanStartFloorUT, focus, supersedes, mission.RouteHiddenRecordingIds,
+                        leavesOutBases: leavesOutBases, ownShips: ownShips), mission.Name))
+                    lockFocus = readTrip.DestinationFocus;
+                departureExtraction = extraction;
+                stationConstraintState = ClassifyStationConstraintState(extraction, out emittedStationPid);
                 // Looped station dock step 3: lock the station constraint to the live station (or
                 // add one from a foreign Dock branch point) when the live station still passes
                 // the recorded meeting point. Runs in every build, logged or not, so the scene

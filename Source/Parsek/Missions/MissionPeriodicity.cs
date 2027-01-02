@@ -250,6 +250,9 @@ namespace Parsek
         /// (<see cref="MissionPeriodicity.RendezvousFocusTally.Unresolved"/>).</summary>
         public int RendezvousFocusUnresolvedAnchors;
 
+        /// <summary>The vessels of <see cref="RendezvousFocusIgnoredAnchors"/>; null when nothing was met.</summary>
+        internal List<KeyValuePair<uint, string>> RendezvousFocusIgnoredVessels;
+
         /// <summary>Vessels met on the ground, which ask for no constraint
         /// (<see cref="MissionPeriodicity.LeaveOutBases"/>).</summary>
         public int BasesLeftOut;
@@ -836,6 +839,7 @@ namespace Parsek
                     out string driftAmber, out RendezvousFocusTally tally, ownShips);
                 result.RendezvousFocusIgnoredAnchors = tally.Ignored;
                 result.RendezvousFocusUnresolvedAnchors = tally.Unresolved;
+                result.RendezvousFocusIgnoredVessels = tally.IgnoredVessels;
                 if (focus.IsSet && !SuppressLogging)
                     ParsekLog.Verbose("MissionPeriodicity",
                         $"ExtractConstraints: {missionTag} route destination focus {focus.Describe()}: " +
@@ -2916,6 +2920,8 @@ namespace Parsek
             public int Unresolved;
             /// <summary>The ignored vessels' pids, in first-seen order, each once.</summary>
             public List<string> IgnoredPids;
+            /// <summary>The same vessels with their launch guids, each entry of the meetings once.</summary>
+            public List<KeyValuePair<uint, string>> IgnoredVessels;
         }
 
         /// <summary>
@@ -2946,7 +2952,7 @@ namespace Parsek
             constraint = default;
             rejectReason = null;
             driftAmberReason = null;
-            tally = new RendezvousFocusTally { IgnoredPids = new List<string>() };
+            tally = new RendezvousFocusTally { IgnoredPids = new List<string>(), IgnoredVessels = new List<KeyValuePair<uint, string>>() };
 
             // Rule 0: no launch body (an orbit-only / degenerate config) - fail closed; the
             // same-parent check below is meaningless without it.
@@ -2986,6 +2992,7 @@ namespace Parsek
                     string ignoredPid = candPid.ToString(CultureInfo.InvariantCulture);
                     if (!tally.IgnoredPids.Contains(ignoredPid))
                         tally.IgnoredPids.Add(ignoredPid);
+                    tally.IgnoredVessels.Add(new KeyValuePair<uint, string>(candPid, candGuid));
                     continue;
                 }
 

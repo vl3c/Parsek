@@ -165,6 +165,7 @@ namespace Parsek
             double startUT = windows[first.RecordingId].StartUT;
             ReadStart(trip, first, startUT);
             ReadStops(trip, windows, startUT);
+            trip.OtherVessels.AddRange(stations);
             trip.Problem = problem;
             return trip;
         }

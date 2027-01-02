@@ -484,6 +484,8 @@ Not released yet.
   cut. (LOOP-JUMPS-WHERE-MANY-LAPS-ARE-LEFT-OUT)
 - **A looped flight to a moon no longer misses it** because its own lander, crew or a rescue ship it
   brought home was taken for a station. (LOOP-OWN-SHIPS-READ-AS-STATIONS)
+- **A looped flight that docks with a station which has another ship parked beside it** docks again,
+  not up to 580 km off. (LOOP-PARKED-SHIP-READ-AS-A-STATION)
 - **A looped flight that docks with a Kerbin station before the Mun or another planet** meets it on
   every launch, on the way back too, and no longer jumps on the way. (MOON-TURN)
 - **A looped flight that docks at two or more Kerbin stations and then lands** comes down on its

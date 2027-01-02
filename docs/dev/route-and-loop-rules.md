@@ -251,7 +251,8 @@ place. BUILT 2026-12-28 (`StationDockPort.cs`), lane LSD-28.
 
 A stop of a route is a dock, a transfer of resources or stored parts, and an undock. Owner, 12-24 11:10: "we do not deliver crew; a route is defined by
 docking, transferring resources (not kerbals) and undocking; this is a clear rule". A claw counts as a dock. A flight beside a station without docking, or one that
-only swaps kerbals, has no stop there. What a start station gives goes by the cargo (12-24 11:09): each kind the flight took there, a fuel, ore or stored
+only swaps kerbals, has no stop there. So a loop that docks with one station is timed by that one, whatever else is parked beside it (BUILT 2027-01-02).
+What a start station gives goes by the cargo (12-24 11:09): each kind the flight took there, a fuel, ore or stored
 parts, must be there, so a station without a tank can still supply parts. Only the extra fuel for circling is left out where the station has no tank for it.
 
 **When a station counts as moved.** Its place is the orbit on which the recordings leave it, not the one it had at the dock. So what the recorded flight

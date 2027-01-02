@@ -28,7 +28,7 @@ namespace Parsek
             MeetsAStationAgain = TurnsPastMoons && !timing.DocksBackAreOneStop;
             LimitsOfHome = !timing.EarlierRules && !timing.StockLimits && TurnsPastMoons;
             KeepsEarlyBurns = LeavesOutStagesNotDrawn = KnowsLoneStands = CountsLapsAsFlown = LandsWithinALap = TurnsPastMoons && !timing.EarlierRules;
-            UntouchedFliesOneShip = LeavesOutOwnShips = !route && !timing.EarlierRules && !timing.IsOf106;
+            UntouchedFliesOneShip = LeavesOutOwnShips = LeavesOutPassedShips = !route && !timing.EarlierRules && !timing.IsOf106;
             FinishesOneShip = UntouchedFliesOneShip && timing.FinishesOneShip;
             ReservesLandingRoom = timing.ReservesLandingRoom;
             AnnouncesLaunches = !timing.IsTrial;
@@ -167,6 +167,11 @@ namespace Parsek
         /// <summary>A ship or a kerbal that came with the flight is no station its launches wait for
         /// (<see cref="OwnShips"/>). Off for a route, which names its stations by its stops, and before 1.0.7.</summary>
         internal readonly bool LeavesOutOwnShips;
+
+        /// <summary>A loop that docks with one station alone is timed by it, whatever other vessels it was recorded beside
+        /// (<see cref="MissionLoopUnitBuilder.TryTimeByItsOneStation"/>). Off for a route, whose stops say it already, and before
+        /// 1.0.7.</summary>
+        internal readonly bool LeavesOutPassedShips;
 
         /// <summary>A flight home from a moon with a big burn soon after it left is aimed on the coast after that burn
         /// (<see cref="MoonBend.Burn"/>). Off before 1.0.7: such a flight waits for the moon to come back.</summary>

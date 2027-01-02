@@ -22,6 +22,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~LOOP-PARKED-SHIP-READ-AS-A-STATION: a loop that docks with one station never meets it when another vessel is parked beside that station~~ [FOUND 2027-01-01 in the sweep of every loop and route for flights no method times; loops; FIXED 2027-01-02, unit tests, no lane]
+
+- Seen in the fixture `dkn-dock-rewound`, tree `7f68561b`: a tug starts in space, docks with DKN Station (pid 2710523000) at UT 401.37 and is recorded to 417.99. Refused by every method (`whole-periods: station-not-usable`), so it left every 45 s and passed the station at 100 to 583 km.
+- The second "station", read from the save: DKN Watcher (pid 2710522000, guid 39a00aa6), a parked probe the docked pair was recorded beside from UT 401.43 on (`FOREIGN_ANCHOR`). No dock, undock, board or cargo window names it and it has no recording in the tree.
+- Fix: `MissionLoopUnitBuilder.TryTimeByItsOneStation`. A flight refused for two stations that docks with one alone is timed by that one. The others are left out only when every one of them is known and nothing else ties them to the flight (`MissionTrip.OtherVessels`: docked with, boarded from or to, or recorded in its tree). A flight that docks with two stations, or starts docked at one, is asked as before.
+- Now `whole-periods`: a launch every 1,957 s, the docks within 1 m. Of the 1,630 loop and route rows of the sweep only this one changed.
+- A loop under way at the update from 1.0.6 finishes the ships it has in the air where they are, then leaves by the station (`LaunchSettings.LeavesOutPassedShips`, off for the timing of 1.0.6 and for routes, which are timed by their own stops).
+- Left: a flight that starts docked at one station, docks with another and was recorded beside a third vessel. The sweep has none.
+
 ## ~~WAITING-SHIP-STANDS-IN-THE-NEXT-LAUNCH: after a rewind a new rocket on the pad stands inside the picture of a ship that waits there~~ [FOUND 2027-01-02 while checking the multiplayer record for the nearest landing to one's own pad; ghosts in flight, low, looks only; FIXED 2027-01-02, unit tests, lanes WSH-16 `2027-01-02_0105` (red by its own pattern, log checked again) and EVA-14 `2027-01-02_0024`]
 
 - Should: a waiting ship on the launchpad or at the start of a runway "does not interfere visually with other launches and flights" (owner, 2026-12-31). Built that day for the Space Center view only.

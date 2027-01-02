@@ -101,6 +101,9 @@ namespace Parsek
         /// docked to it: a probe let go, a lander taken out of its stage. Say nothing on a trip with a
         /// <see cref="Problem"/> (<see cref="IsBetweenOwnShips"/>).</summary>
         public readonly HashSet<string> OwnShipJoints = new HashSet<string>(StringComparer.Ordinal);
+        /// <summary>Every vessel of another flight that the tree ties to this one, drawn or not: one a ship docked with or a
+        /// kerbal boarded, and one with a recording in the tree.</summary>
+        internal readonly List<MissionTripStation> OtherVessels = new List<MissionTripStation>();
         /// <summary>Why part of the trip could not be read, null when all of it was. A trip with a
         /// problem may miss a station and must not decide a launch.</summary>
         public string Problem;
@@ -226,6 +229,7 @@ namespace Parsek
             };
             trip.Stops.AddRange(Stops.GetRange(1, Stops.Count - 1));
             trip.OwnShipJoints.UnionWith(OwnShipJoints);
+            trip.OtherVessels.AddRange(OtherVessels);
             return trip;
         }
 
@@ -352,6 +356,7 @@ namespace Parsek
                 trip.Stops.Add(copy);
             }
             trip.OwnShipJoints.UnionWith(OwnShipJoints);
+            trip.OtherVessels.AddRange(OtherVessels);
             return trip;
         }
 

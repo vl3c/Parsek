@@ -139,10 +139,16 @@ namespace Parsek
                 ?? FlightGlobalsBodyInfo.Instance;
             try
             {
-                extraction = MissionLoopUnitBuilder.ExtractPeriodicityConstraints(
+                OwnShips ownShips = GetCountingFlight(tree).OwnShips;
+                ConstraintExtraction Extract(StationLockFocus focus) => MissionLoopUnitBuilder.ExtractPeriodicityConstraints(
                     view, compRoots, committed, mission.ExcludedIntervalKeys,
-                    bodies, supersedes: EffectiveState.CurrentSupersedesOrEmpty(),
-                    ownShips: GetCountingFlight(tree).OwnShips);
+                    bodies, rendezvousFocus: focus, supersedes: EffectiveState.CurrentSupersedesOrEmpty(),
+                    ownShips: ownShips);
+                extraction = Extract(StationLockFocus.None);
+                if (extraction.Support == Support.UnsupportedRendezvous && LaunchSettings.For(mission).LeavesOutPassedShips)
+                    MissionLoopUnitBuilder.TryTimeByItsOneStation(
+                        ref extraction, TripTiming.Read(mission, tree, TrimmedWindows(tree, committed, mission.ExcludedIntervalKeys), committed, bodies),
+                        ownShips, Extract, missionName: null);
                 solution = MissionPeriodicity.Solve(
                     extraction.Constraints, extraction.Support, extraction.UT0, nowUT, bodies);
             }
@@ -259,17 +265,19 @@ namespace Parsek
             if (tree == null || committed == null)
                 return false;
 
-            var (_, view) = GetMissionView(tree);
-            var windows = MissionMemberWindows.ComputeTrimmedMemberWindows(
-                view, GetCompositionRoots(tree), committed, excludedIntervalKeys,
-                GetCountingIndex(committed), out _, out _);
-
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows = TrimmedWindows(tree, committed, excludedIntervalKeys);
             GhostPlaybackLogic.LoopUnitSet units = GetLoopUnitSet();
             foreach (int idx in windows.Keys)
                 if (units.TryGetUnitForMember(idx, out unit))
                     return true;
             return false;
         }
+
+        private Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> TrimmedWindows(
+            RecordingTree tree, IReadOnlyList<Recording> committed, ICollection<string> excludedIntervalKeys)
+            => MissionMemberWindows.ComputeTrimmedMemberWindows(
+                GetMissionView(tree).view, GetCompositionRoots(tree), committed, excludedIntervalKeys,
+                GetCountingIndex(committed), out _, out _);
 
         // ----- Pure display helpers (unit-tested; the IMGUI layout above is playtest-verified) -----
 
