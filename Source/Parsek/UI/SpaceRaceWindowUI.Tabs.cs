@@ -80,6 +80,8 @@ namespace Parsek
         private const int StageRows = 4;
         /// <summary>A window lower than this shows the list alone.</summary>
         private const float LeastHeightWithStrip = 330f;
+        /// <summary>The rows of milestones that the line of the space center must leave.</summary>
+        private const float LeastRowsWithSite = 5f;
         /// <summary>A half of the strip narrower than this names no other player; the hover does.</summary>
         private const float LeastWidthWithWho = 330f;
         private const float FreeSeatAlpha = 0.25f, OutlineAlpha = 0.9f;
@@ -97,7 +99,7 @@ namespace Parsek
         /// <summary>What one line shows, cut to its place.</summary>
         private sealed class LineTexts
         {
-            internal GUIContent Name;
+            internal GUIContent Name, Site;
             internal string Day, PlaceWord, Points;
             internal string DateWord;
             internal SpaceRaceLinePlaces Places;
@@ -207,6 +209,9 @@ namespace Parsek
             Text(new Rect(right - width, line.y, width, line.height), Shortened(gameName, width + 0.5f, title), title);
         }
 
+        private GUIContent tabSays;
+        private float tabSaysWidth;
+
         /// <summary>One sentence of what the tab shows, and on the Timeline the switch of its launches.</summary>
         private void DrawTabSays()
         {
@@ -215,8 +220,10 @@ namespace Parsek
                 return;
             bool hasSwitch = tab == SpaceRaceTab.Timeline;
             float width = line.width - (hasSwitch ? LaunchesWidth : 0f);
-            Text(new Rect(line.x, line.y, width, line.height), new GUIContent(Shortened(SpaceRaceText.TabSays(tab, Fits(width, cell)), width, cell),
-                SpaceRaceText.TabSaysHover(tab, view)), cell);
+            if (tabSays == null || tabSaysWidth != width)
+                tabSays = new GUIContent(Shortened(SpaceRaceText.TabSays(tab, Fits(width, cell)), width, cell), SpaceRaceText.TabSaysHover(tab, view));
+            tabSaysWidth = width;
+            Text(new Rect(line.x, line.y, width, line.height), tabSays, cell);
             if (hasSwitch)
                 DrawLaunchSwitch(new Rect(line.xMax - LaunchesWidth, line.y, LaunchesWidth, SwitchHeight));
         }
@@ -466,6 +473,9 @@ namespace Parsek
                 body.height -= height + SpaceRaceSeats.Gap;
             }
             float head = HeadHeight + BarHeight + HeadGap + (view.RanksByGained ? 4f : 3f) * RowHeight;
+            bool hasSite = body.height - head >= LeastRowsWithSite * RowHeight;
+            if (!hasSite)
+                head -= RowHeight;
             var list = new Rect(body.x, body.y + head, body.width, Mathf.Max(0f, body.height - head - 2f));
             scrollViewHeight = list.height;
             float high = RowHeight;
@@ -480,7 +490,7 @@ namespace Parsek
                 if (seat < ranking.Columns.Count && view.Players[ranking.Columns[seat].Player].IsLocal)
                     Outline(at, ColorOf(view.Players[ranking.Columns[seat].Player].Look, 1f));
                 bool hasBeside = DrawHead(at, ranking.Columns, seat, seats.HasWord);
-                DrawUnderHead(new Rect(at.x, at.y + HeadHeight + BarHeight + HeadGap, at.width, RowHeight), seat, hasBeside);
+                DrawUnderHead(new Rect(at.x, at.y + HeadHeight + BarHeight + HeadGap, at.width, RowHeight), seat, hasBeside, hasSite);
             }
             scroll = GUI.BeginScrollView(list, scroll, new Rect(0f, 0f, width, high), false, false);
             for (int seat = 0; seat < ranking.Columns.Count; seat++)
@@ -489,7 +499,8 @@ namespace Parsek
         }
 
         /// <param name="hasBeside">What <see cref="DrawHead"/> said: the word of a player who does not score stands beside the name.</param>
-        private void DrawUnderHead(Rect line, int seat, bool hasBeside)
+        /// <param name="hasSite">A low window leaves the space center out.</param>
+        private void DrawUnderHead(Rect line, int seat, bool hasBeside, bool hasSite)
         {
             if (seat >= ranking.Columns.Count)
             {
@@ -503,11 +514,15 @@ namespace Parsek
                 lineTexts[player] = text = new LineTexts
                 {
                     Name = new GUIContent(Shortened(SpaceRaceText.FlownTo(player, builtOn, Fits(line.width, muted), !hasBeside), line.width, muted), SpaceRaceText.FlownToHover(player)),
+                    Site = new GUIContent(Shortened(SpaceRaceText.Site(player), line.width, muted), SpaceRaceText.SiteHover),
                     Day = Shortened(SpaceRaceText.Synced(player, DateTime.Now), line.width, muted),
                     Points = view.RanksByGained ? SpaceRaceText.InWholeGame(player, Fits(line.width, muted)) : null,
                 };
-            Text(line, new GUIContent(Shortened(SpaceRaceText.Site(player), line.width, muted), SpaceRaceText.SiteHover), muted);
-            line.y += RowHeight;
+            if (hasSite)
+            {
+                Text(line, text.Site, muted);
+                line.y += RowHeight;
+            }
             if (text.Points != null)
             {
                 Word(line, text.Points, muted);

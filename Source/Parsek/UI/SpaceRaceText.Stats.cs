@@ -170,7 +170,10 @@ namespace Parsek
             string subject = Subject(line, name) + ": ";
             if (cell == null)
                 return !IsUncounted(view, line, player) ? null
-                    : subject + (who.IsLocal ? StillCounting : Name(who) + (who.SharedAt == null ? " has not synced anything yet." : " has another version of Parsek, which does not count this."));
+                    : subject + (who.IsLocal ? StillCounting : Name(who) + (who.SharedAt == null ? " has not synced anything yet."
+                        // Their other numbers are there. This one waits until they have seen everybody's flights.
+                        : line.Entry.ChangesWithRivals && view.Stats.FlightsCounted[player] ? " has not synced this number yet."
+                        : " has another version of Parsek, which does not count this."));
             if (cell.HasOlderRule)
                 return subject + Name(who) + ", " + InHover(view, line, player) + ". "
                     + (who.IsLocal ? "You have" : Name(who) + " has") + " another version of Parsek, which counts this in another way.";

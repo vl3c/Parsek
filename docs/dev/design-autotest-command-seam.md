@@ -2293,7 +2293,8 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   (`TestCommandListHandlesRaceTimeline.cs`, pure `TestCommandRaceTimelineReadback`; multiplayer
   R7-06). What the Ranking and Timeline tabs of the Space Race window are drawn from
   (`RaceTimeline.Build` over the view the window builds, the final score after the end), with no day
-  folded and no launch gathered, whether the window is open or not. Players from the left column on, events by day
+  folded and no launch gathered, whether the window is open or not. After an end the window's own Timeline
+  tab shows the current state instead (R9-05). Players from the left column on, events by day
   and column. Not `kind=timeline`, which is the single-player Timeline window. Outside a race and before
   the first run: `today=0`, no players, no events. Any scene, no defer. The summary line gains ` today=..
   players=.. launches=.. milestones=..`; one Info line per player, `listhandles racetimeline player
@@ -3935,7 +3936,8 @@ sections scroll only while the window is taller than the screen, and elsewhere i
 `window=spacerace` HAS ONE READ-ONLY KEY (2026-12-24, multiplayer T-40): `racePlayers`, the players
 of the window's header as it drew them last, joined with `; `: the name, then the header's own words, as in
 `Ada, day 4, not scoring; Bela, at day 1` (`other settings` and `files changed` stand in the same place).
-It is the header of the Milestones tab; the window opens on Ranking, so a spec sends `op=tab tab=milestones` first.
+The names are those of the tab that is open: on Ranking, which the window opens on, each has its place, as in
+`1. Ada, day 4, not scoring`, and after an end the players are those of the final score.
 
 `scrollY` AND `scrollX` ARE THE TWO KEYS WHOSE `after=` MAY DIFFER FROM `want=`. A scroll
 view clamps its offset to its own content during the draw, so `want=9000 after=412` is the

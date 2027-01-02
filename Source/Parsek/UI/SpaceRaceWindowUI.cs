@@ -144,7 +144,7 @@ namespace Parsek
             return texts.TryGetValue(player, out text) ? text.text : null;
         }
 
-        /// <summary><see cref="PlayersLine"/> with the names as they were last drawn.</summary>
+        /// <summary><see cref="PlayersLine"/> with the names as they were last drawn, which on the Ranking have their places: <c>1. Ada</c>.</summary>
         internal string PlayersDrawnForTesting => view == null ? "" : PlayersLine(view, NameDrawnForTesting);
 
         /// <summary>
@@ -211,6 +211,7 @@ namespace Parsek
         {
             texts.Clear();
             lineTexts.Clear();
+            tabSays = installedSays = null;
         }
 
         private void SelectTab(SpaceRaceTab to)

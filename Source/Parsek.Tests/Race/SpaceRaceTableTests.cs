@@ -268,6 +268,19 @@ namespace Parsek.Tests.Race
             Assert.Equal(new string[2], Texts(Rows(view, SpaceRaceTab.Records)[0]));
         }
 
+        /// <summary>What hangs on the others' flights is counted after the rest: until then it is no matter of another version.</summary>
+        [Fact]
+        public void TheirFlagsVisited_OfAPlayerWhoHasSyncedTheRest_IsOnlyNotThereYet()
+        {
+            SpaceRaceView view = View(Race());
+            StatLine line = view.Stats.Lines.First(l => l.Entry.ChangesWithRivals);
+            SpaceRaceRow row = AllOpen(view, SpaceRaceTab.Statistics).First(r => r.Cells != null && r.Cells[1]?.Hover?.Contains("has not synced this number yet.") == true);
+            Assert.True(line.Entry.IsTotal);
+            Assert.EndsWith(": Bogdan has not synced this number yet.", row.Cells[1].Hover);
+            Assert.EndsWith(": Your flights are still being counted.", row.Cells[0].Hover);
+            Assert.EndsWith("has another version of Parsek, which does not count this.", Row(AllOpen(view, SpaceRaceTab.Statistics), "Dockings").Cells[1].Hover);
+        }
+
         // ------------------------------------------------------------------ Milestones
 
         /// <summary>Those without points stand with their world, one of no world with the home world's, and say that they bring none.</summary>

@@ -676,13 +676,14 @@ namespace Parsek.Tests.Race
         }
 
         /// <summary>
-        /// <c>UiAction op=state window=spacerace key=racePlayers</c> over the window as it opens: after the race's end on
-        /// the final score. Names are never cut.
+        /// <c>UiAction op=state window=spacerace key=racePlayers</c> over the window as it opens: on the Ranking,
+        /// after the race's end on the final score, each name with its place. Names are never cut.
         /// </summary>
         protected void ReadPlayers(string want)
         {
             SpaceRaceView view = session.Runtime.View();
-            string after = SpaceRaceWindowUI.PlayersLine(view, SpaceRaceText.Name);
+            List<RaceColumn> columns = RaceColumn.Of(view);
+            string after = SpaceRaceWindowUI.PlayersLine(view, player => SpaceRaceText.ColumnName(player, columns.Find(c => view.Players[c.Player] == player).Rank));
             ParsekLog.Info(Seam, "uiaction state window=" + TestCommandUiAction.SpaceRaceWindow + " key=" + TestCommandUiWindowState.RacePlayersKey
                 + " want=" + want + " after=" + after + " changed=false frames=2");
         }

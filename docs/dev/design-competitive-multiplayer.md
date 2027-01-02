@@ -3716,7 +3716,7 @@ How they look, as built (R9-05; the owner took all eight suggestions of a design
 
 - **Statistics** has the groups Flights, Explored, Fleet and Supply, all open. Nobody wins a count, so no cell is marked. What has a most says it, "5 of 16";
   a 0 is a gray 0; a cell nobody counted yet is empty, and its hover says why.
-- **Records** opens folded and keeps what was opened while the game runs: "Records held", then a line for each group (Speed, Distance, Ships, Explored,
+- **Records** opens folded and keeps what was opened until the scene changes, as every list of the window: "Records held", then a line for each group (Speed, Distance, Ships, Explored,
   "Supply: most in one flight", Landings, Instruments, Hall of shame) with how many of its records each player holds, and nothing for none. The hall of
   shame is in its own line alone, never in "Records held". Below a thin line the worlds, in the order of Milestones, each with the records that name it.
 - The holder's cell has the ship and the day at its left and the value at its right: a long name ends in "...", and where the day has no room either,

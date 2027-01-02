@@ -27,6 +27,9 @@ namespace Parsek
 
         /// <summary>A text and its hover for one call; a new one for every cell of every frame would be thrown away at once.</summary>
         private readonly GUIContent once = new GUIContent();
+        private readonly GUIContent pointsSays = new GUIContent(SpaceRaceText.PointsHeader, SpaceRaceText.PointsHover);
+        /// <summary>How many installed parts do not score; null until it is drawn.</summary>
+        private GUIContent installedSays;
 
         /// <summary>Opens or shuts a heading by hand, as a click does.</summary>
         private void Turn(SpaceRaceRow row)
@@ -93,10 +96,11 @@ namespace Parsek
             float head = DrawNames(body, columns.PlayerX, columns.PlayerWidth, tableSeats, hasPoints, race);
             if (hasPoints)
             {
-                Text(new Rect(body.x, body.y, columns.NameWidth, HeadHeight), new GUIContent(
-                    Shortened(SpaceRaceText.UncountedInstalled(view.UncountedInstalled), columns.NameWidth, muted), SpaceRaceText.UncountedInstalledHover(view.UncountedInstalled)), muted);
-                Text(new Rect(body.x + columns.PointsX, body.y, SpaceRaceColumns.PointsWidth, HeadHeight),
-                    new GUIContent(SpaceRaceText.PointsHeader, SpaceRaceText.PointsHover), right);
+                if (installedSays == null)
+                    installedSays = new GUIContent(Shortened(SpaceRaceText.UncountedInstalled(view.UncountedInstalled), columns.NameWidth, muted),
+                        SpaceRaceText.UncountedInstalledHover(view.UncountedInstalled));
+                Text(new Rect(body.x, body.y, columns.NameWidth, HeadHeight), installedSays, muted);
+                Text(new Rect(body.x + columns.PointsX, body.y, SpaceRaceColumns.PointsWidth, HeadHeight), pointsSays, right);
             }
             var list = new Rect(body.x, body.y + head, body.width, Mathf.Max(0f, body.height - head));
             scrollViewHeight = list.height;
