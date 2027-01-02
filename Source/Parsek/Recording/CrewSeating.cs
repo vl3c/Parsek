@@ -9,8 +9,14 @@ namespace Parsek
         internal uint PartPid;
         /// <summary>Stock's seat number in the part's interior; -1 when stock had not seated the kerbal.</summary>
         internal int Seat = -1;
-        /// <summary>The kerbal's own name; a stand-in is written as the kerbal whose place it holds.</summary>
+        /// <summary>The own name of the kerbal who sits here. In a layout that does not say so
+        /// (<see cref="CrewSeating.NamesStandIns"/>) it can be the kerbal a stand-in sits here for.</summary>
         internal string Kerbal;
+        /// <summary>For a stand-in the kerbal whose place it holds, whose name the ship snapshots write; else null.</summary>
+        internal string StandsInFor;
+
+        /// <summary>The name the ship snapshots write for this seat.</summary>
+        internal string SnapshotName => StandsInFor ?? Kerbal;
     }
 
     /// <summary>
@@ -24,12 +30,15 @@ namespace Parsek
         internal double UT;
         /// <summary>Sorted by part, then seat; empty when nobody is aboard.</summary>
         internal List<CabinSeat> Seats = new List<CabinSeat>();
+        /// <summary>Every seat has its kerbal's own name. False for a layout written before stand-ins were
+        /// named, whose seats <see cref="CrewOwnNames"/> reads.</summary>
+        internal bool NamesStandIns;
         /// <summary>A LAYOUT node this build cannot read, written back unchanged; nobody reads it.</summary>
         internal ConfigNode Raw;
 
         internal bool IsRaw => Raw != null;
 
-        internal CrewSeating From(double ut) => new CrewSeating { UT = ut, Seats = Seats };
+        internal CrewSeating From(double ut) => new CrewSeating { UT = ut, Seats = Seats, NamesStandIns = NamesStandIns };
     }
 
     /// <summary>What <see cref="CrewSeatingList.Record"/> did.</summary>
@@ -89,7 +98,7 @@ namespace Parsek
                 if (SameSeats(list[last].Seats, seats, out bool completes))
                 {
                     if (!completes) return CrewSeatingChange.None;
-                    list[last] = new CrewSeating { UT = list[last].UT, Seats = Sorted(seats) };
+                    list[last] = new CrewSeating { UT = list[last].UT, Seats = Sorted(seats), NamesStandIns = true };
                     return CrewSeatingChange.Completed;
                 }
                 // Every way back in time cuts the list first (TrimPastUT); a clock that reads
@@ -98,13 +107,13 @@ namespace Parsek
             }
             if (list != null && list.Count >= cap) return CrewSeatingChange.Full;
             if (list == null) list = new List<CrewSeating>();
-            list.Add(new CrewSeating { UT = ut, Seats = Sorted(seats) });
+            list.Add(new CrewSeating { UT = ut, Seats = Sorted(seats), NamesStandIns = true });
             return CrewSeatingChange.Added;
         }
 
         /// <summary>
         /// The same kerbals in the same parts, and in the same seats where both sides know the seat.
-        /// Paired one to one: a kerbal and the stand-in who came for them, both aboard, carry one name.
+        /// Paired one to one: in an older layout a kerbal and the stand-in who came for them carry one name.
         /// <paramref name="completes"/>: <paramref name="now"/> knows a seat <paramref name="was"/> did not,
         /// and misses none that it did.
         /// </summary>

@@ -357,8 +357,10 @@ future row holds, the row kind's terms) show in the help strip. Empty state:
 **Zone 3: Warp-to-time row** - a `Warp to time` button and Year / Day / Hour / Minute fields:
 it jumps the game clock to the entered date (rewinding first when the target is in the past)
 via `WarpToTimeController`, after a `Confirm: Warp to Time` dialog. In flight the warp is
-deferred to the next Space Center arrival so the scene-exit merge dialog handles the live
-recording first. The game is saved before the flight is left (stock's scene load saves nothing),
+deferred to the next Space Center arrival, so the scene exit saves the live recording first (a
+Re-Fly asks its Merge or Discard there). Where KSP refuses to switch ships (in the air, under
+thrust, moving over the ground, about to crash, on a ladder) the press shows KSP's own sentence and
+does nothing else (owner ruling 2027-01-01, recorder design 14.1). The game is saved before the flight is left (stock's scene load saves nothing),
 so the warp starts from the moment of the press; if that save fails, the player stays in flight
 and the warp is cancelled with one message.
 

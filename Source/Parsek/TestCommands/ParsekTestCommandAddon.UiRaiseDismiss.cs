@@ -265,8 +265,9 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>
-        /// Picks the recording a raise acts on: the FIRST of the effective set, and for the
-        /// one row that needs it, the first whose rewind owner resolves.
+        /// Picks the recording a raise acts on: the FIRST of the effective set, for the one
+        /// row that needs it the first whose rewind owner resolves, and for Fast-Forward the first
+        /// that is still ahead, if there is one.
         ///
         /// <para>Routed through <c>EffectiveState.ComputeERS()</c> like every other seam
         /// read of the committed set, so a superseded recording cannot be the subject of a
@@ -296,9 +297,16 @@ namespace Parsek.TestCommands
                 {
                     continue;
                 }
+                target = target ?? rec;
+                // The Forward button exists only on a flight that is still ahead: take that one.
+                if (spec.Name == TestCommandUiDialogRaise.FastForwardDialog
+                    && !RewindLauncher.CanFastForward(rec, out string _))
+                    continue;
                 target = rec;
                 return true;
             }
+            if (target != null)
+                return true;
             detail = spec.NeedsRewindOwner
                 ? $"no-rewind-owner-among={count}"
                 : $"no-usable-recording-among={count}";

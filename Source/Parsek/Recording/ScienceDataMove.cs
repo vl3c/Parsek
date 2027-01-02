@@ -26,8 +26,9 @@ namespace Parsek
     /// <summary>
     /// One end of a science data move, recorded on the recording that owned the holder's
     /// vessel at that moment (design: the science data tracker; owner rulings 2026-11-29).
-    /// Display data only: playback, spawning, the ledger and the optimizer's decisions never
-    /// read it. Saved as a MOVE child of the optional SCIENCE_DATA node of the recording
+    /// Playback, spawning, the ledger and the optimizer's decisions never read it: the vessel Log
+    /// shows it, and a visit that holds one is kept
+    /// (<see cref="SwitchSegmentNoOpClassifier.IsNoOpSegment"/>). Saved as a MOVE child of the optional SCIENCE_DATA node of the recording
     /// metadata (<see cref="ScienceDataMoveCodec"/>).
     /// </summary>
     internal sealed class ScienceDataMove

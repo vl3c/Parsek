@@ -93,14 +93,23 @@ namespace Parsek
                 foreach (ProtoCrewMember kerbal in part.protoModuleCrew)
                 {
                     if (kerbal == null || string.IsNullOrEmpty(kerbal.name)) continue;
-                    seats.Add(new CabinSeat { PartPid = part.persistentId, Seat = kerbal.seatIdx });
+                    seats.Add(new CabinSeat { PartPid = part.persistentId, Seat = kerbal.seatIdx, Kerbal = kerbal.name });
                     names.Add(kerbal.name);
                 }
             }
-            // The snapshots name a stand-in's kerbal too.
-            KerbalsModule.ReverseMapCrewNames(names, CrewReservationManager.CrewReplacements, null);
-            for (int i = 0; i < seats.Count; i++) seats[i].Kerbal = names[i];
+            NoteStandIns(seats, names, CrewReservationManager.CrewReplacements);
             return seats;
+        }
+
+        /// <summary>Notes beside each stand-in the kerbal it holds the place of, by the rule the ship
+        /// snapshots name their crew with.</summary>
+        internal static void NoteStandIns(List<CabinSeat> seats, List<string> names,
+            IReadOnlyDictionary<string, string> replacements)
+        {
+            KerbalsModule.ReverseMapCrewNames(names, replacements, null);
+            for (int i = 0; i < seats.Count; i++)
+                if (!string.Equals(names[i], seats[i].Kerbal, StringComparison.Ordinal))
+                    seats[i].StandsInFor = names[i];
         }
 
         /// <summary>Writes the ship's crew onto its recording when it changed.</summary>
@@ -119,13 +128,14 @@ namespace Parsek
             return change;
         }
 
-        /// <summary>"Jebediah Kerman part=11 seat=0; ...".</summary>
+        /// <summary>"Jebediah Kerman part=11 seat=0; Tomlock Kerman part=11 seat=1 for='Jebediah Kerman'; ...".</summary>
         internal static string Describe(List<CabinSeat> seats)
         {
             var words = new List<string>();
             foreach (CabinSeat seat in seats)
-                words.Add(string.Format(CultureInfo.InvariantCulture, "{0} part={1} seat={2}",
-                    seat.Kerbal, seat.PartPid, seat.Seat));
+                words.Add(string.Format(CultureInfo.InvariantCulture, "{0} part={1} seat={2}{3}",
+                    seat.Kerbal, seat.PartPid, seat.Seat,
+                    seat.StandsInFor != null ? " for='" + seat.StandsInFor + "'" : ""));
             return string.Join("; ", words.ToArray());
         }
 

@@ -9,7 +9,7 @@
 # reds nothing. A count may fall without a re-pin; the slack is not enforced until
 # someone re-pins, so re-pin in the PR that lowers a count, and raise one only for a
 # deliberate change the PR explains.
-# 51 backward module pairs, 460 type pairs.
+# 51 backward module pairs, 459 type pairs.
 # Pinned from Parsek.dll 2027-01-01
 
 [[backward]]
@@ -505,19 +505,6 @@ pairs = [
 ]
 
 [[backward]]
-edge = "Logistics -> UI"
-layers = "features -> presentation"
-count = 6
-pairs = [
-    "LogisticsIntervalPresentation -> RouteWindowBasisPresentation",
-    "RouteCadence -> ParsekTimeFormat",
-    "RouteCreationFormatters -> ParsekTimeFormat",
-    "RouteSendOncePresentation -> LogisticsDormantPresentation",
-    "RouteSendOncePresentation -> LogisticsHoldPresentation",
-    "RouteStore -> StockFontText",
-]
-
-[[backward]]
 edge = "GameActions -> Missions"
 layers = "model -> features"
 count = 5
@@ -525,8 +512,20 @@ pairs = [
     "ClickReservationGate -> ContractReserveInput",
     "CommittedFutureIndexCache -> DisplayNames",
     "CommittedFutureIndexCache -> Mission",
-    "CommittedFutureIndexCache -> MissionStore",
+    "CommittedFutureIndexCache -> MissionFlight",
     "LedgerOrchestrator -> RewatchHooks",
+]
+
+[[backward]]
+edge = "Logistics -> UI"
+layers = "features -> presentation"
+count = 5
+pairs = [
+    "RouteCadence -> ParsekTimeFormat",
+    "RouteCreationFormatters -> ParsekTimeFormat",
+    "RouteSendOncePresentation -> LogisticsDormantPresentation",
+    "RouteSendOncePresentation -> LogisticsHoldPresentation",
+    "RouteStore -> StockFontText",
 ]
 
 [[backward]]

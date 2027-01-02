@@ -311,7 +311,7 @@ namespace Parsek.Tests.LoopRules
             string body = Method("GhostPlaybackEngine.LoopUnits.cs", "private void UpdateUnitMemberPlayback(");
             AssertInOrder(body, "UnitMemberOverlaps(", "DecideUnitMemberRenderAt(", "ApplyDescentMemberRenderOverride(", "ApplyDescentHandoffHide(",
                 "ClampTransferMemberHeadToLoiterGap(", "DecideUnitMemberBoundarySecondary(", "ApplyStationApproachBeforeHide(",
-                "HideUnitMemberOutsideWindow(", "TryHideUnitMemberBeforeActivation(", "SetCirclingScope(", "Launches.PlanetTurnSeconds(",
+                "IsUnitMemberTakenOverNow(", "HideUnitMemberOutsideWindow(", "TryHideUnitMemberBeforeActivation(", "SetCirclingScope(", "Launches.PlanetTurnSeconds(",
                 "LaunchCutShift(", "ResolveApproachShiftSeconds(");
         }
 

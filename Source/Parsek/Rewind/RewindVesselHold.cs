@@ -575,6 +575,17 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>Is a part with one of these flightIDs aboard a ship held out of the world whose first use is still ahead?</summary>
+        internal static bool AnyPartWaits(ICollection<uint> flightIds, double ut)
+        {
+            for (int i = 0; i < holds.Count; i++)
+                if (holds[i]?.Entry != null && holds[i].Entry.FirstClaimUT > ut && holds[i].Snapshot != null)
+                    foreach (uint id in flightIds)
+                        if (VesselSnapshotOps.ContainsPartFlightId(holds[i].Snapshot, id))
+                            return true;
+            return false;
+        }
+
         private static bool JoinedBefore(IReadOnlyList<RecordingTree> trees, Recording rec, uint pid, string launchGuid)
         {
             for (int t = 0; trees != null && t < trees.Count; t++)

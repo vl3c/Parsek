@@ -1,0 +1,102 @@
+schema = 1
+id = "PP-187-part-parity-commnet-antennas"
+tier = "operator"
+# COMMNET ANTENNAS EXTENSION ON REPLAYS (todo COMMNET-ANTENNAS-EXTENSION). The six antennas of
+# CommNet Antennas Extension 2.1.9 (one of its own, five of RemoteTech Redev Antennas 0.1.1) beside
+# their Parsek ghosts in LKO on modded-parts, then the ModAntennas batch: each real antenna's signal
+# is the one its replay has, folded and out, and its dish folds out and in like the real one. The
+# install has Near Future Exploration, so five of the six transmit through that mod's module; the
+# batch compares that mod's own relay dishes too.
+#
+# THREE LABELS. `pp187` holds every part as built (`skins=all`), `pp187s` the three that fold in
+# their end state (`states=all`), `pp187m` photographs them on the way (`motion=all`).
+# Six parts and three that move: one run step for each label is expected to finish it. If one answers
+# `done=false` the run reads INVALID(parity-incomplete): add a run step, never a longer one.
+#
+# GATES. The instrument gates gate, the part verdicts are REPORT-ONLY until read. The in-game cell
+# gates: it skips without the mod, and the PASSED pin below turns a skip red.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) PP-126's host and install. (2) One explicit-UT
+# WarpToUT on rails. (3) The dwells are each dish's own clip. (4)/(5) No burns, no coasts.
+# (6) `[retry] policy = "none"`. (7) Recording count pinned at 0. (8) Tier: operator.
+# (9) 359 s in all on the first green flight.
+#
+# FIRST GREEN 2027-01-01_2218 (commit 1760b781): 12 of 12 cases pass in every picture, all signals equal.
+description = "part ghost parity of CommNet Antennas Extension on modded-parts (todo COMMNET-ANTENNAS-EXTENSION): its six antennas as built, out and on the way out beside their Parsek ghosts in LKO over source-filtered PartParitySweep steps, then the signal of every real antenna against its replay's, folded and out, and its dish folding out and in."
+instanceProfile = "modded-parts"
+tags = ["part-parity", "ghost-visual", "modded-parts", "PP-187", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp187", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp187", op = "run", source = "CommNetAntennasExtension,RemoteTechRedev", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp187s", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp187s", op = "run", source = "CommNetAntennasExtension,RemoteTechRedev", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp187m", op = "reset", motion = "all" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp187m", op = "run", source = "CommNetAntennasExtension,RemoteTechRedev", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # Every real antenna's signal and dish against its replay's.
+  { cmd = "RunTests",   args = { category = "ModAntennas" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY until the first pictures are read. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # Per label: a run step that finished the sweep with every control ok and no case crashed.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp187 op=run ok=true label=pp187 done=true next=[0-9]+ cases=[1-9][0-9]* complete=[1-9][0-9]* crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp187s op=run ok=true label=pp187s done=true next=[0-9]+ cases=[1-9][0-9]* complete=[1-9][0-9]* crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp187m op=run ok=true label=pp187m done=true next=[0-9]+ cases=[1-9][0-9]* complete=[1-9][0-9]* crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  # Proof that the last two planned a run of their kind: the three antennas that fold.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\([^\\n]*\\) planned=[1-9][0-9]* ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] motion cases: motion=all contexts=none install=[1-9][0-9]* \\([^\\n]*\\) planned=[1-9][0-9]* ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=ModAntennas scene=FLIGHT",
+  "PASSED: ModAntennaInGameTests\\.EveryAntennaHasItsRealRangeOnAReplay ",
+  # All six antennas of the mod were compared, and the three relay dishes of Near Future Exploration.
+  "\\[TestRunner\\] ModAntennas signal: added=6 others=3 folding=5 wrong=0",
+  # The dish with the most moving pieces, whose model is built open and stands folded all the same.
+  "\\[TestRunner\\] ModAntennas dish 'RTGigaDish1': moving=[1-9][0-9]*",
+  # With that mod installed the five RemoteTech ones transmit through its module.
+  "\\[TestRunner\\] ModAntennas range 'RTGigaDish2' module=ModuleDataTransmitterFeedeable relay real=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets come to 2940 s (LoadGame 300, the warp 120, three resets and runs 1980, the
+# batch 540); the rest is the slower boot of the modded install.
+budgetSeconds = 3300
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

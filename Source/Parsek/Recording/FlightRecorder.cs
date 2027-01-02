@@ -344,6 +344,9 @@ namespace Parsek
         public uint RecordingVesselId { get; private set; }
         public bool RecordingStartedAsEva { get; private set; }
         public bool VesselDestroyedDuringRecording { get; set; }
+        /// <summary>Stopped by <see cref="StopRecording"/>, which only the command seam calls: no
+        /// control of the player ends a recording and leaves its tree live.</summary>
+        internal bool StoppedByCommand { get; private set; }
         public bool ChainToVesselPending { get; internal set; }
 
         // Tree mode: set by ParsekFlight when a recording tree is active

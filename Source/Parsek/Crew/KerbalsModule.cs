@@ -799,8 +799,8 @@ namespace Parsek
         /// file a stand-in's death under the stand-in (STAND-IN-DEATH-FILED-UNDER-THE-SLOT-OWNER);
         /// KSP ignores an unknown child node when it loads the snapshot.
         /// </summary>
-        internal const string SeatedStandInNodeName = "PARSEK_SEATED_STANDINS";
-        private const string SeatedStandInValueName = "seat";
+        internal const string SeatedStandInNodeName = StandInSeatRecord.NodeName;
+        private const string SeatedStandInValueName = StandInSeatRecord.ValueName;
 
         /// <summary>
         /// Grep-stable key for the crew-end-state invalidation line. Emitted whenever a

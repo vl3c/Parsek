@@ -363,7 +363,8 @@ namespace Parsek
                     && parts[pv.rootIndex] != null)
                     rootUid = parts[pv.rootIndex].flightID;
                 string guid = pv.vesselID != Guid.Empty ? pv.vesselID.ToString("N") : null;
-                map[pv.persistentId] = new ReFlyInvokeHold.RootPartWitness(guid, rootUid);
+                map[pv.persistentId] = new ReFlyInvokeHold.RootPartWitness(guid, rootUid)
+                    { PieceOf = DamagedShips.ShipOfPiece(pv) };
             }
             return map;
         }

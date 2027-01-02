@@ -1041,6 +1041,11 @@ namespace Parsek.TestCommands
                 // InitiateRewind's own refusal), it must not overlap a LoadGame, and its
                 // reload would silently discard a live recorder.
                 case "InvokeRewindToLaunch":
+                    // liveFlight=save: the player's click in mid-flight, which saves the flight first.
+                    // It lifts recording-active and nothing else.
+                    if (!TestCommandInvokeRewind.TryParseLiveFlight(
+                            Arg(parsed, TestCommandInvokeRewind.LiveFlightKey), out bool saveLiveFlight))
+                        return DispatchResult.Reject(TestCommandInvokeRewind.LiveFlightArgInvalidReason);
                     // A re-fly reloads the scene and mutates the save. Refuse when a re-fly
                     // merge journal is mid-finalize (racing the crash-recovery finisher), when
                     // a LoadGame is already mid-flight, or when a recorder is live (the reload
@@ -1049,7 +1054,7 @@ namespace Parsek.TestCommands
                         return DispatchResult.Reject("merge-journal-in-flight");
                     if (state.LoadInFlight)
                         return DispatchResult.Reject("load-in-flight");
-                    if (state.Recording)
+                    if (state.Recording && !saveLiveFlight)
                         return DispatchResult.Reject("recording-active");
                     break;
 

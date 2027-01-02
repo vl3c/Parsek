@@ -393,16 +393,38 @@ namespace Parsek
             VesselGhoster.GhostedVesselInfo info = host.vesselGhoster.GetGhostedInfo(pid);
             if (claim.Pid == 0u || info == null)
                 return;
+            string launchGuid = claim.LaunchGuid ?? VesselLaunchIdentity.TryReadVesselGuid(info.snapshot);
             RewindVesselHold.KeepShipTakenFromTheWorld(
                 new ReFlyHoldEntry
                 {
                     Pid = pid,
-                    LaunchGuid = claim.LaunchGuid ?? VesselLaunchIdentity.TryReadVesselGuid(info.snapshot),
+                    LaunchGuid = launchGuid,
                     RecordingId = chain.TipRecordingId,
-                    FirstClaimUT = claim.FirstClaimUT,
+                    FirstClaimUT = claim.FirstClaimUT > currentUT
+                        ? claim.FirstClaimUT
+                        : NextUseOfChainShip(pid, launchGuid, info.snapshot, claim.FirstClaimUT, currentUT),
                     Evidence = RewindVesselHold.EvidenceChain,
                 },
                 info.vesselName, info.snapshot, currentUT, "flight-chain-feed", VesselSpawner.SeatWhoFlewInAHold);
+        }
+
+        // A chain names the first use of the ship only. When that is over and the ship stood in the world all
+        // the same (a stock revert to between two dockings), it waits for the next one, by the scan a rewind
+        // dates its holds with.
+        private static double NextUseOfChainShip(
+            uint pid, string launchGuid, ConfigNode snapshot, double firstClaimUT, double currentUT)
+        {
+            var hold = new RewindVesselHold.Hold
+            {
+                Entry = new ReFlyHoldEntry { Pid = pid, LaunchGuid = launchGuid }, Snapshot = snapshot,
+            };
+            List<(uint pid, string guid, IList<string> crew)> world = RewindVesselHold.BuildCarriedWorld(
+                new[] { hold }, out Dictionary<uint, string> spaceObjects,
+                out Dictionary<uint, ReFlyInvokeHold.RootPartWitness> rootParts);
+            ParsekScenario.CommittedFutureUseScan scan = ParsekScenario.ScanLiveCommittedFutureUses(
+                world, spaceObjects, rootParts, currentUT, includeChains: true, changeClaims: out _);
+            ReFlyHoldEntry next = scan.ChainEntries.Find(e => e.Pid == pid);
+            return next != null ? next.FirstClaimUT : firstClaimUT;
         }
 
         internal const string ChainResolvedLiveTipVessel = "live-tip-vessel-past-recorded-end";
@@ -2016,7 +2038,7 @@ namespace Parsek
             // Land RewindToLaunchLeadTimeSeconds before launch, matching Rewind's pre-launch lead.
             double targetUT = TimeJumpManager.ApplyJumpLead(rec.StartUT, currentUT);
 
-            if (!RewindLauncher.CanFastForwardAtUT(rec, currentUT, out string ffReason, host.IsRecording))
+            if (!RewindLauncher.CanFastForwardAtUT(rec, currentUT, out string ffReason))
             {
                 ParsekLog.Warn("Flight",
                     $"FastForwardToRecording: '{rec.VesselName}' id={rec.RecordingId ?? "<none>"} blocked: {ffReason}");

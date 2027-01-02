@@ -36,6 +36,10 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
             RecordingStore.ResetForTesting();
             RewindVesselHold.ResetForTesting();
+            ParsekScenario.ResetInstanceForTesting();
+            VesselGhoster.ResolveClaimedVesselForTesting = null;
+            ParsekFlightSpawnHost.CreateChainMapStandInForTesting = null;
+            GhostPlaybackLogic.SetIsGhostedOverride(null);
         }
 
         private static Recording Rec(string id, string tree, uint pid, string launch, double start, double end,
@@ -199,6 +203,96 @@ namespace Parsek.Tests
             Assert.Equal(moved == 1 ? SecondDock : FirstDock, chain[0].FirstClaimUT);
         }
 
+        private static ParsekFlight Flight()
+        {
+            var host = (ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight));
+            typeof(ParsekFlight).GetField("reFlyInvokeHolds",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .SetValue(host, new Dictionary<uint, ChainClaimedVessel>());
+            return host;
+        }
+
+        private sealed class ShipInScene : IClaimedVesselRemovalTarget
+        {
+            internal bool Gone;
+            public uint PersistentId => Station;
+            public string VesselName => "Station";
+            public List<string> DetachCrew() => new List<string>();
+            public void Destroy() => Gone = true;
+            public bool ReleaseCrew(string name) => false;
+            public int ReattachCrew() => 0;
+        }
+
+        // catches: a stock revert to between the two dockings. No rewind made a hold, so the flight's chain feed
+        // takes the real station away, and dated by the docking that is over it kept no hold: nothing was drawn
+        // there, in this flight and in every scene after it, until 3000.
+        [Theory]
+        [InlineData(1000.0, FirstDock)]
+        [InlineData(2000.0, SecondDock)]
+        public void AStationTheChainFeedTakes_IsHeldForTheUseStillAhead(double now, double expected)
+        {
+            ParsekFlight flight = ChainFeedTakesTheShip(now, "Station", Station, StationLaunch, Ship(7),
+                Visit("first", Tug, TugLaunch, FirstDock, FirstUndock),
+                Visit("second", Freighter, FreighterLaunch, SecondDock, SecondDock + 100));
+
+            RewindVesselHold.Hold held = Assert.Single(RewindVesselHold.Holds);
+            Assert.Equal(expected, held.Entry.FirstClaimUT);
+            var claim = new ChainClaimedVessel { Pid = Station, LaunchGuid = StationLaunch, FirstClaimUT = FirstDock };
+            Assert.Equal(expected, flight.PlaybackHost.WithFirstUseOfTheHold(claim).FirstClaimUT);
+        }
+
+        private static ParsekFlight ChainFeedTakesTheShip(
+            double now, string name, uint pid, string launch, ConfigNode snapshot, params RecordingTree[] trees)
+        {
+            foreach (RecordingTree tree in trees)
+            {
+                foreach (Recording rec in tree.Recordings.Values)
+                    RecordingStore.AddCommittedInternal(rec);
+                RecordingStore.AddCommittedTreeForTesting(tree);
+            }
+            var ship = new ShipInScene();
+            ParsekFlightSpawnHost.CreateChainMapStandInForTesting = (chain, tip) => { };
+            VesselGhoster.ResolveClaimedVesselForTesting = p => p == pid && !ship.Gone
+                ? new VesselGhoster.ClaimedVesselForGhosting
+                    { Name = name, Snapshot = snapshot, Target = ship, LaunchGuid = launch }
+                : null;
+            ParsekFlight flight = Flight();
+            flight.vesselGhoster = new VesselGhoster();
+
+            flight.SpawnHost.FilterAndGhostChains(
+                GhostChainWalker.ComputeAllGhostChains(RecordingStore.CommittedTrees, now), now, out _, out _);
+
+            Assert.True(ship.Gone);
+            return flight;
+        }
+
+        // Lane SR-3 before its flight: the injected visit, then the rover's docking at 64, and the revert to 30.
+        [Fact]
+        public void Lane_TheRevertLandsBetweenTheInjectedVisitAndTheDocking()
+        {
+            const uint pid = DepotVisitedFixture.DepotPid;
+            const string launch = DepotVisitedFixture.DepotGuid;
+            RecordingTree visit = ScenarioWriter.MaterializeTree(
+                DepotVisitedFixture.Mission(), null, DepotVisitedFixture.Branches());
+            RecordingTree rover = Visit("rover", 110406740, TugLaunch, 64, 82);
+            foreach (BranchPoint dock in rover.BranchPoints.Where(b => b.Type == BranchPointType.Dock))
+            {
+                dock.TargetVesselPersistentId = pid;
+                dock.TargetVesselGuid = launch;
+            }
+            ChainFeedTakesTheShip(30.1, "Ore Depot", pid, launch,
+                DriftStationVisitedFixture.HostVessel(pid, DepotVisitedFixture.Host), visit, rover);
+
+            string log = "MISSIONMARK label=sr3-docked \n" + string.Join("\n", logLines) + "\n"
+                + ClaimedVesselHoldGhost.BuildShownMessage(pid, "Ore Depot", pid, true, "Kerbin", 24, 64, 30.2)
+                + "\nMISSIONMARK label=sr3-waits \n";
+            string[] gates = DepartureTurnLaneSyncTests.Patterns(
+                    DepartureTurnLaneSyncTests.ReadSpec("SR-3-revert-between-two-dockings.toml"), "required")
+                .Where(p => p.Contains("Hold kept") || p.Contains("hold ghost shown")).ToArray();
+            Assert.Equal(2, gates.Length);
+            Assert.All(gates, p => Assert.Matches(new Regex(p), log));
+        }
+
         // catches: the flight scene reads the chain's own date again, so the held station is taken as released.
         [Theory]
         [InlineData(2000.0, SecondDock, StationLaunch, SecondDock)]
@@ -215,10 +309,7 @@ namespace Parsek.Tests
                     Entry = Entry(holdUse, holdLaunch), HeldAtUT = heldAt, VesselName = "Station", Snapshot = new ConfigNode("VESSEL"),
                 },
             }, "test");
-            var host = (ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight));
-            typeof(ParsekFlight).GetField("reFlyInvokeHolds",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-                .SetValue(host, new Dictionary<uint, ChainClaimedVessel>());
+            ParsekFlight host = Flight();
             var claim = new ChainClaimedVessel { Pid = Station, LaunchGuid = StationLaunch, FirstClaimUT = FirstDock };
             Assert.Equal(expected, host.PlaybackHost.WithFirstUseOfTheHold(claim).FirstClaimUT);
         }

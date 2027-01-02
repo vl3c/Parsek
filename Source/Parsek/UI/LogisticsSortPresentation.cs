@@ -14,7 +14,7 @@ namespace Parsek
         Name = 0,
         Origin = 1,
         Destination = 2,
-        Interval = 3,
+        // 3 was the Every column, removed in 1.0.7.
         Cycles = 4,
         NextDelivery = 5,
         Status = 6,
@@ -127,10 +127,6 @@ namespace Parsek
 
                 case LogisticsRouteSortColumn.Destination:
                     comparison = CompareStrings(ka.DestinationText, kb.DestinationText);
-                    break;
-
-                case LogisticsRouteSortColumn.Interval:
-                    comparison = a.DispatchInterval.CompareTo(b.DispatchInterval);
                     break;
 
                 case LogisticsRouteSortColumn.Cycles:

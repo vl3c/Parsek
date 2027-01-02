@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using KSP.UI.Screens;
 
 namespace Parsek.TestCommands
 {
@@ -108,6 +109,13 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            if (quitWithoutSaving && ArgOrNull(cmd, TestCommandExitToSpaceCenter.QuitWithoutSavingKey)
+                == TestCommandExitToSpaceCenter.QuitWithoutSavingAltimeterValue)
+            {
+                PressAltimeterLeaveAnyway();
+                return;
+            }
+
             if (quitWithoutSaving)
             {
                 // Mirror stock's Quit without saving button (PauseMenu.drawExitWithoutSaveOptions,
@@ -131,6 +139,33 @@ namespace Parsek.TestCommands
                 $"exittospacecenter driving scene-exit dest=SPACECENTER persisted={Bool(persisted)} " +
                 "- the finalize/stash pipeline runs on the transition and the pending tree auto-commits on arrival");
             HighLogic.LoadScene(GameScenes.SPACECENTER);
+            SetExecResult(PendingVerdict, null, null);
+        }
+
+        // The player's two clicks: the altimeter's Space Center button, then the first button of the
+        // dialog stock opens on a ladder. No dialog means stock saved and left, or refused.
+        private void PressAltimeterLeaveAnyway()
+        {
+            AltimeterSliderButtons altimeter = UnityEngine.Object.FindObjectOfType<AltimeterSliderButtons>();
+            altimeter?.spaceCenterButton?.onClick.Invoke();
+            DialogGUIButton leave = null;
+            foreach (DialogGUIButton button in
+                GetDialogButtons(FindPopupByName(TestCommandExitToSpaceCenter.AltimeterDialogName)))
+            {
+                leave = button;
+                break;
+            }
+            if (leave == null)
+            {
+                ParsekLog.Warn(Tag,
+                    $"exittospacecenter refused reason={TestCommandExitToSpaceCenter.AltimeterDialogMissingReason} "
+                    + $"altimeter={Bool(altimeter != null)} clearToSave={FlightGlobals.ClearToSave(false)}");
+                SetExecResult("ERROR", null, TestCommandExitToSpaceCenter.AltimeterDialogMissingReason);
+                return;
+            }
+            ParsekLog.Info(Tag,
+                $"exittospacecenter pressing the altimeter dialog's button '{leave.OptionText}' dest=SPACECENTER");
+            leave.onOptionSelected.Invoke();
             SetExecResult(PendingVerdict, null, null);
         }
 

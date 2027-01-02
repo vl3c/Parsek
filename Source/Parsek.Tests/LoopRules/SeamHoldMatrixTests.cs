@@ -35,6 +35,34 @@ namespace Parsek.Tests.LoopRules
             Assert.True(moments >= 4, moments + " moments");
         }
 
+        // catches: a ship that waits for hours exactly where one of its recordings ends and the next begins, drawn by both at one
+        // place (its lamps count twice).
+        [Fact]
+        public void AShipThatWaitsWhereTwoRecordingsMeet_IsDrawnOnce()
+        {
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                LoopFlight f = ForgedFlights.Play(world, "kerbin-ground-two-tilted-stations-mun-station", route: false);
+                var probe = new ReplayProbe(f);
+                GhostPlaybackLogic.LoopUnit unit = probe.Unit;
+                int waits = 0;
+                for (double live = unit.LaunchUTForCycle(0); live < unit.LaunchUTForCycle(1); live += 900.0)
+                {
+                    GhostPlaybackLogic.DecideUnitMemberRenderAt(unit, live, unit.SpanStartUT, unit.SpanEndUT, out double loopUT, out _, out _);
+                    int ends = Array.FindIndex(unit.MemberIndices, i => unit.TakenOverAtItsEnd(i, loopUT) != null);
+                    if (ends < 0)
+                        continue;
+                    waits++;
+                    var shown = new List<ProbeGhost>();
+                    foreach (int member in unit.MemberIndices)
+                        probe.Member(member, live, shown);
+                    Assert.True(shown.Count == 1 && shown[0].Member != unit.MemberIndices[ends] && shown[0].Placed,
+                        $"at the end of row {unit.MemberIndices[ends]}: " + string.Join(", ", shown.Select(g => "row " + g.Member)));
+                }
+                Assert.True(waits > 0, "no wait where two recordings meet");
+            }
+        }
+
         /// <summary>How many moments between two recordings the second launch of <paramref name="f"/> shows; each one a scene
         /// seen from afar does not draw the ship at is added to <paramref name="gone"/>. AlwaysDrawnTests asks for every
         /// row of the matrices.</summary>

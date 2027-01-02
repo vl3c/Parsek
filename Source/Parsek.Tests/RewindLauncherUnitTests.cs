@@ -259,12 +259,20 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void RewindPreCheck_Recording_WinsOverPendingTree()
+        public void RewindPreCheck_ARecordedReFly_WinsOverPendingTree()
         {
             PendingTreeSlot.StashPendingTree(new RecordingTree());
-
-            Assert.False(RewindLauncher.CanRewindPreFileCheck("s", out string reason, true));
-            Assert.Equal("Leave the flight first, then rewind", reason);
+            ParsekScenario.SetInstanceForTesting(new ParsekScenario
+                { ActiveReFlySessionMarker = new ReFlySessionMarker { SessionId = "s" } });
+            try
+            {
+                Assert.False(RewindLauncher.CanRewindPreFileCheck("s", out string reason, true));
+                Assert.Equal("Leave the flight first, then rewind", reason);
+            }
+            finally
+            {
+                ParsekScenario.ResetInstanceForTesting();
+            }
         }
 
         [Fact]
@@ -290,7 +298,7 @@ namespace Parsek.Tests
         public void FastForwardPreCheck_AllClear_PassesWithEmptyReason()
         {
             Assert.True(RewindLauncher.CanFastForwardPreRuntime(
-                MakeRecordingWithPoints(), out string reason, false));
+                MakeRecordingWithPoints(), out string reason));
             Assert.Equal("", reason);
         }
 
@@ -299,39 +307,31 @@ namespace Parsek.Tests
         {
             RewindContext.BeginRewind(10.0, default(BudgetSummary), 0, 0, 0f);
 
-            Assert.False(RewindLauncher.CanFastForwardPreRuntime(null, out string reason, true));
+            Assert.False(RewindLauncher.CanFastForwardPreRuntime(null, out string reason));
             Assert.Equal("Rewind already in progress", reason);
         }
 
         [Fact]
         public void FastForwardPreCheck_NullOrPointlessRecording_IsNotAvailable()
         {
-            Assert.False(RewindLauncher.CanFastForwardPreRuntime(null, out string reason, true));
+            Assert.False(RewindLauncher.CanFastForwardPreRuntime(null, out string reason));
             Assert.Equal("Recording not available", reason);
 
             Assert.False(RewindLauncher.CanFastForwardPreRuntime(
-                new Recording(), out reason, true));
+                new Recording(), out reason));
             Assert.Equal("Recording not available", reason);
         }
 
+        /// <summary>A crashed flight that waits stays as it is through the jump, as at a mission's Warp to...</summary>
         [Fact]
-        public void FastForwardPreCheck_Recording_WinsOverPendingTree()
+        public void FastForwardPreCheck_WaitingFlight_DoesNotRefuse()
         {
             PendingTreeSlot.StashPendingTree(new RecordingTree());
 
-            Assert.False(RewindLauncher.CanFastForwardPreRuntime(
-                MakeRecordingWithPoints(), out string reason, true));
-            Assert.Equal("Leave the flight first, then fast-forward", reason);
-        }
-
-        [Fact]
-        public void FastForwardPreCheck_PendingTree_Refuses()
-        {
-            PendingTreeSlot.StashPendingTree(new RecordingTree());
-
-            Assert.False(RewindLauncher.CanFastForwardPreRuntime(
-                MakeRecordingWithPoints(), out string reason, false));
-            Assert.Equal("Merge or discard your last flight first", reason);
+            Assert.True(RewindLauncher.CanFastForwardPreRuntime(
+                MakeRecordingWithPoints(), out string reason));
+            Assert.Equal("", reason);
+            Assert.True(PendingTreeSlot.HasPendingTree);
         }
 
         // ---------- Entry-point refusals before any KSP call ----------

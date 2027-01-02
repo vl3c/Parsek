@@ -758,6 +758,7 @@ namespace Parsek
             rec.StampTerminalState(TerminalState.Destroyed, context ?? "PredictedTouchdownStockFate",
                 predicted: false, quietEnd: descent || finalOrbit);
             rec.TerminalPosition = null;
+            rec.ClearEndFacts();
             rec.TerrainHeightAtEnd = double.NaN;
             if (finalOrbit)
             {

@@ -620,7 +620,7 @@ namespace Parsek.TestCommands
                 Mission m = missions[i];
                 if (m == null || !string.Equals(m.Id, wanted, StringComparison.Ordinal))
                     continue;
-                treeId = m.TreeId;
+                treeId = MissionFlight.TreeIdOf(m);
                 missionId = m.Id;
                 title = string.IsNullOrEmpty(m.Name) ? m.TreeId : m.Name;
                 return true;
@@ -633,7 +633,7 @@ namespace Parsek.TestCommands
                 if (string.Equals(m.TreeId, wanted, StringComparison.Ordinal)
                     || string.Equals(m.Name, wanted, StringComparison.Ordinal))
                 {
-                    treeId = m.TreeId;
+                    treeId = MissionFlight.TreeIdOf(m);
                     missionId = m.Id;
                     title = string.IsNullOrEmpty(m.Name) ? m.TreeId : m.Name;
                     return true;

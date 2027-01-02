@@ -255,6 +255,37 @@ Thresholds come from 115 archived boots: MAINMENU at 23.6-42.1 s (median 23.8 s)
 longest pause between two boot log lines 5.6 s. Contract:
 `docs/dev/design-autotest-harness-core.md`, "Driving the seam".
 
+### A game that stands still (`tools/hang_dump.py`)
+
+A KSP that freezes ends as `KILLED` (or `INVALID(boot-hang)`), and the kill takes every trace of the
+cause with it. So right before each such kill `run.py` looks at the instance's KSP.log and Player.log
+(`Runtime.capture_hang`): when neither was written for 60 s (`hangdump.SILENT_SECONDS`) it takes the
+evidence first, up to about 7 minutes, normally under one. A game that still logs is killed at once, as before.
+
+What it takes, into `<umbrella>/logs/dumps/<YYYY-MM-DD>/<runId>/`:
+
+- `report.txt`: read this. Whether the main thread runs (a loop) or waits, which threads used CPU or moved
+  between three listings, and every thread's stack with the functions of the mods and of KSP named.
+- `stacks-1..3.txt`: what the debugger printed (`cdb -pv`, attached without stopping the game for good). For
+  a `UnityPlayer` function the report adds the plain offset, to be looked up with Unity's symbols later.
+- `small.dmp`: threads, handles and the memory the stacks point at. `PARSEK_HARNESS_HANG_FULL_DUMP=1` asks for
+  everything instead (17 GB on the modded copy), written only when 20 GB stay free after it.
+
+The debugger knows no Mono, so a mod's function is a bare address to it. The tool reads Mono's own table of
+compiled methods out of the game's memory (read only, nothing runs inside the game) and takes the place of
+each field from the accessor functions of the `mono-2.0-bdwgc.dll` the game runs; a DLL of another shape gives
+a report without names, with the reason in its `compiled methods:` line. Below a thread's frames come the
+return addresses found in its raw stack: the debugger often loses its way at the first mod function, this does
+not, but one left behind by an earlier call can be among them.
+
+The harness log has `[Hang]` lines, the result JSON `driver.hangEvidence`. It never changes a verdict and never
+fails a run. It needs cdb (Windows SDK, "Debugging Tools for Windows"); `PARSEK_HARNESS_NO_HANG_DUMP=1`
+switches it off. A dump holds the owner's save: it stays on the PC and never goes to GitHub.
+
+By hand, on a game that runs (each listing stops it for a second or two):
+`python tools/hang_dump.py --instance <install dir> --pid <pid> --label <name> --no-dump`.
+Decisions and decoding: `lib/hangdump.py`.
+
 ### The chute-unobservable terminal (a pad hop watching the wrong parts)
 
 B1, SBR (through B1) and EVA-4 build their runner with `read_chute=True`, and the
@@ -1973,7 +2004,15 @@ python run.py --slot stock-minimal-2 --ids <lane> --tests-prebuilt --no-coverage
 - Launch spacing: a slot child starts KSP at least 15 s after the previous KSP
   start on the machine (`automation/.ksp-launch-stamp`, guarded by an O_EXCL
   mini-lock; retries pass through it too), so the boot focus grabs and the
-  boot contention do not pile up.
+  boot contention do not pile up. It also waits until every game started
+  shortly before is at the loading step which opens
+  `Squad/KSPedia/squadcorefx.ksp` for itself alone (its KSP.log or Player.log
+  says `AssetLoader: Loading bundle definitions`), because the copies share
+  that file (a junction to the dev install) and two games there at once leave
+  one standing still for good. Usually the 15 s cover it; beside other games
+  the step comes after 24 to 35 s. No wait for a copy with a `Squad` folder of
+  its own, none once that game is gone, and never past 90 s after its start.
+  The starts of the last 90 s are listed in `automation/.ksp-launch-recent.json`.
 
 **The six parallel-run INVALID subkinds** (`hlib.PARALLEL_RUN_INVALID_SUBKINDS`)
 are pre-boot refusals about the MACHINE, never the scenario: `port-busy`,
@@ -2275,7 +2314,7 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   lanes PP-53 to PP-56 only), then `modded-b9aero` (B9 Aerospace, SXT Continued and Ven's Stock Revamp,
   operator lanes PP-58 to PP-61 only), then `modded-stations` (modded-restock plus the station, shuttle and surface part
   packs, operator lanes PP-62 to PP-65 only), then `modded-usi` (modded-restock plus the USI packs and
-  Kerbal Foundries, operator lanes PP-66 to PP-69, PP-77 and PP-140 only), then `stock-nofixes` (stock-minimal without
+  Kerbal Foundries, operator lanes PP-66 to PP-69, PP-77, PP-140, PP-147 to PP-150 and PP-195 only), then `stock-nofixes` (stock-minimal without
   KSPCommunityFixes, operator lanes NCF-1 to NCF-4 only), then `modded-minor-planets` (modded-planets plus
   Minor Planets Expansion, operator lanes OPM-10 to OPM-13 only), then `modded-sterling` (modded-compat plus
   Sterling Systems, Modular Launch Pads and smaller packs, operator lanes PP-78 to PP-81, PP-95 to PP-97 and
@@ -2304,7 +2343,7 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   operator lanes PP-113 / PP-114 only), then `modded-scrapyard`
   (stock-tree plus ScrapYard, operator lane PP-170 only), then `modded-jnsq` (stock-minimal with JNSQ's planets,
   operator lanes PP-165 to PP-168 only), then `modded-wheels` (modded-restock plus REKT, Recycled Parts, Retro Future,
-  PLANA and Critter Crawler, operator lanes PP-181 to PP-184 only); inside that, spec file order. A test pins that every
+  PLANA, Critter Crawler and Stockalike Mining Extension, operator lanes PP-181 to PP-184, PP-188 and MINE-24 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local
