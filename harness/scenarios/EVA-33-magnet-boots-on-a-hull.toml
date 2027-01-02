@@ -52,7 +52,8 @@
 #
 # STATUS: first flight `2027-01-01_2243` PASS (264 s), with windows over her in the pictures. Second,
 # `2027-01-01_2310`, INVALID: the seam had moved her while the boots held her at the hatch, and she was thrown
-# off a second later. The put with a proven hold is NEVER FLOWN.
+# off a second later. Third, `2027-01-02_0029`, PASS (263 s): her pose is the live one in stand, golf and jump.
+# The ship itself goes from the replay after the stand picture (todo QUIET-SHIP-LEAVES-KERBAL).
 # =============================================================================
 # Budget: load 300, warps and EVA verbs 1300, commit and exit 240, rewatch 420 + 420, its waits 540.
 schema = 1

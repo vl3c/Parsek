@@ -145,7 +145,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Lanes make a pair with `RouteCommand action=link` (GUI-25, IR-16). Without `partner=` it takes the first other route with no partner (`TestCommandRouteCommand.FirstUnlinkedPartner`).
 - Rules: `docs/parsek-logistics-supply-routes-design.md` section 9.
 
-## ~~G3-MAGNET-BOOTS-ON-HULLS: on a replay a kerbal in magnetic boots keeps the pose he had before he stood on the hull~~ [2027-01-01, the owner installs the mod and asked what it needs from us; recorder, medium, looks only; FIXED 2027-01-01, unit tests; lane EVA-33 PASS `2027-01-01_2243`]
+## QUIET-SHIP-LEAVES-KERBAL: on a replay the ship goes from under a kerbal who is still outside [FOUND 2027-01-02 in the pictures of lane EVA-33, `2027-01-02_0029`; recorder, medium; OPEN, fix in its own PR for 1.0.7]
+
+- Seen: Valentina stands, golfs and jumps on the hull of Kerbal X until UT 491. On the replay the ship goes at UT 433.9 and she does the rest alone in space.
+- Cause: a ship that only coasts has its quiet end cut 10 s after the last thing it did (`RecordingOptimizer.TrimBoringTail`), so that the real ship is there soon. The cut looks at the ship's own recording alone, not at who is still recorded beside it. The real ship then came 45.6 m further back, because the player's own ship was in its place (`OrbitSpawnClearance`).
+- Not the boots: any kerbal outside in orbit, on a ladder or floating beside the ship, and a ship that has just undocked from a station. Without another ship in the way the real one comes in the same place, so it is seldom noticed.
+- Fix: the quiet end stays for as long as another recording of the flight is kept against that ship.
+
+## ~~G3-MAGNET-BOOTS-ON-HULLS: on a replay a kerbal in magnetic boots keeps the pose he had before he stood on the hull~~ [2027-01-01, the owner installs the mod and asked what it needs from us; recorder, medium, looks only; FIXED 2027-01-01, unit tests; lane EVA-33 PASS `2027-01-01_2243` and `2027-01-02_0029`]
 
 - The mod: G3 Magnet Boots 0.8.2 lets a kerbal stand, walk, golf, weld and jump on a ship's hull in space. What it does and how Parsek sees it: `docs/dev/mod-compatibility-notes.md` -> "G3 Magnet Boots".
 - Should: what the kerbal did is what the replay shows (recorder design 4.16).
