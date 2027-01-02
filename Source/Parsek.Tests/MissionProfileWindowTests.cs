@@ -528,7 +528,7 @@ namespace Parsek.Tests
             int profile = rows.IndexOf("DrawMissionProfileButton(mission);", StringComparison.Ordinal);
             int log = rows.IndexOf("DrawMissionLogButton(mission);", StringComparison.Ordinal);
             Assert.True(profile >= 0 && log > profile, "Profile must be drawn before (above) Log");
-            Assert.Contains("parentUI.OpenProfileWindowForMission(mission.TreeId, mission.Id, mission.Name);", rows);
+            Assert.Contains("parentUI.OpenProfileWindowForMission(MissionFlight.TreeIdOf(mission), mission.Id, mission.Name);", rows);
 
             string ui = Src("UI/ParsekUI.cs");
             Assert.Contains("missionProfileUI.OpenForMission(treeId, missionId, title);", ui);

@@ -269,7 +269,7 @@ namespace Parsek
         }
 
         // The turn that takes the orbit told by its state at toldUT onto the one `drawn` has then; false where that is another orbit.
-        private static bool TryTurnOf(
+        internal static bool TryTurnOf(
             List<OrbitSegment> drawn, in BodyRotation body, double toldUT, Vector3d toldPlace, Vector3d toldSpeed, out TrajectoryMath.AxisTurn turn)
         {
             turn = NoTurn;

@@ -64,6 +64,9 @@ namespace Parsek.Tests
             "Instantly once Parsek.PostFlightDialogLogHost",
             "PSystemSpawn once Parsek.StockWarpAltitudeLimitsCapture",
             "EveryScene Parsek.CurrencyReservationOverlay",
+            // The list windows' warm-up compiles methods in Start, after every other main menu addon's
+            // Awake, and subscribes to nothing, so its place cannot matter.
+            "MainMenu once Parsek.ListWindowWarmUpAddon",
             // The main menu version line only reads and appends to stock's readout text from
             // a later frame and subscribes to nothing, so its place cannot matter.
             "MainMenu Parsek.MainMenuVersionAddon",

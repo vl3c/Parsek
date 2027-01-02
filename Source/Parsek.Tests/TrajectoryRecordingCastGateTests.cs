@@ -51,6 +51,7 @@ namespace Parsek.Tests
             { "RecordedRelativeAnchorPoseResolver.TryFindFocusRecording", "keeps out: falls to a lookup by id, which a rival's paired id never answers; no relative section reaches it" },
             { "ReaimPlaybackResolver.TailDigest", "not run: a rival's flight is never part of a loop" },
             { "Recording.CreateReadViewWithTrackSections", "not a trajectory: clones a Recording" },
+            { "Recording.CreateReadViewWithLinks", "not a trajectory: clones a Recording" },
             { "Recording.CreateShipRow", "not a trajectory: clones a Recording" },
         };
 

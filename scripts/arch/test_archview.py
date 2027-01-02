@@ -4219,7 +4219,9 @@ class RealTreeSmokeTests(unittest.TestCase):
         # by Rewind and Controllers: 20.
         # ShipAside.cs (how far beside its orbit a looped ship begins, and until when) is read by
         # Missions, RaceCore and RaceWorld: 21.
-        self.assertEqual(self.by_name["Core"]["files"], 22)
+        # StationWayIn.cs (the dates and the height of a looped ship's way in to a station) is read by
+        # Missions, RaceCore and RaceWorld: 23.
+        self.assertEqual(self.by_name["Core"]["files"], 23)
 
     def test_kernel_files_resolve_to_core(self):
         kernel = [
@@ -4243,6 +4245,7 @@ class RealTreeSmokeTests(unittest.TestCase):
             "Core/StationAside.cs", "Core/StationHurry.cs",
             "Core/StationSlide.cs",
             "Core/ShipAside.cs",
+            "Core/StationWayIn.cs",
             "Core/SnapshotPartRemoval.cs",
         ]
         for name in kernel:

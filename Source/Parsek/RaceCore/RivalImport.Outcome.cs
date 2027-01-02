@@ -222,8 +222,8 @@ namespace Parsek
             if (clash.MoveToSlot >= 0)
             {
                 result.NewSlot = clash.MoveToSlot;
-                result.NewSlotMessage = NameOf(neighbour) + " joined at the same moment and has " + RaceSetupText.NumberOfSlot(own.SiteSlot)
-                    + ". Yours is now " + RaceSetupText.NumberOfSlot(clash.MoveToSlot) + ", from the next scene on.";
+                result.NewSlotMessage = NameOf(neighbour) + " joined at the same moment and has " + RaceSetupText.NameOfSlot(own.SiteSlot)
+                    + ". Yours is now " + RaceSetupText.NameOfSlot(clash.MoveToSlot) + ", from the next scene on.";
                 return;
             }
             // A later joiner who has not launched moves away, which is no clash that stays.

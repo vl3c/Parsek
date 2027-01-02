@@ -11,7 +11,9 @@ jump to move the player". Source analysis (code trace, numbers, alternatives):
 *Changed 2026-12-31 (owner; flight recorder design 14.6, todo WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION):
 the button appears within 200 m of any ghost at up to 20 m/s, a `Warp` needs 100 m and 1 m/s (was
 250 m and 2 m/s for both), the group is what is within 200 m and 1 m/s, and a ship that later flights
-still use can be warped to: the reference is then a path over several recordings (Section 4.1a).*
+still use can be warped to: the reference is then a path over several recordings (Section 4.1a). A ship
+that moves to another orbit before it becomes real offers its departure only (Section 4.3a), as it did
+before that day; a change that carried the player along to the new orbit was taken back the same day.*
 
 ---
 
@@ -40,7 +42,7 @@ The player presses `Warp`. The clock jumps, and the player's vessel is beside th
 same distance, in the same direction and with the same relative speed and attitude as at the
 click. Planet rotation and the sun angle show that time passed. The ghost is where its
 recording says it is at the new time, and so is the player's vessel, within the small drift the
-jump cancels. (When the ship's own flights moved it before it becomes real, both are on its new orbit.) A `Ready` ghost then becomes real on its recorded spot; a `Leaves` ghost lights
+jump cancels. A `Ready` ghost then becomes real on its recorded spot; a `Leaves` ghost lights
 its engine beside the player 15 seconds later and flies away.
 
 When the move cannot be done safely the `Warp` is greyed and its hover says why.
@@ -108,7 +110,11 @@ These replace rule 13 of the flight recorder design (Section 2.3) and Section 14
    drawn ghost; the gap to the drawn ghost is logged). `Ready` at T1 uses the exact resolver the
    spawner uses for that recording's end, so "spawns beside you" holds by construction.
 3. For every group vessel, record its offset, relative velocity and attitude in the reference's
-   local frame at T0.
+   local frame at T0. The vessel's state is carried along its own orbit to the clock first
+   (`ReadStateAt`): stock measures it in `Update` and a click comes before that, a physics step
+   after the last measurement, 43 m of flight in low orbit (todo WARP-TO-REAL-ONE-STEP-OFF).
+   One `Placement capture:` line per vessel puts the distance taken beside the distance the
+   player saw, and warns when they differ by more than the drawn ghost's own gap and 5 m.
 4. Check the gates (Section 4.3). They were already evaluated for the greyed state; they are
    re-checked here and a failure aborts the jump with nothing changed (logged).
 5. Clear the reference's spawn spot (Section 4.4).
@@ -135,9 +141,9 @@ the world comes much later. `PlacementReferencePath` gives its orbit at any mome
 3. at the click only, when neither gives an orbit, the place and speed measured on the drawn ghost.
 
 T1 still comes from the spawner's own resolver for the recording that spawns, so "spawns beside you"
-holds. The gates below read this path too. What happens to the ship between T0 and T1 (dockings, a tug
-that moves it) is all in the past at T1: the player arrives beside the ship as it is then, at the
-offset the click measured.
+holds. The gates below read this path too. Dockings between T0 and T1 are all in the past at T1: the
+player arrives beside the ship as it is then, at the offset the click measured. A flight that moves the
+ship to another orbit ends the `Ready` row before that (4.3a).
 
 ### 4.2 Which vessels move (ruling Q2)
 
@@ -159,14 +165,64 @@ Evaluated on the window's 1.5 s scan for each row, and again at the click.
 | Ground (2026-12-31) | the player stands on the ground, where the jump moves nobody, and the reference becomes real in orbit, on another body or more than 2 km away | `Can't warp: {name} is somewhere else when it becomes real` |
 | Destination | a group vessel's new spot overlaps a real vessel outside the group at T1 (B itself is handled by 4.4) | `Can't warp: the spot beside {name} is taken then` |
 | Orbit | the reference has no orbit to follow at T0 or T1, by any source of 4.1a | `Can't warp: {name} is not on an orbit you can follow` |
+| Same orbit | the reference's orbit at T1 is another one than at T0 (4.3a). The row is `Leaves` then, so this only stops a press made just as a row changes | `Can't warp: {name} moves to another orbit first` |
 
-The reference's own burns are no gate. Ruling Q6 (2026-10-25) refused a Warp when they added up to more
-than 2 m/s; the owner's rule of 2026-12-31 (under 100 m and 1 m/s Warp is always there, at a station
-later flights use above all) replaced it. The change of orbit is still logged (`burnDv=`). A ship that
-burns to another orbit round the same body therefore reads `Ready`, not `Leaves`.
+`Same body`, `Lands`, `Ground` and `Same orbit` are what makes a row `Leaves`: they show as a refusal only where
+no departure can be offered.
 
 `Warp to Next Spawn` skips refused rows. Wording goes through
 `TooltipEchoBudgetTests`.
+
+### 4.3a `Ready` or `Leaves` (owner, 2026-12-31; the rule for the player is the flight recorder design, 14.6)
+
+History: a departure replaced the warp to the spawn from 2026-04-01 on, for another body and for a burn
+round the same one, when the drawn recording ended on another orbit. Ruling Q6 (2026-10-25) let a `Ready`
+jump take over up to 2 m/s of the reference's own burns. Stations that later flights use came into the
+list on 2026-12-31, and with them this rule, which reads all their flights:
+
+1. **The question.** The reference's orbit now against its orbit when it becomes real, both as orbits, not
+   as positions: `TimeJumpPlacement.EstimateBurnDeltaV`, the least burn that turns one into the other. It is
+   the smaller of two readings: the push it takes at the one best place of the orbit, exact for a single
+   push on any orbit, and the sum over size, shape and plane, right for several pushes on a nearly round
+   one. The same orbit when that is at most 5 m/s or 5% of the ship's mean speed,
+   the smaller of the two: `StationOrbitMatch.MostPushMetersPerSecond` and `MostPushShare`, the limit
+   the owner set for pushed stations on 2026-12-29. `StationOrbitMatch.Classify` itself does not fit: it
+   asks how near an orbit passes ONE meeting point, and lets a burn made at that very point be three
+   times as large. Another body or an end on the ground is never the same.
+   The count starts at each press: whatever pushed the ship before is in the orbit the player has already
+   flown to.
+2. **Same orbit: `Ready`.** Only the net change counts, and only the orbit, not the place on it. A ship
+   that flies away and comes back, or that let itself fall behind to meet another ship, is `Ready`, and the
+   player is taken to where it is on that orbit then. That is the rule of 2026-04-01; the owner has not been
+   asked about this case and may change it.
+3. **Else `Leaves`.** `ShipDepartureFinder` lists every stretch on which the reference coasts from now on:
+   the orbit segments of each recording on the path, the coasts recorded with physics on (an orbit fitted
+   to samples a second or more apart), and the waits between two recordings. The departure is the end of
+   the last stretch before the first one that is another orbit than now. The jump ends 15 s before it,
+   or at the start of that last stretch when it is shorter than 15 s. From there on the row is `Leaving`,
+   greyed. A burn that goes on up to the recording's end counts too: the orbit on which the ship becomes
+   real is always the last stretch. A ship that coasts into a moon's sphere of influence leaves at its
+   edge; a player who coasts along crosses it too, and there the row is asked again.
+4. **No orbit now** (the ship is under thrust, or drawn from a stretch with no fit): the state measured on
+   the drawn ghost stands in. Before 2026-12-31 such a ship had no departure and read `Ready`. With no
+   coast on the present orbit ahead the departure is due now: `Leaving`, greyed.
+5. **An alarm** on the way stops the jump as before, and never gives a ride: the question is asked for the
+   moment the ship becomes real, and for the alarm's moment as well. A ship that is away on another orbit
+   when the alarm rings reads `Leaves`, though it comes back later.
+6. **On the ground** the jump moves nobody, so the question is the one of the Ground gate: does the ship
+   become real within 2 km of the player (`EvaluateSurfaceReadyGate`)? Yes: `Ready`, also when it drives off
+   and comes back. No: `Leaves`, and the jump ends 15 s before the ship goes. `GroundDepartureFinder` reads
+   that moment from the recorded places of all its flights ahead: the ship has gone when it is more than
+   50 m from where it stands now, or in flight with no place recorded, and it left when it was last within
+   5 m of where it stood still (`LeftBeyondMeters`, `StandsWithinMeters`). A wait between two flights is
+   standing. A ship already on its way leaves now: `Leaving`, greyed. Where no recording shows it go, the
+   greyed row of the Ground gate stays.
+7. **A ship that is hit later** (2027-01-01, todo WARP-TO-REAL-LEFTOVERS). T1 is the moment the ship becomes
+   real, which for a ship another flight still hits or takes a kerbal from is that moment, not the end of its
+   own last flight (flight recorder design 14.6). Between the two it waits on the orbit its flight ended on.
+   The orbit at T1 is asked for T1, as the spawn does: a moon can bend it, or the ship leave the body, in
+   between, and then the departure rule or the gate speaks.
+   Where the hold of a rewind brings it back, that orbit is the one of the hold's copy.
 
 ### 4.4 Making room for the reference's spawn (ruling Q7b)
 
@@ -179,6 +235,13 @@ by the smallest distance that clears the overlap plus a few metres, at most 250 
 layout and its velocities in the local frame are unchanged. The slide is logged with the
 distance. The ordinary spawn collision check still runs at the spawn and stays the backstop;
 after a slide it should find nothing.
+
+What the player sees today: both boxes are cubes that hold the ship at any attitude, with 5 m around
+each and 5 m more after the slide. A player who stands nearer than that, along, across and above the
+orbit alike, ends at least the station's reach, half his own ship and 15 m away along the orbit:
+about 26 m from a small station, 43 m from one of more than a hundred parts (lane RSC-19, he stood
+14.7 m from its middle). One who stands farther out in any one of the three directions is not moved.
+Free space beside a long arm counts as taken; todo WARP-TO-REAL-ROOM-LARGER-THAN-THE-STATION.
 
 ### 4.5 Other ghosts (ruling Q3)
 
@@ -198,8 +261,7 @@ placement at T1 the jump calls the same bookkeeping as an on-rails same-body tel
 (`CheatTeleportAction.OnRailsRecapture`): the T0 segment closes at T1, so the skipped span is a
 natural coast, and a fresh segment opens on the placed orbit. On a later replay the vessel
 coasts on its own orbit through the skipped span and then steps to its placed spot at T1, a
-step of the drift the jump cancelled, plus, when the reference burned to another orbit in between,
-the way from the old orbit to that one. Today's TIME_JUMP event stays. The log line names
+step of the drift the jump cancelled and at most the pushes of 4.3a. Today's TIME_JUMP event stays. The log line names
 the cause (`cause=time-jump`), not a cheat. A group vessel recorded by the background recorder
 gets the same re-capture (the background recorder has no teleport handling today; Step 1 adds
 the one call).
@@ -235,10 +297,14 @@ placement). The group is slid back along the orbit until clear.
 VERIFY: one slide log line with its distance; B spawns on its recorded state with no walkback
 and no hold.
 
-**(e) Ready ghost burns before its end.** B's recording does a 30 m/s orbit raise before its end: the
-row reads `Ready`, and A arrives beside B on the raised orbit, at the offset it had at the click.
-VERIFY: a departure onto another orbit round the same body is no `Leaves` row and no gate refuses it
-(unit tests).
+**(e) Ghost burns before it becomes real.** B does 0.8 m/s of RCS before its end: `Ready`, A inherits at
+most that. B raises its orbit by 30 m/s: `Leaves`, and Warp goes to 15 s before that burn.
+VERIFY: unit tests of the limit from both sides (`ShipDepartureFinderTests`).
+
+**(e2) A station that is raised, with flights before and after.** S at 80 km; flight 2 docks and leaves,
+flight 3 raises it to 120 km, flight 4 docks there and is the last. At 80 km: `Leaves`, Warp goes to 15 s
+before flight 3's burn, S is drawn beside A and goes. At 120 km: `Ready`, Warp goes to flight 4's end.
+VERIFY: both presses in one flight, no spawn at the first, one at the second (lane `RSC-7`).
 
 **(f) Two Ready ghosts.** B1 ends in 5 min, B2 in 20 min; Warp on B2. A placed by B2; B1
 spawns on its own recorded state, near B2 by its recorded drift.
@@ -268,10 +334,10 @@ retries B on its recorded spot, not 1,000 km away.
 | Rule | Check |
 |---|---|
 | Ghosts never change game state | No ghost or recording is touched. The reference's recording is read to place the player's own vessels only (ruling Q4). |
-| Ledger never reduced | No ledger rows are written; the recalculation at T1 is today's. No change of body and no atmosphere (gates), so the move itself crosses no SOI and no atmosphere. A reference that ends on another orbit round the same body can put the player higher than they flew: what stock then awards for being there is stock's, as after any arrival. |
-| No paradox | Forward only. Every spawned vessel is on its own record, so later flights that meet it agree on replay. One residual: a group member that a committed future flight meets (a real station the player parked beside) is moved with the player, by the cancelled drift and by any change of orbit of the reference, so it sits that far from where the future flight's ghost meets it. Today's freeze displaces it by the whole skip's orbit instead. |
+| Ledger never reduced | No ledger rows are written; the recalculation at T1 is today's. No change of body and no atmosphere (gates), so the move itself crosses no SOI and no atmosphere. The reference ends on the orbit it was on, within 5 m/s, so the player is not taken to an altitude they did not fly to. |
+| No paradox | Forward only. Every spawned vessel is on its own record, so later flights that meet it agree on replay. One residual: a group member that a committed future flight meets (a real station the player parked beside) is moved with the player, by the cancelled drift and by the pushes the reference got (4.3a), so it sits that far from where the future flight's ghost meets it. Today's freeze displaces it by the whole skip's orbit instead. |
 | Append-only | No committed data changes. |
-| Exploit bound | The move cancels drift between orbits inside the 100 m / 1 m/s gate, and since 2026-12-31 it also carries the group along with the reference's own burns, as long as the ship ends in orbit round the body it is at (a round trip to a moon included): beside a station a later flight moves, the player arrives on the station's new orbit without spending fuel (accepted by the owner's rule that Warp is always there within the two limits). The free phasing of the old freeze is gone. |
+| Exploit bound | The move cancels drift between orbits inside the 100 m / 1 m/s gate, plus at most the 5 m/s of pushes of 4.3a. Each press starts its own count, so several presses can take several pushes of up to 5 m/s; a burn is never ridden. Along the orbit the player is still carried for free, to where the ship is then (4.3a.2). |
 
 ---
 

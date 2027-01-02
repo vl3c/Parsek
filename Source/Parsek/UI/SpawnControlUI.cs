@@ -134,13 +134,14 @@ namespace Parsek
         internal static string ResolveAutoCloseReason(
             bool inFlight,
             bool hasFlight,
-            int candidateCount)
+            int candidateCount,
+            bool rowsSettling = false)
         {
             if (!inFlight)
                 return "not-in-flight";
             if (!hasFlight)
                 return "flight-null";
-            if (candidateCount <= 0)
+            if (candidateCount <= 0 && !rowsSettling)
                 return "zero-candidates";
             return null;
         }
@@ -173,12 +174,14 @@ namespace Parsek
                 return;
             }
 
-            // Auto-close when no nearby candidates
+            // Auto-close when no nearby candidates, except in the seconds after a time jump, when the
+            // rows of before it are measured anew.
             int candidateCount = flight?.NearbySpawnCandidates?.Count ?? 0;
             string autoCloseReason = ResolveAutoCloseReason(
                 inFlight,
                 flight != null,
-                candidateCount);
+                candidateCount,
+                flight != null && flight.nearbySpawnRowsSettling);
             if (!string.IsNullOrEmpty(autoCloseReason))
             {
                 LogAutoClose(autoCloseReason, candidateCount);
@@ -446,15 +449,16 @@ namespace Parsek
                 GUI.enabled = true;
                 GUILayout.EndHorizontal();
 
-                // What is still missing for this craft's Warp, in plain sight under its row
-                // (owner, 2026-12-31).
-                if (!rowWarpEnabled)
+                // In plain sight under the row: what is still missing for this craft's Warp,
+                // or that its Warp goes to its departure (owner, 2026-12-31).
+                string rowLine = rowWarpEnabled ? SpawnControlPresentation.FollowLine(row, cand) : blockedReason;
+                if (rowLine != null)
                 {
                     GUILayout.BeginHorizontal(parentUI.GetTableRowStyle());
                     // The muted grey of the empty-state sentence, on the cell style, so it starts under the name.
                     Color savedReasonColor = GUI.contentColor;
                     GUI.contentColor = ParsekUI.MutedTextColor;
-                    GUILayout.Label(blockedReason, cellStyle);
+                    GUILayout.Label(rowLine, cellStyle);
                     GUI.contentColor = savedReasonColor;
                     GUILayout.EndHorizontal();
                 }
@@ -495,9 +499,9 @@ namespace Parsek
             {
                 ParsekLog.Info("UI",
                     string.Format(ic,
-                        "Real Spawn Control: warp to departure '{0}' recording #{1} depUT={2:F1}",
-                        cand.vesselName, cand.drawnRecordingIndex, cand.departureUT));
-                flight.WarpToDeparture(cand.drawnRecordingIndex, cand.departureUT);
+                        "Real Spawn Control: warp to departure '{0}' recording #{1} depUT={2:F1} drawn={3}",
+                        cand.vesselName, cand.recordingIndex, cand.departureUT, cand.drawnKey));
+                flight.WarpToDeparture(cand.recordingIndex, cand.departureUT, cand.drawnKey);
             }
             else
             {

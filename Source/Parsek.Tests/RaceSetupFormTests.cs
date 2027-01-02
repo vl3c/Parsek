@@ -224,7 +224,7 @@ namespace Parsek.Tests
             Assert.Equal("a, b, c and 2 more", RaceSetupText.Few(new[] { "a", "b", "c", "d", "e" }));
             Assert.StartsWith("1 player found.", RaceSetupText.PlayersFound(1));
             Assert.StartsWith("3 players found.", RaceSetupText.PlayersFound(3));
-            Assert.Equal("space center 2", RaceSetupText.NumberOfSlot(1));
+            Assert.Equal("KSC B", RaceSetupText.NameOfSlot(1));
         }
     }
 

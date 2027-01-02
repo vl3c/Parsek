@@ -311,7 +311,7 @@ namespace Parsek
         {
             if (a.RecordingId != b.RecordingId || !(sameOrbit?.Invoke(a.Orbit, b.Orbit) ?? a.Orbit == b.Orbit) || a.From != b.From || a.ByShipsClock != b.ByShipsClock || !IsSame(a.ComesFromUT, b.ComesFromUT) || !IsSame(a.ComesUntilUT, b.ComesUntilUT, handOver)
                 || !IsSame(a.LeavesFromUT, b.LeavesFromUT) || !IsSame(a.LeavesUntilUT, b.LeavesUntilUT) || !IsSameWay(a.Places, b.Places) || !IsSameAlong(a.Along, b.Along, alongDegrees)
-                || Math.Abs((a.AheadSeconds ?? 0.0) - (b.AheadSeconds ?? 0.0)) > handOver || a.SlidesBack != b.SlidesBack || !IsSameAside(a.Aside, b.Aside, alongDegrees) || !IsSame(a.SlidesFromUT, b.SlidesFromUT, handOver) || !IsSame(a.SlidesUntilUT, b.SlidesUntilUT, handOver)
+                || Math.Abs((a.AheadSeconds ?? 0.0) - (b.AheadSeconds ?? 0.0)) > handOver || a.SlidesBack != b.SlidesBack || !IsSameAside(a.Aside, b.Aside, alongDegrees) || !IsSame(a.WayIn?.MeetingUT, b.WayIn?.MeetingUT) || !IsSame(a.SlidesFromUT, b.SlidesFromUT, handOver) || !IsSame(a.SlidesUntilUT, b.SlidesUntilUT, handOver)
                 || a.Then.HasValue != b.Then.HasValue || (a.Then.HasValue && !IsSameOrbit(a.Then.Value, b.Then.Value)))
                 return false;
             return true;

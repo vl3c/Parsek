@@ -153,17 +153,18 @@ namespace Parsek
         /// After the end hold of a mission loop whose next copy is not drawn (the through-line
         /// root not spawned near the camera), in a far watch (ruling 2026-11-28 14:39Z): a copy
         /// flying within 150 km of the ship on its body hands back to the near watch on it, a
-        /// farther one is followed by the far watch, and with no copy flying the watch hands
+        /// farther one, or one low over the ground away from the ship (<paramref name="needsGround"/>,
+        /// <see cref="FarWatchGroundView.Needs"/>), is followed by the far watch, and with no copy flying the watch hands
         /// back as the near watch does when no copy appears (its 3-frame no-target exit).
         /// </summary>
         internal static FarWatchMissionCopyStep DecideMissionCopyAfterHold(bool farWatchFollowing, bool copyFlying,
-            bool positionResolved, bool onShipBody, double distanceToShip)
+            bool positionResolved, bool onShipBody, double distanceToShip, bool needsGround = false)
         {
             if (!farWatchFollowing)
                 return FarWatchMissionCopyStep.NotFarWatch;
             if (!copyFlying || !positionResolved || double.IsNaN(distanceToShip) || double.IsInfinity(distanceToShip))
                 return FarWatchMissionCopyStep.NoCopyFlying;
-            if (FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, onShipBody, distanceToShip))
+            if (!needsGround && FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, onShipBody, distanceToShip))
                 return FarWatchMissionCopyStep.HandBackNear;
             return FarWatchMissionCopyStep.FollowFar;
         }

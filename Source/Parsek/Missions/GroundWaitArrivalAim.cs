@@ -41,7 +41,7 @@ namespace Parsek
 
         private GroundWaitArrivalAim(
             DockedStay stay, in OrbitSegment station, double lapSeconds, StationLap lap, in BodyRotation planet, LandingWait passes,
-            Func<double, double, double> waitAtTheEdge)
+            Func<double, double, double> waitAtTheEdge, bool asOf106)
         {
             this.stay = stay;
             this.station = station;
@@ -51,7 +51,7 @@ namespace Parsek
             this.passes = passes;
             this.waitAtTheEdge = waitAtTheEdge;
             bodies = new TurnedBodies(planet.BodyName, null) { Axis = lap.Axis };
-            onlyTurns = lap.StretchedShare <= StationLap.MaxMissShare ? null : new[] { ReaimPlaybackResolver.NextToNoTurnDeg };
+            onlyTurns = lap.IsFollowed(asOf106) ? null : new[] { ReaimPlaybackResolver.NextToNoTurnDeg };
         }
 
         /// <summary>
@@ -61,7 +61,7 @@ namespace Parsek
         /// </summary>
         internal static GroundWaitArrivalAim TryRead(
             DockedStay stay, OrbitSegment station, double lapSeconds, StationLap lap, in BodyRotation planet, double roomSeconds,
-            Func<double, double, double> waitAtTheEdge, out string reason)
+            Func<double, double, double> waitAtTheEdge, out string reason, bool asOf106 = false)
         {
             station.endUT = stay.LeaveUT;
             LandingWait passes = !planet.Rotates ? null
@@ -87,7 +87,7 @@ namespace Parsek
             reason = null;
             // Those between the ones tried may have to let a few more passes go by; with some that find none, all are looked at.
             return new GroundWaitArrivalAim(stay, station, lapSeconds, lap, planet,
-                found < Tried ? passes : passes.NoLongerThan(longest + day + lapSeconds), waitAtTheEdge);
+                found < Tried ? passes : passes.NoLongerThan(longest + day + lapSeconds), waitAtTheEdge, asOf106);
         }
 
         public double LeaveUT => stay.LeaveUT;
@@ -174,6 +174,8 @@ namespace Parsek
             public bool Reaches(double pathDeg) => Meets(pathDeg);
 
             public double SharpestEdgeStep(double pathDeg) => 0.0;
+
+            public double OverTheLimit(double pathDeg) => Meets(pathDeg) ? 0.0 : double.PositiveInfinity;
 
             public double WayOnExtraDegrees(double pathDeg, out double fromUT)
             {

@@ -316,11 +316,80 @@ namespace Parsek
 
         private void AddLeave(int index, List<double> changes)
         {
-            StationLeaveCoast coast = LeaveOf(index).Coast;
-            if (coast == null)
+            BesideStationPaths.ToldLeave leave = LeaveOf(index);
+            StationArriveSlide arrival = ArrivalOf(index);
+            if (leave.Coast == null && arrival == null)
                 return;
-            changes.AddRange(coast.Changes());
+            if (leave.Coast != null)
+                changes.AddRange(leave.Coast.Changes(leave.GoesOn));
+            if (arrival != null)
+                changes.AddRange(arrival.Changes());
             changes.Sort();
+        }
+
+        /// <summary>What this launch flies of the row without a way over to a new path (<see cref="CrossOverOf"/>).</summary>
+        private IPlaybackTrajectory LeavesAndArrives(int index, IPlaybackTrajectory flown)
+        {
+            BesideStationPaths.ToldLeave leave = LeaveOf(index);
+            LaunchPathChange leaves = leave.GoesOn ?? leave.Coast;
+            flown = leaves?.TrajectoryOf(flown) ?? flown;
+            return ArrivalOf(index)?.TrajectoryOf(flown) ?? flown;
+        }
+
+        private readonly Dictionary<int, StationArriveSlide> arrivals = new Dictionary<int, StationArriveSlide>();
+
+        private StationArriveSlide ArrivalOf(int index)
+        {
+            if (arrivals.TryGetValue(index, out StationArriveSlide known))
+                return known;
+            return arrivals[index] = Stations != null && units.IsMember(index) ? units.BesideStations?.TellArrival(units, index, unit, launch) : null;
+        }
+
+        private readonly Dictionary<int, List<KeyValuePair<double, LaunchSide>>> waysIn = new Dictionary<int, List<KeyValuePair<double, LaunchSide>>>();
+
+        /// <summary>On a way in to a real station that no coast is aimed at the path of the ship is moved over to it before the dock. What
+        /// was flown without time warp is told to be on one of the arcs of that, or to be moved as they are: with a station that nobody
+        /// sees, from where it was recorded to where it is.</summary>
+        private void LookWhereItArrives(int index, double ut, double at, ref ShownAt look)
+        {
+            StationArriveSlide arrival = ArrivalOf(index);
+            LoopStationApproachPlan plan = unit.StationApproachOf(index);
+            // While it comes over to the station from its own path, that path is the moved one.
+            bool comes = look.AtStation != null && plan != null && at < HandOverEndUT(index, plan) && look.AtStation == SideOf(index, plan, at);
+            if (arrival == null || look.On.HasValue || refusal != null || (look.AtStation != null && !comes)
+                || !arrival.TryTellMove(at, out OrbitSegment? arc, out OrbitSegment then, out OrbitSegment now, out StationWayIn wayIn))
+                return;
+            if (arc.HasValue && !comes)
+            {
+                look.On = look.Tilt.HasValue ? look.Tilt.Value.Turn(arc.Value) : arc;
+                look.Tilt = null;
+                return;
+            }
+            double degrees = look.TurnDegrees;
+            if (!waysIn.TryGetValue(index, out List<KeyValuePair<double, LaunchSide>> sidesIn))
+                waysIn[index] = sidesIn = new List<KeyValuePair<double, LaunchSide>>();
+            LaunchSide side = sidesIn.Find(s => IsSameTurn(s.Key, degrees)).Value;
+            if (side == null)
+            {
+                side = MakeUnseenSide(index, ut, at, look, look.Tilt.HasValue ? look.Tilt.Value.Turn(now) : now);
+                side.ByShipsClock = true;
+                side.StationThen = then;
+                side.SlidesFromUT = arrival.FromUT;
+                side.SlidesUntilUT = arrival.ArrivesUT;
+                side.WayIn = wayIn;
+                // It never comes over to that one.
+                side.ComesFromUT = (plan?.DockUT ?? arrival.ArrivesUT) + 1.0;
+                side.ComesUntilUT = side.ComesFromUT + 1.0;
+                sidesIn.Add(new KeyValuePair<double, LaunchSide>(degrees, side));
+                sides[(index, "way in " + sidesIn.Count.ToString(CultureInfo.InvariantCulture))] = new ReadSide { AtStation = side, Frames = new List<List<TrajectoryPoint>>() };
+            }
+            if (!comes)
+            {
+                look.AtStation = side;
+                return;
+            }
+            look.AtStation.From = side;
+            look.On = arc.HasValue && look.Tilt.HasValue ? look.Tilt.Value.Turn(arc.Value) : arc;
         }
 
         /// <summary>What is flown from the station to the end of the coast that starts at it moves along with the station, or is on
@@ -328,7 +397,7 @@ namespace Parsek
         private void LookWhereItLeaves(int index, double ut, double at, ref ShownAt look)
         {
             BesideStationPaths.ToldLeave leave = LeaveOf(index);
-            if (leave.Coast == null || refusal != null || look.AtStation != null || look.On.HasValue || !leave.Coast.TryTellMove(at, out OrbitSegment? coast, out OrbitSegment then))
+            if (leave.Coast == null || refusal != null || look.AtStation != null || look.On.HasValue || !leave.Coast.TryTellMove(at, out OrbitSegment? coast, out OrbitSegment then, leave.GoesOn))
                 return;
             // From where it circled it goes back to its own path, which its way down may have moved (LookOnItsWayDown): the station it left
             // is no more in that.

@@ -63,6 +63,8 @@ namespace Parsek
             internal bool Found;
             internal OrbitSegment Elements;
             internal TwoBodyOrbit Orbit;
+            // The top of the air there, or the ground.
+            internal double LowestRadius;
             // Its surface-relative attitude at AttitudeUT; not a rotation when it was not read.
             internal Quaternion Attitude;
             internal double AttitudeUT;
@@ -199,7 +201,7 @@ namespace Parsek
 
         private Pieces PiecesOf(Recording rec, LoopStationApproachPlan approach)
         {
-            bool fliesOn = PlaybackRows.FliesOnPastItsEnd(rec.RecordingId);
+            bool fliesOn = IsDrawnOn(rec);
             if (piecesById.TryGetValue(rec.RecordingId ?? "", out Pieces known) && ReferenceEquals(known.Own, rec.TrackSections)
                 && ReferenceEquals(known.Approach, approach) && known.FliesOn == fliesOn)
                 return known;
@@ -294,6 +296,11 @@ namespace Parsek
             (to.List = to.List ?? new List<Piece>()).Add(piece);
         }
 
+        // Whether the ship is drawn on from the end of its recording: on the orbit it was left on, or in its next recording.
+        private bool IsDrawnOn(Recording rec)
+            => PlaybackRows.FliesOnPastItsEnd(rec.RecordingId)
+                || StationLeaveBlend.GoesOnAlone(rec, TreeOf((rec.ShipRowOf ?? rec).RecordingId)?.Recordings);
+
         private RecordingTree TreeOf(string recordingId)
         {
             for (int i = 0; trees != null && recordingId != null && i < trees.Count; i++)
@@ -374,6 +381,7 @@ namespace Parsek
                 return default(LiveStation);
             return new LiveStation
             {
+                LowestRadius = rotation.Radius + (live.BodyHasAtmosphere ? live.BodyAtmosphereDepth : 0.0),
                 Found = true, Elements = live.Elements, Orbit = orbit, Attitude = live.SurfaceAttitude, AttitudeUT = live.ReadUT > 0.0 ? live.ReadUT : liveUT,
             };
         }
@@ -644,6 +652,7 @@ namespace Parsek
                 return false;
             drawn.GetStateAtUT(at, out Vector3d from, out Vector3d along);
             orbit.GetStateAtUT(orbitUT, out Vector3d to, out Vector3d velocity);
+            from += s.Circling.PathAside(from, along);
             to += s.Circling.AsideAt(orbitUT, to, velocity);
             BodyFixedTurn turn = s.OwnTurn.At(at);
             return TryLower(from, at, s, turn, out from) && TryLower(along, at, s, turn, out along)

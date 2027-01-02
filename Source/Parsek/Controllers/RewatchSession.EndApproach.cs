@@ -222,7 +222,7 @@ namespace Parsek
             }
         }
 
-        private static double ReadFrameBoundRealS()
+        internal static double ReadFrameBoundRealS()
         {
             return FrameBoundRealSForTesting != null ? FrameBoundRealSForTesting() : ReadFrameBoundRealSCore();
         }
@@ -290,19 +290,11 @@ namespace Parsek
 
         /// <summary>The mission's Profile, built as the Profile window and the seam build it, and its watched line's end.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static RewatchLineEnd BuildWatchedLineEndCore(string treeId, string watchedRecordingId)
+        internal static RewatchLineEnd BuildWatchedLineEndCore(string treeId, string watchedRecordingId)
         {
             try
             {
-                RecordingTree tree = null;
-                List<RecordingTree> trees = RecordingStore.CommittedTrees;
-                for (int i = 0; trees != null && i < trees.Count; i++)
-                    if (trees[i] != null && string.Equals(trees[i].Id, treeId, StringComparison.Ordinal))
-                    {
-                        // The first match, as the Profile window's own lookup takes it.
-                        tree = trees[i];
-                        break;
-                    }
+                RecordingTree tree = JoinedFlight.Find(RecordingStore.CommittedTrees, treeId);
                 if (tree == null)
                     return new RewatchLineEnd { EndUT = double.NaN, ExplosionUT = double.NaN, Why = "no-tree" };
                 Mission mission = MissionStore.FindOriginalMission(treeId);

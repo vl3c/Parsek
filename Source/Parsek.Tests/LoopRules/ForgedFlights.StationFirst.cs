@@ -22,6 +22,9 @@ namespace Parsek.Tests.LoopRules
             // Its first station tilted: a path is not turned with that one, the ship waits docked for whole laps of it.
             Add("docked-tilted-kerbin-station-mun-station-same-station-and-another", Home + " station-to-station",
                 () => S(Stop.Station("K", "Kerbin", 200e3, 5.0), Stop.Station("M", "Mun", 60e3), Stop.Again("K"), Stop.Station("L", "Kerbin", 360e3, 5.0)));
+            // The same on the way out, from the ground: it waits at both, a tilted one is over the launch site as recorded about once a day.
+            Add("kerbin-ground-two-tilted-stations-mun-station", "ground-to-station next-station planet-to-own-moon",
+                () => S(Pad(), Stop.Station("K", "Kerbin", 150e3, 5.0), Stop.Station("L", "Kerbin", 300e3, 5.0), Stop.Station("M", "Mun", 60e3)));
             // The same as from the ground, begun in a low orbit: it has no start station of its own.
             Add("low-orbit-kerbin-station-mun-ground-same-station-and-another", Home + " station-to-station",
                 () => S(Stop.Orbit("Kerbin", 100e3, 2.0), Stop.Station("K", "Kerbin", 200e3), Down("Mun"), Stop.Again("K"), Stop.Station("L", "Kerbin", 350e3)));

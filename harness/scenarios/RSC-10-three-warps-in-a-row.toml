@@ -1,0 +1,118 @@
+# RSC-10-three-warps-in-a-row
+#
+# Three Warps one after the other, over minutes, days and years, without moving the ship in between.
+#
+# Host: `eva2-lko-crewed` (Kerbal X in a 100 km orbit, UT 421.19) and the preset `stations-in-a-row`: three ships
+# on its orbit, 60 m ahead, 78 m behind and 92 m ahead, real 5 minutes, 20 days and 5 years after the save. The
+# seam presses the nearest row, so they come in that order. Each ship that is real joins the group the next Warp
+# moves, and each keeps its distance to 5 m.
+#
+# The second and the third press come at a low frame rate, 10 and 4 frames a second, in a frame of 5 or 6 physics
+# steps, where a mouse press comes in a game with heavy ships (`slow=`): at 2.2 km/s a jump that mixed two moments
+# of such a frame would put the ship 43 m off for each step.
+#
+# FAST LANE: explicit-UT waits; ten seconds past each spawn: two proximity sightings after stock's unpack.
+
+schema = 1
+id = "RSC-10-three-warps-in-a-row"
+tier = "operator"
+description = "Real Spawn Control pressed three times in a row: over eva2-lko-crewed plus the stations-in-a-row preset, warp to three ships beside the Kerbal X that become real after 5 minutes, 20 days and 5 years, and require each real once and at the distance it had."
+instanceProfile = "stock-minimal"
+tags = ["RSC-10", "real-spawn-control", "ghost-chain", "time-jump", "ui-seam", "injected-recordings",
+        "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "stations-in-a-row"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "428", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction", args = { op = "open", window = "main" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "open", window = "spawncontrol" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rsc10-before-1" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "warp", window = "spawncontrol" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "731", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction", args = { op = "open", window = "spawncontrol" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rsc10-before-2" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "warp", window = "spawncontrol", slow = "100" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "432431", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction", args = { op = "open", window = "spawncontrol" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rsc10-before-3" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "warp", window = "spawncontrol", slow = "250" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "46008431", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "rsc10-after" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c1", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+# A further witness of D13 real-spawn-control: long jumps, and a group that grows.
+D13 = ["real-spawn-control"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+# The injected recordings alone: nothing records (auto-record off, no StartRecording).
+[expectations.recordings]
+count = { min = 6, max = 6 }
+
+[expectations.logContracts]
+required = [
+  "\\[ChainWalker\\] Chain built: vessel=2048510237 links=1 tip=rsc10-ship-1 spawnUT=721\\.2 terminated=False",
+  "\\[ChainWalker\\] Chain built: vessel=1998177380 links=1 tip=rsc10-ship-2 spawnUT=432421\\.2 terminated=False",
+  "\\[ChainWalker\\] Chain built: vessel=2014954999 links=1 tip=rsc10-ship-3 spawnUT=46008421\\.2 terminated=False",
+  "\\[TimeJump\\] Placement capture: pid=3620499050 name=Kerbal X captured=[0-9]+\\.[0-9]m drawn=[0-9]+\\.[0-9]m off=[0-4]\\.[0-9]m refGapToDrawn=[0-9]{1,2}\\.[0-9]m orbitBehind=0\\.0[1-9][0-9]s ",
+  "\\[Parsek\\]\\[INFO\\]\\[UI\\] Real Spawn Control: warp to 'Row Ship 1' recording #[0-9]+ ",
+  "WarpToRecordingEnd: jumping to UT=721\\.2 for 'Row Ship 1' \\(delta=[0-9]+\\.[0-9]s, mode=placement\\)",
+  "\\[TimeJump\\] Placement jump: ref=rsc10-ship-1 kind=Ready T0=[0-9]+\\.[0-9] T1=721\\.2 placeUT=[0-9.]+ group=[0-9]+ moved=3620499050[0-9,]* refGapToDrawn=[0-9]{1,2}\\.[0-9]m slide=0\\.0m ",
+  "\\[Ghoster\\] Chain tip spawn: pid=2048510237 vessel=Row Ship 1 preserveIdentity=true",
+  "\\[TimeJump\\] Placement spawn check: ref=rsc10-ship-1 pid=2048510237 ut=[0-9.]+ toActive=[56][0-9]\\.[0-9]m expected=[56][0-9]\\.[0-9]m drift=[0-4]\\.[0-9]m ",
+  # The second and third press come in a frame of several physics steps; the ship keeps the distance the
+  # player saw all the same.
+  "uiaction warp slow=100ms frames=[0-9]+ physicsStepsInFrame=[4-7] [\\s\\S]*?\\[TimeJump\\] Placement capture: pid=3620499050 name=Kerbal X captured=[78][0-9]\\.[0-9]m drawn=[78][0-9]\\.[0-9]m off=[0-4]\\.[0-9]m ",
+  "uiaction warp slow=250ms frames=[0-9]+ physicsStepsInFrame=[4-7] [\\s\\S]*?\\[TimeJump\\] Placement capture: pid=3620499050 name=Kerbal X captured=[89][0-9]\\.[0-9]m drawn=[89][0-9]\\.[0-9]m off=[0-4]\\.[0-9]m ",
+  "\\[Parsek\\]\\[INFO\\]\\[UI\\] Real Spawn Control: warp to 'Row Ship 2' recording #[0-9]+ ",
+  "WarpToRecordingEnd: jumping to UT=432421\\.2 for 'Row Ship 2' \\(delta=[0-9]+\\.[0-9]s, mode=placement\\)",
+  "\\[TimeJump\\] Placement jump: ref=rsc10-ship-2 kind=Ready T0=[0-9]+\\.[0-9] T1=432421\\.2 placeUT=[0-9.]+ group=[0-9]+ moved=3620499050[0-9,]* refGapToDrawn=[0-9]{1,3}\\.[0-9]m slide=0\\.0m ",
+  "\\[Ghoster\\] Chain tip spawn: pid=1998177380 vessel=Row Ship 2 preserveIdentity=true",
+  "\\[TimeJump\\] Placement spawn check: ref=rsc10-ship-2 pid=1998177380 ut=[0-9.]+ toActive=[78][0-9]\\.[0-9]m expected=[78][0-9]\\.[0-9]m drift=[0-4]\\.[0-9]m ",
+  "\\[Parsek\\]\\[INFO\\]\\[UI\\] Real Spawn Control: warp to 'Row Ship 3' recording #[0-9]+ ",
+  "WarpToRecordingEnd: jumping to UT=46008421\\.2 for 'Row Ship 3' \\(delta=[0-9]+\\.[0-9]s, mode=placement\\)",
+  "\\[TimeJump\\] Placement jump: ref=rsc10-ship-3 kind=Ready T0=[0-9]+\\.[0-9] T1=46008421\\.2 placeUT=[0-9.]+ group=[0-9]+ moved=3620499050[0-9,]* refGapToDrawn=[0-9]{1,3}\\.[0-9]m slide=0\\.0m ",
+  "\\[Ghoster\\] Chain tip spawn: pid=2014954999 vessel=Row Ship 3 preserveIdentity=true",
+  "\\[TimeJump\\] Placement spawn check: ref=rsc10-ship-3 pid=2014954999 ut=[0-9.]+ toActive=[89][0-9]\\.[0-9]m expected=[89][0-9]\\.[0-9]m drift=[0-4]\\.[0-9]m ",
+  "(?m)listhandles kind=committed count=6 truncated=false$",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "warp-button-disabled",
+  "warp-no-candidate-row",
+  "window-self-closed",
+  "the jump changes this distance",
+  "Placement jump refused",
+  "Placement jump dropped",
+  "outcome=no-spawn",
+  # Each ship is real once.
+  "Chain tip spawn: pid=2048510237[\\s\\S]*Chain tip spawn: pid=2048510237",
+  "Chain tip spawn: pid=1998177380[\\s\\S]*Chain tip spawn: pid=1998177380",
+  "Chain tip spawn: pid=2014954999[\\s\\S]*Chain tip spawn: pid=2014954999",
+]
+
+[runtime]
+# The deferred worst case run.py waits: 1 LoadGame at max(300,600)+60 = 660, 4 WarpToUT at
+# max(budget,600)+60 = 660, plus 540 for the non-deferred steps -> 3840.
+budgetSeconds = 3840
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

@@ -67,4 +67,27 @@ namespace Parsek.Logistics
         /// </summary>
         bool OwnShipIsBack(RouteEndpoint endpoint);
     }
+
+    /// <summary>
+    /// The question a run asks about its own time (<see cref="RouteEndpointChainHold.ResolvesAtRun"/>):
+    /// the run queue flies a run late, so the world it finds is not the world of its dock.
+    /// Apart from <see cref="IRouteRuntimeEnvironment"/> because only the live game answers it.
+    /// </summary>
+    internal interface IRouteShipAwayProbe
+    {
+        /// <summary>
+        /// Whether the endpoint's ship was still held back for a saved flight at
+        /// <paramref name="runUT"/>, with the hold's reason and return date.
+        /// <paramref name="found"/>: a ship was found for the endpoint now.
+        /// </summary>
+        bool WasAwayAt(RouteEndpoint endpoint, double runUT, bool found, out string reason);
+
+        /// <summary>
+        /// Did Parsek put the endpoint's ship back into the world after the first
+        /// <paramref name="seenReturns"/> ships it put back (<see cref="RouteEndpointChainHold.ReturnCount"/>)?
+        /// <paramref name="returnUT"/>: since when the ship counts as back, which a warp makes earlier than the
+        /// moment it was put there.
+        /// </summary>
+        bool CameBackSince(RouteEndpoint endpoint, int seenReturns, out double returnUT);
+    }
 }

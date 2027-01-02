@@ -21,6 +21,7 @@ namespace Parsek.TestCommands
         private readonly List<PartEvent> events = new List<PartEvent>();
         internal override string Tag => PartParitySweepRunner.Tag;
         internal override List<PartEvent> Events => events;
+        internal override PartStateFlickerGate Flicker { get; } = new PartStateFlickerGate();
         internal override string EventSuffix() => " (part parity state poll)";
         internal override string DeployableBrokenSuffix(ModuleDeployablePart.DeployState ds) =>
             $" (deployable-broken edge, deployState={ds})";
@@ -247,7 +248,7 @@ namespace Parsek.TestCommands
             {
                 PartModule m = prefab.Modules[i];
                 if (m == null) { sp.Modules.Add(null); continue; }
-                var module = new PartParityStateModule { Index = i, Name = m.moduleName };
+                var module = new PartParityStateModule { Index = i, Name = m.moduleName, Scalar = m is IScalarModule };
                 for (Type t = m.GetType(); t != null; t = t.BaseType)
                 {
                     module.TypeChain.Add(t.Name);

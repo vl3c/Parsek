@@ -319,17 +319,20 @@ namespace Parsek
                 trackedInActiveTree: false,
                 // Nobody stepped out in a scene that just opened.
                 newVesselIsFreshEva: false);
+            // A crashed flight a quicksave brought back waits for this ship's first change, saved
+            // ship or not (design 5.4 game rule 11): the restore of a saved one is held back until then.
+            bool crashedFlightWaits = host.ReadWaitingFlightSave() == ParsekFlightMergeFlow.WaitingFlightSave.Save;
             string skip = FlightReadyWatchSkipReason(
                 restoreScheduled: ParsekFlight.restoringActiveTree
                     || ParsekScenario.ScheduleActiveTreeRestoreOnFlightReady
                         != ParsekScenario.ActiveTreeRestoreMode.None,
                 hasActiveTree: host.activeTree != null,
-                hasPendingTree: PendingTreeSlot.HasPendingTree,
+                hasPendingTree: PendingTreeSlot.HasPendingTree && !crashedFlightWaits,
                 reFlyActive: RewindInvokeContext.Pending
                     || ParsekScenario.Instance?.ActiveReFlySessionMarker != null,
                 onThePad: WaitsForItsLaunch(vessel.situation, vessel.isEVA),
                 freshRollout: pid != 0u && pid == SceneEntryVesselScope.SceneEntryFreshRolloutVesselPid,
-                savedFlightOwnsVessel: ParsekFlight.TryFindCommittedTreeForSpawnedVessel(
+                savedFlightOwnsVessel: !crashedFlightWaits && ParsekFlight.TryFindCommittedTreeForSpawnedVessel(
                     RecordingStore.CommittedTrees, pid, out _, out _,
                     vessel.id != Guid.Empty ? vessel.id.ToString("N") : null),
                 armDecision: armDecision);
@@ -501,7 +504,8 @@ namespace Parsek
         private bool HasPendingPostSwitchAutoRecordTransition()
         {
             return host.pendingTreeDockMerge
-                || (host.backgroundRecorder != null && host.backgroundRecorder.HasPendingMemberDocks)
+                || (host.backgroundRecorder != null && (host.backgroundRecorder.HasPendingMemberDocks
+                    || host.backgroundRecorder.HasPendingDepartures))
                 || host.pendingSplitRecorder != null
                 || host.pendingSplitInProgress
                 || host.pendingBoardingTargetPid != 0
@@ -553,6 +557,19 @@ namespace Parsek
                 $"Post-switch auto-record armed: vessel='{host.postSwitchAutoRecord.VesselName}' " +
                 $"pid={host.postSwitchAutoRecord.VesselPid} tracked={trackedInActiveTree} " +
                 $"reason={armReason}");
+        }
+
+        /// <summary>A ship the flight follows in the background has its valves recorded there.</summary>
+        internal static bool WatchesDrainValves(ParsekFlight.PostSwitchAutoRecordState state, uint pid)
+            => state != null && state.BaselineCaptured && !state.TrackedInActiveTree && pid == state.VesselPid;
+
+        /// <summary>A recorder started: when it records the watched ship, it takes over what the player did
+        /// to the ship's drain valves during the watch. Called before the watch is disarmed.</summary>
+        internal void HandDrainValvesOver(FlightRecorder recorder)
+        {
+            ParsekFlight.PostSwitchAutoRecordState state = host.postSwitchAutoRecord;
+            if (recorder != null && recorder.IsRecording && WatchesDrainValves(state, recorder.RecordingVesselId))
+                recorder.TakeDrainValveActs(DrainValvePoll.Acts(state.ValveEvents, Planetarium.GetUniversalTime()));
         }
 
         internal void DisarmPostSwitchAutoRecord(string reason)
@@ -625,10 +642,12 @@ namespace Parsek
                 state.EngineThrottleMap[key] = engine.currentThrottle;
             }
 
+            state.DrainValves.Collect(v);
             state.CachedRcsModules = FlightRecorder.CacheRcsModules(v);
             state.RcsFrameCountMap.Clear();
             state.ActiveRcsKeys.Clear();
             state.RcsThrottleMap.Clear();
+            CacheDockingPorts(state, v);
 
             for (int i = 0; i < state.CachedRcsModules.Count; i++)
             {
@@ -665,12 +684,15 @@ namespace Parsek
             state.NextManifestEvaluationUt = currentUT;
             TakePostSwitchPose(state, v, currentUT, keepPlaceOnTheGround: false);
             TakeSteeringPicture(state, v);
-            state.JumpSteadyingUntilUt = double.NaN;
+            // A load sets the ship down in physics as a jump does, and it sways the same way.
+            ArmSteadying(state, v, currentUT, SteadyingAfterLoad);
             state.RouteCargoMassFrames = 0;
             state.BaselineResources = VesselSnapshotOps.ExtractResourceManifest(vesselSnapshot);
             state.BaselineInventory = VesselSnapshotOps.ExtractInventoryManifest(vesselSnapshot, out _);
             state.BaselineCrew = VesselSpawner.ExtractCrewManifest(vesselSnapshot);
             state.BaselinePartStateTokens = CapturePostSwitchPartStateTokens(v);
+            state.ShipPicture = WaitingFlightShipActs.Take(
+                v, WaitingFlightShipActs.ReadControls(v, ReadSasEnabled(v)));
             RefreshPostSwitchAutoRecordModuleCaches(state, v);
 
             ParsekLog.Info("Flight",
@@ -841,7 +863,7 @@ namespace Parsek
 
                     if (module is ModuleCargoBay cargoBay)
                     {
-                        int deployIdx = cargoBay.DeployModuleIndex;
+                        int deployIdx = FlightRecorder.BayDoorIndex(p, cargoBay);
                         if (deployIdx >= 0 && deployIdx < p.Modules.Count
                             && p.Modules[deployIdx] is ModuleAnimateGeneric animate)
                         {
@@ -933,6 +955,8 @@ namespace Parsek
             double currentUT)
         {
             int currentPartCount = v != null && v.parts != null ? v.parts.Count : 0;
+            if (LostPartsWhileAFlightWaits(state, currentPartCount))
+                TakeShipAgainAfterABreak(v, state, currentPartCount);
             bool needsCacheRefresh = NeedsPostSwitchModuleCacheRefresh(
                 state.ModuleCachesDirty, state.CachedPartCount, currentPartCount);
             bool evaluateManifestDiff = ShouldEvaluatePostSwitchManifestDiff(
@@ -942,6 +966,8 @@ namespace Parsek
             RefreshPostSwitchAutoRecordModuleCachesIfNeeded(state, v, needsCacheRefresh);
 
             bool engineTriggered = EvaluatePostSwitchEngineActivity(state, currentUT);
+            if (!state.BackFromWarp)
+                StepMagnetPull(v, state, currentUT);
             bool steadying = StepJumpSteadying(v, state, currentUT);
             bool rcsTriggered = !steadying && EvaluatePostSwitchRcsActivity(state, currentUT);
             bool attitudeChanged = EvaluatePostSwitchAttitudeChange(v, state, currentUT);
@@ -973,6 +999,14 @@ namespace Parsek
                     ParsekLog.Verbose("Flight",
                         $"Post-switch position and orbit taken again: pid={state.VesselPid} - a supply route's cargo moved the centre of mass");
                     break;
+            }
+
+            if (state.CrashedFlightWaits && !HasPlayerMovedShip(v, state))
+            {
+                DropMotionNobodyMade(
+                    state, ref engineTriggered, ref rcsTriggered, ref landedMotionChanged, ref orbitChanged);
+                state.BaselineWorldPosition = v.GetWorldPos3D();
+                state.BaselineOrbit = CapturePostSwitchOrbitSnapshot(v);
             }
 
             return EvaluatePostSwitchAutoRecordTrigger(
@@ -1030,13 +1064,14 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True while SAS alone steadies the watched ship after a time jump (todo
-        /// WARP-STARTS-A-RECORDING-WITH-RCS-ON). The jump sets the ship down in physics again, it
-        /// sways a little, and with RCS on SAS fires the thrusters until it is still. The player did
-        /// nothing, so the firing, its propellant and the orbit it moves are no change. The first
-        /// steering of the player ends it at once. A ship the recorded flight already follows is
-        /// never in it: any change promotes that one (design 5.4, row 3). Nor is a kerbal or a ship
-        /// on the ground (<see cref="CanSasSteadyAfterJump"/>).
+        /// True while the watched ship moves without the player (todo
+        /// WARP-STARTS-A-RECORDING-WITH-RCS-ON, MAGNET-PULL-KEEPS-A-VISIT). A time jump, a load and
+        /// the end of a time warp set the ship down in physics again: it sways a little, and with RCS
+        /// on SAS fires the thrusters until it is still. A docking magnet pulls and turns it, and SAS
+        /// answers the same way. The player did nothing, so the firing, its propellant and the orbit
+        /// it moves are no change. The first steering of the player ends it at once. A ship the
+        /// recorded flight already follows is never in it: any change promotes that one (design 5.4,
+        /// row 3). Nor is a kerbal or a ship on the ground (<see cref="CanSasSteadyAfterJump"/>).
         /// </summary>
         private static bool StepJumpSteadying(
             Vessel v, ParsekFlight.PostSwitchAutoRecordState state, double currentUT)
@@ -1051,9 +1086,10 @@ namespace Parsek
             if (double.IsNaN(state.JumpSteadyingUntilUt))
             {
                 ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
-                    "Post-switch steadying after the jump is over: pid={0} ut={1:F1} playerSteers={2} rcsFired={3}",
-                    state.VesselPid, currentUT, steers, state.JumpSteadyingRcsFired));
+                    "Post-switch steadying after {0} is over: pid={1} ut={2:F1} playerSteers={3} rcsFired={4}",
+                    state.SteadyingCause, state.VesselPid, currentUT, steers, state.JumpSteadyingRcsFired));
                 state.JumpSteadyingRcsFired = false;
+                state.SteeredInMagnetPull = steers;
                 return false;
             }
 
@@ -1061,8 +1097,8 @@ namespace Parsek
             {
                 state.JumpSteadyingRcsFired = true;
                 ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
-                    "Post-switch RCS ignored: pid={0} ut={1:F1} - SAS steadies the ship after a time jump, the player does not steer",
-                    state.VesselPid, currentUT));
+                    "Post-switch RCS ignored: pid={0} ut={1:F1} - SAS steadies the ship after {2}, the player does not steer",
+                    state.VesselPid, currentUT, state.SteadyingCause));
             }
             state.RcsFrameCountMap.Clear();
             state.ActiveRcsKeys.Clear();
@@ -1078,6 +1114,151 @@ namespace Parsek
         /// </summary>
         internal static bool CanSasSteadyAfterJump(bool trackedInActiveTree, bool isEva, bool onTheGround)
             => !trackedInActiveTree && !isEva && !onTheGround;
+
+        internal const string SteadyingAfterJump = "the jump";
+        internal const string SteadyingAfterLoad = "a load";
+        internal const string SteadyingAfterWarp = "time warp";
+        internal const string SteadyingAfterMagnet = "a magnet pull";
+
+        private static void ArmSteadying(
+            ParsekFlight.PostSwitchAutoRecordState state, Vessel v, double currentUT, string cause)
+        {
+            bool can = CanSasSteadyAfterJump(
+                state.TrackedInActiveTree, v.isEVA, MovesOverGround(v.situation, v.isEVA));
+            state.JumpSteadyingUntilUt = can ? currentUT + JumpSteadyingSeconds : double.NaN;
+            state.SteadyingCause = cause;
+            state.JumpSteadyingRcsFired = false;
+            state.SteeredInMagnetPull = false;
+            state.BackFromWarp = false;
+            state.MagnetPullUnderWarp = false;
+            ParsekLog.Verbose("Flight", string.Format(CultureInfo.InvariantCulture,
+                "Post-switch steadying after {0}: pid={1} armed={2} until={3:F1}",
+                cause, state.VesselPid, can, state.JumpSteadyingUntilUt));
+        }
+
+        private static void CacheDockingPorts(ParsekFlight.PostSwitchAutoRecordState state, Vessel v)
+        {
+            state.CachedDockingPorts.Clear();
+            for (int p = 0; v.parts != null && p < v.parts.Count; p++)
+            {
+                PartModuleList modules = v.parts[p]?.Modules;
+                for (int m = 0; modules != null && m < modules.Count; m++)
+                {
+                    if (modules[m] is ModuleDockingNode
+                        || (modules[m] != null && DockingPortModules.IsConnectionSystemPortName(modules[m].moduleName)))
+                        state.CachedDockingPorts.Add(modules[m]);
+                }
+            }
+        }
+
+        private static bool IsAnyDockingPortPulling(ParsekFlight.PostSwitchAutoRecordState state)
+            => ReadPullingPortState(state) != null;
+
+        private static string ReadPullingPortState(ParsekFlight.PostSwitchAutoRecordState state)
+        {
+            for (int i = 0; i < state.CachedDockingPorts.Count; i++)
+            {
+                PartModule port = state.CachedDockingPorts[i];
+                if (port == null)
+                    continue;
+                if (port is ModuleDockingNode node)
+                {
+                    if (FarWatchShipSafety.IsDockingCaptureState(node.state))
+                        return node.state;
+                }
+                else if (DockingPortModules.TryReadConnectionSystemState(port, out string portState)
+                    && DockingPortModules.IsConnectionSystemCaptureState(portState))
+                    return portState;
+            }
+            return null;
+        }
+
+        // A port in stock's "Acquire" pushes both ships toward each other (decompiled
+        // ModuleDockingNode.st_acquire). The velocity shows it one physics step later, and the two may
+        // still touch after the ports let go, so the window runs on for the quiet time. Two ports can
+        // hang in "Acquire" for as long as the ships drift side by side, and the window stays open that
+        // long: the player's steering, throttle, a dock or a separation still ends the watch at once.
+        private static void StepMagnetPull(
+            Vessel v, ParsekFlight.PostSwitchAutoRecordState state, double currentUT)
+        {
+            if (!CanSasSteadyAfterJump(
+                    state.TrackedInActiveTree, v.isEVA, MovesOverGround(v.situation, v.isEVA)))
+                return;
+            string portState = ReadPullingPortState(state);
+            bool pulling = portState != null;
+            if (portState != state.MagnetPortState)
+            {
+                ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
+                    "Post-switch docking port: pid={0} ut={1:F1} state={2} was={3}",
+                    state.VesselPid, currentUT, portState ?? "none", state.MagnetPortState ?? "none"));
+                state.MagnetPortState = portState;
+            }
+            bool wasOpen = !double.IsNaN(state.JumpSteadyingUntilUt);
+            state.JumpSteadyingUntilUt = NextMagnetPullUntil(
+                state.JumpSteadyingUntilUt, currentUT, pulling, state.SteeredInMagnetPull);
+            if (!pulling)
+                state.SteeredInMagnetPull = false;
+            if (wasOpen || double.IsNaN(state.JumpSteadyingUntilUt))
+                return;
+            state.SteadyingCause = SteadyingAfterMagnet;
+            state.JumpSteadyingRcsFired = false;
+            ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
+                "Post-switch magnet pull ignored: pid={0} ut={1:F1} - a docking port pulls the ship, not the player",
+                state.VesselPid, currentUT));
+        }
+
+        /// <summary>
+        /// Pure: the same window while a docking port of the ship pulls. Once the player steered in
+        /// this pull it stays shut until the ports let go, or a short tap on the keys would be hidden.
+        /// </summary>
+        internal static double NextMagnetPullUntil(
+            double untilUt, double currentUT, bool pulling, bool steeredInThisPull)
+        {
+            if (!pulling || steeredInThisPull)
+                return untilUt;
+            double until = currentUT + JumpSteadyingQuietSeconds;
+            return double.IsNaN(untilUt) ? until : Math.Max(untilUt, until);
+        }
+
+        // Nothing is compared while a warp runs or the ship is on rails. Ports pull under physics warp
+        // too, so the pull is noted for the first comparison after it.
+        // The player's steering is noted as well: a turn made with reaction wheels leaves no other trace.
+        private static void NoteWarpFrame(
+            Vessel v, ParsekFlight.PostSwitchAutoRecordState state, double currentUT)
+        {
+            if (!state.BaselineCaptured || v == null)
+                return;
+            if (!state.BackFromWarp && !double.IsNaN(state.JumpSteadyingUntilUt))
+                TakeBurnedRcsPropellant(
+                    state.BaselineResources,
+                    VesselSnapshotOps.ExtractResourceManifest(FlightRecorder.TryBackupSnapshot(v)),
+                    RcsPropellantNames(state));
+            state.BackFromWarp = true;
+            if (!v.packed && !state.TrackedInActiveTree && !state.RotationCommandSeen
+                && currentUT >= state.ComparisonsReadyUt && IsRotationCommandedNow(v, state))
+                LatchRotationCommand(
+                    v, state, TrajectoryMath.SanitizeQuaternion(v.transform.rotation), currentUT);
+            if (!v.packed && !state.MagnetPullUnderWarp && IsAnyDockingPortPulling(state))
+            {
+                state.MagnetPullUnderWarp = true;
+                ParsekLog.Info("Flight", $"Post-switch magnet pull under warp: pid={state.VesselPid}");
+            }
+        }
+
+        // The first comparison after a warp asks for everything at once: what the player burned or
+        // steered under physics warp is still a change. An orbit the magnets moved is not: a burn of
+        // the player's shows in the tanks.
+        private static void PrepareFirstComparisonAfterWarp(
+            Vessel v, ParsekFlight.PostSwitchAutoRecordState state, double currentUT)
+        {
+            state.NextManifestEvaluationUt = currentUT;
+            state.JumpSteadyingUntilUt = double.NaN;
+            if (!state.MagnetPullUnderWarp || state.TrackedInActiveTree)
+                return;
+            state.BaselineOrbit = CapturePostSwitchOrbitSnapshot(v);
+            ParsekLog.Info("Flight",
+                $"Post-switch orbit taken again: pid={state.VesselPid} - a docking port pulled the ship under warp");
+        }
 
         /// <summary>Pure: until when the ship counts as steadied by SAS alone; NaN when it is over.</summary>
         internal static double NextJumpSteadyingUntil(
@@ -1243,8 +1424,6 @@ namespace Parsek
             Quaternion currentWorldRotation,
             double currentUT)
         {
-            bool sasEnabled = ReadSasEnabled(v);
-            int sasMode = ReadSasMode(v);
             bool command = IsRotationCommandedNow(v, state);
             PostSwitchAttitudeBaselineStep step = DecidePostSwitchAttitudeBaselineStep(
                 state.TrackedInActiveTree, state.RotationCommandSeen, command);
@@ -1264,10 +1443,22 @@ namespace Parsek
                         "Post-switch attitude follows passive motion: pid={0} passiveDrift={1:F2} " +
                         "threshold={2:F2} sas={3} - no rotation command yet, not a change",
                         state.VesselPid, state.PassiveAttitudeDriftDegrees,
-                        PostSwitchAttitudeChangeThresholdDegrees, sasEnabled));
+                        PostSwitchAttitudeChangeThresholdDegrees, ReadSasEnabled(v)));
                 return true;
             }
 
+            LatchRotationCommand(v, state, currentWorldRotation, currentUT);
+            return true;
+        }
+
+        private static void LatchRotationCommand(
+            Vessel v,
+            ParsekFlight.PostSwitchAutoRecordState state,
+            Quaternion currentWorldRotation,
+            double currentUT)
+        {
+            bool sasEnabled = ReadSasEnabled(v);
+            int sasMode = ReadSasMode(v);
             state.RotationCommandSeen = true;
             state.BaselineWorldRotation = currentWorldRotation;
             state.AttitudeThresholdExceededAtUt = double.NaN;
@@ -1278,7 +1469,9 @@ namespace Parsek
                 "passiveDriftIgnored={5:F2} - attitude measured from here",
                 state.VesselPid, state.BaselineSasEnabled, sasEnabled,
                 state.BaselineSasMode, sasMode, state.PassiveAttitudeDriftDegrees));
-            return true;
+            // One choice of a SAS mode steers once, not for the rest of the watch.
+            state.BaselineSasEnabled = sasEnabled;
+            state.BaselineSasMode = sasMode;
         }
 
         private static bool IsRotationCommandedNow(Vessel v, ParsekFlight.PostSwitchAutoRecordState state)
@@ -1316,9 +1509,12 @@ namespace Parsek
                 : PostSwitchAttitudeBaselineStep.FollowPassive;
         }
 
+        // The action group, not Autopilot.Enabled: stock sets that one in the first unpacked
+        // Vessel.Update (decompiled VesselAutopilot.Update), a frame after the baseline of a load, and
+        // the ship's own saved SAS would read as the player switching it on.
         private static bool ReadSasEnabled(Vessel v)
         {
-            return v != null && v.Autopilot != null && v.Autopilot.Enabled;
+            return v != null && v.ActionGroups != null && v.ActionGroups[KSPActionGroup.SAS];
         }
 
         private static int ReadSasMode(Vessel v)
@@ -1341,71 +1537,231 @@ namespace Parsek
             partStateChanged = false;
             if (evaluateManifestDiff)
             {
-                ConfigNode currentSnapshot = FlightRecorder.TryBackupSnapshot(v);
-                var currentCrew = VesselSpawner.ExtractCrewManifest(currentSnapshot);
-                var crewDelta = CrewManifest.ComputeCrewDelta(state.BaselineCrew, currentCrew);
-                int crewDeltaKeys = CountMeaningfulCrewDelta(crewDelta);
-                int resourceDeltaKeys = PostSwitchManifestDeltaSkipped;
-                int inventoryDeltaKeys = PostSwitchManifestDeltaSkipped;
-                int partStateTokenDelta = PostSwitchManifestDeltaSkipped;
-                crewChanged = crewDeltaKeys > 0;
-                if (!crewChanged)
-                {
-                    var currentResources = VesselSnapshotOps.ExtractResourceManifest(currentSnapshot);
-                    if (steadying)
-                        TakeBurnedRcsPropellant(
-                            state.BaselineResources, currentResources, RcsPropellantNames(state));
-                    var resourceDelta = ResourceManifest.ComputeResourceDelta(
-                        state.BaselineResources,
-                        currentResources);
-                    resourceDeltaKeys = CountMeaningfulResourceDelta(resourceDelta);
-                    resourceChanged = resourceDeltaKeys > 0;
-                }
-
-                if (!crewChanged && !resourceChanged)
-                {
-                    var currentPartStateTokens = CapturePostSwitchPartStateTokens(v);
-                    partStateTokenDelta = CountPartStateTokenDelta(
-                        state.BaselinePartStateTokens,
-                        currentPartStateTokens);
-                    if (partStateTokenDelta > 0)
-                    {
-                        partStateChanged = true;
-                    }
-                    else
-                    {
-                        var currentInventory = VesselSnapshotOps.ExtractInventoryManifest(currentSnapshot, out _);
-                        var inventoryDelta = InventoryManifest.ComputeInventoryDelta(
-                            state.BaselineInventory,
-                            currentInventory);
-                        inventoryDeltaKeys = CountMeaningfulInventoryDelta(inventoryDelta);
-                        partStateChanged = inventoryDeltaKeys > 0;
-                    }
-                }
-
-                state.NextManifestEvaluationUt =
-                    currentUT + PostSwitchManifestEvaluationIntervalSeconds;
-                ParsekLog.VerboseOnChange("Flight",
-                    "post-switch-manifest-delta-" + state.VesselPid.ToString(CultureInfo.InvariantCulture),
-                    BuildPostSwitchManifestDeltaStateKey(
-                        crewDeltaKeys,
-                        resourceDeltaKeys,
-                        inventoryDeltaKeys,
-                        partStateTokenDelta,
-                        crewChanged,
-                        resourceChanged,
-                        partStateChanged),
-                    FormatPostSwitchManifestDeltaSummary(
-                        state.VesselPid,
-                        crewDeltaKeys,
-                        resourceDeltaKeys,
-                        inventoryDeltaKeys,
-                        partStateTokenDelta,
-                        crewChanged,
-                        resourceChanged,
-                        partStateChanged,
-                        state.NextManifestEvaluationUt));
+                CompareShipWithBaseline(
+                    v, state, FlightRecorder.TryBackupSnapshot(v), currentUT, steadying,
+                    out crewChanged, out resourceChanged, out partStateChanged);
             }
+        }
+
+        // The ship's crew, resources, part states and stored parts against the baseline of the watch.
+        internal static void CompareShipWithBaseline(
+            Vessel v,
+            ParsekFlight.PostSwitchAutoRecordState state,
+            ConfigNode currentSnapshot,
+            double currentUT,
+            bool steadying,
+            out bool crewChanged,
+            out bool resourceChanged,
+            out bool partStateChanged)
+        {
+            crewChanged = false;
+            resourceChanged = false;
+            partStateChanged = false;
+            var currentCrew = VesselSpawner.ExtractCrewManifest(currentSnapshot);
+            var crewDelta = CrewManifest.ComputeCrewDelta(state.BaselineCrew, currentCrew);
+            int crewDeltaKeys = CountMeaningfulCrewDelta(crewDelta);
+            int resourceDeltaKeys = PostSwitchManifestDeltaSkipped;
+            int inventoryDeltaKeys = PostSwitchManifestDeltaSkipped;
+            int partStateTokenDelta = PostSwitchManifestDeltaSkipped;
+            crewChanged = state.CrashedFlightWaits
+                ? WaitingFlightShipActs.CrewMoved(v, state.ShipPicture)
+                : crewDeltaKeys > 0;
+            if (!crewChanged)
+            {
+                var currentResources = VesselSnapshotOps.ExtractResourceManifest(currentSnapshot);
+                if (steadying)
+                    TakeBurnedRcsPropellant(
+                        state.BaselineResources, currentResources, RcsPropellantNames(state));
+                var resourceDelta = ResourceManifest.ComputeResourceDelta(
+                    state.BaselineResources,
+                    currentResources);
+                resourceDeltaKeys = CountMeaningfulResourceDelta(resourceDelta);
+                resourceChanged = resourceDeltaKeys > 0;
+                if (state.CrashedFlightWaits)
+                {
+                    // A valve can be opened and its tank empty between two comparisons.
+                    resourceChanged = WaitingFlightShipActs.ResourcesMovedByPlayer(v, state.ShipPicture)
+                        || DrainValvePoll.PlayerOpenedOne(state.ValveEvents);
+                    // Followed, so that what the base made meanwhile is no change afterwards either.
+                    state.BaselineResources = currentResources;
+                    state.BaselineCrew = currentCrew;
+                    WaitingFlightShipActs.ForgetBrokenDeployables(v, state.BaselinePartStateTokens);
+                }
+            }
+
+            if (!crewChanged && !resourceChanged)
+            {
+                var currentPartStateTokens = CapturePostSwitchPartStateTokens(v);
+                partStateTokenDelta = CountPartStateTokenDelta(
+                    state.BaselinePartStateTokens,
+                    currentPartStateTokens);
+                if (partStateTokenDelta > 0)
+                {
+                    partStateChanged = true;
+                }
+                else
+                {
+                    var currentInventory = VesselSnapshotOps.ExtractInventoryManifest(currentSnapshot, out _);
+                    var inventoryDelta = InventoryManifest.ComputeInventoryDelta(
+                        state.BaselineInventory,
+                        currentInventory);
+                    inventoryDeltaKeys = CountMeaningfulInventoryDelta(inventoryDelta);
+                    partStateChanged = inventoryDeltaKeys > 0;
+                }
+            }
+
+            state.NextManifestEvaluationUt =
+                currentUT + PostSwitchManifestEvaluationIntervalSeconds;
+            ParsekLog.VerboseOnChange("Flight",
+                "post-switch-manifest-delta-" + state.VesselPid.ToString(CultureInfo.InvariantCulture),
+                BuildPostSwitchManifestDeltaStateKey(
+                    crewDeltaKeys,
+                    resourceDeltaKeys,
+                    inventoryDeltaKeys,
+                    partStateTokenDelta,
+                    crewChanged,
+                    resourceChanged,
+                    partStateChanged),
+                FormatPostSwitchManifestDeltaSummary(
+                    state.VesselPid,
+                    crewDeltaKeys,
+                    resourceDeltaKeys,
+                    inventoryDeltaKeys,
+                    partStateTokenDelta,
+                    crewChanged,
+                    resourceChanged,
+                    partStateChanged,
+                    state.NextManifestEvaluationUt));
+        }
+
+        // ---- While a crashed flight waits only what the player does counts (WaitingFlightShipActs). ----
+
+        /// <summary>
+        /// Notes the first lever, axis or fuel pump the player used. Read on every frame, under warp
+        /// and in the settle wait too: nothing is compared there, and a drive that is over by then
+        /// would be lost. The place and the orbit are measured from here.
+        /// </summary>
+        internal static void NoteShipControls(
+            Vessel v, ParsekFlight.PostSwitchAutoRecordState state, float[] controls, bool pumpingFuel)
+        {
+            ShipActPicture picture = state.ShipPicture;
+            if (pumpingFuel && !picture.FuelPumped)
+            {
+                picture.FuelPumped = true;
+                ParsekLog.Info("Flight",
+                    $"Post-switch fuel transfer seen: pid={state.VesselPid} - the player pumps, a change while a crashed flight waits");
+            }
+            if (picture.ControlsUsed || !WaitingFlightShipActs.ControlsMoved(picture.Controls, controls))
+                return;
+            picture.ControlsUsed = true;
+            state.BaselineWorldPosition = v.GetWorldPos3D();
+            state.BaselineOrbit = CapturePostSwitchOrbitSnapshot(v);
+            ParsekLog.Info("Flight",
+                $"Post-switch ship controls used: pid={state.VesselPid} - place and orbit measured from here while a crashed flight waits");
+        }
+
+        /// <summary>The player made the ship move: he used its controls or lit an engine. A kerbal
+        /// moves only by himself, unless something knocked him over.</summary>
+        internal static bool HasPlayerMovedShip(Vessel v, ParsekFlight.PostSwitchAutoRecordState state)
+        {
+            if (v.isEVA)
+                return !WaitingFlightShipActs.IsKerbalKnockedOver(v);
+            return state.ShipPicture != null
+                && (state.ShipPicture.ControlsUsed || WaitingFlightShipActs.SwitchesThrown(
+                    state.ShipPicture.Switches, WaitingFlightShipActs.ReadSwitches(v), onlyOn: true));
+        }
+
+        /// <summary>
+        /// Takes out the motion nobody made: an engine that spools up or runs dry, SAS firing RCS
+        /// against a shove, a rover that creeps or is hit, an orbit that drag or debris moved. The RCS
+        /// record is emptied, so a firing that goes on once the player steers is seen as new.
+        /// </summary>
+        internal static void DropMotionNobodyMade(
+            ParsekFlight.PostSwitchAutoRecordState state,
+            ref bool engineTriggered, ref bool rcsTriggered, ref bool landedMotionChanged, ref bool orbitChanged)
+        {
+            if (engineTriggered || rcsTriggered || landedMotionChanged || orbitChanged)
+                ParsekLog.VerboseRateLimited("Flight", "post-switch-motion-nobody-made",
+                    $"Post-switch motion ignored: pid={state.VesselPid} engine={engineTriggered} rcs={rcsTriggered} " +
+                    $"landed={landedMotionChanged} orbit={orbitChanged} - the player used no control and a crashed flight waits", 5.0);
+            engineTriggered = rcsTriggered = landedMotionChanged = orbitChanged = false;
+            state.RcsFrameCountMap.Clear();
+            state.ActiveRcsKeys.Clear();
+            state.RcsThrottleMap.Clear();
+        }
+
+        /// <summary>Pure: parts came off the watched ship by force. A part the player took off is a
+        /// captured separation and starts the recording before this is asked.</summary>
+        internal static bool LostPartsWhileAFlightWaits(
+            ParsekFlight.PostSwitchAutoRecordState state, int currentPartCount)
+            => state.CrashedFlightWaits && state.ShipPicture != null
+                && currentPartCount < state.ShipPicture.PartCount;
+
+        private static void TakeShipAgainAfterABreak(
+            Vessel v, ParsekFlight.PostSwitchAutoRecordState state, int currentPartCount)
+        {
+            ParsekLog.Info("Flight",
+                $"Post-switch baseline taken again: pid={state.VesselPid} parts={state.ShipPicture.PartCount}->{currentPartCount} " +
+                "- parts came off by force while a crashed flight waits, not the player's doing");
+            TakeShipAgain(v, state, FlightRecorder.TryBackupSnapshot(v));
+            state.BaselineWorldPosition = v.GetWorldPos3D();
+            state.BaselineOrbit = CapturePostSwitchOrbitSnapshot(v);
+        }
+
+        internal static void TakeShipAgain(
+            Vessel v, ParsekFlight.PostSwitchAutoRecordState state, ConfigNode snapshot)
+        {
+            state.ShipPicture = WaitingFlightShipActs.TakeAgain(v, state.ShipPicture);
+            state.BaselineResources = VesselSnapshotOps.ExtractResourceManifest(snapshot);
+            state.BaselineInventory = VesselSnapshotOps.ExtractInventoryManifest(snapshot, out _);
+            state.BaselineCrew = VesselSpawner.ExtractCrewManifest(snapshot);
+            state.BaselinePartStateTokens = CapturePostSwitchPartStateTokens(v);
+        }
+
+        /// <summary>
+        /// The watched ship loses <paramref name="torn"/> by force: a joint that broke
+        /// (<c>onPartJointBreak</c> with a force, before stock decouples the part), or the death of the
+        /// part it hung on, which stock decouples it from. The vessel event that follows is the same
+        /// as a decoupler's, so the part is noted here. Stock's own <c>DestroyJoint</c> calls have force 0.
+        /// </summary>
+        internal void NotePartTornOff(Part torn)
+        {
+            ParsekFlight.PostSwitchAutoRecordState state = host.postSwitchAutoRecord;
+            if (state != null && torn != null && torn.vessel != null
+                && torn.vessel.persistentId == state.VesselPid)
+                state.PartsTornOff.Add(torn.persistentId);
+        }
+
+        internal void NotePartDying(Part dying)
+        {
+            List<Part> children = host.postSwitchAutoRecord != null ? dying?.children : null;
+            for (int i = 0; children != null && i < children.Count; i++)
+                NotePartTornOff(children[i]);
+        }
+
+        /// <summary>Pure: this separation is a break, and the flight that waits must not be saved
+        /// for it.</summary>
+        internal static bool IsBreakWhileAFlightWaits(
+            ParsekFlight.PostSwitchAutoRecordState state, uint newVesselRootPartPid, bool crashedFlightUndecided)
+            => crashedFlightUndecided && !state.TrackedInActiveTree
+                && newVesselRootPartPid != 0u && state.PartsTornOff.Contains(newVesselRootPartPid);
+
+        /// <summary>
+        /// A ship at rest that leaves the ground starts a recording of its own accord
+        /// (<see cref="EvaluateAutoRecordLaunchDecision"/>). While a crashed flight waits a blast can
+        /// throw it up as well, so the watch decides: it sees the throttle and the engines.
+        /// </summary>
+        internal bool LeavesLaunchToTheWatch(Vessel v, Vessel.Situations from, Vessel.Situations to)
+        {
+            ParsekFlight.PostSwitchAutoRecordState state = host.postSwitchAutoRecord;
+            if (state == null || v == null || v.persistentId != state.VesselPid || state.TrackedInActiveTree
+                || (from != Vessel.Situations.LANDED && from != Vessel.Situations.PRELAUNCH)
+                || !host.IsCrashedFlightUndecided() || HasPlayerMovedShip(v, state))
+                return false;
+            ParsekLog.Info("Flight",
+                $"Launch start left to the post-switch watch: pid={state.VesselPid} ({from} -> {to}) - " +
+                "the player used no control and a crashed flight waits");
+            return true;
         }
 
         internal enum RouteCargoMassStep { Compare, Wait, TakeAgain }
@@ -1802,6 +2158,16 @@ namespace Parsek
                 return false;
             }
 
+            if (IsBreakWhileAFlightWaits(
+                    state, newVessel.rootPart != null ? newVessel.rootPart.persistentId : 0u,
+                    host.IsCrashedFlightUndecided()))
+            {
+                ParsekLog.Info("Flight",
+                    $"Post-switch watch: separation not captured ({source}): childPid={newPid} was torn off " +
+                    $"watchedPid={originalPid} - not the player's doing, and a crashed flight waits");
+                return false;
+            }
+
             for (int i = 0; i < state.PendingStructuralSplits.Count; i++)
             {
                 if (state.PendingStructuralSplits[i] != null && state.PendingStructuralSplits[i].ChildPid == newPid)
@@ -2101,6 +2467,13 @@ namespace Parsek
 
             uint activePid = v != null ? v.persistentId : 0;
             double currentUT = Planetarium.GetUniversalTime();
+            state.CrashedFlightWaits = !state.TrackedInActiveTree && host.IsCrashedFlightUndecided();
+            if (state.CrashedFlightWaits && state.BaselineCaptured && v != null
+                && activePid == state.VesselPid && !v.packed)
+                NoteShipControls(v, state, WaitingFlightShipActs.ReadControls(v, ReadSasEnabled(v)),
+                    WaitingFlightShipActs.IsPumpingFuel(v));
+            if (WatchesDrainValves(state, activePid))
+                state.DrainValves.Poll(v, currentUT, null, state.ValveEvents, logTag: null);
             var suppression = EvaluatePostSwitchAutoRecordSuppression(
                 ParsekSettings.Current?.autoRecordOnFirstModificationAfterSwitch != false,
                 host.IsRecording,
@@ -2140,6 +2513,9 @@ namespace Parsek
 
             if (suppression != ParsekFlight.PostSwitchAutoRecordSuppressionReason.None)
             {
+                if (suppression == ParsekFlight.PostSwitchAutoRecordSuppressionReason.WarpActive
+                    || suppression == ParsekFlight.PostSwitchAutoRecordSuppressionReason.PackedOrOnRails)
+                    NoteWarpFrame(v, state, currentUT);
                 LogPostSwitchAutoRecordDecision(
                     state,
                     activePid,
@@ -2187,10 +2563,7 @@ namespace Parsek
                 case ClockJumpStep.TakeAgain:
                     TakePostSwitchPose(state, v, currentUT, keepPlaceOnTheGround: true);
                     TakeSteeringPicture(state, v);
-                    state.JumpSteadyingUntilUt = CanSasSteadyAfterJump(
-                            state.TrackedInActiveTree, v.isEVA, MovesOverGround(v.situation, v.isEVA))
-                        ? currentUT + JumpSteadyingSeconds
-                        : double.NaN;
+                    ArmSteadying(state, v, currentUT, SteadyingAfterJump);
                     ParsekLog.Info("Flight", string.Format(CultureInfo.InvariantCulture,
                         "Post-switch pose taken again: pid={0} settleUntil={1:F1} - a time jump moved the clock, not the player the ship",
                         state.VesselPid, state.ComparisonsReadyUt));
@@ -2222,8 +2595,19 @@ namespace Parsek
                 return;
             }
 
+            bool backFromWarp = state.BackFromWarp;
+            bool steersAfterWarp = backFromWarp && IsPlayerSteering(v, state);
+            if (backFromWarp)
+                PrepareFirstComparisonAfterWarp(v, state, currentUT);
             ParsekFlight.PostSwitchAutoRecordTrigger trigger =
                 EvaluatePostSwitchAutoRecordTrigger(v, state, currentUT);
+            if (backFromWarp)
+            {
+                ArmSteadying(state, v, currentUT, SteadyingAfterWarp);
+                // What SAS does now it does for the player, who just told it to.
+                if (steersAfterWarp)
+                    state.JumpSteadyingUntilUt = double.NaN;
+            }
             LogPostSwitchAutoRecordDecision(
                 state,
                 activePid,
@@ -2377,8 +2761,12 @@ namespace Parsek
 
             // The node of a level orbit and the periapsis of a round one point anywhere, so the
             // plane and the periapsis are compared as directions, not as LAN and argument.
-            OrbitDirections(baseline, out Vector3d planeBefore, out Vector3d periapsisBefore);
-            OrbitDirections(current, out Vector3d planeNow, out Vector3d periapsisNow);
+            TrajectoryMath.OrbitDirections(
+                baseline.Inclination, baseline.LongitudeOfAscendingNode, baseline.ArgumentOfPeriapsis,
+                out Vector3d planeBefore, out Vector3d periapsisBefore);
+            TrajectoryMath.OrbitDirections(
+                current.Inclination, current.LongitudeOfAscendingNode, current.ArgumentOfPeriapsis,
+                out Vector3d planeNow, out Vector3d periapsisNow);
             if (AngleDegrees(planeBefore, planeNow) >= PostSwitchOrbitAngleThresholdDegrees)
                 return true;
 
@@ -2422,23 +2810,6 @@ namespace Parsek
             leastSpeed = Math.Max(PostSwitchOrbitSpeedThresholdMetersPerSecond,
                 mu / (radius * radius) * place.PhysicsStepSeconds);
             return mu > 0.0 && speed > 0.0 && radius > 0.0 && !double.IsInfinity(radius);
-        }
-
-        // Unit vectors of the orbit's normal and of its periapsis in the frame the elements are in.
-        private static void OrbitDirections(
-            ParsekFlight.PostSwitchOrbitSnapshot orbit, out Vector3d normal, out Vector3d periapsis)
-        {
-            double inc = orbit.Inclination * Math.PI / 180.0;
-            double lan = orbit.LongitudeOfAscendingNode * Math.PI / 180.0;
-            double arg = orbit.ArgumentOfPeriapsis * Math.PI / 180.0;
-            double sinInc = Math.Sin(inc), cosInc = Math.Cos(inc);
-            double sinLan = Math.Sin(lan), cosLan = Math.Cos(lan);
-            double sinArg = Math.Sin(arg), cosArg = Math.Cos(arg);
-            normal = new Vector3d(sinInc * sinLan, -sinInc * cosLan, cosInc);
-            periapsis = new Vector3d(
-                cosLan * cosArg - sinLan * sinArg * cosInc,
-                sinLan * cosArg + cosLan * sinArg * cosInc,
-                sinArg * sinInc);
         }
 
         private static double AngleDegrees(Vector3d a, Vector3d b)

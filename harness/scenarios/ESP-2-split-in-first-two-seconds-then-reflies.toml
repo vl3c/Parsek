@@ -24,7 +24,7 @@ tier = "operator"
 # The rest are RF-29's: end 500, the first Re-Fly to 385, the second to 378. The re-flown
 # tender's recording ends at 385, so it is due back after the second merge.
 # FAST-LANE CHECKLIST (harness/README.md): (1) no committed host has this split committed; (2)
-# explicit-UT waits; (3) no other dwell; (4)(5) no burn, no coast; (6) no retry; (7) five
+# explicit-UT waits; (3) no other dwell; (4)(5) no burn, no coast; (6) no retry; (7) six
 # recordings; (8) operator until flown; (9) owed.
 # =====================================================================================
 description = "A tender is undocked about a second after the recording of its lab started and both are committed; the tender is re-flown from the split and merged and the lab comes back once, the lab is re-flown and merged and the tender comes back once, and a Rewind to Launch after both replays both new flights and puts each ship back once, the one-second head of the lab's recording none."
@@ -121,8 +121,9 @@ D14 = ["kerbin", "science-mode", "scene-flight", "scene-ksc", "scene-ts", "warp-
 allowedAnomalies = []
 
 [expectations.recordings]
-# RF-29's measured 5: the lab's head, its replaced rest, the tender, the two merged attempts.
-count = { min = 5, max = 5 }
+# RF-29's measured 6: the lab's head, its replaced rest, the tender's first half second (kept since
+# PR 4074), its replaced rest, the two merged attempts.
+count = { min = 6, max = 6 }
 
 # Report-only until the first green flight: one row for each merge, and the point goes when both
 # ships are concluded.

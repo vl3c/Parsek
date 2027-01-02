@@ -505,7 +505,7 @@ namespace Parsek
             {
                 Recording rec = committed[i];
                 if (rec == null || rec.IsDebris || rec.VesselPersistentId != bp.TargetVesselPersistentId
-                    || string.Equals(rec.TreeId, tree.Id, StringComparison.Ordinal)
+                    || JoinedTreeId.HasPart(tree.Id, rec.TreeId)
                     || rec.StartUT > bp.UT + WindowEpsilonSeconds || rec.EndUT < bp.UT - WindowEpsilonSeconds)
                     continue;
                 if (VesselLaunchIdentity.GuidsConclusivelyDiffer(rec.RecordedVesselGuid, partnerGuid))
@@ -587,6 +587,12 @@ namespace Parsek
                 return false;
             StationLeftOrbit.AddTo(ref meeting, candidate, tree, windows, source.BodyRotationOf);
             meeting.Reach = StationReach.Of(candidate, tree, windows, committed, LaunchPlanRequest.LimitsOf(source as IBodyInfo));
+            BodyRotation? body = source.BodyRotationOf(meeting.BodyName);
+            if (body.HasValue)
+            {
+                meeting.BodyGravParameter = body.Value.GravParameter;
+                meeting.BodyRadius = body.Value.Radius;
+            }
             return true;
         }
 

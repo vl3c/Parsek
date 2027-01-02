@@ -1626,6 +1626,7 @@ namespace Parsek
                 modelNode.transform, cloneMap, raiseRcsVisualOnly, selectedVariantGameObjects, partSize,
                 damagedFilterNames, plumeRcsModules, flamelessRcsModules);
             GhostFxFingerprint.LogRcsInfos(partName, rcsInfos);
+            AddDrainValveFx(prefab, persistentId, partName, modelNode.transform, partSize, ref rcsInfos);
 
             string ladderAnimName;
             string ladderAnimRootName;
@@ -1641,7 +1642,7 @@ namespace Parsek
             // The recorder writes no event for it where a mod's own deploy module plays its clip.
             if (hasStandaloneAnimateGenericDeploy && ModPartModulePoll.OwnsFamily(prefab, ModPartStateFamily.Deploy))
             {
-                DeployClipModule own = CollectSeveralDeployModules(prefab)?.Find(d => d.row == null) ?? default;
+                DeployClipModule own = CollectSeveralDeployModules(prefab)?.Find(d => d.row == null && d.surface == null) ?? default;
                 standaloneAnimateGenericAnimName = own.animationName;
                 hasStandaloneAnimateGenericDeploy = own.animationName != null;
             }
@@ -1695,7 +1696,8 @@ namespace Parsek
 
             bool hasModPartModules = HasModPartVisualModule(prefab);
             bool hasRestockConverter = HasRestockConverterClips(prefab);
-            if (needsFullHierarchy || hasModPartModules || hasRestockConverter)
+            if (needsFullHierarchy || hasModPartModules || hasRestockConverter
+                || ModPartModulePoll.ModuleNames(prefab).Exists(GhostFirespitterThrottle.IsModule))
                 EnsureFullModelHierarchy(modelRoot, modelNode.transform, cloneMap, partName);
             // Before everything that looks for the propeller's blades.
             if (hasModPartModules)
@@ -1741,6 +1743,7 @@ namespace Parsek
                 string heatSource = SelectHeatAnimationSourceModule(hasAnimateHeat, hasAnimateThrottle);
                 heatInfo = TryBuildHeatInfo(prefab, heatAnimName, heatSource,
                     modelNode.transform, partName, persistentId, modelRoot, cloneMap);
+                SilenceStoppedHeatClip(prefab, modelRoot, heatAnimName, heatInfo, persistentId, partName);
             }
 
             // Detect light parts and clone Light components for ghost playback

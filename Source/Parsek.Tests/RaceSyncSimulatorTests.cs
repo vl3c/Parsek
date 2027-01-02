@@ -328,7 +328,7 @@ namespace Parsek.Tests
             Assert.Equal(new[] { 2, 2 }, Sites(both));
 
             Round(store, order);
-            Assert.Equal("Ana joined at the same moment and has space center 3. Yours is now space center 2, from the next scene on.",
+            Assert.Equal("Ana joined at the same moment and has KSC C. Yours is now KSC B, from the next scene on.",
                 Assert.Single(MovesTold()));
             // The scene he is in stays where it is.
             Assert.Equal(new[] { 2, 2 }, Sites(both));

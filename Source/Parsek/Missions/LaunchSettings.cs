@@ -23,7 +23,7 @@ namespace Parsek
             TimesLoneStation = !route;
             FollowsEarlierRules = timing.EarlierRules;
             FollowsTimingOf106 = timing.IsOf106;
-            TurnsPastMoons = MeetsMoonsBesideTheGround = WaitsAtAMoonOfHome = ShortensLongWaits = LandsWithItsProbes = RidesPastMoons = KeepsFarBurns = LandsAfterItsStations = FliesWithTheShipThatGoesOn = AimsBetweenItsStations = WaitsDockedAtItsMoons = WaitsAtEachStop = !timing.IsOf106
+            TurnsPastMoons = MeetsMoonsBesideTheGround = WaitsAtAMoonOfHome = ShortensLongWaits = LandsWithItsProbes = RidesPastMoons = KeepsFarBurns = LandsAfterItsStations = FliesWithTheShipThatGoesOn = AimsBetweenItsStations = WaitsDockedAtItsMoons = WaitsAtEachStop = LeavesItsStagesFalling = !timing.IsOf106
                 && !(mission.IsRouteOwned && double.IsNaN(mission.LoopRules107FromUT));
             MeetsAStationAgain = TurnsPastMoons && !timing.DocksBackAreOneStop;
             LimitsOfHome = !timing.EarlierRules && !timing.StockLimits && TurnsPastMoons;
@@ -119,6 +119,11 @@ namespace Parsek
         /// <summary>A flight near one planet that nothing else can time waits at each stop until the next one is in place
         /// (<see cref="Reaim.TourWayThere.SplitAtHome"/>). Off for the launches of 1.0.6.</summary>
         internal readonly bool WaitsAtEachStop;
+
+        /// <summary>A flight to another planet leaves at its own hour also when a stage it dropped still falls when the mission ends
+        /// (<see cref="Reaim.OrbitDepartureTurn.EligibilityInputs.LeavesAFallBehind"/>). Off for the launches of 1.0.6: they keep whole
+        /// days of their planet, and the wait at its edge, for the stage.</summary>
+        internal readonly bool LeavesItsStagesFalling;
 
         /// <summary>A dock back at the same station after a flight to another body is a stop of its own, timed for itself
         /// (<see cref="MissionTrip.BackAtDestinationIndex"/>). Off for the launches of 1.0.6, which knew the first dock alone,

@@ -539,6 +539,7 @@ namespace Parsek
             snapshotBackupCosts.Reset();
             VesselDestroyedDuringRecording = false;
             CaptureAtStop = null;
+            LogisticsAtForcedStop = null;
             TransitionToBackgroundPending = false;
             RecordingVesselId = v.persistentId;
             RecordingStartedAsEva = v.isEVA;
@@ -642,7 +643,10 @@ namespace Parsek
             pendingStartControllers = ControllerInfo.CaptureFromVessel(v);
             ParsekLog.Verbose("Recorder", $"StartRecording: captured {pendingStartControllers?.Count ?? 0} start controller part(s)");
             CaptureStartRouteOriginProofIfDocked(v);
-            CaptureRunCargoManifestAtStart(v);
+            Recording startTreeRec = ResolveActiveTreeRecording();
+            RouteProofCapture.WriteStartDockedPairAtBirth(
+                ActiveTree, startTreeRec, pendingRouteOriginProof, Planetarium.GetUniversalTime());
+            CaptureRunCargoManifestAtStart(v, startTreeRec, Planetarium.GetUniversalTime());
 
             // Launch-unique identity: capture the live Vessel.id Guid (assigned fresh per launch,
             // unlike the craft-baked persistentId). Falls back to the snapshot's `pid` value when
@@ -1024,6 +1028,15 @@ namespace Parsek
             return new DockSeamHalfIdentity(true, info.name, (int)info.vesselType, info.rootPartUId);
         }
 
+        // The tree recording this recorder writes, null when there is none.
+        private Recording ResolveActiveTreeRecording()
+        {
+            Recording treeRec = null;
+            if (!string.IsNullOrEmpty(ActiveTree?.ActiveRecordingId))
+                ActiveTree.Recordings?.TryGetValue(ActiveTree.ActiveRecordingId, out treeRec);
+            return treeRec;
+        }
+
         /// <summary>
         /// M2 run-manifest START half producer (plan D3). Runs at every
         /// recorder start; the BIRTH discriminator
@@ -1035,19 +1048,11 @@ namespace Parsek
         /// the END half; BG-promotion: manifest was voided at the background
         /// transition, nothing to adopt - the leg degrades to legacy analysis).
         /// </summary>
-        private void CaptureRunCargoManifestAtStart(Vessel v)
+        private void CaptureRunCargoManifestAtStart(Vessel v, Recording treeRec, double startUT)
         {
             pendingRouteRunManifest = null;
 
-            Recording treeRec = null;
-            if (ActiveTree != null
-                && !string.IsNullOrEmpty(ActiveTree.ActiveRecordingId)
-                && ActiveTree.Recordings != null)
-            {
-                ActiveTree.Recordings.TryGetValue(ActiveTree.ActiveRecordingId, out treeRec);
-            }
-
-            if (!RouteProofCapture.ShouldCaptureRunManifestStartHalf(treeRec, out string skipReason))
+            if (!RouteProofCapture.ShouldCaptureRunManifestStartHalf(treeRec, out string skipReason, startUT))
             {
                 if (treeRec != null
                     && treeRec.RouteRunManifest != null

@@ -116,6 +116,9 @@ namespace Parsek
             // On its own path to where the station was before a push (AimedAt).
             if (leaves == null && to.From != null && sides.TryGetValue((index, "aimed-at"), out ReadSide aimed) && to.From == aimed.AtStation)
                 return true;
+            // On the path that is moved over to the station (LookWhereItArrives).
+            if (leaves == null && to.From != null && waysIn.TryGetValue(index, out List<KeyValuePair<double, LaunchSide>> moved) && moved.Exists(s => s.Value == to.From))
+                return true;
             return to.From == leaves && (leaves == null || (plan.Coast == null && !fromItsOwnPath.Contains(to)));
         }
 

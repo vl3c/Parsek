@@ -449,9 +449,12 @@ namespace Parsek
 
                 // Step 3-6 still run so the session does not strand the
                 // player behind the marker; skip 7-10 (no RP to reload).
-                MergeDialog.PruneActiveReFlyAttemptOwnedTopology(
-                    marker, "RevertInterceptor:DiscardReFly:rp-unresolvable",
-                    ParsekFlight.Instance?.ActiveTreeForSerialization);
+                MergeDialog.AttemptDiscardSummary unloadedPrune =
+                    MergeDialog.PruneActiveReFlyAttemptOwnedTopology(
+                        marker, "RevertInterceptor:DiscardReFly:rp-unresolvable",
+                        ParsekFlight.Instance?.ActiveTreeForSerialization);
+                MergeDialog.ReleaseAttemptTreeFromPendingSlots(
+                    marker, unloadedPrune.AttemptIds, "DiscardReFlyHandler:rp-unresolvable");
                 if (!ReferenceEquals(null, scenario))
                 {
                     // The merge-dialog discard's session-state half: pending science,
@@ -517,6 +520,13 @@ namespace Parsek
                 MergeDialog.PruneActiveReFlyAttemptOwnedTopology(
                     marker, "RevertInterceptor:DiscardReFly",
                     ParsekFlight.Instance?.ActiveTreeForSerialization);
+
+            // Step 3b: a re-flown ship that crashed has no live tree for the suppressions below to
+            // drop; its finished tree waits in the pending slot. It leaves here, before the exits
+            // that keep the player in flight, whose next scene exit would commit it. A mission this
+            // puts back stays committed when the scene then does not open: nothing live holds it.
+            MergeDialog.ReleaseAttemptTreeFromPendingSlots(
+                marker, pruneSummary.AttemptIds, "DiscardReFlyHandler");
 
             // Step 4: promote the origin RP to persistent BEFORE clearing
             // the marker — LoadTimeSweep's RP-discard pass in the fresh

@@ -43,6 +43,8 @@ namespace Parsek
         internal bool IsTheTourOf(MissionRelaunchSchedule before)
             => TourFlown != null && before?.TourFlown != null && TourFlown.Tour.AsItWas.Digest == before.TourFlown.Tour.Digest;
 
+        internal bool IsATour => TourFlown != null;
+
         /// <summary>True for a tour that has one ship under way at a time.</summary>
         internal bool IsATourOfOneShip => (searched as Reaim.TourLaunches)?.Ships == 1;
 

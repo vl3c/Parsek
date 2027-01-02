@@ -45,6 +45,8 @@ namespace Parsek
             internal bool SlidesBack;
             /// <summary>How far beside its own path it circles, as recorded.</summary>
             internal StationAside? Aside;
+            /// <summary>How it slides over where that is no plain slide.</summary>
+            internal StationWayIn? WayIn;
             /// <summary>The way round it slides back, in space.</summary>
             internal StationWayRound Round;
             /// <summary>How far ahead of the ship's clock its path has the station it moves with.</summary>
@@ -134,6 +136,7 @@ namespace Parsek
                 station.SlidesUntilUT = beside.SlidesUntilUT;
                 station.SlidesBack = beside.SlidesBack;
                 station.Aside = beside.Aside;
+                station.WayIn = beside.WayIn;
                 station.AheadSeconds = beside.AheadSeconds;
             }
             if (beside.Along.Count > 1)
@@ -219,19 +222,52 @@ namespace Parsek
                 TrajectoryPoint? sample = Beside(flown, ref part, beside, station, isDocked ? part.RecordedFrom : part.RecordedAt(ut), ut, isDocked, bodies, from);
                 if (!sample.HasValue)
                     continue;
-                frames.Add(sample.Value);
-                AddPoint(sample.Value);
+                TrajectoryPoint at = sample.Value;
+                if (!isDocked)
+                    at.velocity = RecordedVelocity(flown, part.RecordedAt(ut));
+                frames.Add(at);
+                AddPoint(at);
             }
             if (frames.Count == 0)
             {
                 notDrawnWindows.Add(new RivalUtWindow { StartUT = part.FromUT, EndUT = part.UntilUT });
                 return;
             }
-            trackSections.Add(new TrackSection
+            // Its own game draws the way between two samples by what it did there: on a curve where it coasts or burns in space, straight
+            // on an approach (CoastArcScope). Beside the station it is in space.
+            SegmentEnvironment During(int before)
             {
-                environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.Absolute, startUT = part.FromUT, endUT = part.UntilUT,
-                frames = frames, checkpoints = new List<OrbitSegment>(),
-            });
+                double middle = frames.Count < 2 ? double.NaN : part.RecordedAt((frames[before].ut + frames[before + 1].ut) * 0.5);
+                int at = isDocked || middle >= beside.ComesFromUT ? -1 : flown.trackSections.FindIndex(s => s.startUT <= middle && s.endUT >= middle);
+                return at < 0 ? SegmentEnvironment.ExoBallistic : flown.trackSections[at].environment;
+            }
+            double since = part.FromUT;
+            int first = 0;
+            for (int i = 1, last = Math.Max(1, frames.Count - 1); i <= last; i++)
+            {
+                SegmentEnvironment during = During(i - 1);
+                if (i < last && During(i) == during)
+                    continue;
+                double until = i == last ? part.UntilUT : frames[i].ut;
+                trackSections.Add(new TrackSection
+                {
+                    environment = during, referenceFrame = ReferenceFrame.Absolute, startUT = since, endUT = until,
+                    frames = frames.GetRange(first, Math.Min(i, frames.Count - 1) - first + 1), checkpoints = new List<OrbitSegment>(),
+                });
+                since = until;
+                first = i;
+            }
+        }
+
+        // As it was recorded: who reads it turns it onto the path itself (CoastArc.TryReadBurnKick).
+        private static Vector3 RecordedVelocity(RivalFlight flown, double ut)
+        {
+            List<TrajectoryPoint> samples = flown.points;
+            int next = FirstAt(samples, ut);
+            if (next == 0 || next == samples.Count)
+                return samples.Count == 0 ? Vector3.zero : samples[Math.Min(next, samples.Count - 1)].velocity;
+            TrajectoryPoint before = samples[next - 1], after = samples[next];
+            return before.velocity + (after.velocity - before.velocity) * (float)((ut - before.ut) / (after.ut - before.ut));
         }
 
         private static double StaySamples(in Turned part, in BesideStation station)
@@ -377,6 +413,14 @@ namespace Parsek
                     // Up to where it leaves the station it is moved along with it. The way back begins where its own path is by then.
                     place = station.SlidesBack ? aside.Moved(place + (there - was), slid)
                         : recordedUT > station.SlidesFromUT.Value ? aside.MovedFromStation(place, was, 1.0 - slid) : place + (there - was);
+                }
+                else if (station.WayIn.HasValue && station.SlidesFromUT.HasValue)
+                {
+                    double meets = station.WayIn.Value.MeetingUT;
+                    Vector3d thenMet = station.Then.Value.GetPositionAtUT(meets) + station.ThenOffset;
+                    thenMet = station.Turned(station.Tilt?.Rotate(thenMet) ?? thenMet, part.Turn, ut);
+                    place = StationWayIn.Moved(place, was, there, thenMet, station.Turned(station.Told.GetPositionAtUT(at + meets - recordedUT), 0.0, ut),
+                        recordedUT, station.SlidesFromUT.Value, station.SlidesUntilUT.Value, station.WayIn.Value);
                 }
                 else if (!station.SlidesFromUT.HasValue)
                     place += there - was;

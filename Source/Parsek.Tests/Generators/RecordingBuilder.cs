@@ -265,6 +265,8 @@ namespace Parsek.Tests.Generators
             return this;
         }
 
+        internal uint GetSpawnedPid() => spawnedPid;
+
         public RecordingBuilder WithLastResIdx(int idx)
         {
             lastResIdx = idx;

@@ -522,7 +522,12 @@ required  = [
   # entry point - the one an adoption written only into AppendCapturedDataToRecording
   # would have missed - is pinned headlessly instead, by
   # RouteOriginProofForwardingTests.StopFlush_ForwardsTheProofOntoTheTreeRecording.
-  "Logistics metadata: RouteOriginProof adopted \\(write-once\\) path=(FlushRecorderToTreeRecording|AppendCapturedDataToRecording) target=\\S+ source=\\S+ originRoot=[0-9]+ originName='.*' originType=-?[0-9]+",
+  #
+  # SINCE 2026-12-31 THE PAIR IS ON THE TREE RECORDING BEFORE ANY STOP
+  # (START-DOCKED-LOADING-LOST-BY-A-QUICKLOAD): the recorder writes it at its start, so the
+  # stop has nothing left to adopt and the line that must exist is the start's own. The
+  # adoption stays the way of a recording past its birth, pinned by the headless test above.
+  "RouteOriginProof start written to tree recording: recording=\\S+ ut=\\S+ halfARoot=[1-9][0-9]* halfBRoot=[1-9][0-9]*",
   # WHAT THIS LANE DOES NOT PIN: the endpoint RESOLUTION step order (root-part, then pid,
   # then surface proximity). Nothing in either cell dispatches a route, so no
   # `Endpoint resolved:` line is emitted at all - measured on the armed run

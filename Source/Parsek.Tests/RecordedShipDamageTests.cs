@@ -485,6 +485,10 @@ namespace Parsek.Tests
                     "GameEvents.onPartJointBreak.Remove(OnPartJointBreakForShipDamage);",
                     "policy?.ShipLosses.NotePartDying(part, sceneChangeInProgress);",
                     "policy?.ShipLosses.NoteJointBroke(joint, breakForce, sceneChangeInProgress);",
+                    // The same event writes a dock of this frame before a torn-off part leaves it.
+                    "SplitBrancher.OnPartJointBreak(joint, breakForce);",
+                    "GameEvents.onPartDeCouple.Add(OnPartDeCouple);",
+                    "GameEvents.onPartDeCouple.Remove(OnPartDeCouple);",
                 })
                 Assert.Contains(wired, flight);
             // Before the scene change stops the recorder.

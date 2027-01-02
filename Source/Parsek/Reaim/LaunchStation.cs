@@ -62,7 +62,7 @@ namespace Parsek.Reaim
         /// <param name="passUT">When the live station passes the recorded place, near <paramref name="undockUT"/>.</param>
         internal static LaunchStation TryRead(uint pid, string guid, string name, in OrbitSegment orbit,
             in TrajectoryMath.BoundaryFrame.BodyRotation planet, double lapSeconds, double undockUT, double passUT,
-            bool asRecorded = false)
+            bool asRecorded = false, bool asOf106 = false)
         {
             if (!(lapSeconds > 0.0) || double.IsInfinity(lapSeconds) || double.IsNaN(passUT - undockUT)
                 || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(orbit, planet.GravParameter, out _))
@@ -70,7 +70,7 @@ namespace Parsek.Reaim
             StationLap lap = StationLap.TryRead(orbit, planet, passUT);
             if (lap == null)
                 return null;
-            bool wholeLaps = !(lap.MissShare <= StationLap.MaxMissShare);
+            bool wholeLaps = !(lap.MissShare <= (asOf106 ? StationLap.MaxMissShareOf106 : StationLap.MaxMissShare));
             bool evenly = MissShareOfATurn(orbit, planet, lapSeconds, passUT, out LaunchTurnAxis axis) <= MaxMissShare && axis == null;
             return new LaunchStation(pid, guid, name, lapSeconds, undockUT, passUT - undockUT, wholeLaps, lap, evenly)
                 { AsRecorded = asRecorded };

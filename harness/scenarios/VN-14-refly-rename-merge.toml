@@ -121,8 +121,9 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # Measured 3 on `2026-11-20_2314` (RF-1's window reasons, pod and booster legs, touchdown
-# debris and optimizer splits, gave 2..14 before the first flight).
-count = { min = 3, max = 3 }
+# debris and optimizer splits, gave 2..14 before the first flight). 4 since PR 4074: the booster's
+# first half second, up to the rewind point, stays.
+count = { min = 4, max = 4 }
 
 # ARMED 2026-11-21 off `2026-11-21_1134` (matched first on `2026-11-20_2314`): the merge wrote
 # one supersede row.

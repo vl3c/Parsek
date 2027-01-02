@@ -319,6 +319,8 @@ namespace Parsek
         internal bool secondMode;
         /// <summary>The module plays the clip on every animation of the model that holds it, not on the first.</summary>
         internal bool everyAnimation;
+        /// <summary>The config field with the clip's playing speed. Null for 1.</summary>
+        internal string speedField;
     }
 
     /// <summary>What moves a <see cref="ModClipRow"/>'s clip.</summary>
@@ -659,6 +661,13 @@ namespace Parsek
                 moduleName = "BDFSanimateGeneric", family = ModPartStateFamily.Deploy, stateField = "reverseAnimation",
                 clipField = "animationName", layerField = "layer", speedField = "customAnimationSpeed",
                 startMarked = true, ownClip = true, pressEvent = "toggleEvent",
+            },
+            // BDAnimationModules. Pop-up thruster blocks (Critter Crawler): out while the vessel's RCS is on, in
+            // while it is off. The flag is set every frame and never saved, so the start of a recording reads it live.
+            new ModPartModuleRow
+            {
+                moduleName = AnimatedRcsModuleName, family = ModPartStateFamily.Deploy, stateField = "rcsIsOn",
+                clipField = "AnimationName", startMarked = true, ownClip = true, everyAnimation = true,
             },
             // Decouplers that play a clip as they let go, or first the clip and then let go. An anchored
             // one plays it only in the second case, and only that sets animationComplete.
@@ -1225,6 +1234,7 @@ namespace Parsek
         // Near Future Aeronautics and Launch Vehicles.
         internal const string MultiStateEngineModuleName = "ModuleMultiStateEngine";
         internal const string AnimatedEngineModuleName = "AnimatedEngine";
+        internal const string AnimatedRcsModuleName = "AnimatedRCS";
         internal const string PropSpinnerModuleName = "WBIPropSpinner";
         internal const string FirespitterPropellerModuleName = "FSplanePropellerSpinner";
         internal const string FirespitterTweakModuleName = "FSpropellerTweak";
@@ -1248,8 +1258,8 @@ namespace Parsek
             },
             new ModEngineClipRow
             {
-                moduleName = MultiStateEngineModuleName, clipNames = new[] { "OpenJet", "ReverseThrust" },
-                secondMode = true,
+                moduleName = MultiStateEngineModuleName, clipField = "EngineAnimationName", speedField = "SpeedMultiplier",
+                clipNames = new[] { "OpenJet", "ReverseThrust" }, secondMode = true, everyAnimation = true,
             },
             // BDAnimationModules. The engine lights once the clip has run WaitForAnimation of its way; the
             // events are the engine's, so the ghost's clip starts with the flame. It plays every animation of
@@ -1555,7 +1565,7 @@ namespace Parsek
                     AddMembers(members, row.spinBodies[i].transformField, row.spinBodies[i].axisField,
                         row.spinBodies[i].rateField, row.spinBodies[i].shareField, row.spinBodies[i].closeField);
             }
-            if (TryGetEngineClipRow(moduleName, out ModEngineClipRow engine)) AddMembers(members, engine.clipField);
+            if (TryGetEngineClipRow(moduleName, out ModEngineClipRow engine)) AddMembers(members, engine.clipField, engine.speedField);
             return members;
         }
 

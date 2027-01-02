@@ -680,12 +680,7 @@ namespace Parsek
 
         private static RecordingTree FindTree(string treeId)
         {
-            if (string.IsNullOrEmpty(treeId)) return null;
-            var trees = RecordingStore.CommittedTrees;
-            for (int i = 0; i < trees.Count; i++)
-                if (trees[i] != null && string.Equals(trees[i].Id, treeId, StringComparison.Ordinal))
-                    return trees[i];
-            return null;
+            return JoinedFlight.Find(RecordingStore.CommittedTrees, treeId);
         }
 
         public void DrawIfOpen(Rect mainWindowRect)

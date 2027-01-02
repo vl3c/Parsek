@@ -185,7 +185,10 @@ namespace Parsek
         {
             if (state?.deployableInfos != null)
                 foreach (KeyValuePair<uint, DeployableGhostInfo> kvp in state.deployableInfos)
-                    if (kvp.Value != null) kvp.Value.engineRunMask = 0;
+                {
+                    DeployableGhostInfo engineClip = EngineClipOf(kvp.Value);
+                    if (engineClip != null) engineClip.engineRunMask = 0;
+                }
             List<ModSpinGhostInfo> spins = ModSpinsOf(state);
             for (int i = 0; spins != null && i < spins.Count; i++)
                 ResetModSpin(spins[i]);
@@ -260,12 +263,15 @@ namespace Parsek
         {
             if (state == null || !TryReadEngineRunning(evt, out bool running)) return;
             if (state.deployableInfos != null
-                && state.deployableInfos.TryGetValue(evt.partPersistentId, out DeployableGhostInfo clip)
+                && state.deployableInfos.TryGetValue(evt.partPersistentId, out DeployableGhostInfo primary)
+                && EngineClipOf(primary) is DeployableGhostInfo clip
                 && TryResolveEngineClipTarget(clip, evt.moduleIndex, running, out bool open)
                 && clip.currentDeployed != open)
             {
                 bool atStart = !double.IsNaN(trajectoryStartUT) && evt.ut <= trajectoryStartUT;
-                ApplyDeployableStateWithOutcome(state, evt, open, immediate: atStart);
+                PartEvent clipEvent = evt;
+                clipEvent.moduleIndex = clip.moduleIndex;
+                ApplyDeployableStateWithOutcome(state, clipEvent, open, immediate: atStart);
                 ParsekLog.VerboseRateLimited("GhostPartEvents", "engine-clip-" + evt.partPersistentId,
                     $"Engine clip pid={evt.partPersistentId} midx={evt.moduleIndex} -> {(open ? "open" : "rest")} " +
                     $"at ut={evt.ut.ToString("F2", CultureInfo.InvariantCulture)} snap={atStart}", 1.0);

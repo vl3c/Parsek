@@ -2577,17 +2577,20 @@ namespace Parsek
                 flagCatchUp.Tick(rec, currentUT, ReplaysItsFlags(
                     ghostCommNetInputs[i],
                     GhostPlaybackLogic.IsLiveFlownRecording(
-                        rec.RecordingId, activeReFlyRecordingId, liveRecorderRecordingId)));
+                        rec.RecordingId, activeReFlyRecordingId, liveRecorderRecordingId),
+                    PlaybackScopeTracker.OwesFlags(rec.RecordingId)));
             }
         }
 
-        /// <summary>Pure: the end spawn's gates without its vessel half.</summary>
-        internal static bool ReplaysItsFlags(GhostCommNetEligibilityInput input, bool liveFlownRecording)
+        /// <summary>Pure: the end spawn's gates without its vessel half. A historical recording whose
+        /// flags a rewind's world lacks (<paramref name="owesFlags"/>) passes too.</summary>
+        internal static bool ReplaysItsFlags(
+            GhostCommNetEligibilityInput input, bool liveFlownRecording, bool owesFlags = false)
         {
             return !input.SupersededByRelation
                 && !input.RewindRetired
                 && !input.SessionSuppressed
-                && !input.HistoricalNeverReplayed
+                && (!input.HistoricalNeverReplayed || owesFlags)
                 && !liveFlownRecording;
         }
 
@@ -2683,7 +2686,7 @@ namespace Parsek
                     if (kv.Value == null) continue;
                     List<ChainClaimedVessel> held = kv.Value.HeldBackVessels();
                     for (int h = 0; h < held.Count; h++)
-                        Offer(held[h]);
+                        Offer(PastTheClaimsBeforeTheHold(held[h]));
                 }
             }
             foreach (var kv in host.reFlyInvokeHolds)
@@ -3697,7 +3700,7 @@ namespace Parsek
         /// <summary>
         /// Draws every vessel an active ghost chain holds back while the clock is before its
         /// first claim, and lets go of it at the claim (the committed recording that carries
-        /// the vessel takes over), when a recording of the same launch is already drawing it,
+        /// the vessel takes over; a hidden one is looked past, <see cref="LookPastHiddenFlights"/>), when a recording of the same launch is already drawing it,
         /// or when the chain goes away.
         /// </summary>
         internal void UpdateClaimedVesselHoldGhosts(double currentUT)
@@ -3722,7 +3725,7 @@ namespace Parsek
                     List<ChainClaimedVessel> held = chain.HeldBackVessels();
                     for (int h = 0; h < held.Count; h++)
                     {
-                        ChainClaimedVessel claim = WithFirstUseOfTheHold(held[h]);
+                        ChainClaimedVessel claim = LookPastHiddenFlights(WithFirstUseOfTheHold(held[h]), currentUT, held[h].FirstClaimUT);
                         if (claim.Pid == 0 || claimedVesselHoldDesiredScratch.ContainsKey(claim.Pid))
                             continue;
                         var info = host.vesselGhoster.GetGhostedInfo(claim.Pid);
@@ -3747,7 +3750,7 @@ namespace Parsek
             {
                 foreach (var kv in host.reFlyInvokeHolds)
                 {
-                    ChainClaimedVessel claim = kv.Value;
+                    ChainClaimedVessel claim = LookPastHiddenFlights(kv.Value, currentUT);
                     if (claimedVesselHoldDesiredScratch.ContainsKey(claim.Pid))
                         continue;
                     var info = host.vesselGhoster.GetGhostedInfo(claim.Pid);
@@ -3772,6 +3775,7 @@ namespace Parsek
                     s = CaptureClaimedVesselHoldGhost(kv.Value.Key, kv.Value.Value, info.vesselName, info.snapshot, currentUT);
                     claimedVesselHoldGhosts[kv.Key] = s;
                 }
+                s.mapHold.Entry.FirstClaimUT = kv.Value.Value.FirstClaimUT;
                 PositionClaimedVesselHoldGhost(s, currentUT);
             }
             claimedVesselHoldDesiredScratch.Clear();
@@ -3788,12 +3792,59 @@ namespace Parsek
         {
             if (claim.Pid == 0)
                 return claim;
+            claim = PastTheClaimsBeforeTheHold(claim);
             if (host.reFlyInvokeHolds.TryGetValue(claim.Pid, out ChainClaimedVessel invoke))
                 claim.FirstClaimUT = EarlierUse(claim, invoke);
             IReadOnlyList<RewindVesselHold.Hold> holds = RewindVesselHold.Holds;
             for (int i = 0; i < holds.Count; i++)
                 if (holds[i]?.Entry != null && holds[i].Entry.Pid == claim.Pid)
                     claim.FirstClaimUT = EarlierUse(claim, holds[i].Entry.ToClaim());
+            return claim;
+        }
+
+        /// <summary>
+        /// A chain names the FIRST claim on the ship. A rewind that took the ship out of the world after that
+        /// claim holds it for the next use (<see cref="RewindVesselHold.MovePassedChainClaims"/>), in the form it
+        /// had at the landing, so the claim is the hold's.
+        /// </summary>
+        internal static ChainClaimedVessel PastTheClaimsBeforeTheHold(ChainClaimedVessel claim)
+        {
+            IReadOnlyList<RewindVesselHold.Hold> holds = RewindVesselHold.Holds;
+            for (int i = 0; claim.Pid != 0 && i < holds.Count; i++)
+            {
+                ReFlyHoldEntry entry = holds[i]?.Entry;
+                if (entry != null && entry.Pid == claim.Pid && claim.FirstClaimUT <= holds[i].HeldAtUT
+                    && entry.FirstClaimUT > claim.FirstClaimUT
+                    && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(entry.LaunchGuid, claim.LaunchGuid))
+                {
+                    claim.FirstClaimUT = entry.FirstClaimUT;
+                    return claim;
+                }
+            }
+            return claim;
+        }
+
+        /// <summary>
+        /// <paramref name="claim"/> with the time its stand-in ghost is drawn until: its rewind hold's answer
+        /// (<see cref="HiddenFlightLookPast.HeldShipStandsUntil"/>) when this first use is that hold's, but no later than
+        /// <paramref name="ownUseUT"/>, the later use (a docking) the claim itself is for.
+        /// </summary>
+        internal static ChainClaimedVessel LookPastHiddenFlights(
+            ChainClaimedVessel claim, double currentUT, double ownUseUT = double.NaN)
+        {
+            if (claim.Pid == 0 || !(currentUT >= claim.FirstClaimUT))
+                return claim;
+            IReadOnlyList<RewindVesselHold.Hold> holds = RewindVesselHold.Holds;
+            for (int i = 0; i < holds.Count; i++)
+            {
+                ReFlyHoldEntry entry = holds[i]?.Entry;
+                if (entry == null || entry.Pid != claim.Pid || entry.FirstClaimUT != claim.FirstClaimUT
+                    || VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(entry.LaunchGuid, claim.LaunchGuid))
+                    continue;
+                double until = HiddenFlightLookPast.HeldShipStandsUntil(entry, currentUT);
+                claim.FirstClaimUT = ownUseUT > claim.FirstClaimUT && ownUseUT < until ? ownUseUT : until;
+                return claim;
+            }
             return claim;
         }
 
@@ -3891,7 +3942,8 @@ namespace Parsek
                         if (held[h].Pid != pid) continue;
                         return ClaimedVesselHoldGhost.DecideHideReason(
                             hasSnapshot: true, chainActive: true, currentUT: currentUT,
-                            firstClaimUT: WithFirstUseOfTheHold(held[h]).FirstClaimUT,
+                            firstClaimUT: LookPastHiddenFlights(
+                                WithFirstUseOfTheHold(held[h]), currentUT, held[h].FirstClaimUT).FirstClaimUT,
                             coveredByRecording: IsHeldShipDrawn(held[h], EffectiveState.ComputeERS(), currentUT))
                             ?? "unknown";
                     }
@@ -3899,7 +3951,8 @@ namespace Parsek
             }
             ChainClaimedVessel invokeClaim;
             if (host.reFlyInvokeHolds.TryGetValue(pid, out invokeClaim))
-                return DecideReFlyInvokeHoldHideReason(invokeClaim, currentUT, EffectiveState.ComputeERS(),
+                return DecideReFlyInvokeHoldHideReason(
+                        LookPastHiddenFlights(invokeClaim, currentUT), currentUT, EffectiveState.ComputeERS(),
                         IsHeldShipDrawn(invokeClaim, EffectiveState.ComputeERS(), currentUT))
                     ?? "unknown";
             return "chain-inactive";
@@ -4007,6 +4060,7 @@ namespace Parsek
                 vesselName = vesselName,
                 snapshot = snapshot,
                 shownSinceUT = currentUT,
+                relaysUntilUT = claim.FirstClaimUT,
             };
             ConfigNode rewindCopy = ClaimedVesselHoldGhost.TryGetRewindSaveVessel(claim.Pid, claim.LaunchGuid);
             s.fromRewindSave = rewindCopy != null;

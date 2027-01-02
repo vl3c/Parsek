@@ -101,9 +101,7 @@ namespace Parsek
         {
             ulong mask = InputLockManager.lockMask;
             if ((mask & (ulong)ControlTypes.TIMEWARP) == 0uL || !ReadWarpKeyDown()) return false;
-            WindowWarpKeyDecision decision = Decide(mask,
-                MaskOfOtherLocks(InputLockManager.lockStack, IsParsekWindowLock),
-                ImguiTextFieldFocus.IsFocused(GUIUtility.keyboardControl, Time.frameCount));
+            WindowWarpKeyDecision decision = DecideNow(mask);
             if (decision != WindowWarpKeyDecision.LetThrough)
             {
                 ParsekLog.VerboseRateLimited(Tag, "kept-" + decision,
@@ -113,6 +111,26 @@ namespace Parsek
             }
             InputLockManager.lockMask = mask & ~(ulong)ControlTypes.TIMEWARP;
             return true;
+        }
+
+        private static WindowWarpKeyDecision DecideNow(ulong mask)
+        {
+            return Decide(mask, MaskOfOtherLocks(InputLockManager.lockStack, IsParsekWindowLock),
+                ImguiTextFieldFocus.IsFocused(GUIUtility.keyboardControl, Time.frameCount));
+        }
+
+        /// <summary>A warp key went down this frame and stock acts on it. Parsek's own warps (a rewatch jump, the
+        /// warp to a route's next run) leave the rate to the player on this alone: a key stock ignores, such as a
+        /// dot typed into a name, would leave the clock running at the warp's rate with nothing to slow it.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool StockReadsAWarpKeyNow()
+        {
+            return ReadWarpKeyDown() && StockReadsTheKey(DecideNow(InputLockManager.lockMask));
+        }
+
+        internal static bool StockReadsTheKey(WindowWarpKeyDecision decision)
+        {
+            return decision == WindowWarpKeyDecision.NotLocked || decision == WindowWarpKeyDecision.LetThrough;
         }
 
         /// <summary>Puts the live mask back to the union of the locks held now, which a lock

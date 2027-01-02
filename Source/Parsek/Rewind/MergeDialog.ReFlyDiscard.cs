@@ -281,6 +281,19 @@ namespace Parsek
                 return liveActiveTree;
             }
 
+            // Another ship's finished flight took the slot while the session was live, so the
+            // crashed attempt waits beside it (TreeCommitService.KeepFlightWaitingInSlot).
+            RecordingTree parked = PendingTreeSlot.SavedPendingTreeDuringActiveRestore;
+            if (parked != null
+                && string.Equals(parked.Id, marker.TreeId, System.StringComparison.Ordinal)
+                && TreeHoldsRecording(parked, forkId))
+            {
+                ParsekLog.Verbose("MergeDialog",
+                    $"ResolveReFlyAttemptTree callSite={callSite ?? "<none>"}: using the tree parked beside the " +
+                    $"pending slot tree={parked.Id} fork={forkId}");
+                return parked;
+            }
+
             return lookedUp;
         }
 
@@ -319,7 +332,8 @@ namespace Parsek
         /// this puts it back committed, sanitized (todo
         /// ESC-DISCARD-REFLY-AFTER-A-QUICKLOAD-MAY-LOSE-THE-TREE). A tree still committed (the
         /// ordinary session, whose committed original the reconciliation bundle restored) is
-        /// left alone. A pending tree it restores leaves the pending slot.
+        /// left alone. A tree that waited in the pending slot is settled before this runs
+        /// (<see cref="ReleaseAttemptTreeFromPendingSlots"/>).
         /// </summary>
         /// <returns>True when the tree was put back in the committed store.</returns>
         internal static bool RestoreDetachedTreeAfterEscDiscard(
@@ -340,15 +354,63 @@ namespace Parsek
                 return false;
             }
 
-            bool wasPending = object.ReferenceEquals(tree, PendingTreeSlot.PendingTree);
             bool restored = RestoreSanitizedPendingTreeIfDetached(
                 tree, marker, summary.AttemptIds ?? new HashSet<string>(System.StringComparer.Ordinal));
-            if (restored && wasPending)
-                PendingTreeSlot.PopPendingTree();
             ParsekLog.Info("MergeDialog",
                 $"RestoreDetachedTreeAfterEscDiscard callSite={callSite ?? "<none>"}: tree={tree.Id ?? "<none>"} " +
-                $"detached restored={(restored ? "true" : "false")} wasPending={(wasPending ? "true" : "false")} " +
+                $"detached restored={(restored ? "true" : "false")} " +
                 $"sess={marker?.SessionId ?? "<none>"}");
+            return restored;
+        }
+
+        /// <summary>
+        /// Takes the cancelled attempt's tree out of the pending slot, and out of the side slot
+        /// beside it. After the re-flown ship crashed nothing is live: the attempt's finished tree
+        /// waits there under the committed mission's id, and the next commit outside flight would
+        /// put it over the mission, debris included. So every way a Re-Fly attempt is cancelled
+        /// (Discard Re-fly, a discard that then cannot load included, Retry, a plain rewind) runs
+        /// this while <paramref name="marker"/> still names the session, and with the ids it
+        /// pruned. The committed mission stays as it is; with no committed copy the waiting tree is
+        /// the only one, so it goes back committed without the attempt. A tree of another mission
+        /// is never touched. Files are not deleted here.
+        /// </summary>
+        /// <returns>True when the mission was put back in the committed store.</returns>
+        internal static bool ReleaseAttemptTreeFromPendingSlots(
+            ReFlySessionMarker marker, HashSet<string> attemptIds, string callSite)
+        {
+            string treeId = marker?.TreeId;
+            if (string.IsNullOrEmpty(treeId))
+                return false;
+
+            RecordingTree waiting = PendingTreeSlot.PendingTree;
+            RecordingTree parked = PendingTreeSlot.SavedPendingTreeDuringActiveRestore;
+            bool fromSlot = waiting != null && string.Equals(waiting.Id, treeId, System.StringComparison.Ordinal);
+            bool fromSideSlot = parked != null && string.Equals(parked.Id, treeId, System.StringComparison.Ordinal);
+            if (!fromSlot && !fromSideSlot)
+            {
+                ParsekLog.Verbose("MergeDialog",
+                    $"ReleaseAttemptTreeFromPendingSlots callSite={callSite ?? "<none>"}: tree={treeId} does not wait " +
+                    $"in a pending slot (slot={waiting?.Id ?? "<empty>"} sideSlot={parked?.Id ?? "<empty>"})");
+                return false;
+            }
+
+            RecordingTree attemptTree = fromSlot ? waiting : parked;
+            int recordings = attemptTree.Recordings?.Count ?? 0;
+            string state = fromSlot ? PendingTreeSlot.PendingTreeStateValue.ToString() : "parked";
+            bool restored = RestoreSanitizedPendingTreeIfDetached(
+                attemptTree, marker, attemptIds ?? new HashSet<string>(System.StringComparer.Ordinal));
+            if (fromSlot)
+            {
+                PendingTreeSlot.PopPendingTree();
+                ClearPendingFlag("cancelled Re-Fly attempt left the pending slot");
+            }
+            if (fromSideSlot)
+                PendingTreeSlot.DropParkedPendingTree("cancelled Re-Fly attempt");
+            ParsekLog.Info("MergeDialog",
+                $"ReleaseAttemptTreeFromPendingSlots callSite={callSite ?? "<none>"} " +
+                $"sess={marker.SessionId ?? "<none>"} tree={treeId} state={state} recordings={recordings} " +
+                $"fromSlot={(fromSlot ? "true" : "false")} fromSideSlot={(fromSideSlot ? "true" : "false")} " +
+                $"restoredCommittedTree={(restored ? "true" : "false")}");
             return restored;
         }
 
@@ -369,7 +431,10 @@ namespace Parsek
         /// hold the fork, from the live tree that does (<see cref="ResolveReFlyAttemptTree"/>).
         /// The session's tree stays committed beside the live tree (a load that resumes the session
         /// keeps the committed copy, <c>ParsekScenario.TryRestoreActiveTreeNode</c>), so nothing is
-        /// put back. The summary line keeps <c>stagedRowsPruned=0</c> and
+        /// put back for it. A crashed attempt's tree leaves the pending slot
+        /// (<see cref="ReleaseAttemptTreeFromPendingSlots"/>): left there, the rewind point's load
+        /// would keep it (#290d) and attach the next attempt to it, debris included. The summary
+        /// line keeps <c>stagedRowsPruned=0</c> and
         /// <c>restoredCommittedTree=false</c>: Phase 3 of the load design deleted the resumed
         /// merged attempt's row prune and the detached-tree restore this used to run.
         /// </summary>
@@ -401,6 +466,7 @@ namespace Parsek
                 $"RepairSessionBeforeRetry callSite={callSite ?? "<none>"} sess={marker.SessionId ?? "<none>"} " +
                 $"tree={marker.TreeId ?? "<none>"} treeState={treeState} attemptIds={result.AttemptIds} " +
                 $"stagedRowsPruned=0 ledgerRowsRemoved={result.LedgerRowsRemoved} restoredCommittedTree=false");
+            ReleaseAttemptTreeFromPendingSlots(marker, attemptIds, callSite);
             return result;
         }
 
@@ -640,18 +706,14 @@ namespace Parsek
             RecordingTree tree = liveActiveTree != null
                 && string.Equals(liveActiveTree.Id, marker.TreeId, System.StringComparison.Ordinal)
                     ? liveActiveTree
-                    : RewindInvoker.FindTreeForReFlyFork(marker.TreeId);
+                    : ResolveReFlyAttemptTree(marker, null, RewindDiscardReason);
             bool treeWasPending = tree != null
                 && object.ReferenceEquals(tree, PendingTreeSlot.PendingTree);
             bool dropLiveTree = ShouldDropLiveTreeOnRewindSceneExit(tree, liveActiveTree);
 
             var discard = DiscardReFlyAttemptRecordingsAndRewindPoints(
                 scenario, marker, tree, RewindDiscardReason);
-            if (treeWasPending)
-            {
-                PendingTreeSlot.PopPendingTree();
-                ClearPendingFlag("rewind discard of a pending Re-Fly tree");
-            }
+            ReleaseAttemptTreeFromPendingSlots(marker, discard.AttemptIds, RewindDiscardReason);
             EndDiscardedReFlySession(scenario, sessionId, "Rewind:discard-refly-session");
             ModProgressHooks.RaiseReFlyAttemptUndone(sessionId, "rewind");
 

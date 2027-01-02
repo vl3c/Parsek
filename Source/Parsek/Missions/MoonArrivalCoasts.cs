@@ -72,9 +72,7 @@ namespace Parsek
             return sharpest;
         }
 
-        /// <summary>How many times its limit the dearest burn on such a path is, or the sharpest corner, to choose the least
-        /// of several that are over it.</summary>
-        internal double OverTheLimit(double pathDeg)
+        public double OverTheLimit(double pathDeg)
         {
             double over = 0.0;
             foreach (MoonBend.Aim a in AimsAt(pathDeg) ?? new[] { new MoonBend.Aim { BurnMetersPerSecond = double.PositiveInfinity } })
@@ -94,6 +92,9 @@ namespace Parsek
         /// <summary>How many degrees further than <paramref name="pathDeg"/> the path is turned at a recorded instant, where the
         /// ship waits docked on the way (<see cref="IMoonWaysOn"/>).</summary>
         protected virtual double FurtherAt(double pathDeg, double recordedUT) => 0.0;
+
+        /// <summary>A coast as the path turned by <paramref name="deg"/> has it.</summary>
+        protected virtual OrbitSegment TurnedWithThePath(OrbitSegment coast, double deg) => ReaimSegmentAssembler.RotateLanForParkRephase(coast, deg);
 
         public bool MissesTheStation(double pathDeg) => false;
 
@@ -116,7 +117,7 @@ namespace Parsek
         {
             List<OrbitSegment> coasts = CoastsOf(recordingId, pathDeg)?.Coasts;
             return turned == null || coasts == null ? turned
-                : AimedCoast.Replace(turned, coasts.ConvertAll(c => ReaimSegmentAssembler.RotateLanForParkRephase(c, pathDeg + FurtherAt(pathDeg, c.startUT))),
+                : AimedCoast.Replace(turned, coasts.ConvertAll(c => TurnedWithThePath(c, pathDeg + FurtherAt(pathDeg, c.startUT))),
                     double.NegativeInfinity, double.PositiveInfinity);
         }
 

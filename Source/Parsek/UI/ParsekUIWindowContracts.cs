@@ -74,8 +74,6 @@ namespace Parsek
         void DrawIfOpen(Rect mainWindowRect);
         void DrawMainWindowSection(UiComplexityMode complexity);
         void ReleaseInputLock();
-        bool IsLinkPickerOpen { get; }
-        void CloseLinkPickerForModeChange();
     }
 
     // The Mission Log and the Route History: two instances of the same log-table window.
@@ -132,7 +130,7 @@ namespace Parsek
         IMissionProfileWindow MissionProfile { get; }
         IRouteTrimWindow RouteTrim { get; }
         ISpaceRaceWindow SpaceRace { get; }
-        // The sub-windows and pickers the Esc key and the main window's close reach.
+        // The sub-windows the Esc key and the main window's close reach.
         IList<EscClosableWindow> EscClosableSubWindows { get; }
         // The sub-windows a hide remembers and a show reopens (ParsekWindowLayout).
         IList<LayoutWindow> LayoutWindows { get; }

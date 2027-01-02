@@ -207,8 +207,17 @@ namespace Parsek
                 if (m == null || string.IsNullOrEmpty(m.TreeId))
                     continue;
                 // Tree not committed yet (parked Limbo / restored later this OnLoad): its
-                // interval keys and link ids are left untouched until the tree is present.
-                if (!byId.TryGetValue(m.TreeId, out RecordingTree tree))
+                // interval keys and link ids are left untouched until the tree is present, and
+                // so are those of a flight of several missions until all of its trees are.
+                string flownId = m.TreeId;
+                if (m.FlightTreeId != null)
+                {
+                    if (System.Array.Exists(m.FlightTreeId.Split(JoinedTreeId.Separator), part => !byId.ContainsKey(part)))
+                        continue;
+                    flownId = MissionFlight.FlownTreeId(m, allTreesList);
+                }
+                RecordingTree tree = JoinedFlight.Find(allTreesList, flownId);
+                if (tree == null)
                     continue;
 
                 // M-MIS-8: validate included cross-tree dock links FIRST (they extend the
@@ -226,10 +235,10 @@ namespace Parsek
                 HashSet<string> foreignValidKeys = null;
                 if (m.IncludedForeignDockLinkIds.Count > 0 && !deferCrossTree)
                 {
-                    if (!linksCache.TryGetValue(m.TreeId, out List<ForeignDockLink> links))
+                    if (!linksCache.TryGetValue(flownId, out List<ForeignDockLink> links))
                     {
                         links = MissionCrossTreeDock.FindLinks(tree, allTreesList);
-                        linksCache[m.TreeId] = links;
+                        linksCache[flownId] = links;
                     }
                     var validLinkIds = new HashSet<string>(StringComparer.Ordinal);
                     for (int l = 0; l < links.Count; l++)
@@ -263,18 +272,18 @@ namespace Parsek
 
                 if (hasIntervalExcl)
                 {
-                    if (!structureCache.TryGetValue(m.TreeId, out MissionStructure structure))
+                    if (!structureCache.TryGetValue(flownId, out MissionStructure structure))
                     {
                         structure = MissionStructureBuilder.Build(tree);
-                        structureCache[m.TreeId] = structure;
+                        structureCache[flownId] = structure;
                     }
 
                     {
-                        if (!intervalKeyCache.TryGetValue(m.TreeId, out HashSet<string> validKeys))
+                        if (!intervalKeyCache.TryGetValue(flownId, out HashSet<string> validKeys))
                         {
                             validKeys = new HashSet<string>(StringComparer.Ordinal);
                             CollectSelectableHeadLegIds(MissionCompositionBuilder.Build(structure), validKeys);
-                            intervalKeyCache[m.TreeId] = validKeys;
+                            intervalKeyCache[flownId] = validKeys;
                         }
                         // M-MIS-8: a key is still valid when it is a current OWN-tree selectable
                         // key OR a current partner-journey key of a surviving included link. A
@@ -320,16 +329,17 @@ namespace Parsek
                                     DockEventGraph.SuppressLogging = prevGraphSuppress;
                                 }
                             }
-                            if (!compRootsCache.TryGetValue(m.TreeId, out List<MissionCompositionNode> ownRoots))
+                            if (!compRootsCache.TryGetValue(flownId, out List<MissionCompositionNode> ownRoots))
                             {
                                 ownRoots = MissionCompositionBuilder.Build(structure);
-                                compRootsCache[m.TreeId] = ownRoots;
+                                compRootsCache[flownId] = ownRoots;
                             }
                             chapterWarnings += WarnNewTopologyInsideExcludedChapters(
                                 m, tree, chapterGraph, structure, ownRoots);
                         }
                     }
                 }
+                MissionFlight.AfterSettingChange(m);
             }
 
             if (linkReconcileDeferred > 0 && !SuppressLogging)
@@ -458,6 +468,7 @@ namespace Parsek
         {
             if (target == null)
                 return;
+            MissionFlight.BeforeSettingChange(target);
             if (on)
             {
                 ClearLoopsConflictingWith(target, trees, out int clearedSameTree,
@@ -478,6 +489,7 @@ namespace Parsek
                 if (!SuppressLogging)
                     ParsekLog.Info("Mission",
                         $"SetLoopEnabled: loop OFF for '{target.Name}' (tree={target.TreeId})");
+                MissionFlight.AfterSettingChange(target);
             }
         }
 
@@ -570,15 +582,17 @@ namespace Parsek
                 if (string.Equals(m.TreeId, target.TreeId, StringComparison.Ordinal))
                 {
                     m.LoopPlayback = false;
+                    MissionFlight.AfterSettingChange(m);
                     clearedSameTree++;
                     continue;
                 }
-                if (targetSpan.Count > 1 || m.IncludedForeignDockLinkIds.Count > 0)
+                if (targetSpan.Count > 1 || m.IncludedForeignDockLinkIds.Count > 0 || m.FlightTreeId != null)
                 {
                     HashSet<string> mSpan = ComputeSpannedTreeIds(m, trees);
                     if (SpansIntersect(targetSpan, mSpan))
                     {
                         m.LoopPlayback = false;
+                        MissionFlight.AfterSettingChange(m);
                         clearedCrossTree++;
                         if (!SuppressLogging)
                             ParsekLog.Info("Mission",
@@ -590,9 +604,10 @@ namespace Parsek
             }
         }
 
-        // M-MIS-8: the set of tree ids a mission's loop unit spans - its own tree plus the
-        // foreign tree of every included dock link that still derives. With no trees supplied
-        // the set degenerates to the own tree (legacy behavior).
+        // M-MIS-8: the set of tree ids a mission's loop unit spans - its own tree, or every tree of
+        // the flight it flies where that was saved as several missions, plus the foreign tree of
+        // every included dock link that still derives. With no trees supplied the set degenerates
+        // to the own tree (legacy behavior).
         internal static HashSet<string> ComputeSpannedTreeIds(
             Mission m, IReadOnlyList<RecordingTree> trees)
         {
@@ -601,15 +616,12 @@ namespace Parsek
                 return span;
             if (!string.IsNullOrEmpty(m.TreeId))
                 span.Add(m.TreeId);
+            string flownId = MissionFlight.FlownTreeId(m, trees);
+            if (JoinedTreeId.IsJoinedId(flownId))
+                span.UnionWith(flownId.Split(JoinedTreeId.Separator));
             if (trees == null || m.IncludedForeignDockLinkIds.Count == 0)
                 return span;
-            RecordingTree myTree = null;
-            for (int i = 0; i < trees.Count; i++)
-                if (trees[i] != null && string.Equals(trees[i].Id, m.TreeId, StringComparison.Ordinal))
-                {
-                    myTree = trees[i];
-                    break;
-                }
+            RecordingTree myTree = JoinedFlight.Find(trees, flownId);
             if (myTree == null)
                 return span;
             List<ForeignDockLink> links = MissionCrossTreeDock.FindLinks(myTree, trees);
@@ -664,7 +676,8 @@ namespace Parsek
                 || string.IsNullOrEmpty(enabling.TreeId))
                 return null;
 
-            HashSet<string> connectedTrees = CollectDockConnectedTreeIds(graph, enabling.TreeId);
+            HashSet<string> connectedTrees = CollectDockConnectedTreeIds(
+                graph, MissionFlight.FlownTreeId(enabling, RecordingStore.CommittedTrees));
             if (connectedTrees.Count == 0)
                 return null;
 
@@ -718,9 +731,9 @@ namespace Parsek
                 || graph.DockConnectedTreePairs.Count == 0)
                 return reached;
 
-            var visited = new HashSet<string>(StringComparer.Ordinal) { fromTreeId };
-            var frontier = new Queue<string>();
-            frontier.Enqueue(fromTreeId);
+            string[] from = fromTreeId.Split(JoinedTreeId.Separator);
+            var visited = new HashSet<string>(from, StringComparer.Ordinal);
+            var frontier = new Queue<string>(from);
             while (frontier.Count > 0)
             {
                 string current = frontier.Dequeue();
@@ -767,6 +780,7 @@ namespace Parsek
                 if (SpansIntersect(span, seenTrees))
                 {
                     m.LoopPlayback = false;
+                    MissionFlight.AfterSettingChange(m);
                     cleared++;
                     continue;
                 }
@@ -787,6 +801,8 @@ namespace Parsek
         // when the tree has no mission yet.
         internal static Mission FindOriginalMission(string treeId)
         {
+            // A flight saved as several missions goes by the name of the one it was launched in.
+            treeId = JoinedTreeId.FirstTreeId(treeId);
             if (string.IsNullOrEmpty(treeId))
                 return null;
             for (int i = 0; i < missions.Count; i++)
@@ -795,6 +811,9 @@ namespace Parsek
                     return missions[i];
             return null;
         }
+
+        /// <summary><see cref="MissionFlight.RowOfTree"/> for the readers that name a flight.</summary>
+        internal static Mission RowMissionOfTree(string treeId) => MissionFlight.RowOfTree(treeId);
 
         /// <summary>
         /// The player-facing name of a tree: its original mission's name (which a mission

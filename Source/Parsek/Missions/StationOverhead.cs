@@ -61,6 +61,9 @@ namespace Parsek
 
         private const double TwoPi = 2.0 * Math.PI;
 
+        // An orbit steeper than this (as a share of its turn about the axis) counts as one over the poles.
+        private const double PolarShare = 1e-9;
+
         private readonly TwoBodyOrbit orbit;
         private readonly Vector3d meeting;
         private readonly Vector3d meetingVelocity;
@@ -149,8 +152,9 @@ namespace Parsek
 
             orbit.GetStateAtUT(meeting.UT - biasSeconds, out Vector3d position, out Vector3d velocity);
             double turnRate = TwoPi / body.RotationPeriod;
-            double stationRate = TwoPi / orbit.Period
-                * Math.Sign(position.x * velocity.y - position.y * velocity.x);
+            // Right over the poles the last digit would say which way it goes round, another one after every read.
+            bool backwards = position.x * velocity.y - position.y * velocity.x < -PolarShare * Length(position) * Length(velocity);
+            double stationRate = TwoPi / orbit.Period * (backwards ? -1.0 : 1.0);
             double rate = stationRate - turnRate;
             double period = TwoPi / Math.Abs(rate);
             if (!Finite(period))

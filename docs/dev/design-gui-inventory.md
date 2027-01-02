@@ -3,13 +3,59 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2027-01-01, a flight saved as several missions is one row (3.2, todo
+REWATCH-STOPS-BEFORE-THE-LATER-MISSIONS). Fewer rows, no new control: the Missions tab lists such a flight once, on the
+launch's row, with the vessels, docks, end and Log of the whole flight (missions design 7.7). Go to, the Kerbals
+window and the Timeline lead to that row. While one of its missions has a loop or a selection of its own, each keeps its
+row as before. The start event of a ship that was already flying is blank instead of `Launch`, and its Log begins with
+`Start`. `Rewatch` on the launch's row plays the whole flight; on a later mission's own row it is greyed, and its hover,
+like the Rewind hovers of the Recordings tab and the Timeline, says `A later part of mission "X": the launch is there`.
+
+SURFACE CHANGE 2027-01-01, no more `Link round-trip...` (owner ruling, 3.6, todo ROUTE-LINK-REMOVED). The button
+is gone from a route's details, and with it its window `Link round-trip partner` (window 7; the number stays unused), so the
+window count is one lower. A route that an older save linked keeps `Unlink` on the last line in Advanced, with a hover that
+says the two cannot be linked again, and its note `Round-trip linked to 'X'` in both modes. `LogisticsLinkPicker` left the Basic
+close set, `link-picker` the Esc table, and the seam lost `op=picker`. The shared picker look went with its last user.
+
+SURFACE CHANGE 2027-01-01, spacing in a route's details (owner, 3.6): a gap of two spaces between each cargo tick box
+and its text, and the line above `Every:` as far from it as `Every:` is from `Priority:`. No new control.
+
+SURFACE CHANGE 2027-01-01, `Warp to next...` in a route's details (owner request, 3.6, todo ROUTE-WARP-TO-NEXT-RUN).
+One new button in the details' Interact column, on line 2 under `Rename` / `Delete` (owner), in Basic and Advanced; `Log`, `Trim...`
+and `Add docked modules` each move down a line. While its warp runs it reads `Stop warp`.
+Greyed with its reason in the hover when there is no next run to warp
+to or the player's own ship is in the way. One screen message when the warp starts, one when it stops early; no window or dialog.
+
+SURFACE CHANGE 2027-01-01, the main window while a Supply Route candidate is offered (owner, 3.1). The
+`Logistics` launcher is not drawn while the candidate banner is: both opened the same window. `Open Logistics`
+takes its hover and its red tint; `Open Logistics` and `Dismiss` each bring the launcher back. The cyan tint of
+the launcher, which pointed at the banner, is gone. No new control, text or window.
+
+SURFACE CHANGE 2027-01-01, the orbit a waiting route expects its station on (owner, the Logistics window and 3.14, todo
+ROUTE-HOLD-SAYS-THE-EXPECTED-ORBIT): wording only, no new control or window. The Status cell keeps its short reason. Its
+hover reads `Held: station moved off its orbit (20.0 km off, the ship can follow it up to 6.5 km). Expected orbit: Ap 152.1 km,
+Pe 148.9 km, inclination 0.1 deg. Now: Ap 172.1 km, Pe 150.9 km, inclination 0.1 deg.`, without the `Now` part where the strip has no room
+for it. The route's details have two more yellow lines under the hold, `Expected orbit of <station>: ...` and `Its
+orbit now: ...`. The paused screen message has the expected orbit inside its bracket. `LAN` and `argument of Pe` join
+where they count, and `round <body>` after the Pe for a station that may be at another body. The orbit now is read at each
+refresh of the row. The game prints the degree sign.
+
+SURFACE CHANGE 2026-12-31, a ship that a later flight moves to another orbit (3.9, todo
+WARP-TO-REAL-CARRIES-THE-PLAYER-TO-A-NEW-ORBIT): wording and state only. Its row reads `Leaves` (it read `Ready` for
+some hours that day), and a grey line under a live `Leaves` row says that `Warp` goes to the departure and that the
+player has to follow. `Leaving` starts 15 s before the departure. A player on the ground has the same row
+beside a parked ship that goes away before it becomes real, so the words no longer say "orbit". No new control or window.
+
+SURFACE CHANGE 2027-01-01, Real Spawn Control beside a ship that is hit later (3.9, todo WARP-TO-REAL-LEFTOVERS).
+Wording only, no new control: a ship that another ship's flight still hits, or takes a kerbal out of, now
+reads `Ready` with the date of that moment and a live `Warp`. `Later` stays for one whose date is not known.
+
 SURFACE CHANGE 2026-12-31, Real Spawn Control beside any ghost (owner, 3.1, 3.9, todo
 WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION). The main window draws the `Real Spawn Control (N)` button only while a
 ghost is within 200 m at up to 20 m/s, in Basic mode too, and never greyed; with no ghost near there
 is no button. The window lists every such ghost, a ship that later flights still use included, and one
 that never becomes real with the new word `Never`; a new word `Too far` covers 100 to 200 m, and `Later` a ship that comes back only
-after another ship's flight reaches it. A player on the ground beside a ship that leaves has a greyed `Warp`
-with its reason. A line
+after another ship's flight reaches it. A line
 above the table says what a Warp needs (100 m, 1 m/s; before 250 m and 2 m/s), and every row with a
 greyed `Warp` has its reason in a grey line under it. `Settings > Advanced` no longer names the window. No new
 window.
@@ -746,8 +792,7 @@ tab's `Group` column. So the window count is **13** (was 14; row 14 stays an unu
 dialog population is **22** (was 23), and the screen message producers are **100** (was 101:
 the picker's `Cannot move STASH entries to manual groups` toast). A folder header's double-click
 renames only a mission's root folder (`RecordingsTableUI.CanRenameFolder`); any other header only
-expands or collapses, and its hover says so. The seam's `op=picker` reaches only the Logistics
-link picker (`window=missions` answers `unsupported-window`). A cold load folds an older save's
+expands or collapses, and its hover says so. A cold load folds an older save's
 hand-made folders back into the missions' own folders (one Info log line, no message). The
 sections below keep their historical text where it describes the removed controls.
 
@@ -1070,8 +1115,8 @@ patch that catches every `GUI.Window` overload, `GUILayout.Window` and
 `design-gui-tree-dump.md`; the verb contracts by `design-autotest-command-seam.md`. There is
 NO verb that clicks a control, expands a row, selects a row, or moves the pointer - which is
 why the window table names TWO deliberate exclusions (`TestCommands/TestCommandUiAction.cs:484-504`):
-`GroupPickerUI` and the Logistics link picker, both popups over a SELECTION nothing in the seam
-can arm, so raising either flag would photograph an empty picker. `TestRunnerShortcut` WAS the
+`GroupPickerUI` and the Logistics link picker (both since removed from the game), popups over a SELECTION
+nothing in the seam can arm, so raising either flag would photograph an empty picker. `TestRunnerShortcut` WAS the
 third and is now the `testrunnerglobal` row: a separate MonoBehaviour needs an accessor, not a
 driveable context, and one shipped with GUI-12 (3.11). Adding either survivor still costs a way
 to drive its context first, which is why the source names them rather than leaving them absent.
@@ -1259,7 +1304,7 @@ the second instance of row 8's class, the Mission Profile row 8c (owner ruling 2
 | 4 | `Parsek - Kerbals` | `UI/KerbalsWindowUI.cs:205` | FLIGHT, SPACECENTER | `kerbals` (tabs `roster`, `outcomes`) | 2 labels |
 | 5 | (unused number) | - | - | - | - |
 | 6 | `Parsek - Logistics` | `UI/LogisticsWindowUI.cs:444` | FLIGHT, SPACECENTER | `logistics` | `ksc-logistics-advanced/basic` |
-| 7 | Logistics round-trip link picker (`Link round-trip partner`) | `UI/LogisticsWindowUI.cs` (`DrawLinkPicker`) | as its host | excluded `TestCommandUiAction.cs:374-377`; reached by `op=picker picker=link` | `ib-logistics-linkpicker-advanced` (GUI-3, 198 nodes, `windows=4`) |
+| 7 | (unused number, the Logistics link picker until 2027-01-01) | - | - | - | - |
 | 8 | `Parsek - Log: <mission>` (bare `Parsek - Log` untargeted) | `UI/StructureListWindowUI.cs` (`BuildWindowTitle`) | FLIGHT, SPACECENTER | `structure` (`op=target mission=`) | `ib-structure-route-log-advanced`, `ib-structure-mission-advanced` (GUI-3), `ksc-structure-advanced` (GUI-1) |
 | 8b | `Parsek - Route History: <route>` | `UI/StructureListWindowUI.cs` (second instance, `RouteHistoryWindowIdKey`) | FLIGHT, SPACECENTER | `routehistory` (`op=target route=`) | `ib-routehistory-advanced` (GUI-3) |
 | 8c | `Parsek - Profile: <mission>` (bare `Parsek - Profile` untargeted) | `UI/MissionProfileWindowUI.cs` (frame `UI/LogTableWindowFrame.cs`) | FLIGHT, SPACECENTER | `profile` (`op=target mission=`; `op=mock` states `profile.mission.mun-return`, `profile.mission.empty`) | `ksc-profile-mission-advanced/basic` (GUI-1), `bd-profile-mission-advanced/basic`, `mock-profile-mission-mun-return-advanced`, `mock-profile-mission-empty-advanced` (GUI-4); flown 2026-11-23 (GUI-4) and 2026-11-24 (GUI-1) |
@@ -1306,7 +1351,7 @@ Real Spawn Control, Test Runner) and the KSC host eleven (the same minus Real Sp
 The flight host also draws the ghost map markers outside the `showUI` gate (3.13).
 
 Contents, top-down (`ParsekUI.DrawWindow`): a 10 px gap, the launcher column, the Supply
-Route candidate banner between `Missions` and `Logistics` while one is pending, the two-line
+Route candidate banner in the place of `Logistics` while one is pending, the two-line
 tooltip echo strip, then a footer row with the version label on the left and `Close` filling
 the rest.
 
@@ -1316,25 +1361,27 @@ the rest.
 | `Space Race` | `Who holds each first, and the points.` | a running multiplayer game (`ISpaceRaceWindow.CanOpen`), no `UiSurface` key | `ToggleSpaceRaceWindow()`; above Timeline and followed by its own gap since 2026-12-29 |
 | `Timeline` | `Every recorded flight and career event on one clock.` | `IsVisible(MainButtonTimeline)` | toggles the Timeline |
 | `Missions` | `Your missions, and the recordings they are built from.` | `IsVisible(MainButtonRecordings)` | `ToggleRecordingsWindow()` |
-| `Logistics` | `Supply routes that repeat a delivery you already flew.`; while the button is red `A supply route cannot deliver. Open to see which one.` (`LogisticsButtonState.Tooltip`, the same value as the tint) | `IsVisible(MainButtonLogistics)` | toggles the Logistics window; tinted red when `LogisticsButtonState.AnyRouteHardBroken` or `RouteLostEnd.Any`, else cyan while a Supply Route candidate banner is pending (broken outranks the hint) |
+| `Logistics` | `Supply routes that repeat a delivery you already flew.`; while the button is red `A supply route cannot deliver. Open to see which one.` (`LogisticsButtonState.Tooltip`, the same value as the tint) | `IsVisible(MainButtonLogistics)`, and no Supply Route candidate banner drawn | toggles the Logistics window; tinted red when `LogisticsButtonState.AnyRouteHardBroken` or `RouteLostEnd.Any` |
 | `Kerbals` | `Who is reserved, flying or retired on timeline.` | `IsVisible(MainButtonKerbals)` | toggles the Kerbals window; a gap opens the group only when the button draws |
 | `Settings` | `Interface and ghosts - plus more in Advanced.` | `IsVisible(MainButtonSettings)` | `ToggleSettingsWindow()` |
 
 The Supply Route candidate banner (`RouteRunPrompt.HasPendingPrompt`): a boxed label
 `Supply Route candidate:` over the candidate's name, then `Open Logistics` (opens the
-Logistics window and clears the prompt) and `Dismiss` (hover `Hides it; undo in
-Logistics > Hidden missions.`; dismisses the candidate). A prompt dismissed elsewhere is cleared on
+Logistics window and clears the prompt; the launcher's hover and red tint) and `Dismiss` (hover `Hides it; undo in
+Logistics > Hidden missions.`; dismisses the candidate). It stands in for the `Logistics` launcher,
+which comes back when the prompt is cleared: by either button, or by a route made from the
+candidate in the Logistics window (owner, 2027-01-01). A prompt dismissed elsewhere is cleared on
 a Layout pass only, so Layout and Repaint draw the same controls.
 
 Basic vs Advanced: every launcher reads the frame-latched mode through its `UiSurface` key.
 Both modes draw the same buttons: five (`Timeline`, `Missions`, `Logistics`, `Kerbals`,
-`Settings`), and in flight near a ghost `Real Spawn Control` above them; a running
+`Settings`; the banner in place of `Logistics` while one is pending), and in flight near a ghost `Real Spawn Control` above them; a running
 multiplayer game adds `Space Race` everywhere. Each separator lives inside the block it separates, so a hidden button never
 leaves a double gap.
 
 Pictures: `ksc-main-basic` / `ksc-main-advanced` (GUI-1, `2026-10-01_1221`),
-`bd-main-basic` / `bd-main-advanced` (GUI-4). No picture: the Supply Route candidate banner,
-either Logistics tint, a populated tooltip strip.
+`bd-main-basic` / `bd-main-advanced` (GUI-4), the Supply Route candidate banner `rdk8-offered`
+(RDK-8, `2027-01-01_1722`). No picture: the red Logistics tint, a populated tooltip strip.
 
 ### 3.2 Parsek - Missions (chrome, Missions tab, Recordings tab)
 
@@ -1368,8 +1415,15 @@ names it and in the expanded `after undock: X left` line (a ship KSP re-pidded a
 the same vessel and keeps its name). Empty state: `No missions recorded yet.`, one sentence in the
 house muted grey (`ParsekUI.GetEmptyStateStyle`, the empty-list voice of every window).
 
+The first time the list is drawn in a scene it stands at its end, on the newest mission, whose
+title bar is at the top of the view when its rows do not all fit (owner request 2026-12-31,
+`OpenAtLastBlock`, todo MISSIONS-OPENS-AT-NEWEST). After that the scroll is the player's, also
+over a close and a reopen; a Go to that opens the window wins. The Recordings tab opens at its top.
+
 Only the rows in view are drawn, with an empty space of the exact height for the rest
-(`VisibleRowWindow`, 2026-12-26); a GUI tree dump still lists every row. A new row method asks
+(`VisibleRowWindow`, 2026-12-26); a GUI tree dump still lists every row. When the list opens, the
+rows below the view are measured 16 a frame, so for about a second the scroll bar can grow a
+little; the rows in view do not move (2026-12-31). A new row method asks
 `BeginRow` first and ends with `EndRow` (gate `VisibleRowWindowTests`). The Recordings tab, the
 Timeline's list and the Kerbals window's Flights tab do the same (`VisibleRowList`).
 
@@ -1626,27 +1680,9 @@ once), GUI-1 `2026-10-01_1221`; `bd-missions-recordings-collapsed-advanced` /
 toggles, an inline rename, the time-range filter strip.
 
 **Group picker** (window 14): removed 2026-12-09 with the manual folders (todo
-MANUAL-FOLDERS-REMOVED); the Logistics link picker is the one picker left.
-
-**The shared picker look** (`UI/PickerWindowLayout.cs`, the Logistics link picker; the group
-picker used it too until 2026-12-09): the main windows'
-5 px gap under the title bar (`ParsekUI.WindowContentTopGapPx`, the `GUILayout.Space` the
-Missions, Logistics, Kerbals, Settings and Log windows open with), a heading in the
-shared table section-header style (`ParsekUI.GetTableSectionHeaderStyle`), then the entries
-inside the shared dark table body box (`GetTableBodyBoxStyle`, the Recordings tab's list-area
-box) around a scroll view on `GetTableScrollViewStyle`, one row per entry at the Missions
-tab's expanded sub-row spacing (a style-less `BeginHorizontal` at
-`MissionsWindowUI.CompositionRowMinHeight`, 22 px, with no table-row vertical margin), group
-names in `GetTableCellStyle`, and buttons at
-the Missions Interact widths (100 px single, 48 px for the one-glyph `+`, 4 px gap). Placement
-(`PickerWindowLayout.PlaceOnOpen`, pure): a click-opened picker opens to the right of the
-click with its top level with it, or to its left when the right side has no room; a picker
-opened with no click point (the census seam) is centred over its parent window; either way
-the rect is clamped fully on screen. The first-open rect is placed BEFORE
-`ParsekUI.HandleResizeDrag`, because the screen fit inside it widens an unplaced zero rect to
-the window's minimum width at the screen origin and the placement would then never run. One
-`Group picker placed ...` / `Logistics link picker placed ...` Verbose line per open. Pinned
-by `PickerWindowLayoutTests`.
+MANUAL-FOLDERS-REMOVED). The Logistics link picker, the last picker, and the shared picker look
+(`UI/PickerWindowLayout.cs`) went 2027-01-01 (todo ROUTE-LINK-REMOVED). Every window opens with a
+5 px gap under its title bar (`ParsekUI.WindowContentTopGapPx`, pinned by `WindowTitleGapTests`).
 
 ### 3.3 Parsek - Timeline
 
@@ -1928,7 +1964,7 @@ state). Every row is two lines tall:
 | 8 | Interact | measured | yes | yes | a 2x2 grid, below |
 
 **Interact grid.** Every cell is the same width: the widest grid label (`Activate`, `Pause`,
-`Cancel`, `Delivering...`, `Pausing...`, `Send`, `Go to`, `Watch`, `W*`) measured in the skin's
+`Cancel`, `Delivering...`, `Pausing...`, `Send`, `Go to`, `Watch`, `Watching`) measured in the skin's
 pair-button style at style build, plus 2 px, never below the Missions pair half
 (`LogisticsRoutePresentation.InteractPairWidth`). The column is two cells, the 4 px gap and the
 two 8 px insets (`InteractColumnWidth`); its header cell is a centred `Interact` in the same
@@ -1937,7 +1973,7 @@ width. Each cell is exactly one button in every state.
 | line | cell 1 | cell 2 |
 |---|---|---|
 | 1 | `Activate` (Paused table) / `Pause` (Active table) / live `Cancel` (Send-armed, before launch: `RouteOrchestrator.TryCancelSendOnce` clears the arm and returns the route to Paused with NO ledger row, so its Route History is unchanged; hover `Cancels the run before launch; nothing is spent.`) / greyed `Delivering...` (Send-armed, in flight, a run between two of its stops included since 2026-12-22; hover `Launched on <date>; arrives on <date>, then pauses again. A launched run cannot be called back.`, without the dates between two stops) / greyed `Pausing...` (Pause-armed in flight) | `Send`: live only on an unarmed Paused route; greyed with its reason otherwise (`Already running on its schedule; pause it first to send a single run`, `Already sending one run`, `Already armed: ...`, or `Stopped: <reason>. Fix or delete the route first` on a broken route) |
-| 2 | `Go to`: opens the Missions tab on the mission the route repeats, through `RecordingsTableUI.ShowMissionForRecording` / `MissionsWindowUI.RevealMissionForRecording` (the spelling every window uses); greyed `The mission this route was built from no longer exists` when no recording of its source tree is effective | `Watch` (owner request 2026-12-12): follows the route's ghost with the camera, the mission Watch's behaviour over the route's backing mission (`MissionsWindowUI.ResolveRouteWatchTarget`: the first member ghost of the route's loop at a watchable body and range, near or far watch); `W*` while the camera follows it (a press stops). Always drawn; greyed with its reason (`LogisticsRoutePresentation.DecideRouteWatch`): `Watching only works while you are flying` outside flight, `This route's ghost is not flying right now`, or the watch's own refusal (range, body, rewatch). Read at most every 0.25 s per route |
+| 2 | `Go to`: opens the Missions tab on the mission the route repeats, through `RecordingsTableUI.ShowMissionForRecording` / `MissionsWindowUI.RevealMissionForRecording` (the spelling every window uses); greyed `The mission this route was built from no longer exists` when no recording of its source tree is effective | `Watch` (owner request 2026-12-12): follows the route's ghost with the camera, the mission Watch's behaviour over the route's backing mission (`MissionsWindowUI.ResolveRouteWatchTarget`: the first member ghost of the route's loop at a watchable body and range, near or far watch); `Watching` while the camera follows it (a press stops; SURFACE CHANGE 2027-01-01, owner, before `W*`; the other windows keep `W*`). Always drawn; greyed with its reason (`LogisticsRoutePresentation.DecideRouteWatch`): `Watching only works while you are flying` outside flight, `This route's ghost is not flying right now`, or the watch's own refusal (range, body, rewatch). Read at most every 0.25 s per route |
 
 **Detail block** (`DrawRouteDetail`, the route's basic information). Basic: the next run
 (`Next launch window on <date>; arrives <duration> later.`, the first line since 2026-12-30), then
@@ -1954,7 +1990,7 @@ item is left out, each with its reason; everything greys in a Mission Rewatch), 
 yellow; the date is `Route.LastHoldUT`, the LAST check, so it names the last held run, never
 when the hold began; a short of a resource, or of room for it, that sits in a closed tank names the tank
 while it is closed, `origin's LiquidFuel is in a closed tank ('FL-T400 Fuel Tank') - delivers when you open
-it`, `RouteOrchestrator.ClosedTanks.cs`; a moved station or base says how far off it is; both 2026-12-29) and partial-delivery lines, the capacity line (room in closed tanks is given apart since 2026-12-29) and `Re-scan for endpoint`
+it`, `RouteOrchestrator.ClosedTanks.cs`; a moved station or base says how far off it is; both 2026-12-29; under a moved station's hold two lines name its expected orbit and the one now, 2027-01-01) and partial-delivery lines, the capacity line (room in closed tanks is given apart since 2026-12-29) and `Re-scan for endpoint`
 of a broken route, `Last delivered on <date>: ... Delivered so far: ...` (from the route's
 RouteCargoDelivered rows in the route event log; routes write no ledger rows since 0.10.6, and
 the cost/run line went with route money), `Built from mission 'X'.` and the round-trip note
@@ -1964,7 +2000,7 @@ with the block's label style from the widest Every readout (`1x (every window)` 
 `99x (every 99th window)`, `99x (~99y 425d)`; `LogisticsRoutePresentation.StepperValueCellWidth`),
 so both `-` buttons share a column and both `+` buttons another whatever the values; both rows
 take one height, a slot-button line's (`StepperRowHeight`), whether or not the block's slot
-column reaches them; a `-` at its
+column reaches them, and the line above them keeps the same distance (`GapAboveSteppers`); a `-` at its
 floor (1x / 0) is greyed with its reason on hover. Then `Flights used:` (the vessels, named as
 the Missions tab names them: one number per vessel, `Name`, `Name [2]`, two legs of one vessel
 listed once) and the manual-looping clause after
@@ -1973,18 +2009,34 @@ listed once) and the manual-looping clause after
 The block has its own Interact column under the row's: every detail line ends in one slot cell
 of the column's width (`DrawDetailSlotCell`), and the first lines carry full-width singles
 (two grid cells and the gap), owner layout 2026-12-12: `Rename` and `Delete` side by side at
-the grid's pair width (line 1; Delete's confirm dialog `Confirm: Delete Route`), `Log` (line 2,
+the grid's pair width (line 1; Delete's confirm dialog `Confirm: Delete Route`), `Warp to next...` (line 2,
+both modes, owner request and place 2027-01-01), `Log` (line 3,
 the route's Route History window, 3.7; it moved here from the row's grid, where Watch took its
-cell), `Trim...` (line 3, both modes, owner ruling 2026-12-12: directly under Log; opens the
+cell), `Trim...` (line 4, both modes, owner ruling 2026-12-12: directly under Log; opens the
 Route Trim window's trim form, 3.7c; hover `Choose which part of the recorded flight this route
 repeats.`, greyed with its reason unless the route is Paused with no run under way, not dormant
-and its mission still there), `Add docked modules` (line 4, both modes; `Update parts` until
-2026-12-12), and in Advanced `Link round-trip...` / `Unlink` (line 5); every later line keeps a
-same-width space. A block
+and its mission still there), `Add docked modules` (line 5, both modes; `Update parts` until
+2026-12-12), and in Advanced
+`Unlink` (line 6) on a route an older save linked; every later line keeps a same-width space. A block
 short of lines for its buttons gets one information line (`Delivered so far: ...` or `Not run
-yet.`); only a Basic block with neither a next-run line nor a source mission to name is still
-short after it and draws one bare button line. While a route is renamed, its
+yet.`); a block still short after it draws bare button lines. While a route is renamed, its
 name field leads the block without taking a slot and Rename greys with its reason.
+
+`Warp to next...` (`DrawRouteWarpToNextButton`, state `LogisticsRoutePresentation.DecideRouteWarp`)
+warps the game to 5 s before the route's next run starts and is back at 1x there
+(`RouteRunWarp`; rules in `parsek-logistics-supply-routes-design.md` section 8). Hover `Warps to 5
+seconds before this route's next run starts, then back to 1x. Press again to stop.`, plus ` The last
+run was held back, see Status.` on a route whose last run was. While it warps: `Stop warp`, hover `Stops
+the warp to this route's next run`. Greyed, in this order: a Mission Rewatch; `The route cannot run
+now, see Status` (broken); `The route is paused: Activate it or Send one run first`; `The route
+pauses after this run, so no next run is planned`; `The start of the next run is not known yet`; stock's own
+refusal (`No time warp while your ship is in the atmosphere`, accelerates, moves over the ground, is about to
+crash, a kerbal on a ladder); `An alarm is about to ring`, `Your ship's next maneuver is too close`, `Your
+ship is too close to air or ground to warp`, `Your ship's path is not known far enough ahead to warp`;
+`The next run starts in a few seconds`. Screen messages: `Warping to the next run of <route>, in
+<span>`; `Warp stopped: your ship's maneuver is in <span>`, `... your ship meets air or ground in <span>`,
+`... your ship's path is not known further ahead`, `... the route has no next run any more`, `... KSP allows no time
+warp right now` (or stock's own message); at an alarm the message every Parsek jump has.
 
 `Add docked modules` (owner ruling 2026-10-07, renamed from `Update parts` 2026-12-12) re-captures every endpoint's current parts
 (`RouteEndpointPartAdoption.AdoptCurrentParts`): from then on, what is docked to the origin
@@ -2096,17 +2148,8 @@ title, through the resolver the Route History's held rows use
 
 `MinWindowWidth` is 1410 in both modes, so a mode switch never resizes the window.
 
-The link picker (window 7) is its own `GUILayoutWindow`, armed only from an expanded route's
-`Link round-trip...` (Advanced only), reached by the seam's `op=picker picker=link`, which
-refuses `picker-hidden-in-basic` in Basic. A switch to Basic closes it (the `LogisticsLinkPicker`
-entry of the Basic close set). It draws in the shared picker look (3.2, `UI/PickerWindowLayout.cs`):
-the `Link 'X' with:` heading in the table section-header style, one candidate toggle per table
-row inside the dark body box, `Link` / `Cancel` at 100 px. It opens next to the clicked
-`Link round-trip...` button (to its left, since that column sits at the window's right edge),
-or centred over the Logistics window when the seam opens it.
-
 Pictures: GUI-3 (`ib-logistics-collapsed-advanced`, `ib-logistics-expanded-advanced`,
-`ib-logistics-linkpicker-advanced`, `ib-logistics-basic`), GUI-1 (`ksc-logistics-advanced`,
+`ib-logistics-basic`), GUI-1 (`ksc-logistics-advanced`,
 `ksc-logistics-basic`, `ksc-logistics-nearmiss-advanced`), GUI-13 (populated candidates),
 GUI-20..23 (the hold states), GUI-26 (the create dialog).
 
@@ -2274,8 +2317,9 @@ they arrive (owner ruling R15, 2026-12-13): the launch leg (`Launch from KSC, lo
 <stop>`, `... by grappling <vessel>` for a claw), a mining stretch (`Load by mining on <body>`),
 each with a tick box; and grey lines with no box (an empty Use cell): the docked time at a stop a
 leg leaves again (`Docked at <stop>`, Cargo `waiting time`, or `waiting time, kept` when the route plays the recorded wait in full; `Start depot: <stop>` / `gives <cargo>
-each run` above the first ticked leg of a stop start that can start a route) and the time from the last dock on (`After
-docking at <stop>`). A create form starts with every leg ticked (a flight that
+each run` above the first ticked leg of a stop start that can start a route) and the time from the last dock on (`Docked at
+<stop>, then undocked`, Cargo `a run ends when it has delivered and undocked`; SURFACE CHANGE 2027-01-01, before `After docking at <stop>` /
+`always left out: a route ends at its last dock`). A create form starts with every leg ticked (a flight that
 qualifies only in part: with that part ticked); a trim form with the route's
 current trim. Under the rows: `Now: ...`
 (trim form), then `After trim: ...` / `Route: ...` (origin -> destination, one run's time without the docked time it leaves out, the docked time it keeps inside its real span, and the time between two runs, `Runs about every 2y 57d.`) or the selection's refusal, then at most one amber warning (a
@@ -2314,7 +2358,7 @@ Top to bottom:
 | Timeline | the same heads, then one row per game day with anything in it, in two shades by turns: `Flea 2 launch`, `Hopper 13 +2 3 launches`, milestones with place and points; `flown to day 64` where a column ends; the line `You are on day 61. The others have already flown what is below.`, and below it another tint. Over 60 lines: headings `101-200` with launches and points, only the own one open |
 | `Launches` (Timeline) | a switch that hides the launches and the ships' names |
 | Milestones, first column of the header | how many milestones nobody has points for (`41 milestones still open`). Above it, where there are any, `12 parts do not count`: the installed parts of the editor's tabs with other values than in the game (in a game made before 2026-12-30 also those outside its part sets). Its hover gives the titles of the first ten: `Installed here, and a flight with one gets 0 points: LV-X2 Engine, Mk5 Pod and 10 more.` |
-| Milestones, one block per player, in the player's color | the name, for a rival as the label of a switch that shows or hides that rival's flights (from the next scene on; greyed with a reason while race writes are held); `12.50 points, 5 first places`; `at day 61`, or `day 61, other settings` when their difficulty settings are not the game's, `day 61, files changed` when files in their folder were changed, or `day 61, not scoring` while the player's tech tree, physics settings or planets are not the ones the game was made for, or once their game has come to a mark on the whole save, and the hover then says which: `Flights recorded in it now get 0 points: it has another tech tree.`, `Nothing scores from day 32 on: research under another tech tree.`; `site 2, 520 m` (the stock site reads `KSC`) |
+| Milestones, one block per player, in the player's color | the name, for a rival as the label of a switch that shows or hides that rival's flights (from the next scene on; greyed with a reason while race writes are held); `12.50 points, 5 first places`; `at day 61`, or `day 61, other settings` when their difficulty settings are not the game's, `day 61, files changed` when files in their folder were changed, or `day 61, not scoring` while the player's tech tree, physics settings or planets are not the ones the game was made for, or once their game has come to a mark on the whole save, and the hover then says which: `Flights recorded in it now get 0 points: it has another tech tree.`, `Nothing scores from day 32 on: research under another tech tree.`; `KSC C, 520 m` (KSC A is the stock site, KSC B to KSC D the others) |
 | Milestones, the table | every first of the ladder under its body's name, one cell per player, and what the first is worth |
 | hover strip | two lines (`TooltipEchoBox`), then `Close` |
 
@@ -2452,8 +2496,8 @@ Status words (`SpawnCandidateStatus`), in priority order, with the hover each ca
 | `Never` | plain | greyed | why it never becomes real (`NeverRealReasonText`), e.g. `It is recovered later, so it never becomes real` or `A replay of a looped mission or supply route never becomes real` |
 | `Too far` | plain | greyed | `Warp needs you within 100 m; it is 140 m away` |
 | `Too fast` | plain | greyed | `Warp needs less than 1 m/s relative speed; it is passing at 8.1 m/s` |
-| `Leaves` | countdown amber | live | `Leaves this orbit on <date> for Mun; it does not spawn here`; the Warp hover is `Warps to just before <craft> leaves orbit on <date>; it does not spawn here.` |
-| `Leaving` | orange | greyed | `Leaving this orbit now for Mun; it does not spawn here` |
+| `Leaves` | countdown amber | live | `Leaves on <date> for Mun; it does not spawn here`; the Warp hover is `Warps to just before <craft> leaves on <date>; it does not spawn here.` The line under the row, which other live rows do not have: `Warp goes to its departure for a new orbit; follow it there to warp to its spawn` |
+| `Leaving` | orange | greyed | `Leaving now for Mun; it does not spawn here` |
 | `Ready` | green | live | `Close and slow enough to warp; it becomes real on <date>`; the Warp hover is `Warps to <date>, when <craft> becomes real.` |
 | `Passed` | plain | greyed | `Its spawn time, <date>, has passed` |
 
@@ -2466,10 +2510,9 @@ Warp, by `SpawnWarpOutcomeWatch` (`<craft> did not spawn: <reason>.` or `<craft>
 spawned yet: <reason>.`; a spawn that works keeps the spawner's `has appeared!` and adds
 nothing). The departure
 destination is words, never a raw value (`SelectiveSpawnUI.FormatDepartureDestination` over
-`DepartureKind`): `for Mun` (another body), `for a new orbit` (same body), `to land on Kerbin`
-(Landed or Splashed terminal), `to come down on Kerbin` (Destroyed terminal). A surface
-terminal is decided before any orbit comparison, and its body is the one the flight ended on
-(`SelectiveSpawnUI.TerminalSurfaceBody`: terminal position, endpoint body, last point).
+`DepartureKind`): `for Mun` (another body), `for a new orbit` (same body), `for orbit` and `for another place` (from the ground), `to land on Kerbin`
+(Landed or Splashed terminal), whose body is the one the flight ended on
+(`ShipDepartureFinder.TerminalSurfaceBody`: terminal position, endpoint body, last point).
 
 Which craft are listed: every ship's ghost drawn within `ParsekFlight.NearbySpawnRadius` (200 m) and at
 most `MaxListRelativeSpeed` (20 m/s) from the player (`SelectiveSpawnUI.IsListedCandidate`), stand-ins of
@@ -2482,7 +2525,7 @@ changes (`Nearby ghost: ...`: the drawn recording, the one that spawns, or the r
 Footer: the single-line tooltip echo strip, then `Warp to Next Spawn` (expands; greyed when no
 listed craft can be warped to, with the hover `No craft here can be warped to right now; its row says
 why.`, or the camera drone's reason; else its hover, `Warps to when <craft> becomes real, in 56s.` or
-`Warps to just before <craft> leaves orbit in 2m 0s; it does not spawn here.`, is handed to
+`Warps to just before <craft> leaves in 2m 0s; it does not spawn here.`, is handed to
 the strip explicitly, because the button draws below it; a jump that loses other ships names them in
 this hover and in a row's Warp hover, SURFACE CHANGE 2026-12-30) and `Close` (132 px), the resize
 handle and drag.
@@ -2582,7 +2625,7 @@ The three cursor ghost menus are exempt and leave the windows drawn.
 | `Action Blocked` | `ParsekResourceBlock` | `CommittedActionDialog` | the stock-control click-blocks (3.13) | 1: `OK` |
 | `Confirm: Re-Fly` | `ParsekRewindInvoke` | `RewindInvoker` | the Recordings-table, Missions-tab and Timeline `Fly` buttons | 2: `Fly`, `Cancel` |
 | `Save failed` | `ParsekSceneExitSaveFailed` | `SceneExitInterceptor` | a throwing `SaveGame` on a flight -> main-menu exit | 1: `OK` |
-| ghost icon context menu (title = vessel name) | `ParsekGhostIconMenu` | `Patches/GhostVesselLoadPatch.cs` | left-click on a ghost orbit node in map view | 3: `Focus`, `Set As Target`, one dynamic third (2 while the camera drone is the active vessel, in a far watch or a Mission Rewatch flight: no `Set As Target`; 2 on a rival's ghost: no `Watch`) |
+| ghost icon context menu (title = vessel name) | `ParsekGhostIconMenu` | `Patches/GhostVesselLoadPatch.cs` | left-click on a ghost orbit node in map view | 3: `Focus`, `Set As Target`, one dynamic third (2 while the camera drone is the active vessel, in a far watch or a Mission Rewatch flight: no `Set As Target`; 2 on a rival's ghost: no `Watch`). SURFACE CHANGE 2026-12-31: when the same click also opens stock's Add Maneuver menu (the icon lies on the player's orbit line), both take presses and this menu stands below the stock one (`Patches/MapMenuPairPatch.cs`, for the marker menu too) |
 | `Ghost` (Tracking Station popup) | `ParsekTrackingStationGhostMenu` | `ParsekTrackingStation` (spawned through `GhostMarkerPopup.Show`) | left-click on a ghost's map icon or Parsek marker (`UpdateSelectedGhostPopup`); a list row click only selects and focuses | 1: `Warp to Spawn` or a duration-suffixed label, greyed when nothing can spawn (a looped replay always). The text above it ends with `Lost on the way: ...` when the jump loses other ships |
 | flight map ghost marker menu (title = ghost name; owner ruling 2026-11-29) | `ParsekFlightGhostMarkerMenu` | `ParsekFlightMapMarkers.GhostMenu.cs` (spawned through `GhostMarkerPopup.Show`) | left-click on a Parsek-drawn ghost marker (no map ProtoVessel) in map view; closes on an outside press, Escape, the pause menu, the map closing, a scene change, the marker going away or its committed slot shifting | 1: the map Watch entry (`Watch`, `Stop Watching`, `Watch (Inactive)`, `Refresh Watch`), greyed with the far-watch reason as its hover |
 | `Confirm: Seal Unfinished Flight` | - | `UnfinishedFlightSealHandler` | any `Seal` button | 2: `Seal Permanently`, `Cancel` |
@@ -2634,7 +2677,7 @@ grey icon and line and the yellow label.
 | Ghost map markers (flight map) | `MapMarkerRenderer` via `ParsekFlightMapMarkers.DrawMapMarkers` | FLIGHT map | LEFT click opens the ghost marker menu (one Watch entry, 3.12); RIGHT click toggles a sticky label | a marker for a ghost with no ProtoVessel; `ParsekFlightMapMarkers.DrawMapMarkers` decides absence through its skip conditions |
 | Ghost map markers (Tracking Station) | `ParsekTrackingStation.DrawAtmosphericMarkers` | TRACKSTATION | LEFT click opens the `Ghost` popup; RIGHT click pins | the same, plus a click-block while the popup is open |
 | Rivals' names in flight (owner answer 2026-11-15, plan R3W-16) | `ParsekFlightRivalLane.DrawLabels`, called from `ParsekFlight.OnGUI` | FLIGHT, a race with a rival's ghost in view | none | whose ghost it is: `Ana: Kerbal X` over each ghost, in the color of the rival's look (`RivalStyleSource`); not for debris. Stock's rules for a ship's own label hold: hidden on the map, by F2, by the vessel label key (F4) and past stock's ship label distance |
-| Logistics launcher tint | `ParsekUI.DrawWindow` | wherever the main window draws | none | the ONLY at-a-glance broken-route signal (red), and the cyan pending-candidate hint |
+| Logistics launcher tint | `ParsekUI.DrawWindow` | wherever the main window draws | none | the ONLY at-a-glance broken-route signal (red), on `Open Logistics` while the candidate banner is drawn |
 | Mission Rewatch entry curtain (owner approval 2026-12-01 17:14Z) | `FarWatchController.DrawRewatchCurtain`, called first in `ParsekFlight.OnGUI` (`GUI.DrawTexture`, so in no `.gui.json`) | FLIGHT, the rewatch visit's flight only | none | nothing: a black screen over the view from the visit's first frame until the pad framing is on screen (at most 20 s), so the drone's parking orbit is never seen (design-mission-rewatch.md 11 item 16) |
 
 **The purchase button on stock's missing-parts launch window** (owner ruling 2026-12-30) is not
@@ -2665,7 +2708,7 @@ Tracking Station markers, the Logistics tint.
 or two-line help strip in 13 windows: single-line in Missions, Timeline, Logistics, Log, Route
 History, Mission Profile, Route Trim and Real Spawn Control; two-line in the main window,
 Kerbals, Settings and both Test Runners.
-The Logistics link picker has none. It draws exactly one `Space` plus one
+It draws exactly one `Space` plus one
 `Label` per pass at a probe-measured fixed height (23 px single-line, 38 px two-line), so the
 control count and the window height never move on hover, and it marquee-scrolls overflowing
 text at 60 px/s rather than clipping (`UI/TooltipMarquee.cs`). It sits directly above the
@@ -2795,7 +2838,7 @@ One has left (117, 2026-12-29): the dock line of a looped mission (`ParsekPlayba
 | Watch mode | 7 (`WatchModeController` 4, `ParsekFlight` 1, `FarWatchController` 1, `WatchWarpCapController` 1) | the 200 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01); the watch-end countdown `Watch ending: back to <ship> in N` (2026-12-01); the watch warp cap message `Cannot warp faster than 100x while ...` (2026-12-13) |
 | Logistics | 10 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `RouteEndpointPartAdoption`, `UI/LogisticsWindowUI.cs` 2) | `RouteEndpointPartAdoption`: the `Add docked modules` press notice, one per confirmed `Update`, changed or not (owner request 2026-12-12) |
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
-| Route station hold | 2 (`Missions/StationLoopCancel.cs`: `ObserveRouteHold` 2) | `Supply route <route> paused: ...` / `resumed: ...` for a loop route held because its station left the recorded orbit, naming the cause, how far off the station or base is (`57 km off, the ship can follow it up to 13 km; recorded orbit 101.9 x 97.6 km`, `2.6 m/s off`, `340 m away`; 2026-12-29, how far the ship can follow it 2026-12-30) and the fix; one per transition, at most one per route every 10 s (a transition inside it is not posted, then or later), none on the first tick after a load or a pause (2026-12-12). A looped mission posts none (2026-12-24) |
+| Route station hold | 2 (`Missions/StationLoopCancel.cs`: `ObserveRouteHold` 2) | `Supply route <route> paused: ...` / `resumed: ...` for a loop route held because its station left the recorded orbit, naming the cause, how far off the station or base is (`57 km off, the ship can follow it up to 13 km; expected orbit Ap 152.1 km, Pe 148.9 km, inclination 0.1 deg`, `2.6 m/s off`, `340 m away`; 2026-12-29, how far the ship can follow it 2026-12-30, the orbit as Ap, Pe and inclination 2027-01-01) and the fix; one per transition, at most one per route every 10 s (a transition inside it is not posted, then or later), none on the first tick after a load or a pause (2026-12-12). A looped mission posts none (2026-12-24) |
 | Recordings table | 4 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09), the refused Stash's with its button (2026-12-26) |
 | Spawning / proximity | 5 (`VesselSpawner` 3, `ParsekFlight` 2) | the missing-parts line waits for a settled scene (2026-12-23); the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast says the same in both modes since 2026-12-31, when Basic got the window; the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
 | Multiplayer, the race is over | the same 1 | once, at the first look after the end date that could see the rivals: `The game has ended: so far Bogdan leads`, `so far you lead`, or, with everybody synced since the end, `Bogdan wins`, `you win`, `you and Bogdan are joint winners`, `nobody has points`; then once `Everybody has synced: Bogdan wins`, or `Bogdan won stage 1` when the next stage started first; later only when a share from before the end that came late changes who holds what: `A late share changed the final board: Carol wins now` (owner, 2026-11-15), or, with a later stage, `A late share changed stage 1: Carol wins it now` (owner, 2026-12-28). No change of hands is told after the end. Never in flight |
@@ -2804,7 +2847,7 @@ One has left (117, 2026-12-29): the dock line of a looped mission (`ParsekPlayba
 | Multiplayer, a first changed hands | 1 (`RaceWorld/RaceSyncDriver.cs`) | only for a first that is or was the player's and a rival's (owner, 2026-11-15): `Bogdan took Mun landing: day 30 beats your day 42`, `Mun landing is yours: day 31 beats Bogdan's day 40`, `Mun landing is yours now: day 42`, `Bogdan now holds Mun landing: day 50`, `Bogdan matched your day 42 on Mun landing: you share its points`, `You share Mun landing with Bogdan: day 42`, `Bogdan no longer shares Mun landing with you`; more than two things at once (these and the first dates of the next row) become one line for each player: `Bogdan: 5 milestones, 2 taken from you` (`Bogdan: 5 milestones while you were away, ...` after a load), and for what the player did `Space Race: 5 firsts changed hands - see the Space Race window` (`While you were away 5 firsts ...`). In the color of the one player who did it (R7-10). The time of day joins when both dates are on one day. Never in flight |
 | Multiplayer, a first date | the same 1 | when a sync brings another player's first date with points for a milestone, in that player's color: `Bogdan: Mun landing, day 31 (2nd)` (owner, 2026-12-26); not beside a change of hands that names the same date, not at a newcomer's first sync, once for each, none after the end. Never in flight |
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |
-| Multiplayer, who joined and with what | 0 (the same site) | `<name> joined the game` (none after the end date, Q-16), `This game already has four players.`, `<name> already has your look. Yours changes at the next load.`; of two who joined at the same moment on one space center the later one reads `<name> joined at the same moment and has space center 3. Yours is now space center 2, from the next scene on.` (R1-27), and once he has launched each reads `<name> has the same space center as you. You both keep it.`, once. All race messages wait for the next settled scene when one ends as they come. Never in flight |
+| Multiplayer, who joined and with what | 0 (the same site) | `<name> joined the game` (none after the end date, Q-16), `This game already has four players.`, `<name> already has your look. Yours changes at the next load.`; of two who joined at the same moment on one space center the later one reads `<name> joined at the same moment and has KSC C. Yours is now KSC B, from the next scene on.` (R1-27), and once he has launched each reads `<name> has the same space center as you. You both keep it.`, once. All race messages wait for the next settled scene when one ends as they come. Never in flight |
 | Refused race load | 2 (`ParsekRaceBoot.AllowsStart`, `ParsekRaceContentGate.Show`) | a race save that cannot have its space centers here, or whose game this tech tree and these parts keep out; the player stays at, or goes to, the main menu; the second says that flights will not score, when the dialog for it cannot be built |
 | Race load rule | 1 (`Patches/RaceSaveLoadGuardPatch.cs`) | multiplayer design 7.16: `Not loaded: that save is from before the flight of <ship> was merged, and other players may have seen it. To fly earlier, use Rewind.`, `Not loaded: a multiplayer game loads only a save made during a flight that is not merged yet.`, or `Not loaded: that save is not of this multiplayer game.`; the game goes on as it was |
 | Race cheats | 3 (`ParsekRaceCheatHold`) | `This cheat is off in multiplayer games. Try it in a single-player sandbox game.`, one per refused control, the same one again only after 2 s; `KSP's cheats were on. They are off in this multiplayer game.`, one per scene that found one on; `You changed your funds with a cheat. From now on you do not score in this game.` (or `science`), at the cheat that ends the scoring |
@@ -2865,7 +2908,7 @@ frame can never disagree about the control count. Every draw site reads
 | `TabMissions` | `UiComplexityMode.cs` | KEEP | `TimelineWindowUI` (the `Go to` button) | nothing; `Go to` is gated by its TARGET's key, so re-pointing it at a hidden surface would hide it |
 | `MissionsLoopControls` | `UiComplexityMode.cs` | HIDE | `MissionsWindowUI.ShowsLoopAuthoringControls` (read at each draw site) | the loop grid (`Warp to...`, `Loop`, the period cell), the summary's `Next launch` piece, the include checkboxes, the per-vessel interval rows, the foreign partner-journey rows and the loop-selection styling. NOT the `Route` button, `Watch`, `Rewind` / `Forward`, `Log`, the collapse caret, `Fly` / `Seal` or `Go to` |
 | `SettingsSectionLooping` | `:110` | HIDE (`:185`) | `UI/SettingsWindowUI.cs:345`, `:378` | the Looping section |
-| `LogisticsRouteTuning` | `UI/UiComplexityMode.cs` | HIDE | `UI/LogisticsRoutePresentation.cs` (`ShowsRouteTuning`, latched once per pass in `LogisticsWindowUI.DrawWindow`) | the Every stepper (Basic reads the interval), the Runs column, Priority, Link round-trip and its picker, Flights used, the manual-looping clause |
+| `LogisticsRouteTuning` | `UI/UiComplexityMode.cs` | HIDE | `UI/LogisticsRoutePresentation.cs` (`ShowsRouteTuning`, latched once per pass in `LogisticsWindowUI.DrawWindow`) | the Every stepper (Basic reads the interval), the Runs column, Priority, a linked route's Unlink, Flights used, the manual-looping clause |
 | `SettingsSectionDiagnostics` | `:113` | HIDE (`:186`) | `UI/SettingsWindowUI.cs:393` | the Diagnostics section, and with it the only reopen path to `TestRunnerUI` |
 | `SettingsSectionSampleDensity` | `UiComplexityMode.cs` | HIDE | `SettingsWindowUI.DrawSettingsWindow` | the sample-density section |
 
@@ -2874,11 +2917,10 @@ and the `SettingsSectionLooping` gate is read twice in `SettingsWindowUI.DrawSet
 (the section and its click-away commit). `UiSurfaceVisibility.HiddenSurfaces` feeds only the
 mode-change log line (`ParsekUI.FormatHiddenSurfaces`) and is the subject of a doc comment at
 `ParsekUI.cs:471` explaining why the real close set is the hand-written
-`BuildGatedWindowCloseSet`. That set has two targets (GroupPicker left with the group
-picker, 2026-12-09, SpawnControl when Basic got it, 2026-12-31) -
-TestRunner (maps to no `UiSurface`; its launcher lives in the hidden Diagnostics section)
-and LogisticsLinkPicker (its opener is the
-Advanced-only Link control; no lock) - and deliberately omits the Missions, Mission Log, Route
+`BuildGatedWindowCloseSet`. That set has one target (GroupPicker left with the group
+picker, 2026-12-09, SpawnControl when Basic got it, 2026-12-31, LogisticsLinkPicker with its
+window, 2027-01-01) -
+TestRunner (maps to no `UiSurface`; its launcher lives in the hidden Diagnostics section) - and deliberately omits the Missions, Mission Log, Route
 History, Timeline, Logistics and Settings windows.
 
 ## 4. Backend exposure per subsystem
@@ -3405,7 +3447,7 @@ actually bought, against what this table predicted:
 | `find` | every `pointer` step above | CONFIRMED, and it is the half of the pair that worked. The match LADDER is what makes a spec readable: `text=Real Spawn Control` missed the exact rung and PREFIX-matched the live `Real Spawn Control (0)` (`match=prefix matches=1 searched=13`), so a spec never has to guess the count a label carries; the three exact matches read `matches=1 searched=8` / `8` / `13`. GUI-7 pins `match=prefix` so that stays true |
 | `expand` | GUI-3 `ib-logistics-expanded-advanced` and `ib-missions-missions-expanded-advanced`; GUI-4 adds the `key=none` mirror | CONFIRMED with numbers. `key=all` is the affordance that buys the pictures, exactly as predicted: one step over the Logistics window answered `changed=5 expanded=5 total=5` and one over the Missions window `changed=29 expanded=52 total=52` on GUI-3 (`changed=13 expanded=22 total=22` on GUI-4, mirrored by `key=none` -> `changed=22 expanded=0 total=22`). The dumps behind them are 190 and 767 nodes against 121 and 371 collapsed (GUI-4's Missions pair is 402 against 212, and its Recordings pair 513 against 111). The payload's `changed=` is what separates "already open" from "opened by this step" when the two look alike |
 | `target` | GUI-3 `ib-structure-route-advanced` / `ib-structure-mission-advanced`; GUI-4 `bd-structure-mission-advanced` | CONFIRMED and closes GUI-CENSUS-STRUCTURE-WINDOW-HAS-NO-DRIVEABLE-TARGET for the KSC half: the echoes read `steps=4` / `steps=38` / `steps=31` and each window is titled after its subject (`Parsek - Route: KSC -> Mun`, `Parsek - Duna Supply 1`, `Parsek - Kerbal X #2`) instead of "Nothing to show.". NARROWER THAN THIS ROW PROPOSED: it shipped with the two Structure openers only, so `ShowWipeRecordingsConfirmation` and the setter family (`showExpandedStats`, `TimeRangeFilterState`, `showCustomRange`, `sortColumn`, `foldedKerbals`) are still unreachable and every surface this row attributed to them is still dark |
-| `picker` | GUI-3 and GUI-4, both titles each, plus GUI-3's link picker | CONFIRMED: all three excluded window hosts are reachable through their own production openers, and each picker capture's dump carries `windows=4` with the popup's own title - `Manage Groups` (four group rows on GUI-4: `Kerbal X`, `Kerbal X / Debris`, `Kerbal X #2`, `Kerbal X #2 / Debris`), `Set Parent Group` (the `(None / Root level)` toggle plus the non-self rows), and `Link round-trip partner` (`Link 'Route: KSC -> Duna' with:` over a one-route choice). GUI-3's `setparent` also answered its OWN question: `group=Kerbal X #3` resolved, so `GroupPickerPresentation.BuildTreeModel` does publish the auto-generated root group under the name the recording carries. `recording=first` is what lets a committed spec name a row without naming a save-specific id |
+| `picker` (removed 2027-01-01 with the last picker) | GUI-3 and GUI-4, both titles each, plus GUI-3's link picker | CONFIRMED: all three excluded window hosts are reachable through their own production openers, and each picker capture's dump carries `windows=4` with the popup's own title - `Manage Groups` (four group rows on GUI-4: `Kerbal X`, `Kerbal X / Debris`, `Kerbal X #2`, `Kerbal X #2 / Debris`), `Set Parent Group` (the `(None / Root level)` toggle plus the non-self rows), and `Link round-trip partner` (`Link 'Route: KSC -> Duna' with:` over a one-route choice). GUI-3's `setparent` also answered its OWN question: `group=Kerbal X #3` resolved, so `GroupPickerPresentation.BuildTreeModel` does publish the auto-generated root group under the name the recording carries. `recording=first` is what lets a committed spec name a row without naming a save-specific id |
 | `dialog` | wave 2: every lane, as a NEGATIVE assertion. Wave 3: `GUI-10-census-dialogs`, beside each of the six raises | THE OP IS THE READ-ONLY HALF AND STILL IS - it reports a live popup and holds nothing - so the wave-2 reading stands as written: neither prerequisite this row named shipped with `gui-census-ops`, `ExitToSpaceCenter` REFUSES `dialog-required` rather than driving an exit into a modal, `AnswerMergeDialog` drives the re-fly conclusion AND invokes the button inside one call (`DriveReFlyConclusion` -> `TryInvokeMergeButton`) with no frame between, `SimulateStockSwitchClick` turns all three pre-switch cases into typed REJECTEDs, and all six wave-2 lanes' steps answered `open=false count=0 nbuttons=0 name=- title=- buttons=-` so nothing stood over any of the 79 captures. WHAT CHANGED ON 2026-09-15 IS THAT A DIFFERENT DOOR SHIPPED, not that those prerequisites were met: `UiAction op=raise popup=<name>` calls ONE dialog's own production spawn site and STOPS, leaving the modal standing for this op to report and `CaptureScreenshot` to photograph, and `op=dismiss popup=<name> [press=<button>]` takes it down afterwards. So "ALL 21 DIALOGS REMAIN UNPHOTOGRAPHED" is retired: `GUI-10-census-dialogs` (tier operator, host `fixtures/saves/bdock-recorded` at SPACECENTER, run `2026-09-15_1538`, PASS on ATTEMPT 1) photographed SIX, each one read back by this op as `open=true count=1` with its name, title and ordered button list - `actionblocked`, `savefailed`, `wiperecordings`, `wipemilestones`, `fastforward`, `seal`. The seventh raisable row is refused BY NAME on this host (`REJECTED dialog-target-unavailable popup=rewind detail=no-rewind-owner-among=21`) and 14 stay filed with a reason (section 2's dialog row names both sets). THE ONE-MODAL-AT-A-TIME GUARD FIRED LIVE: a second raise while one stood answered `REJECTED dialog-already-open popup=wiperecordings open=ParsekSceneExitSaveFailed count=1`, which is the `count > 1` state this op flags as a finding, prevented. NOTHING MUTATING WAS PRESSED: one harmless `OK` on `actionblocked` (`dismiss popup=actionblocked press=OK via=button`), the other five dismissed unpressed through `DismissPopup`, and the seam REFUSES `press=` on every mutating confirm (`press-not-allowed`) - proven by `recordings.count 21` holding and by all three of `All recordings wiped` / `All milestones wiped` / `Sealed slot=` being `forbidden` and absent. The `seal` row's `ControlTypes.All` input lock, which only its own button callbacks release, was released by the dismiss path (`uiaction dismiss popup=seal released the dialog's own ControlTypes.All input lock`, plus `Seal dialog input lock cleared`). AND THE DUMP IS NOT THE EVIDENCE HERE, STRUCTURALLY: a `PopupDialog` is uGUI while `GuiTreeRecorder` patches the IMGUI funnel, so a dialog CANNOT appear in a `.gui.json` at all - the PNG plus this op's own payload is the whole record |
 | `rect` clamping | every wave-2 lane commands `missions` at 1355 and `logistics` at 1410 | shipped, and GUI-1's own reading run confirmed the width half (`rect=270,8,400,718`). Wave 2 names each floor outright so the spec says what the picture is, and its own echoes report the clamp explicitly - `op=rect window=spawncontrol` came back `rect=270,8,750,300 clamped=false minW=350 minH=150`, and the Timeline floor capture `bd-timeline-refly-minsize-advanced` produced a reading the row did not predict: the seam APPLIED the commanded 520x150 unclamped (`want=270,8,520,150 applied=270,8,520,150 clamped=false min=520,150`) and the window DREW at `270,8,606,245`. So `TimelineWindowUI`'s declared 520x150 is the resize-DRAG floor, not a size the window can occupy - GUILayout expands it to its content, and 606x245 is the smallest the Re-Fly view actually renders at. A "column set pinned wider than its own window" defect therefore cannot be produced at the declared floor for this window, and section 7's floor should be read as a minimum REQUEST rather than a minimum picture |
 
@@ -3415,7 +3457,7 @@ actually bought, against what this table predicted:
 | `find` (resolve a control by label or `ref` from a prior `.gui.json`) | the addressing layer every other op needs; without it a click op can only take indices |
 | `expand` (toggle a disclosure or caret by key) | all 21 Recordings-tab leaf-row cells with their phase colours and status words (tree connectors removed 2026-12-04); chain and grouped blocks; Unfinished Flights member rows; expanded per-vessel interval rows; the `Events (N)` digest and its `Go to` (the digest is removed since Missions Model 1; the `Go to` is on the Docked partner rows); the Logistics route and candidate detail panels (the largest un-photographed control cluster in the mod); the near-miss, dismissed and dormant disclosures; expanded Kerbals owner chains and folded outcome headers; the Career `Pending in timeline` fold |
 | `target` (invoke a typed entry point rather than synthesising a click: `OpenStructureWindowForMission`, `OpenStructureWindowForRoute` (retired 2026-10-01 with the route Log), `ShowWipeRecordingsConfirmation`, `SetUiComplexityMode`-style setters for `showExpandedStats`, `TimeRangeFilterState`, `showCustomRange`, `sortColumn`, `foldedKerbals`) | the populated Structure window in both modes, the Info-expanded stats columns, the time-range filter indicator and every non-default Timeline preset, the custom sliders, every non-default sort direction, the folded Kerbals summary |
-| `picker` (arm a popup over a row selection) | the Group picker in both its titles, and the Logistics link picker - the two windows the seam excludes today by name (`TestCommandUiAction.cs:369-377`) |
+| `picker` (arm a popup over a row selection; removed 2027-01-01 with the last picker) | the Group picker in both its titles, and the Logistics link picker - the two windows the seam excludes today by name (`TestCommandUiAction.cs:369-377`) |
 | `dialog` (raise a `PopupDialog` and HOLD it open for a capture, then answer it) | PREDICTED: all 21 dialogs, behind two prerequisites - `AnswerMergeDialog` needing a surface-only mode (it finds and immediately invokes today, `ParsekTestCommandAddon.cs:2260`) and a path not requiring a live Re-Fly marker (`:2258-2260`), plus the three test hooks that short-circuit a spawn being left null. DELIVERED 2026-09-15, THROUGH A DIFFERENT DOOR and with neither prerequisite met: `op=dialog` stays read-only and the raising is a separate pair, `op=raise popup=<name>` / `op=dismiss popup=<name> [press=<button>]`, each calling ONE dialog's own production spawn site and leaving the modal standing. SIX of the 21 have a picture (`GUI-10-census-dialogs`), the seventh raisable one is refused by name on that host (`dialog-target-unavailable popup=rewind`), and 14 stay filed with the state each would need - section 2's dialog row names all three sets. The two prerequisites above therefore remain the route to the MERGE dialog specifically, not to the family |
 | `rect` clamping (refuse or warn when a commanded rect is below the window's own minimum) | prevents a repeat of the shipped Logistics capture, which was forced to 1280 against a 1410 minimum and photographed a layout no player can produce |
 
@@ -3472,7 +3514,7 @@ tooltip and the badges inherit THAT, which is a stronger blocker than a missing 
 | the stock-UI annotations (R&D, Astronaut Complex, Mission Control) and their tooltip text | a verb that opens a stock facility screen plus `pointer`; the `c2` career fixture with a committed tech, contract and hire is the subject |
 | the currency reservation tooltip (four text forms x two widgets) | `pointer` over a stock uGUI widget rect - the first pointer target that is not a Parsek control |
 | ghost map markers in either scene | the existing `EnterMapView` verb (M-A7) plus a full-screen capture; the sticky variant additionally needs a synthesised right-click on a marker |
-| any tint (Logistics red/cyan, phase colours, amber pending rows, the `(partial)` dim) | the tree carries no colour field, so every tint claim must be paired with a PNG |
+| any tint (Logistics red, phase colours, amber pending rows, the `(partial)` dim) | the tree carries no colour field, so every tint claim must be paired with a PNG |
 
 ## 7. Sizing facts
 
@@ -3495,7 +3537,6 @@ instance and a 1920x1080 player screen. "First-open" rects are seeded only when
 | Real Spawn Control | 350 x 150 (`SpawnControlUI.MinWindowWidth` / `MinWindowHeight`) | 750 x rows (`SpawnControlPresentation.FirstOpenHeight`, 241 for one row) | yes | yes | yes |
 | Test Runner (Settings) | 320 x 600 (`TestRunnerUI.MinWindowWidth` / `MinWindowHeight`) | 440 x 600 | yes | yes, 600 of 720 | yes |
 | Test Runner (global) | 320 x 600 (`TestRunnerShortcut.MinWindowWidth` / `MinWindowHeight`) | 440 x 600 at a FIXED screen position (20, 60), not anchored to the main window | yes | yes | yes. GUI-12 commands it to 620x700 through `op=rect window=testrunnerglobal`, the same rect as its twin, so the two are comparable at a glance |
-| Logistics link picker | 260 x 200 (`LogisticsWindowUI.LinkPickerMinW` / `LinkPickerMinH`) | 360 x 320 (`LinkPickerDefaultW` / `LinkPickerDefaultH`), next to the click or centred over the Logistics window, clamped on screen (`PickerWindowLayout.PlaceOnOpen`) | yes | yes | yes |
 
 Two windows are laid out wider than a 1280 px screen: Logistics (1410) and Missions (1355).
 Every other window's minimum and first-open default fit 1024 px, except the Mission Profile's

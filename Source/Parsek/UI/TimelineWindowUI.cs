@@ -2060,7 +2060,7 @@ namespace Parsek
             warpFieldFocus.BeginPass();
             if (warpBoxOpen && drawAllRows && !entryRows.DrewEveryRow && Event.current.type == EventType.Layout)
                 warpFieldFocus.Take();
-            entryRows.BeginRows(timelineScrollPos.y, EntryRowHeightSignature(), drawAllRows,
+            entryRows.BeginRows(timelineScrollPos.y, timelineWindowRect.height, EntryRowHeightSignature(), drawAllRows,
                 holdRows: warpBoxOpen && mouseHeld);
 
             for (int r = 0; r < drawRowIndices.Count; r++)
@@ -3203,7 +3203,7 @@ namespace Parsek
             Recording end = TimelineRowHover.ResolveLaunchEnd(rec, recordings);
             Mission mission = string.IsNullOrEmpty(rec.TreeId)
                 ? null
-                : MissionStore.FindOriginalMission(rec.TreeId);
+                : MissionFlight.RowOfTree(rec.TreeId);
             return TimelineRowHover.Launch(
                 crew, TimelineRowHover.LaunchEnd(end), mission != null ? mission.Name : null);
         }

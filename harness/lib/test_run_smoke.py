@@ -9376,13 +9376,15 @@ class SnapshotSavesSmokeTests(unittest.TestCase):
             old.append(rid)
         os.makedirs(os.path.join(run.RESULTS_DIR, "dead_save-b.harness-tmp"))
         os.makedirs(os.path.join(run.RESULTS_DIR, "dead_save.harness-tmp"))
-        result = self._attempt(FakeRuntime("pass", launch_files=self._game_writes("b", "c")))
+        # A document names the oldest.
+        with mock.patch.object(run, "_cited_minutes", lambda logger: {"2026-01-01_0000"}):
+            result = self._attempt(FakeRuntime("pass", launch_files=self._game_writes("b", "c")))
         names = set(os.listdir(run.RESULTS_DIR))
         for suffix in ("_save-b", "_save-c", "_save"):
             kept = sorted(n for n in names if n.endswith(suffix) and "SMOKE-snap" in n)
-            self.assertEqual(keep, len(kept), (suffix, kept))
+            self.assertEqual(keep + 1, len(kept), (suffix, kept))
             self.assertIn(result["runId"] + suffix, kept)
-            self.assertNotIn(old[0] + suffix, kept)
+            self.assertIn(old[0] + suffix, kept)
             self.assertNotIn(old[1] + suffix, kept)
         self.assertNotIn("dead_save-b.harness-tmp", names)
         self.assertNotIn("dead_save.harness-tmp", names)

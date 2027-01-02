@@ -219,6 +219,31 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The recording of the ship or kerbal the player flies while it waits for its first
+        /// change (flight recorder design 5.4, row 3): the live flight records it in the
+        /// background and no recorder runs. Empty in every other case.
+        /// </summary>
+        internal static string GetWaitingFlownRecordingIdForTagging()
+        {
+            RecordingTree tree = Instance?.activeTree;
+            if (tree == null || !string.IsNullOrEmpty(tree.ActiveRecordingId) || HasLiveRecorderForTagging())
+                return "";
+            Vessel flown = FarWatchPlayerVessel.Resolve();
+            return flown == null ? "" : ResolveWaitingFlownRecordingId(tree, flown.persistentId);
+        }
+
+        /// <summary>Pure half of <see cref="GetWaitingFlownRecordingIdForTagging"/>.</summary>
+        internal static string ResolveWaitingFlownRecordingId(RecordingTree tree, uint flownPid)
+        {
+            string recordingId;
+            return flownPid != 0u && tree != null && string.IsNullOrEmpty(tree.ActiveRecordingId)
+                && tree.BackgroundMap != null
+                && tree.BackgroundMap.TryGetValue(flownPid, out recordingId)
+                ? recordingId ?? ""
+                : "";
+        }
+
+        /// <summary>
         /// #466: returns true whenever the flight scene is carrying an uncommitted tree,
         /// including outsider-state restores where <see cref="recorder"/> is intentionally
         /// null until the player returns to a tracked vessel.
@@ -321,6 +346,13 @@ namespace Parsek
         // Zero if the scene was loaded from a save / revert (RESUME_SAVED_*).
         private uint freshRolloutVesselPid;
 
+        // The player came back to that vessel after its own flight was saved
+        // (NoteSwitchBackToFreshRollout): from then on it is the end of a saved flight like any
+        // other, and the committed-tree restore takes it. The pid above stays as captured: the
+        // crew placement and the quickload and chain guards ask whether the vessel rolled out in
+        // this scene, which a saved flight does not change.
+        private bool freshRolloutFlightSaved;
+
         // Deferred watch target after fast-forward — the ghost needs one frame
         // to be positioned after the time jump before we can enter watch mode.
         // Uses recording ID (not index) to be safe against list reordering.
@@ -362,6 +394,8 @@ namespace Parsek
             public float time;
             /// <summary>The ship the ghost shows: its next flight's ghost goes on from this sample.</summary>
             public uint shipPid;
+            /// <summary>The player's ship was on rails (<see cref="JumpedRows.CanCompare"/>).</summary>
+            public bool onRails;
         }
 
         internal struct RelativeAnchorPose
@@ -420,6 +454,8 @@ namespace Parsek
         internal int proximityCheckGeneration;
         internal int ProximityCheckGeneration => proximityCheckGeneration;
         internal List<NearbySpawnCandidate> NearbySpawnCandidates => nearbySpawnCandidates;
+        /// <summary>Rows of before a time jump have no speed again yet: Real Spawn Control stays open.</summary>
+        internal bool nearbySpawnRowsSettling;
 
         // --- Floating-origin correction ---
         // Ghosts are plain GameObjects not registered with KSP's FloatingOrigin.
@@ -638,6 +674,8 @@ namespace Parsek
             // recorder.TrackSections into the tree. Without this, mid-flight saves drop the
             // active sparse trajectory chunk, and quickload playback can freeze or drift
             // across the missing interval (#327).
+            // A held part state goes first: it can date back into the section this closes.
+            recorder.SettlePartStateFlickerForSave();
             recorder.CheckpointOpenTrackSectionForSerialization(Planetarium.GetUniversalTime());
 
             int prevPointCount = treeRec.Points.Count;
@@ -645,6 +683,13 @@ namespace Parsek
 
             RecordedDataAppend.Append(treeRec, recorder);
             RecordedDataAppend.FillStart(treeRec, recorder);
+            // What the ship mined so far: the recorder that made these windows does not
+            // survive a load of this save.
+            MergeHarvestWindowsInto(
+                treeRec,
+                recorder.BuildHarvestWindowsForSave(Planetarium.GetUniversalTime()),
+                "recorder",
+                "FlushRecorderIntoActiveTreeForSerialization");
 
             LiftStampedExplicitEndToTrajectoryEnd(treeRec, "FlushRecorderIntoActiveTreeForSerialization");
 
@@ -1013,11 +1058,21 @@ namespace Parsek
             policy?.ShipLosses.NotePieceSplit(originalVessel, newVessel);
             PostSwitchAutoRecorder.OnDecoupleNewVesselForPostSwitchWatch(originalVessel, newVessel);
         }
+        private void OnPartWillDieForPostSwitchWatch(Part part) => PostSwitchAutoRecorder.NotePartDying(part);
+        private void OnPartJointBreakForPostSwitchWatch(PartJoint joint, float breakForce)
+        {
+            if (breakForce > 0f)
+                PostSwitchAutoRecorder.NotePartTornOff(joint?.Child);
+        }
         // Always subscribed too: what a recorded ship nobody records loses to this flight.
         private void OnPartWillDieForShipDamage(Part part) =>
             policy?.ShipLosses.NotePartDying(part, sceneChangeInProgress);
-        private void OnPartJointBreakForShipDamage(PartJoint joint, float breakForce) =>
+        private void OnPartJointBreakForShipDamage(PartJoint joint, float breakForce)
+        {
             policy?.ShipLosses.NoteJointBroke(joint, breakForce, sceneChangeInProgress);
+            SplitBrancher.OnPartJointBreak(joint, breakForce);
+        }
+        private void OnPartDeCouple(Part part) => SplitBrancher.OnPartDeCouple(part);
         private void OnDecoupleNewVesselDuringSplitCheck(Vessel originalVessel, Vessel newVessel) =>
             SplitBrancher.OnDecoupleNewVesselDuringSplitCheck(originalVessel, newVessel);
 
@@ -1086,8 +1141,8 @@ namespace Parsek
         // UI and test-command entry points; the bodies live on SpawnHost.
         internal void WarpToRecordingEnd(int recordingIndex, string drawnKey = null) =>
             SpawnHost.WarpToRecordingEnd(recordingIndex, drawnKey);
-        internal void WarpToDeparture(int recordingIndex, double departureUT) =>
-            SpawnHost.WarpToDeparture(recordingIndex, departureUT);
+        internal void WarpToDeparture(int recordingIndex, double departureUT, string drawnKey = null) =>
+            SpawnHost.WarpToDeparture(recordingIndex, departureUT, drawnKey);
         internal void FastForwardToRecording(Recording rec) => SpawnHost.FastForwardToRecording(rec);
         internal void FastForwardToEventUT(double eventUT, string label) => SpawnHost.FastForwardToEventUT(eventUT, label);
         internal void WarpToNextCraftSpawn() => SpawnHost.WarpToNextCraftSpawn();
@@ -1270,9 +1325,12 @@ namespace Parsek
             GameEvents.onPartCouple.Add(OnPartCouple);
             GameEvents.onPartUndock.Add(OnPartUndock);
             GameEvents.onVesselsUndocking.Add(OnVesselsUndocking);
+            GameEvents.onPartWillDie.Add(OnPartWillDieForPostSwitchWatch);
+            GameEvents.onPartJointBreak.Add(OnPartJointBreakForPostSwitchWatch);
             GameEvents.onPartDeCoupleNewVesselComplete.Add(OnDecoupleNewVesselForPostSwitchWatch);
             GameEvents.onPartWillDie.Add(OnPartWillDieForShipDamage);
             GameEvents.onPartJointBreak.Add(OnPartJointBreakForShipDamage);
+            GameEvents.onPartDeCouple.Add(OnPartDeCouple);
             GameEvents.onGroundSciencePartDeployed.Add(OnGroundSciencePartDeployed);
             GameEvents.onGroundSciencePartRemoved.Add(OnGroundSciencePartRemoved);
             GameEvents.onNewVesselCreated.Add(OnNewVesselCreatedForGroundPart);
@@ -1553,7 +1611,8 @@ namespace Parsek
 
             PlaybackHost.ReapplyGhostsAtLateUpdate(Lane, Positioner);
             rivalLane?.ReapplyAtLateUpdate();
-            GhostHullMarkerPass.Run(engine, activeGhostChains, vesselGhoster, PlaybackHost.claimedVesselHoldGhosts);
+            GhostHullMarkerPass.Run(engine, activeGhostChains, vesselGhoster,
+                PlaybackHost.claimedVesselHoldGhosts, PlaybackHost.siblingHoldGhosts);
             // After the ghosts are placed for this frame: the far watch's drone-to-ghost check.
             farWatch?.SampleGhostDeviation();
             PlaybackHost.SampleGhostsNearVessels();
@@ -1883,9 +1942,12 @@ namespace Parsek
             GameEvents.onPartCouple.Remove(OnPartCouple);
             GameEvents.onPartUndock.Remove(OnPartUndock);
             GameEvents.onVesselsUndocking.Remove(OnVesselsUndocking);
+            GameEvents.onPartWillDie.Remove(OnPartWillDieForPostSwitchWatch);
+            GameEvents.onPartJointBreak.Remove(OnPartJointBreakForPostSwitchWatch);
             GameEvents.onPartDeCoupleNewVesselComplete.Remove(OnDecoupleNewVesselForPostSwitchWatch);
             GameEvents.onPartWillDie.Remove(OnPartWillDieForShipDamage);
             GameEvents.onPartJointBreak.Remove(OnPartJointBreakForShipDamage);
+            GameEvents.onPartDeCouple.Remove(OnPartDeCouple);
             GameEvents.onGroundSciencePartDeployed.Remove(OnGroundSciencePartDeployed);
             GameEvents.onGroundSciencePartRemoved.Remove(OnGroundSciencePartRemoved);
             GameEvents.onNewVesselCreated.Remove(OnNewVesselCreatedForGroundPart);
@@ -3300,7 +3362,10 @@ namespace Parsek
             ParsekLog.Info("FarWatch", string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 "watch request rec=#{0} decision={1} state={2}", index, d, stateBefore));
             if (farWatch.ActOnWatchRequest(d, index, recordingId))
+            {
+                farWatch.ForgetGroundRefusal();
                 return;
+            }
             if (d == FarWatchWatchRequest.FollowInFarWatch)
             {
                 // A follow switch during a far watch: the drone moves to the new ghost, so the
@@ -3310,6 +3375,7 @@ namespace Parsek
             }
             if (FarWatchDecisions.RoutesToTodaysEntry(d, stateBefore))
             {
+                farWatch.ForgetGroundRefusal();
                 watchMode.EnterWatchMode(index);
                 return;
             }
@@ -3344,8 +3410,53 @@ namespace Parsek
             bool watched = inList && watchMode.WatchedRecordingIndex == index;
             bool sameBody = resolvable && IsGhostOnShipBody(index);
             double dist = resolvable ? GhostDistanceToShipForFarWatch(index) : double.NaN;
+            // The ground reading is left out for the button: with it a near ghost takes another way to
+            // the same watch, and the button is on either way.
             return farWatch.DecideWatchRequest(index, resolvable, watched, sameBody, dist,
-                forButton ? "watch-button" : "watch-request", forButton, out hover);
+                forButton ? "watch-button" : "watch-request", forButton, out hover,
+                needsGround: !forButton && resolvable && GhostNeedsGroundView(index, dist));
+        }
+
+        /// <summary>
+        /// Whether ghost <paramref name="index"/> is low over the ground and so far from the player's
+        /// ship that stock draws no ground round it (<see cref="FarWatchGroundView.Needs"/>). The
+        /// altitude is the replay's own, which no floating-origin shift or warp tick moves.
+        /// </summary>
+        internal bool GhostNeedsGroundView(int index, double distanceToShip)
+        {
+            if (!(distanceToShip >= FarWatchGroundView.EnterDistanceMeters)
+                || FarWatchDecisions.IsUnknownDistance(distanceToShip) || !IsGhostOnShipBody(index))
+                return false;
+            // A supply run that mines while it is recorded keeps its proof only in a near watch.
+            if (recorder != null && (farWatch == null || farWatch.State == FarWatchState.Idle)
+                && recorder.FarWatchWouldLoseMinedRun())
+            {
+                ParsekLog.VerboseRateLimited("FarWatch", "ground-view-mined-run",
+                    "near watch kept over a low ghost: the recorded supply run has mined", 30.0);
+                return false;
+            }
+            GhostPlaybackState gs = WatchedGhostStateForFarWatch(index);
+            if (gs == null || gs.ghost == null || string.IsNullOrEmpty(gs.lastInterpolatedBodyName))
+                return false;
+            return FarWatchGroundView.Needs(true,
+                ReadGhostHeightOverGroundCore(gs.ghost.transform, gs.lastInterpolatedBodyName, gs.lastInterpolatedAltitude),
+                distanceToShip);
+        }
+
+        /// <summary>The ghost's replayed altitude over the ground under it; NaN for a body with no ground.
+        /// Above any terrain by more than the rule's height the ground is not read.</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static double ReadGhostHeightOverGroundCore(Transform ghost, string bodyName, double altitude)
+        {
+            CelestialBody body = FlightGlobals.GetBodyByName(bodyName);
+            if (body == null || body.pqsController == null)
+                return double.NaN;
+            double maxTerrain = body.pqsController.radiusMax - body.pqsController.radius;
+            if (!(altitude - maxTerrain < FarWatchGroundView.EnterHeightMeters))
+                return altitude - maxTerrain;
+            Vector3d pos = ghost.position;
+            double terrain = body.TerrainAltitude(body.GetLatitude(pos), body.GetLongitude(pos), true);
+            return FarWatchGroundView.HeightOverGround(altitude, terrain, body.ocean);
         }
 
         /// <summary>
@@ -3837,6 +3948,15 @@ namespace Parsek
         /// <summary>Stock just wrote the flight camera's pivot (<see cref="FlightCameraTransformPatch"/>).</summary>
         internal void OnStockCameraTransformWritten(FlightCamera cam) => watchMode?.OnStockCameraTransformWritten(cam);
 
+        /// <summary>Stock is about to take its horizon frame (<see cref="WatchCameraHorizonPatch"/>).</summary>
+        internal void TurnStockFrameToGhostHorizon(FlightCamera cam, ref Quaternion frame) =>
+            watchMode?.TurnStockFrameToGhostHorizon(cam, ref frame);
+
+        /// <summary>The frame the watch camera's angles are read in (design-far-watch.md 7.7).</summary>
+        internal Quaternion ReadWatchCameraFrame(bool stars) => watchMode.ReadWatchCameraFrame(stars);
+
+        internal bool IsFarWatchDroneStillAtShip => farWatch != null && farWatch.IsDroneStillAtShip;
+
         /// <summary>The far watch changed its held camera frame with the view kept: the roll eases.</summary>
         internal void ArmWatchCameraRollForFarWatch(string context) => watchMode?.ArmWatchCameraRoll(context);
         internal void ArmWatchCameraRollForFarWatch(string context, Vector3 fromForward, Vector3 fromUp, float seconds)
@@ -3873,7 +3993,7 @@ namespace Parsek
             onShipBody = resolvable && IsGhostOnShipBody(index);
             distanceToShip = resolvable ? GhostDistanceToShipForFarWatch(index) : double.NaN;
             return farWatch.DecideWatchRequest(index, resolvable, false, onShipBody, distanceToShip,
-                "w-loop-copy", false, out _);
+                "w-loop-copy", false, out _, needsGround: resolvable && GhostNeedsGroundView(index, distanceToShip));
         }
 
         /// <summary>Carries out a far-watch-owned W decision for a loop copy (the hand-back).</summary>
@@ -4188,14 +4308,30 @@ namespace Parsek
             public bool BaselineSasEnabled;
             public int BaselineSasMode;
             public bool RotationCommandSeen;
-            // After a time jump: SAS alone steadies the ship until here; NaN when it does not.
+            // The ship moves without the player until here (StepJumpSteadying); NaN when it does not.
             public double JumpSteadyingUntilUt = double.NaN;
             public bool JumpSteadyingRcsFired;
+            // What the window above is for: a jump, a load, the end of a warp or a docking magnet.
+            public string SteadyingCause;
+            public bool SteeredInMagnetPull;
+            public string MagnetPortState;
+            // Frames the watch did not compare: a warp ran or the ship was on rails.
+            public bool BackFromWarp;
+            public bool MagnetPullUnderWarp;
+            public List<PartModule> CachedDockingPorts = new List<PartModule>();
             public float PassiveAttitudeDriftDegrees;
             public Dictionary<string, ResourceAmount> BaselineResources;
             public Dictionary<string, InventoryItem> BaselineInventory;
             public Dictionary<string, int> BaselineCrew;
             public HashSet<string> BaselinePartStateTokens = new HashSet<string>();
+            // A crashed flight is undecided (design 5.4 game rule 11): the stricter first change.
+            public bool CrashedFlightWaits;
+            public ShipActPicture ShipPicture;
+            public HashSet<uint> PartsTornOff = new HashSet<uint>();
+            // The ship's drain valves, read from the baseline on and under warp too: a valve can be
+            // opened and the tank empty before the recording starts.
+            public readonly DrainValvePoll DrainValves = new DrainValvePoll();
+            public readonly List<PartEvent> ValveEvents = new List<PartEvent>();
             public bool ModuleCachesDirty;
             public int CachedPartCount;
             public List<(Part part, ModuleEngines engine, int moduleIndex)> CachedEngines
@@ -4524,6 +4660,14 @@ namespace Parsek
                     $"OnVesselsUndocking: kerbal-left-vehicle not routed as a not-recording EVA " +
                     $"(recording={IsRecording} kerbalAlive={kerbalVessel != null} " +
                     $"activePid={FlightGlobals.ActiveVessel?.persistentId ?? 0u})");
+                yield break;
+            }
+            // The background recorder's split check, which runs first, has recorded him.
+            if (activeTree != null && activeTree.BackgroundMap.ContainsKey(kerbalVessel.persistentId))
+            {
+                ParsekLog.Verbose("Flight",
+                    $"OnVesselsUndocking: kerbal-left-vehicle already recorded in the background " +
+                    $"(kerbalPid={kerbalVessel.persistentId}) - no second EVA branch");
                 yield break;
             }
             OnCrewOnEva(evaData);

@@ -450,6 +450,132 @@ namespace Parsek.Tests.Logistics
                 && l.Contains("plausibility cap applies") && l.Contains("Ore:recorded=120"));
         }
 
+        // ------------------------------------------------------------------
+        // The recorder stops and starts while the drills run (todo
+        // MINER-ROUTE-NOT-OFFERED): a quickload inside one recording, and a
+        // switch away and back that starts a continuation leg.
+        // ------------------------------------------------------------------
+
+        // catches: a run rejected as an untracked gain because the player
+        // quickloaded while mining. The save's window ends at UT 200 with 50 Ore,
+        // the resumed recorder's starts at UT 210 with 55.
+        [Fact]
+        public void CheckTransportGains_QuickloadWhileMining_CreditsTheSecondsBetweenTheWindows()
+        {
+            RecordingTree tree = BuildKscTree(out Recording root, out Recording merge);
+            var rates = new Dictionary<string, double> { ["Ore"] = 1.0 };
+            RouteHarvestWindow saved = HarvestWindow(150.0, 200.0, Ore(0.0), Ore(50.0), closedAtStop: true);
+            saved.PlausibleRates = rates;
+            RouteHarvestWindow resumed = HarvestWindow(210.0, 300.0, Ore(55.0), Ore(120.0), openedAtStart: true);
+            resumed.PlausibleRates = rates;
+            root.RouteHarvestWindows = new List<RouteHarvestWindow> { resumed, saved };
+
+            HarvestGainCheckResult result = RouteHarvestAnalysis.CheckTransportGains(
+                tree, merge, ColonyWindow(120.0, 20.0), RouteAnalysisLogMode.Diagnostic);
+
+            Assert.Equal(HarvestGainOutcome.Covered, result.Outcome);
+            Assert.Equal(120.0, result.HarvestedManifest["Ore"], 6);
+            Assert.Equal(120.0, result.PlausibleHarvestedManifest["Ore"], 6);
+        }
+
+        // catches: cargo that came aboard between two windows credited as mined where no
+        // converter ran across the gap, or beyond what the converters could make in it.
+        [Theory]
+        [InlineData(true, true, false, 5.0, 5.0)]
+        [InlineData(true, false, false, 0.0, 0.0)]  // the second window opened by itself: the drill stood still between
+        [InlineData(false, true, false, 0.0, 0.0)]  // the first one closed by itself
+        [InlineData(true, true, true, 0.0, 0.0)]    // free-inputs cheat
+        public void CollectResumedWindowGains_NeedsBothRecorderEdges(
+            bool closedAtStop, bool openedAtStart, bool cheat, double witnessed, double plausible)
+        {
+            RouteHarvestWindow a = HarvestWindow(150.0, 200.0, Ore(0.0), Ore(50.0), closedAtStop: closedAtStop);
+            a.FreeInputsCheat = cheat;
+            RouteHarvestWindow b = HarvestWindow(210.0, 300.0, Ore(55.0), Ore(120.0), openedAtStart: openedAtStart);
+
+            List<RouteHarvestAnalysis.BridgedHarvestGain> gains = RouteHarvestAnalysis.CollectResumedWindowGains(
+                new List<RouteHarvestWindow> { a, b }, 0.0, DockUT);
+
+            Assert.Equal(witnessed > 0.0 ? 1 : 0, gains.Count);
+            if (gains.Count == 1)
+            {
+                Assert.Equal(witnessed, gains[0].Witnessed["Ore"], 6);
+                Assert.Equal(plausible, gains[0].Plausible["Ore"], 6);
+                Assert.Equal(210.0, gains[0].BoundaryUT);
+            }
+        }
+
+        [Fact]
+        public void CollectResumedWindowGains_LimitsToTheRateOverTheGap_AndToTheRunsWindows()
+        {
+            var rates = new Dictionary<string, double> { ["Ore"] = 1.0 };
+            RouteHarvestWindow a = HarvestWindow(150.0, 200.0, Ore(0.0), Ore(50.0), closedAtStop: true);
+            a.PlausibleRates = rates;
+            RouteHarvestWindow b = HarvestWindow(210.0, 300.0, Ore(110.0), Ore(120.0), openedAtStart: true);
+            b.PlausibleRates = rates;
+            var windows = new List<RouteHarvestWindow> { a, b };
+
+            RouteHarvestAnalysis.BridgedHarvestGain gain = Assert.Single(
+                RouteHarvestAnalysis.CollectResumedWindowGains(windows, 0.0, DockUT));
+            Assert.Equal(60.0, gain.Witnessed["Ore"], 6);
+            Assert.Equal(10.0 * RouteHarvestCapture.PlausibilityMargin, gain.Plausible["Ore"], 6);
+
+            // A window that starts after the dock belongs to the next part of the flight.
+            Assert.Empty(RouteHarvestAnalysis.CollectResumedWindowGains(windows, 0.0, 205.0));
+            // Two readings that overlap have no seconds between them.
+            b.StartUT = 190.0;
+            Assert.Empty(RouteHarvestAnalysis.CollectResumedWindowGains(windows, 0.0, DockUT));
+        }
+
+        // The flight of the playtest: mine, switch away while the drills run, switch back 50 s
+        // later (the continuation leg starts), mine on, dock. Both legs measured, so the run is
+        // covered: 50 + 30 while away + 40. The same when the ship dropped a stage in its first
+        // leg, whose manifest names the parts of the launch.
+        // catches: the bridge wanting equal part sets where the anchor walk takes fewer parts,
+        // which refused such a flight as an untracked gain.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void CheckTransportGains_SwitchAwayAndBackWhileMining_Covered(bool droppedAStage)
+        {
+            RecordingTree tree = BuildChainKscTree(
+                out Recording leg1, out Recording leg2, out Recording merge,
+                leg1EndOre: 50.0, leg2StartOre: 80.0);
+            if (droppedAStage)
+                leg1.RouteRunManifest.TransportPartPersistentIds.Add(777u);
+            leg2.ParentRecordingId = null;
+            leg2.ParentBranchPointId = "bp-switch";
+            leg2.ExplicitStartUT = 350.0;
+            tree.BranchPoints.Add(new BranchPoint
+            {
+                Id = "bp-switch",
+                UT = 300.0,
+                Type = BranchPointType.VesselSwitchContinuation,
+                ParentRecordingIds = new List<string> { leg1.RecordingId },
+                ChildRecordingIds = new List<string> { leg2.RecordingId }
+            });
+            leg1.RouteHarvestWindows = new List<RouteHarvestWindow>
+            {
+                HarvestWindow(150.0, 300.0, Ore(0.0), Ore(50.0), closedAtStop: true)
+            };
+            leg2.RouteHarvestWindows = new List<RouteHarvestWindow>
+            {
+                HarvestWindow(350.0, 450.0, Ore(80.0), Ore(120.0), openedAtStart: true)
+            };
+
+            HarvestGainCheckResult result = RouteHarvestAnalysis.CheckTransportGains(
+                tree, merge, ColonyWindow(120.0, 20.0), RouteAnalysisLogMode.Diagnostic);
+
+            Assert.Equal(HarvestGainOutcome.Covered, result.Outcome);
+            Assert.Equal(120.0, result.HarvestedManifest["Ore"], 6);
+
+            // What the game did before: the first leg's windows and manifest end were lost.
+            leg1.RouteHarvestWindows = null;
+            leg1.RouteRunManifest.EndCaptured = false;
+            leg1.RouteRunManifest.EndTransportResources = null;
+            Assert.NotEqual(HarvestGainOutcome.Covered, RouteHarvestAnalysis.CheckTransportGains(
+                tree, merge, ColonyWindow(120.0, 20.0), RouteAnalysisLogMode.Diagnostic).Outcome);
+        }
+
         // A boundary window without rates leaves the bridge uncapped.
         [Fact]
         public void CheckTransportGains_BoundaryWindowWithoutRates_BridgeUncapped()
@@ -733,19 +859,20 @@ namespace Parsek.Tests.Logistics
             Assert.Null(result.FirstHarvestWindow);
         }
 
-        // BLOCKER-1 scope pin: two pre-dock legs with DIFFERING pid scopes
-        // (a part was lost across the seam) must not bridge their boundary
-        // delta even with the boundary witness flags set.
+        // BLOCKER-1 scope pin: a later leg with a part the earlier one lacks (something
+        // came aboard across the seam, and its cargo with it) must not bridge the boundary
+        // delta even with the boundary witness flags set. The mirror, a part dropped before
+        // the seam, can only lower the delta and bridges
+        // (CheckTransportGains_SwitchAwayAndBackWhileMining_Covered).
         [Fact]
         public void CheckTransportGains_MismatchedPidScopeSeam_NotBridged()
         {
             RecordingTree tree = BuildChainKscTree(
                 out Recording leg1, out Recording leg2, out Recording merge,
                 leg1EndOre: 0.0, leg2StartOre: 100.0);
-            // Leg 1 carried an extra part (150) that is gone on leg 2: the
-            // scopes differ, so the +100 boundary delta is unbridgeable.
-            leg1.RouteRunManifest = CompleteManifest(
-                new[] { TransportPid, 150u }, Ore(0.0), Ore(0.0));
+            // Leg 2 carries an extra part (150): the +100 may have come with it.
+            leg2.RouteRunManifest = CompleteManifest(
+                new[] { TransportPid, 150u }, Ore(100.0), Ore(100.0));
             leg2.RouteHarvestWindows = new List<RouteHarvestWindow>
             {
                 HarvestWindow(300.0, 450.0, Ore(100.0), Ore(100.0), openedAtStart: true)

@@ -589,7 +589,8 @@ namespace Parsek
             // firing from silence, so the ghost draws no puffs for it (todo
             // GHOST-RCS-PUFFS-BELOW-DEADBAND). The module keeps 0 as its power, so a restore after
             // an FX suppression leaves it dark too.
-            if (GhostEngineFxPower.IsRcsPowerBelowDeadband(power, info.recordedNozzles, info.activeNozzles))
+            if (!info.plainPower
+                && GhostEngineFxPower.IsRcsPowerBelowDeadband(power, info.recordedNozzles, info.activeNozzles))
             {
                 ParsekLog.VerboseRateLimited("GhostVisual",
                     "rcs-below-deadband-" + info.partPersistentId.ToString(CultureInfo.InvariantCulture)
@@ -601,7 +602,8 @@ namespace Parsek
                     $"deadband={GhostEngineFxPower.RcsRecorderThrottleDeadband.ToString("F2", CultureInfo.InvariantCulture)} " +
                     $"event={evt.eventType} ut={evt.ut.ToString("F2", CultureInfo.InvariantCulture)}", 10.0);
             }
-            power = GhostEngineFxPower.RcsDrawnPower(power, info.recordedNozzles, info.activeNozzles);
+            if (!info.plainPower)
+                power = GhostEngineFxPower.RcsDrawnPower(power, info.recordedNozzles, info.activeNozzles);
 
             info.currentPower = power;
 
@@ -656,6 +658,27 @@ namespace Parsek
                 ApplyRcsEmissionToLiveParticles(info, power, drawnMask, fade);
 
             return GhostPartEventOutcome.Applied;
+        }
+
+        /// <summary>
+        /// A drain valve's event: the plume it names plays at stock's power for the rate, the other one is
+        /// off; a closed valve stops both. Applied when the ghost has the plume, or any to stop.
+        /// </summary>
+        internal static GhostPartEventOutcome ApplyDrainValveEvent(
+            GhostPlaybackState state, PartEvent evt, double fadeUT = double.NaN)
+        {
+            float power = DrainValveEvents.PlumePower(evt);
+            GhostPartEventOutcome gas = Plume(DrainValveEvents.GasPlume);
+            GhostPartEventOutcome particles = Plume(DrainValveEvents.ParticlePlume);
+            if (power > 0f && evt.moduleIndex != DrainValveEvents.NoPlume)
+                return evt.moduleIndex == DrainValveEvents.ParticlePlume ? particles : gas;
+            return gas == GhostPartEventOutcome.Applied ? gas : particles;
+
+            GhostPartEventOutcome Plume(int plume) => SetRcsEmissionWithOutcome(state, new PartEvent
+            {
+                ut = evt.ut, eventType = evt.eventType, partPersistentId = evt.partPersistentId,
+                partName = evt.partName, moduleIndex = GhostVisualBuilder.DrainValveFxIndex(plume),
+            }, plume == evt.moduleIndex ? power : 0f, fadeUT);
         }
 
         /// <summary>

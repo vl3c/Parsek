@@ -137,11 +137,17 @@ namespace Parsek
                     cachedCutoffTripped = false;
                 }
                 else if (farWatch != null
-                    && FarWatchDecisions.AsksForTakeover(activeVesselDistance, waitsForReading))
+                    && (FarWatchDecisions.AsksForTakeover(activeVesselDistance, waitsForReading)
+                        || GhostNeedsGroundView(recIdx, activeVesselDistance)))
                 {
-                    farWatch.CheckTakeover(recIdx, rec.RecordingId, activeVesselDistance);
+                    farWatch.CheckTakeover(recIdx, rec.RecordingId, activeVesselDistance,
+                        needsGround: !FarWatchDecisions.AsksForTakeover(activeVesselDistance, waitsForReading));
                     if (FarWatchDecisions.SuppressNearWatchCutoff(farWatch.State))
                         cachedCutoffTripped = false;
+                }
+                else
+                {
+                    farWatch?.ForgetGroundRefusal();
                 }
                 cutoffTriggered = watchMode.RegisterWatchCutoffSampleAndShouldExit(cachedCutoffTripped);
                 if (cachedCutoffTripped && !cutoffTriggered)

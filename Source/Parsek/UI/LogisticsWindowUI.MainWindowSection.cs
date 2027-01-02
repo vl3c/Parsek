@@ -6,21 +6,45 @@ using UnityEngine;
 
 namespace Parsek
 {
-    // The Logistics window's part of the MAIN Parsek window: the Supply Route candidate
-    // banner and the Logistics launcher, drawn by ParsekUI.DrawWindow between the Missions
-    // and Kerbals launchers. It lives here because the window owns the route prompt and the
+    // The Logistics window's part of the MAIN Parsek window: the Logistics launcher, or the
+    // Supply Route candidate banner in its place while one is pending, drawn by
+    // ParsekUI.DrawWindow between the Missions and Kerbals launchers. It lives here because the window owns the route prompt and the
     // route store reads it draws. Its tooltips echo in the MAIN window's strip, so
     // TooltipEchoBudgetTests budgets this file at the main window's width, not this window's.
     internal partial class LogisticsWindowUI
     {
         public void DrawMainWindowSection(UiComplexityMode complexity)
         {
+            // The button that opens the window tints red when any route is hard-broken
+            // (EndpointLost / MissingSourceRecording / SourceChanged) or a running route has
+            // lost an end (its status stays Active), so a problem is visible without opening
+            // the window. The route count is only for the broken-tint diagnostic log.
+            IReadOnlyList<Route> logisticsRoutes = RouteStore.CommittedRoutes;
+            int logisticsRouteCount = logisticsRoutes != null ? logisticsRoutes.Count : 0;
+            bool anyLogisticsBroken = LogisticsButtonState.AnyRouteHardBroken(
+                logisticsRoutes != null
+                    ? logisticsRoutes.Select(r => r.Status)
+                    : Enumerable.Empty<RouteStatus>())
+                || RouteLostEnd.Any(logisticsRoutes, TryGetCurrentUT());
+            if (anyLogisticsBroken)
+            {
+                ParsekLog.VerboseRateLimited("UI", "logistics-button-broken-tint",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Logistics button broken-state tint applied (routeCount={0})",
+                        logisticsRouteCount));
+            }
+
             // --- M6 Record-Supply-Run helper banner ---
             // Non-blocking prompt armed by RouteRunPrompt at commit time when an
             // eligible route candidate landed. Drawn here (the main window)
             // rather than as a modal so it never interrupts gameplay - the
             // commit-time ScreenMessage announces it while the window is
             // closed, and this banner carries the Open / Dismiss actions.
+            // Its Open Logistics stands in for the launcher below, which is not drawn while
+            // the banner is (owner, 2027-01-01). Latched before the buttons: both clear the
+            // prompt in the pass that handles the click, and that pass must go on drawing the
+            // controls its Layout laid out.
+            bool bannerDrawn = false;
             if (RouteRunPrompt.HasPendingPrompt)
             {
                 // Staleness guard (cheap id-membership only): dismissed
@@ -32,13 +56,14 @@ namespace Parsek
                 {
                     RouteRunPrompt.ClearPendingPrompt("dismissed-elsewhere");
                 }
-                if (RouteRunPrompt.HasPendingPrompt)
+                bannerDrawn = RouteRunPrompt.HasPendingPrompt;
+                if (bannerDrawn)
                 {
                     GUILayout.Label(
                         $"Supply Route candidate:\n'{RouteRunPrompt.PendingPromptLabel ?? "<unnamed>"}'",
                         GUI.skin.box, GUILayout.ExpandWidth(true));
                     GUILayout.BeginHorizontal();
-                    if (GUILayout.Button("Open Logistics"))
+                    if (DrawOpenButton("Open Logistics", anyLogisticsBroken))
                     {
                         IsOpen = true;
                         ParsekLog.Info("UI",
@@ -57,53 +82,37 @@ namespace Parsek
                         RouteRunPrompt.ClearPendingPrompt("dismissed-from-banner");
                     }
                     GUILayout.EndHorizontal();
-                    GUILayout.Space(ParsekUI.SpacingSmall);
                 }
             }
 
             // --- Logistics (v0, available in both Flight and KSC) ---
             // Grouped with Timeline + Recordings as the primary navigation set.
-            // The whole button tints red when any route is hard-broken (EndpointLost /
-            // MissingSourceRecording / SourceChanged) or a running route has lost an end (its
-            // status stays Active) so a problem is visible without
-            // opening the window. The label is just "Logistics" (no live count); the
-            // route count is still computed for the broken-tint diagnostic log only.
-            IReadOnlyList<Route> logisticsRoutes = RouteStore.CommittedRoutes;
-            int logisticsRouteCount = logisticsRoutes != null ? logisticsRoutes.Count : 0;
-            bool anyLogisticsBroken = LogisticsButtonState.AnyRouteHardBroken(
-                logisticsRoutes != null
-                    ? logisticsRoutes.Select(r => r.Status)
-                    : Enumerable.Empty<RouteStatus>())
-                || RouteLostEnd.Any(logisticsRoutes, TryGetCurrentUT());
-            if (anyLogisticsBroken)
+            // The label is just "Logistics" (no live count).
+            if (!bannerDrawn
+                && UiSurfaceVisibility.IsVisible(UiSurface.MainButtonLogistics, complexity)
+                && DrawOpenButton("Logistics", anyLogisticsBroken))
             {
-                ParsekLog.VerboseRateLimited("UI", "logistics-button-broken-tint",
-                    string.Format(CultureInfo.InvariantCulture,
-                        "Logistics button broken-state tint applied (routeCount={0})",
-                        logisticsRouteCount));
+                IsOpen = !IsOpen;
+                ParsekLog.Verbose("UI",
+                    $"Logistics window toggled: {(IsOpen ? "open" : "closed")}");
             }
-            Color prevLogisticsColor = GUI.color;
-            if (anyLogisticsBroken)
+        }
+
+        // The main window's one button for this window, red with the reason in its hover while
+        // a route is broken.
+        private static bool DrawOpenButton(string label, bool anyRouteBroken)
+        {
+            Color prevColor = GUI.color;
+            if (anyRouteBroken)
                 GUI.color = ParsekUI.StatusColor(ParsekUI.StatusColorKind.Red);
-            else if (RouteRunPrompt.HasPendingPrompt)
-                // M6 Record-Supply-Run helper: cyan highlight while the banner
-                // above is pending (broken-red wins - an error outranks a hint).
-                GUI.color = ParsekUI.StatusColor(ParsekUI.StatusColorKind.Cyan);
             try
             {
-                if (UiSurfaceVisibility.IsVisible(UiSurface.MainButtonLogistics, complexity)
-                    && GUILayout.Button(new GUIContent(
-                        "Logistics",
-                        LogisticsButtonState.Tooltip(anyLogisticsBroken))))
-                {
-                    IsOpen = !IsOpen;
-                    ParsekLog.Verbose("UI",
-                        $"Logistics window toggled: {(IsOpen ? "open" : "closed")}");
-                }
+                return GUILayout.Button(new GUIContent(
+                    label, LogisticsButtonState.Tooltip(anyRouteBroken)));
             }
             finally
             {
-                GUI.color = prevLogisticsColor;
+                GUI.color = prevColor;
             }
         }
     }

@@ -399,7 +399,7 @@ namespace Parsek
                 DiagnosticFormatters.DescribeSurfaceAttachNode(part));
         }
 
-        private void OnPartJointBreak(PartJoint joint, float breakForce)
+        internal void OnPartJointBreak(PartJoint joint, float breakForce)
         {
             if (!IsRecording) return;
             if (joint?.Child?.vessel == null)
@@ -768,7 +768,7 @@ namespace Parsek
         /// onPartDeCouple first and never onPartUndock); see <see cref="DockingPortSeparation"/>.
         /// A staged port never arms the click note and stays a decouple.
         /// </summary>
-        private void OnPartDeCouple(Part part)
+        internal void OnPartDeCouple(Part part)
         {
             if (!IsRecording || part?.vessel == null) return;
             if (part.vessel.persistentId != RecordingVesselId) return;
@@ -890,7 +890,7 @@ namespace Parsek
                 ModuleCargoBay cargoBay = p.FindModuleImplementing<ModuleCargoBay>();
                 if (cargoBay != null)
                 {
-                    int cargoIdx = cargoBay.DeployModuleIndex;
+                    int cargoIdx = BayDoorIndex(p, cargoBay);
                     ModuleAnimateGeneric cargoAnim = cargoIdx >= 0 && cargoIdx < p.Modules.Count
                         ? p.Modules[cargoIdx] as ModuleAnimateGeneric
                         : null;
@@ -899,7 +899,7 @@ namespace Parsek
                         ? $",limitStop={limitStop.Value.ToString("F2", CultureInfo.InvariantCulture)}"
                         : "";
                     coverage.CargoBayParts.Add(
-                        $"{partRef}(deployIdx={cargoBay.DeployModuleIndex},closed={cargoBay.closedPosition:F2}{limitText})");
+                        $"{partRef}(deployIdx={cargoIdx},closed={cargoBay.closedPosition:F2}{limitText})");
                 }
 
                 if (p.FindModuleImplementing<ModuleProceduralFairing>() != null)
@@ -907,8 +907,6 @@ namespace Parsek
 
                 bool hasRetractableLadder = false;
                 bool hasAnimationGroup = false;
-                bool hasAeroSurface = false;
-                bool hasControlSurface = false;
                 bool hasRobotArmScanner = false;
                 bool hasDedicatedAnimateHandler =
                     deployable != null ||
@@ -952,13 +950,11 @@ namespace Parsek
                     if (string.Equals(moduleName, "ModuleAeroSurface", StringComparison.Ordinal))
                     {
                         coverage.AeroSurfaceModules.Add($"{partRef}(midx={m})");
-                        hasAeroSurface = true;
                     }
 
                     if (string.Equals(moduleName, "ModuleControlSurface", StringComparison.Ordinal))
                     {
                         coverage.ControlSurfaceModules.Add($"{partRef}(midx={m})");
-                        hasControlSurface = true;
                     }
 
                     if (string.Equals(moduleName, "ModuleRobotArmScanner", StringComparison.Ordinal))
@@ -976,8 +972,7 @@ namespace Parsek
                 // Mirror of HasDedicatedAnimateHandler: ModuleAnimateHeat owns only its heat
                 // clip, so it does not hide a standalone animate generic (a thrust reverser).
                 int bayModuleIndex = -1;
-                if ((hasDedicatedAnimateHandler || hasRetractableLadder || hasAnimationGroup ||
-                    hasAeroSurface || hasControlSurface || hasRobotArmScanner)
+                if ((hasDedicatedAnimateHandler || hasRetractableLadder || hasAnimationGroup || hasRobotArmScanner)
                     && SkipsStandaloneAnimateGeneric(p, out bayModuleIndex))
                     continue;
 
@@ -1122,6 +1117,7 @@ namespace Parsek
             cachedModPartModules = ModPartModulePoll.Cache(v, "Recorder");
             paintPoll.Collect(v);
             deployLimitPoll.Collect(v);
+            drainValvePoll.Collect(v);
 
             // allEngineKeys drives the #298 EngineShutdown-sentinel seeding, so a welded-on engine
             // has to join it or a later split/promotion seed would omit its sentinel.
@@ -1998,7 +1994,9 @@ namespace Parsek
             modLamps.Clear();
             paintPoll.Forget();
             deployLimitPoll.Forget();
+            drainValvePoll.Forget();
             animateHeatLevels.Clear();
+            partStateFlicker.Clear();
             loggedLadderClassificationMisses.Clear();
             loggedAnimationGroupClassificationMisses.Clear();
             loggedAnimateGenericClassificationMisses.Clear();
@@ -2024,6 +2022,7 @@ namespace Parsek
             cachedModPartModules = ModPartModulePoll.Cache(v, "Recorder");
             paintPoll.Collect(v);
             deployLimitPoll.Collect(v);
+            drainValvePoll.Collect(v);
             cachedRoboticModules = CacheRoboticModules(v);
             activeRoboticKeys = new HashSet<ulong>();
             lastRoboticPosition = new Dictionary<ulong, float>();

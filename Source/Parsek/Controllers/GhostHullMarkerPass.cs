@@ -14,7 +14,8 @@ namespace Parsek
             GhostPlaybackEngine engine,
             Dictionary<uint, GhostChain> chains,
             VesselGhoster ghoster,
-            Dictionary<uint, ParsekFlight.ClaimedVesselHoldGhostState> heldShips)
+            Dictionary<uint, ParsekFlight.ClaimedVesselHoldGhostState> heldShips,
+            Dictionary<string, ParsekFlight.ClaimedVesselHoldGhostState> heldSiblings)
         {
             if (engine != null)
             {
@@ -24,13 +25,18 @@ namespace Parsek
                     for (int i = 0; kv.Value != null && i < kv.Value.Count; i++)
                         PutRow(kv.Key, kv.Value[i], primary: false);
             }
-            // The ships drawn without a playback state; their map vessel is kept by the ship's own pid.
+            // The ships drawn without a playback state. Launches of one craft share their number, so the map vessel
+            // is found by number and launch.
             if (chains != null && ghoster != null)
                 foreach (KeyValuePair<uint, GhostChain> kv in chains)
-                    PutStandIn(kv.Value.OriginalVesselPid, ghoster.GetGhostedInfo(kv.Value.OriginalVesselPid)?.ghostGO);
+                    PutStandIn(kv.Value.OriginalVesselPid, kv.Value.LaunchGuid,
+                        ghoster.GetGhostedInfo(kv.Value.OriginalVesselPid)?.ghostGO);
             if (heldShips != null)
                 foreach (KeyValuePair<uint, ParsekFlight.ClaimedVesselHoldGhostState> kv in heldShips)
-                    PutStandIn(kv.Key, kv.Value.ghost);
+                    PutStandIn(kv.Key, kv.Value.mapHold?.Entry?.LaunchGuid, kv.Value.ghost);
+            if (heldSiblings != null)
+                foreach (KeyValuePair<string, ParsekFlight.ClaimedVesselHoldGhostState> kv in heldSiblings)
+                    PutStandIn(kv.Value.pid, kv.Value.mapHold?.Entry?.LaunchGuid, kv.Value.ghost);
             GhostHullMarker.EndFrame();
         }
 
@@ -53,11 +59,11 @@ namespace Parsek
                 GhostHullMarker.Put(vessel, centre);
         }
 
-        private static void PutStandIn(uint pid, GameObject ghost)
+        private static void PutStandIn(uint pid, string launchGuid, GameObject ghost)
         {
             if (!IsDrawn(ghost))
                 return;
-            Vessel vessel = GhostMapPresence.GetGhostVessel(pid);
+            Vessel vessel = GhostMapPresence.MapVesselOfStandIn(pid, launchGuid);
             if (vessel != null && GhostHullCentre.TryRead(ghost, out Vector3 centre))
                 GhostHullMarker.Put(vessel, centre);
         }

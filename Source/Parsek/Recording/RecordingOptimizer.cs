@@ -2019,7 +2019,7 @@ namespace Parsek
             }
 
             // 3. Partition PartEvents by UT
-            PartitionPartEvents(original.PartEvents, second.PartEvents, splitUT);
+            MoveEventsFromCut(original.PartEvents, second.PartEvents, splitUT, e => e.ut);
 
             // 3b. Seed visual state at the split boundary. Permanent one-way events
             // come first, followed by transient engine/RCS state at the same UT.
@@ -2030,11 +2030,12 @@ namespace Parsek
             InsertTransientStateSeeds(transientStateSeeds, second.PartEvents, splitUT);
             ForwardPermanentStateEvents(original.PartEvents, second.PartEvents, splitUT);
             SeedRemovedInventoryParts(original.PartEvents, second.PartEvents, splitUT);
+            HidePartsPlacedAfterTheCut(original, second.PartEvents);
 
             // 4. Partition SegmentEvents by UT. A part the kerbal still holds at the cut is
             // re-stated at the cut on the second piece (HeldPartTrack, design section 4.14), and so
             // is every cable that still hangs there (CableTrack, section 4.17).
-            PartitionSegmentEvents(original.SegmentEvents, second.SegmentEvents, splitUT);
+            MoveEventsFromCut(original.SegmentEvents, second.SegmentEvents, splitUT, e => e.ut);
             HeldPartTrack.SeedSecondPieceAtSplit(original.SegmentEvents, second.SegmentEvents, splitUT);
             CableTrack.SeedSecondPieceAtSplit(original.SegmentEvents, second.SegmentEvents, splitUT);
 
@@ -2042,7 +2043,7 @@ namespace Parsek
             if (original.FlagEvents != null)
             {
                 second.FlagEvents = new List<FlagEvent>();
-                PartitionFlagEvents(original.FlagEvents, second.FlagEvents, splitUT);
+                MoveEventsFromCut(original.FlagEvents, second.FlagEvents, splitUT, e => e.ut);
             }
 
             // 5b. Partition tool uses by first-use UT (A3)
@@ -3548,46 +3549,30 @@ namespace Parsek
             }
         }
 
-        private static void PartitionPartEvents(List<PartEvent> source,
-            List<PartEvent> target, double splitUT)
+        /// <summary>
+        /// Moves every event at or past the cut from <paramref name="source"/> to the front of
+        /// <paramref name="target"/>, keeping the order on both sides. One walk over the list:
+        /// a recording can hold over 100,000 part events, and moving them one by one shifts
+        /// the whole list each time (todo WARP-FLICKER-SPLIT-FREEZE). An event whose UT is not
+        /// a number stays with the first half.
+        /// </summary>
+        internal static void MoveEventsFromCut<T>(
+            List<T> source, List<T> target, double splitUT, Func<T, double> utOf)
         {
             if (source == null) return;
-            for (int i = source.Count - 1; i >= 0; i--)
+            List<T> moved = null;
+            int kept = 0;
+            for (int i = 0; i < source.Count; i++)
             {
-                if (source[i].ut >= splitUT)
-                {
-                    target.Insert(0, source[i]);
-                    source.RemoveAt(i);
-                }
+                T evt = source[i];
+                if (utOf(evt) >= splitUT)
+                    (moved ?? (moved = new List<T>())).Add(evt);
+                else
+                    source[kept++] = evt;
             }
-        }
-
-        private static void PartitionSegmentEvents(List<SegmentEvent> source,
-            List<SegmentEvent> target, double splitUT)
-        {
-            if (source == null) return;
-            for (int i = source.Count - 1; i >= 0; i--)
-            {
-                if (source[i].ut >= splitUT)
-                {
-                    target.Insert(0, source[i]);
-                    source.RemoveAt(i);
-                }
-            }
-        }
-
-        private static void PartitionFlagEvents(List<FlagEvent> source,
-            List<FlagEvent> target, double splitUT)
-        {
-            if (source == null) return;
-            for (int i = source.Count - 1; i >= 0; i--)
-            {
-                if (source[i].ut >= splitUT)
-                {
-                    target.Insert(0, source[i]);
-                    source.RemoveAt(i);
-                }
-            }
+            if (moved == null) return;
+            source.RemoveRange(kept, source.Count - kept);
+            target.InsertRange(0, moved);
         }
 
         private static void StripEventsPastUT(List<PartEvent> events, double ut)

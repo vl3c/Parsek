@@ -1041,7 +1041,7 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
           LOOP kind=listed tree fromUT untilUT number
           { WAY { SHIP recordingId part part ...
                   { BESIDE recordingId orbit clock from comes leaves then slides
-                    slidesBack circlesAside ahead at at ...
+                    slidesBack circlesAside wayIn ahead at at ...
                     along along ... } ... } ...
             HIDES recordingId ... parts
             LAUNCH ut turn way orbit orbit ... tilt ... hurry ... aside ... } ... }
@@ -1096,6 +1096,11 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               as the second place is from the first. With "slides"
                               it goes from the station to there, with "slidesBack"
                               from there to its own path.
+                              "wayIn" goes with "slides" where the station's orbit
+                              may be a wholly different one (a launch to another
+                              planet): the date the ship meets its station, and the
+                              radius above the air it is taken no lower than. Both
+                              games move it by the same rule (Core/StationWayIn).
                               "ahead" is how many seconds after the ship's clock
                               the station is where that path moves with it: the
                               own game may aim a ship a little early or late.
@@ -2019,6 +2024,9 @@ mod and named by `siteTableId`:
 - Site 0: the stock KSC (footprint centre latitude -0.074, longitude -74.64; ground at 66 m).
 - Site 1: the opposite side of Kerbin (ideal longitude 105.36 E).
 - Site 2 and site 3: a quarter turn either way (ideal longitudes 15.36 E and 164.64 W).
+
+The player reads them as KSC A (site 0) to KSC D (site 3) (owner, 2027-01-02: "use "KSC A", "KSC B", etc.
+instead of "space center n""; `RaceSetupText.NameOfSlot`).
 
 Site 0's centre above is the midpoint of the pad and the runway, the point the survey tool
 uses. A move places the KSC by its own origin point, which spike S4a measured, so the other

@@ -86,6 +86,69 @@ namespace Parsek.Tests
             Assert.True(gate >= 0 && route > gate, "OnCrewOnEva must run only behind the focus gate");
         }
 
+        // SEAT-4 run 2027-01-01_0910: the ship in front stood in the background and nothing recorded
+        // it, so the split check and the EVA route each gave the kerbal a recording.
+        [Fact]
+        public void Wiring_KerbalOffTheUnrecordedShipInFrontIsRecordedOnce()
+        {
+            string brancher = SourceScanText.StripCSharpComments(ReadSplitBrancher());
+            string undock = MethodBody(brancher, "private void HandleKerbalLeftVehicleUndock(Vessel oldVessel, Vessel newVessel)");
+            int notRecording = undock.IndexOf("if (!host.IsRecording)", StringComparison.Ordinal);
+            int branch = undock.IndexOf("if (TryBranchKerbalOffBackgroundSeat(", StringComparison.Ordinal);
+            int route = undock.IndexOf("host.DeferredKerbalLeftVehicleNotRecording(", StringComparison.Ordinal);
+            Assert.True(notRecording >= 0 && branch > notRecording && route > branch);
+            string gate = MethodBody(brancher, "private bool TryBranchKerbalOffBackgroundSeat(");
+            Assert.Contains("ReferenceEquals(BorrowedFocus.FlownVessel(), vehicle)", gate);
+            Assert.Contains("secondKerbalOffSeats || flownShipNotRecorded", gate);
+
+            string late = MethodBody(SourceScanText.StripCSharpComments(ReadParsekFlight()),
+                "internal IEnumerator DeferredKerbalLeftVehicleNotRecording(");
+            int known = late.IndexOf("activeTree.BackgroundMap.ContainsKey(kerbalVessel.persistentId)", StringComparison.Ordinal);
+            Assert.True(known > 0 && late.IndexOf("OnCrewOnEva(evaData);", StringComparison.Ordinal) > known);
+        }
+
+        // The gate is open for the second kerbal of one key and for the unrecorded ship in front.
+        [Theory]
+        [InlineData(true, 11u, 11u, true, "Bob", true)]
+        [InlineData(false, 11u, 11u, true, "Bob", false)] // thrown out of a background rover by a bump
+        [InlineData(true, 0u, 11u, true, "Bob", false)]   // a claw let him go, or a port undocked
+        [InlineData(true, 12u, 11u, true, "Bob", false)]
+        [InlineData(true, 11u, 11u, false, "Bob", false)] // a rover no flight follows
+        [InlineData(true, 11u, 11u, true, "", false)]
+        public void SecondKerbalOffABackgroundShip_OnlyFromASeat(
+            bool second, uint seatPart, uint rootPart, bool followed, string name, bool expected)
+            => Assert.Equal(expected,
+                ParsekFlightSplitBrancher.IsSeatLeftOnBackgroundShip(second, seatPart, rootPart, followed, name));
+
+        [Fact]
+        public void Wiring_SecondKerbalSettlesTheFirstSplitAndBranchesOffTheBackgroundShip()
+        {
+            string src = SourceScanText.StripCSharpComments(ReadSplitBrancher());
+            string undock = MethodBody(src, "internal void OnPartUndock(Part undockedPart)");
+            int seat = undock.IndexOf("kerbalLeavingSeatPartPid = KerbalPartLeavingSeat(undockedPart);", StringComparison.Ordinal);
+            int settle = undock.IndexOf("SettlePendingSplitFor(", StringComparison.Ordinal);
+            int recording = undock.IndexOf("host.recorder == null || !host.recorder.IsRecording", StringComparison.Ordinal);
+            Assert.True(seat > 0 && settle > seat && recording > settle);
+            Assert.Contains("BorrowedFocus.FlownVessel()?.isEVA == true", undock);
+
+            string branch = MethodBody(src, "private bool TryBranchKerbalOffBackgroundSeat(");
+            int leaveOut = branch.IndexOf("LeaveOutOfPendingSplitCheck(", StringComparison.Ordinal);
+            int start = branch.IndexOf("StartDeferredSplit(host.DeferredEvaBranchFromBackgroundParent(", StringComparison.Ordinal);
+            Assert.True(leaveOut > 0 && start > leaveOut);
+        }
+
+        // catches: his EVA written off the leg that another piece of the same frame ended, or given up.
+        [Fact]
+        public void Wiring_TheBranchOffABackgroundShipTakesItsLegOfNow()
+        {
+            string step = MethodBody(SourceScanText.StripCSharpComments(ReadParsekFlight()),
+                "internal IEnumerator DeferredEvaBranchFromBackgroundParent(");
+            int check = step.IndexOf("RunPendingSplitCheckBeforeBranchOff(sourceVesselPid)", StringComparison.Ordinal);
+            int leg = step.IndexOf("parentRecordingId = currentLegId;", StringComparison.Ordinal);
+            int branch = step.IndexOf("SplitBrancher.CreateSplitBranchFromBackgroundParent(", StringComparison.Ordinal);
+            Assert.True(check > 0 && leg > check && branch > leg);
+        }
+
         [Fact]
         public void EvaBranchPoint_AuthorsNoRewindPoint()
         {

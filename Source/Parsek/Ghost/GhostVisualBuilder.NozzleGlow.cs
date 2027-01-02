@@ -661,8 +661,8 @@ namespace Parsek
                     $"Throttle glow '{partName}' pid={persistentId}: drivers={throttleDrivers.Count} " +
                     $"bound={throttleGlows}" + DescribeNozzleGlows(heatInfo), 60.0);
             BuildReStockRcsGlow(prefab, modelRoot, ghostModelNode, cloneMap, ref heatInfo, persistentId, partName);
-            List<NozzleGlowPlan> plans = AddB9ClipPlans(
-                prefab, partNode, CollectNozzleGlowPlans(prefab, partNode, modelRoot));
+            List<NozzleGlowPlan> plans = AddFirespitterThrottlePlans(prefab, partNode, AddB9ClipPlans(
+                prefab, partNode, CollectNozzleGlowPlans(prefab, partNode, modelRoot)));
             if (plans == null) return;
 
             string partKey = ProceduralPartCopy.CacheName(prefab);

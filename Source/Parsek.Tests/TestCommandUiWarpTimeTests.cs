@@ -125,6 +125,30 @@ namespace Parsek.Tests
                 new Dictionary<string, string> { { "confirm", "warp" } }));
         }
 
+        [Theory]
+        [InlineData(null, true, 0)]
+        [InlineData("40", true, 40)]
+        [InlineData("250", true, 250)]
+        [InlineData("39", false, 39)]
+        [InlineData("251", false, 251)]
+        [InlineData("-100", false, 0)]
+        [InlineData("fast", false, 0)]
+        public void SlowPress_TakesAWholeNumberOfMillisecondsInRange(string raw, bool ok, int ms)
+        {
+            var args = new Dictionary<string, string> { { "op", "warp" } };
+            if (raw != null) args.Add(TestCommandUiWarpSlow.SlowArg, raw);
+            Assert.Equal(ok, TestCommandUiWarpSlow.TryParse(args, out int parsed));
+            Assert.Equal(ms, parsed);
+            Assert.True(TestCommandUiWarpSlow.TryParse(null, out _));
+        }
+
+        [Fact]
+        public void SlowPress_LineNamesTheStepsOfItsFrame()
+        {
+            Assert.Equal("uiaction warp slow=100ms frames=48 physicsStepsInFrame=5 pressUT=736.10 lastUpdateUT=736.00",
+                TestCommandUiWarpSlow.FormatLine(100, 48, 5, 736.0, 736.1));
+        }
+
         // ----- the post-confirm verdict -----
 
         [Fact]

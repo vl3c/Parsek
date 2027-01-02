@@ -124,11 +124,9 @@ namespace Parsek
         /// (<see cref="StationReach.FarthestShare"/>) or as far as a push may bring it. NaN when no ship was asked.</summary>
         public double FarthestMeters;
         public bool IsFollowed => Class == StationOrbitClass.Match && FollowsForMetersPerSecond > 0.0;
-        /// <summary>The orbit to put the station back on, from the recorded place and velocity
-        /// (<see cref="StationOrbitMatch.TryRecordedAltitudes"/>), metres above the surface; 0 when
-        /// not known. For the player's text only: no rule reads them.</summary>
-        public double RecordedApoapsisMeters;
-        public double RecordedPeriapsisMeters;
+        /// <summary>For a live station that does not match: the orbit to put it back on, and the one it is on. For the
+        /// player's text and the log only: no rule reads them.</summary>
+        public StationOrbitShape ExpectedOrbit, OrbitNow;
         /// <summary>Why the class is not Match, for the log; null on Match.</summary>
         public string Reason;
     }
@@ -267,6 +265,61 @@ namespace Parsek
         internal static StationOrbitMatchResult Classify(
             in StationMeetingPoint meeting, string recordedGuid, in StationLiveOrbit live)
         {
+            StationOrbitMatchResult result = ClassifyCore(meeting, recordedGuid, live);
+            if (result.Class == StationOrbitClass.Match || result.Class == StationOrbitClass.Gone)
+                return result;
+            // A station at another body says nothing of the one it belongs to.
+            bool sameBody = string.Equals(live.Elements.bodyName, meeting.BodyName, StringComparison.Ordinal);
+            result.ExpectedOrbit = meeting.BodyGravParameter > 0.0
+                ? RecordedOrbit(meeting, meeting.BodyGravParameter, meeting.BodyRadius)
+                : sameBody ? RecordedOrbit(meeting, live.BodyGravParameter, live.BodyRadius) : default(StationOrbitShape);
+            result.OrbitNow = StationOrbitShape.Live(live);
+            return result;
+        }
+
+        /// <summary>The orbit to put the station back on: the one the recordings leave it on when that is known, else
+        /// the one at the meeting. Not known without a recorded velocity, or when it is no closed orbit clear of the
+        /// surface. Pure.</summary>
+        internal static StationOrbitShape RecordedOrbit(in StationMeetingPoint meeting, double gravParameter, double bodyRadius)
+        {
+            var shape = default(StationOrbitShape);
+            if (!(gravParameter > 0.0) || !meeting.HasLeft && !meeting.HasVelocity)
+                return shape;
+            Vector3d place = meeting.HasLeft ? meeting.LeftInertial : meeting.Inertial;
+            Vector3d velocity = meeting.HasLeft ? meeting.LeftVelocity
+                : meeting.HasSettledVelocity ? meeting.SettledVelocity : meeting.InertialVelocity;
+            if (!TwoBodyOrbit.TryCreate(place, velocity, gravParameter, meeting.HasLeft ? meeting.LeftUT : meeting.UT, out TwoBodyOrbit orbit)
+                || !(orbit.Eccentricity < 1.0) || !(orbit.PeriapsisRadius > bodyRadius) || !IsFinite(orbit.ApoapsisRadius))
+                return shape;
+            const double toDegrees = 180.0 / Math.PI;
+            shape.Known = true;
+            shape.BodyName = meeting.BodyName;
+            shape.ApoapsisMeters = orbit.ApoapsisRadius - bodyRadius;
+            shape.PeriapsisMeters = orbit.PeriapsisRadius - bodyRadius;
+            shape.InclinationDegrees = orbit.Inclination * toDegrees;
+            shape.NodeDegrees = orbit.LongitudeOfAscendingNode * toDegrees;
+            shape.PeriapsisDegrees = orbit.ArgumentOfPeriapsis * toDegrees;
+            NoteAnglesThatCount(orbit, gravParameter, orbit.PeriapsisRadius, ref shape);
+            NoteAnglesThatCount(orbit, gravParameter, orbit.ApoapsisRadius, ref shape);
+            return shape;
+        }
+
+        // The plane turned half round moves the place at that height by 2 r sin(i) and the velocity there by 2 v sin(i); the long
+        // axis turned half round moves them by rApo - rPeri and 2 e mu / h. Square to each other, so both angles left out of the
+        // text stay inside the limits together when each alone is inside them by the square root of 2.
+        private static void NoteAnglesThatCount(in TwoBodyOrbit orbit, double mu, double radius, ref StationOrbitShape shape)
+        {
+            ReachOfAPush(orbit, mu, radius, out double meters, out double speed);
+            double share = Math.Sqrt(0.5), tilt = Math.Abs(Math.Sin(orbit.Inclination)), a = orbit.SemiMajorAxis, e = orbit.Eccentricity;
+            shape.NodeCounts |= 2.0 * radius * tilt > meters * share
+                || 2.0 * Math.Sqrt(mu * (2.0 / radius - 1.0 / a)) * tilt > speed * share;
+            shape.PeriapsisCounts |= orbit.ApoapsisRadius - orbit.PeriapsisRadius > meters * share
+                || 2.0 * e * Math.Sqrt(mu / (a * (1.0 - e * e))) > speed * share;
+        }
+
+        private static StationOrbitMatchResult ClassifyCore(
+            in StationMeetingPoint meeting, string recordedGuid, in StationLiveOrbit live)
+        {
             var result = new StationOrbitMatchResult
             {
                 PeriodSeconds = double.NaN,
@@ -363,8 +416,6 @@ namespace Parsek
             if (meeting.Reach != null && !(missDistance <= result.MoveLimitMeters))
                 result.FarthestMeters = Math.Max(
                     result.MoveLimitMeters, meeting.Reach.FarthestShare(meeting, live, orbit, result.PassUT) * missDistance);
-            TryRecordedAltitudes(meeting, live.BodyGravParameter, live.BodyRadius,
-                out result.RecordedApoapsisMeters, out result.RecordedPeriapsisMeters);
             if (!(missDistance <= result.MoveLimitMeters))
                 return Fail(result, StationOrbitClass.Moved,
                     "orbit passes " + missDistance.ToString("F0", CultureInfo.InvariantCulture)
@@ -383,37 +434,6 @@ namespace Parsek
 
             result.Class = StationOrbitClass.Match;
             return result;
-        }
-
-        /// <summary>
-        /// The altitudes of the recorded orbit: the one the recordings leave the station on when
-        /// that is known, else the one at the meeting. False (zeros) without a recorded velocity
-        /// or when it is not a closed orbit clear of the surface. Pure.
-        /// </summary>
-        internal static bool TryRecordedAltitudes(
-            in StationMeetingPoint meeting, double gravParameter, double bodyRadius,
-            out double apoapsisMeters, out double periapsisMeters)
-        {
-            apoapsisMeters = periapsisMeters = 0.0;
-            if (!meeting.HasLeft && !meeting.HasVelocity)
-                return false;
-            Vector3d r = meeting.HasLeft ? meeting.LeftInertial : meeting.Inertial;
-            Vector3d v = meeting.HasLeft ? meeting.LeftVelocity
-                : meeting.HasSettledVelocity ? meeting.SettledVelocity : meeting.InertialVelocity;
-            double radius = r.magnitude;
-            double energy = v.sqrMagnitude / 2.0 - gravParameter / radius;
-            if (!(gravParameter > 0.0) || !(radius > 0.0) || !(energy < 0.0))
-                return false;
-            double semiMajorAxis = -gravParameter / (2.0 * energy);
-            double p = Vector3d.Cross(r, v).sqrMagnitude / gravParameter;
-            double eccentricity = Math.Sqrt(Math.Max(0.0, 1.0 - p / semiMajorAxis));
-            double pe = semiMajorAxis * (1.0 - eccentricity) - bodyRadius;
-            double ap = semiMajorAxis * (1.0 + eccentricity) - bodyRadius;
-            if (!(pe > 0.0) || !IsFinite(ap))
-                return false;
-            apoapsisMeters = ap;
-            periapsisMeters = pe;
-            return true;
         }
 
         // Whether the live orbit is the one on which the recordings leave the station.

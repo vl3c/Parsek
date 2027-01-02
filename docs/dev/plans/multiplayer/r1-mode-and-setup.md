@@ -2161,8 +2161,8 @@ the same space center.
     RACE-1 and SITES-2, from one race save to another.
 - **Rule for the player:** the earlier of the two keeps it. The later one, by the order everyone
   agrees on (`joinedRealTime`, then player id), moves to the first free space center, but only
-  before their first launch. One message: "Dan joined at the same moment and has space center 3.
-  Yours is now space center 4." After a first launch nobody moves: both keep it, and each is told
+  before their first launch. One message: "Dan joined at the same moment and has KSC C.
+  Yours is now KSC D." After a first launch nobody moves: both keep it, and each is told
   once.
 - **Change:** `RaceSlots.ResolveClashes` gains `MoveToSlot`, worked out for all later joiners in order,
   so three games that see the same files agree. "Before the first launch" is: the save has no

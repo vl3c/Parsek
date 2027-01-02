@@ -393,12 +393,16 @@ namespace Parsek
         internal GhostCommNetManager(string scene, GhostCommNetRecordingPositionResolver resolver)
         {
             this.scene = scene ?? "?";
+            Current = this;
             tickSummaryKey = "tick-summary-" + this.scene;
             resolveRecordingPosition = resolver;
             GameEvents.CommNet.OnNetworkInitialized.Add(OnNetworkInitialized);
             subscribed = true;
             ParsekLog.Info(Tag, "Ghost CommNet manager created for scene " + this.scene);
         }
+
+        /// <summary>The manager of the scene host running now; null between scenes.</summary>
+        internal static GhostCommNetManager Current { get; private set; }
 
         internal int RegisteredCount => entries.Count;
 
@@ -1281,6 +1285,8 @@ namespace Parsek
                 RemoveAll(reason);
             derived.Clear();
             lastExclusion.Clear();
+            if (ReferenceEquals(Current, this))
+                Current = null;
             if (subscribed)
             {
                 GameEvents.CommNet.OnNetworkInitialized.Remove(OnNetworkInitialized);

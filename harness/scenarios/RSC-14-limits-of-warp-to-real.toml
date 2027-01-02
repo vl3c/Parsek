@@ -1,0 +1,79 @@
+schema = 1
+id = "RSC-14-limits-of-warp-to-real"
+# =====================================================================================
+# RSC-14: THE LIMITS OF REAL SPAWN CONTROL, JUST INSIDE AND JUST OUTSIDE EACH.
+# Authored 2026-12-31; flights in docs/dev/autotest-status/2026-12-31-warp-to-real-stress.md.
+#
+# THE HOST. `eva2-lko-crewed` plus `stations-at-the-limits`: three replayed ships 2 km ahead, 5 km ahead and
+# 3 km behind on the Kerbal X's orbit. The first is real an hour after the save; the other two are pushed after
+# a day, by 4 and by 6 m/s.
+#
+# THE CELL, category `WarpToRealLimits`, puts the Kerbal X beside them ten times and reads the live scan:
+# 201 m no row, 199 m a row, 101 m too far, 99 m Ready, 1.1 m/s too fast, 0.9 m/s Ready, passing at 21 m/s no
+# row, at 19 m/s a row; 4 m/s of pushes Ready, 6 m/s Leaves. Then the Warp at 99 m makes the ship real 99 m away.
+# The numbers are the owner's and stand in the cell as literals, so a changed constant fails it.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: no host has ships this far apart,
+# and the cell moves the flown ship and the clock. 2 no WarpToUT. 3 dwells: half a second twice and two scans
+# (3 s) per place. 4/5 no burns, no coasts. 6 the cell reads all ten places before it fails, on purpose. 7 exact
+# count 3. 8 tier operator until its first green flights. 9 flight_efficiency.py owed. Takes no mouse, no focus.
+# =====================================================================================
+tier = "operator"
+description = "The limits of Real Spawn Control on eva2-lko-crewed plus the stations-at-the-limits preset: the flown ship just inside and just outside 200 m, 100 m, 20 m/s and 1 m/s, a ship pushed by 4 m/s that stays warpable to its spawn and one pushed by 6 m/s that is not; the Warp at 99 m makes the ship real at the same distance."
+instanceProfile = "stock-minimal"
+tags = ["RSC-14", "ingame-batch", "time-jump", "real-spawn-control", "injected-recordings", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "stations-at-the-limits"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests",   args = { category = "WarpToRealLimits" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D13 = ["real-spawn-control"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+# The injected recordings alone, two per ship: nothing records.
+[expectations.recordings]
+count = { min = 6, max = 6 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=WarpToRealLimits scene=FLIGHT",
+  "\\[WarpToRealLimits\\] cell ship=rsc14-limit put=201\\.0m closing=0\\.0m/s rows=0 status='none' .* ok=True",
+  "\\[WarpToRealLimits\\] cell ship=rsc14-limit put=99\\.0m closing=0\\.0m/s rows=1 status='Ready' warp=True .* ok=True",
+  "\\[WarpToRealLimits\\] cell ship=rsc14-limit put=60\\.0m closing=1\\.1m/s rows=1 status='Too fast' warp=False .* ok=True",
+  "\\[WarpToRealLimits\\] cell ship=rsc14-soft put=60\\.0m closing=0\\.0m/s rows=1 status='Ready' warp=True departure=False .* ok=True",
+  "\\[WarpToRealLimits\\] cell ship=rsc14-hard put=60\\.0m closing=0\\.0m/s rows=1 status='Leaves' warp=True departure=True .* ok=True",
+  "\\[TimeJump\\] Placement jump: ref=rsc14-limit kind=Ready T0=[0-9]+\\.[0-9] T1=4021\\.2 ",
+  "\\[WarpToRealLimits\\] press at=9[89]\\.[0-9]m landedAt=4021\\.[0-9] end=4021\\.2 real=True realAt=[0-9.]+m",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Placement jump refused",
+  "Placement jump dropped",
+  "Spawn ABANDONED",
+]
+
+[runtime]
+# LoadGame 660, RunTests 300 + 60, the other four steps at 60.
+budgetSeconds = 1260
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

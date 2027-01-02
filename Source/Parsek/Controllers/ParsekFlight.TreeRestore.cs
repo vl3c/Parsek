@@ -135,7 +135,8 @@ namespace Parsek
                 return false;
             }
 
-            if (ShouldSkipCommittedTreeRestoreForFreshLaunch(activeVesselPid, freshRolloutVesselPid))
+            if (!freshRolloutFlightSaved
+                && ShouldSkipCommittedTreeRestoreForFreshLaunch(activeVesselPid, freshRolloutVesselPid))
             {
                 // Standing condition, not an event: the per-frame Update retry re-reaches
                 // this branch for the life of the scene (111 identical Info lines in one
@@ -1851,7 +1852,7 @@ namespace Parsek
 
             // Stash as pending-Limbo. NO FinalizeTreeRecordings — terminal state deferred
             // to OnLoad's dispatch once it knows whether this is a revert or a quickload.
-            PendingTreeSlot.StashPendingTree(activeTree, PendingTreeState.Limbo);
+            TreeCommitService.StashPendingTree(activeTree, PendingTreeState.Limbo);
 
             ParsekLog.Info("Flight",
                 $"StashActiveTreeAsPendingLimbo: stashed tree '{activeTree.TreeName}' as Limbo " +
@@ -2183,6 +2184,62 @@ namespace Parsek
             return activeVesselPid != 0 && activeVesselPid == freshRolloutVesselPid;
         }
 
+        /// <summary>
+        /// Pure: the saved recording that proves the flight of this scene's fresh rollout is
+        /// saved, or null. The rollout guard above keeps a new launch out of the tree of an
+        /// earlier launch of the same craft, whose pid it shares, so only positive proof lifts
+        /// it: pid equal and both launch guids known and equal. An unknown guid never lifts it.
+        /// </summary>
+        internal static Recording FindSavedFlightOfFreshRollout(
+            IReadOnlyList<RecordingTree> committedTrees,
+            uint newVesselPid,
+            string newVesselGuid,
+            uint freshRolloutVesselPid)
+        {
+            if (committedTrees == null
+                || !ShouldSkipCommittedTreeRestoreForFreshLaunch(newVesselPid, freshRolloutVesselPid))
+                return null;
+            for (int t = committedTrees.Count - 1; t >= 0; t--)
+            {
+                RecordingTree tree = committedTrees[t];
+                if (tree?.Recordings == null)
+                    continue;
+                foreach (Recording rec in tree.Recordings.Values)
+                {
+                    if (VesselLaunchIdentity.LiveVesselIsPositivelyRecordedLaunch(
+                            rec, newVesselPid, newVesselGuid))
+                        return rec;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// A vessel switch arrived. When it lands on this scene's fresh rollout and that
+        /// vessel's own flight is already saved (a ship switch settles the flight being left),
+        /// the committed-tree restore may take it from now on: it continues its mission (design
+        /// 5.4, row 1) instead of starting another one at every return. Only a switch lifts the
+        /// guard; a commit that leaves the vessel active does not.
+        /// </summary>
+        private void NoteSwitchBackToFreshRollout(Vessel newVessel)
+        {
+            if (newVessel == null || freshRolloutFlightSaved || freshRolloutVesselPid == 0
+                || newVessel.persistentId != freshRolloutVesselPid)
+                return;
+            Recording saved = FindSavedFlightOfFreshRollout(
+                RecordingStore.CommittedTrees,
+                newVessel.persistentId,
+                newVessel.id != Guid.Empty ? newVessel.id.ToString("N") : null,
+                freshRolloutVesselPid);
+            if (saved == null)
+                return;
+            freshRolloutFlightSaved = true;
+            ParsekLog.Info("Flight",
+                $"FreshRollout: switched back to '{newVessel.vesselName}' " +
+                $"pid={newVessel.persistentId.ToString(CultureInfo.InvariantCulture)} whose flight is saved " +
+                $"(rec={saved.RecordingId} tree={saved.TreeId ?? "<none>"}): it continues its own mission");
+        }
+
         // Bug (post-#876 playtest 2026-05-17): the kerbal-x-grouping-bug repro.
         // The matcher historically only recognised Parsek-spawned recordings
         // (VesselSpawned=true with SpawnedVesselPersistentId equal to the live
@@ -2208,6 +2265,8 @@ namespace Parsek
         // Restore is gated on VesselSpawned || SpawnedVesselPersistentId!=0,
         // so the direct-PID match leaves the recording's identity fields
         // untouched.
+        //
+        // When several saved missions recorded the vessel, IsLaterMissionOfVessel picks the one.
         internal static bool TryFindCommittedTreeForSpawnedVessel(
             IReadOnlyList<RecordingTree> committedTrees,
             uint activeVesselPid,
@@ -2224,6 +2283,11 @@ namespace Parsek
             int refusedOtherLaunchStamps = 0;
             int refusedAheadOfClock = 0;
             int refusedUnprovenUnstamped = 0;
+            int matchedTrees = 0;
+            Recording chosen = null;
+            string passedOver = "";
+            // Newest saved first, and only a strictly later one replaces it: of two that end at the
+            // same time the mission saved later goes on.
             for (int t = committedTrees.Count - 1; t >= 0; t--)
             {
                 RecordingTree candidate = committedTrees[t];
@@ -2277,24 +2341,44 @@ namespace Parsek
                     }
                 }
 
-                if (bestMatch != null)
+                if (bestMatch == null)
+                    continue;
+                matchedTrees++;
+                if (chosen == null)
                 {
                     tree = candidate;
-                    recordingId = bestMatch.RecordingId;
-                    if (IsUnstampedSpawnedLeafOfLiveLaunch(bestMatch, activeVesselPid, activeVesselGuid))
-                    {
-                        ParsekLog.Info("Flight",
-                            $"TryFindCommittedTreeForSpawnedVessel: matched unstamped spawned leaf " +
-                            $"'{bestMatch.RecordingId}' in tree '{candidate.Id}' for " +
-                            $"pid={activeVesselPid.ToString(CultureInfo.InvariantCulture)} by its launch guid " +
-                            "(spawned mark without a spawn pid; the live vessel is the recording's own)");
-                    }
-                    ParsekFlightSwitchContinuation.LogRefusedOtherLaunchSpawnStamps(
-                        "TryFindCommittedTreeForSpawnedVessel", activeVesselPid, activeVesselGuid,
-                        refusedOtherLaunchStamps);
-                    LogRefusedAheadOfClockRestores(activeVesselPid, liveUT, refusedAheadOfClock);
-                    LogRefusedUnprovenUnstampedRestores(activeVesselPid, refusedUnprovenUnstamped);
-                    return true;
+                    chosen = bestMatch;
+                    continue;
+                }
+                bool later = IsLaterMissionOfVessel(candidate, bestMatch, tree, chosen);
+                passedOver += FormatMissionOfVessel(later ? tree : candidate, later ? chosen : bestMatch);
+                if (later)
+                {
+                    tree = candidate;
+                    chosen = bestMatch;
+                }
+            }
+
+            if (chosen != null)
+            {
+                recordingId = chosen.RecordingId;
+                if (IsUnstampedSpawnedLeafOfLiveLaunch(chosen, activeVesselPid, activeVesselGuid))
+                {
+                    ParsekLog.Info("Flight",
+                        $"TryFindCommittedTreeForSpawnedVessel: matched unstamped spawned leaf " +
+                        $"'{chosen.RecordingId}' in tree '{tree.Id}' for " +
+                        $"pid={activeVesselPid.ToString(CultureInfo.InvariantCulture)} by its launch guid " +
+                        "(spawned mark without a spawn pid; the live vessel is the recording's own)");
+                }
+                if (matchedTrees > 1)
+                {
+                    // Re-reached by the 1 Hz Update retry: rate-limited per pid and choice.
+                    string pidText = activeVesselPid.ToString(CultureInfo.InvariantCulture);
+                    ParsekLog.VerboseRateLimited("Flight",
+                        "committed-restore-several-missions-" + pidText + "-" + tree.Id,
+                        $"TryFindCommittedTreeForSpawnedVessel: {matchedTrees.ToString(CultureInfo.InvariantCulture)} " +
+                        $"saved missions recorded pid={pidText}:{FormatMissionOfVessel(tree, chosen)} goes on " +
+                        $"(recorded it last, or its own dock is open), passed over:{passedOver}");
                 }
             }
 
@@ -2303,8 +2387,40 @@ namespace Parsek
                 refusedOtherLaunchStamps);
             LogRefusedAheadOfClockRestores(activeVesselPid, liveUT, refusedAheadOfClock);
             LogRefusedUnprovenUnstampedRestores(activeVesselPid, refusedUnprovenUnstamped);
-            return false;
+            return chosen != null;
         }
+
+        /// <summary>
+        /// Of two saved missions that each recorded the live vessel, the one whose recording of it
+        /// ends latest goes on (a tanker docked at a station is one vessel, in the station's mission
+        /// and in the tanker's). <paramref name="candidate"/> wins over <paramref name="current"/>
+        /// when it alone still counts (neither superseded nor rewind-retired), else when it was
+        /// recorded later; a forecast is no recorded time. A recording that no longer counts is only
+        /// ranked lower, never refused, so the sole mission of a vessel is found as it always was.
+        /// A mission whose own ship still stands docked in the pair goes on before one that only
+        /// visited it later (<see cref="Logistics.RouteSplitStay.OwnsTheDockedPair"/>): a tanker's undock
+        /// belongs to the tanker's mission, whoever called at the station meanwhile.
+        /// </summary>
+        internal static bool IsLaterMissionOfVessel(
+            RecordingTree candidateTree, Recording candidate, RecordingTree currentTree, Recording current)
+        {
+            bool candidateCounts = EffectiveState.IsOnLiveTimeline(
+                RecordingStore.CommittedRecordings, candidate.RecordingId);
+            bool currentCounts = EffectiveState.IsOnLiveTimeline(
+                RecordingStore.CommittedRecordings, current.RecordingId);
+            if (candidateCounts != currentCounts)
+                return candidateCounts;
+            double candidateEnd = PredictedEndingTakeover.ResolveRecordedEndUT(candidate);
+            double currentEnd = PredictedEndingTakeover.ResolveRecordedEndUT(current);
+            bool later = candidateEnd > currentEnd || (double.IsNaN(currentEnd) && !double.IsNaN(candidateEnd));
+            return later
+                ? !Logistics.RouteSplitStay.OwnsTheDockedPair(currentTree, current, candidateTree, candidate)
+                : Logistics.RouteSplitStay.OwnsTheDockedPair(candidateTree, candidate, currentTree, current);
+        }
+
+        private static string FormatMissionOfVessel(RecordingTree tree, Recording rec)
+            => $" tree={tree.Id} rec={rec.RecordingId} end=" +
+                PredictedEndingTakeover.ResolveRecordedEndUT(rec).ToString("R", CultureInfo.InvariantCulture);
 
         /// <summary>
         /// Pure: true when <paramref name="rec"/> is marked spawned with no spawn pid (the
@@ -2862,7 +2978,7 @@ namespace Parsek
                     if (recorder.IsBackgrounded)
                         recorder.IsRecording = false;
                     else
-                        recorder.ForceStop();
+                        recorder.ForceStop(legEnds: false);
                 }
                 FlushRecorderToTreeRecording(recorder, activeTree);
 
@@ -2910,7 +3026,7 @@ namespace Parsek
 
             // 4. Stash as LimboVesselSwitch. The OnLoad dispatch routes this state to
             //    the vessel-switch restore coroutine.
-            PendingTreeSlot.StashPendingTree(activeTree, PendingTreeState.LimboVesselSwitch);
+            TreeCommitService.StashPendingTree(activeTree, PendingTreeState.LimboVesselSwitch);
 
             ParsekLog.Info("Flight",
                 $"StashActiveTreeForVesselSwitch: stashed tree '{activeTree.TreeName}' as " +

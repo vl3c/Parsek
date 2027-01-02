@@ -10,7 +10,7 @@ namespace Parsek
     internal interface IPayloadPathNodes
     {
         /// <summary>The walk of the race, by its own content table and part sets.</summary>
-        UncountedPathWalk Walk { get; }
+        UncountedPathWalk PathWalk { get; }
 
         /// <summary>
         /// Reads one file, a piece of the work per step: null for one more step, else why the file is of no use, after

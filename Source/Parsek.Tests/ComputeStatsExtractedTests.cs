@@ -83,20 +83,32 @@ namespace Parsek.Tests
             Assert.Equal(1234, RecordingStatsCalculator.ComputePeakStats(highSection, KerbinLookup).maxAltitude);
         }
 
-        [Fact]
-        public void FirstDrawLines_WritesTwentyLinesAndOneCountPerPass()
+        // catches: a list that is read 16 rows a pass writing a line for every row, because each pass
+        // was allowed its own twenty.
+        [Theory]
+        [InlineData(550)]
+        [InlineData(5)]
+        public void FirstDrawLines_WritesTwentyLinesAndOneCount_HoweverManyPassesItTakes(int perPass)
         {
             var lines = new FirstDrawLines("rows");
             int printed = 0;
             for (int i = 0; i < 550; i++)
+            {
                 if (lines.Print()) printed++;
-            lines.EndPass();
-            Assert.Equal(FirstDrawLines.PerPass, printed);
-            Assert.Contains(logLines, l => l.Contains("530 more lines of this pass not written (rows)"));
+                if (i % perPass != perPass - 1) continue;
+                lines.EndPass();
+                lines.EndPass(); // the Repaint after it asks for none
+            }
+            Assert.Equal(FirstDrawLines.PerRun, printed);
+            Assert.Empty(logLines);
+            for (int i = 0; i < FirstDrawLines.QuietPasses; i++)
+                lines.EndPass();
+            Assert.Contains("530 more lines of the first draw not written (rows)", Assert.Single(logLines));
 
             logLines.Clear();
             Assert.True(lines.Print());
-            lines.EndPass();
+            for (int i = 0; i < 2 * FirstDrawLines.QuietPasses; i++)
+                lines.EndPass();
             Assert.Empty(logLines);
         }
 

@@ -297,18 +297,44 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void SurfaceDeploy_SuppressesStandaloneAnimateGeneric()
+        public void SurfaceDeploy_BesideTheWingsFold_EachKeepsItsOwnState()
         {
-            ConfigNode partNode = PartWithModules(
+            string[] States(SnapshotPartBaseline b) => b.deployModuleStates?.ConvertAll(s => s.Key + "=" + s.Value).ToArray();
+
+            SnapshotPartBaseline folded = GhostVisualBuilder.TryParseSnapshotPartBaseline(PartWithModules(
                 Module("ModuleAeroSurface", ("deploy", "True")),
-                Module("ModuleAnimateGeneric", ("animTime", "0")));
+                Module("ModuleAnimateGeneric", ("animTime", "0"))));
+            Assert.True(folded.surfaceDeployed);
+            Assert.Equal(false, folded.animateGenericDeployed);
+            Assert.Equal(new[] { "0=True", "1=False" }, States(folded));
 
-            SnapshotPartBaseline baseline =
-                GhostVisualBuilder.TryParseSnapshotPartBaseline(partNode);
+            // By module index, whichever comes first; an elevon that saved no deploy has no opinion.
+            Assert.Equal(new[] { "0=True", "2=False" }, States(GhostVisualBuilder.TryParseSnapshotPartBaseline(
+                PartWithModules(Module("ModuleAnimateGeneric", ("animTime", "1")), Module("ModuleLiftingSurface", ("x", "1")),
+                    Module("ModuleControlSurface", ("deploy", "False"))))));
+            Assert.Equal(new[] { "1=True" }, States(GhostVisualBuilder.TryParseSnapshotPartBaseline(
+                PartWithModules(Module("ModuleControlSurface", ("x", "1")), Module("ModuleAnimateGeneric", ("animTime", "1"))))));
 
-            Assert.NotNull(baseline);
-            Assert.True(baseline.surfaceDeployed);
-            Assert.False(baseline.animateGenericDeployed.HasValue);
+            // Beside a gear the animation is the gear's, as the recorder has it.
+            Assert.Null(States(GhostVisualBuilder.TryParseSnapshotPartBaseline(PartWithModules(
+                Module("ModuleWheelDeployment", ("stateString", "Deployed")), Module("ModuleControlSurface", ("deploy", "True")),
+                Module("ModuleAnimateGeneric", ("animTime", "1"))))));
+        }
+
+        [Fact]
+        public void SurfaceDeploy_BesideABayAndASecondDoor_IsInTheList()
+        {
+            SnapshotPartBaseline b = GhostVisualBuilder.TryParseSnapshotPartBaseline(PartWithModules(
+                Module("ModuleAnimateGeneric", ("animTime", "1")), Module("ModuleAnimateGeneric", ("animTime", "1")),
+                Module("ModuleControlSurface", ("deploy", "True")), Module("ModuleCargoBay")),
+                cargoBayClosedPosition: 0f, cargoDeployModuleIndex: 0);
+            Assert.True(b.cargoBayOpen);
+            Assert.Equal(new[] { "1=True", "2=True" }, b.deployModuleStates.ConvertAll(s => s.Key + "=" + s.Value).ToArray());
+            // The bay's own animation alone: the part has one info, which is not the surface's.
+            b = GhostVisualBuilder.TryParseSnapshotPartBaseline(PartWithModules(
+                Module("ModuleAnimateGeneric", ("animTime", "1")), Module("ModuleControlSurface", ("deploy", "True")),
+                Module("ModuleCargoBay")), cargoBayClosedPosition: 0f, cargoDeployModuleIndex: 0);
+            Assert.Null(b.deployModuleStates);
         }
 
         [Fact]

@@ -1070,8 +1070,8 @@ namespace Parsek
         /// and the vessel-name decisions and sets them in place (design-vessel-and-mission-names.md
         /// 7.8, ruling 11): <c>vesselName</c> to <see cref="GhostVesselNamePrefix"/> + the display
         /// name, <c>vesselType</c> to the ship's current type
-        /// (<see cref="ResolveVesselType(ConfigNode, string)"/>: the chosen type, else the
-        /// snapshot's), on the Vessel and its ProtoVessel. Name and type only: no event, no
+        /// (<see cref="ResolveShownType"/>: the chosen type, else the
+        /// recorded one), on the Vessel and its ProtoVessel. Name and type only: no event, no
         /// rebuild (a rebuild trips line-blink / icon-jump and drops targets), no placement or
         /// orbit change. Stock's list, labels and map icons read both live. The recording is
         /// resolved by id at apply time (the pid -> recording id reverse map, else the index key
@@ -1098,6 +1098,10 @@ namespace Parsek
                 RenameGhostProtoInPlace(kv.Value, kv.Key.recIdx, committed, byId, ref scanned, ref renamed, ref retyped, ref unresolved);
             foreach (KeyValuePair<uint, Vessel> kv in vesselsByChainPid)
                 RenameGhostProtoInPlace(kv.Value, -1, committed, byId, ref scanned, ref renamed, ref retyped, ref unresolved);
+
+            // Stock recounts its filter buttons on the rename event, which a ghost's rename never fires.
+            if (retyped > 0)
+                GhostMapFilter.RefreshCounts("ghost-retyped");
 
             ParsekLog.Verbose("VesselNames",
                 string.Format(CultureInfo.InvariantCulture,
@@ -1138,7 +1142,7 @@ namespace Parsek
                 if (vessel.protoVessel != null) vessel.protoVessel.vesselName = next;
                 renamed++;
             }
-            VesselType? type = ResolveGhostProtoRetype(vessel.vesselType, ResolveVesselType(rec.VesselSnapshot, rec.RecordingId));
+            VesselType? type = ResolveGhostProtoRetype(vessel.vesselType, ResolveShownType(rec));
             if (type.HasValue)
             {
                 vessel.vesselType = type.Value;

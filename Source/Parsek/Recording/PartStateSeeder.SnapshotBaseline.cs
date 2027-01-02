@@ -214,6 +214,7 @@ namespace Parsek
             List<KeyValuePair<int, bool>> surfaceStates = null;
             bool? controlSurfaceDeployed = null;
             bool hasEarlierDeployableFamily = cargoBayClosedPosition.HasValue;
+            int surfaces = 0;
             int firstDeployable = -1;
             List<KeyValuePair<int, bool>> furtherDeployables = null;
 
@@ -343,14 +344,14 @@ namespace Parsek
                             baseline.ladderExtended = ladderDeployed && !ladderRetracted;
                         continue;
                     case "ModuleAeroSurface":
-                        hasHandlerBesideBay = true;
+                        surfaces++;
                         AddSnapshotSurfaceState(ref surfaceStates, i, module);
                         if (!aeroSurfaceDeployed.HasValue
                             && TryClassifySnapshotSurfaceDeploy(module, out bool aeroDeployed))
                             aeroSurfaceDeployed = aeroDeployed;
                         continue;
                     case "ModuleControlSurface":
-                        hasHandlerBesideBay = true;
+                        surfaces++;
                         AddSnapshotSurfaceState(ref surfaceStates, i, module);
                         if (!controlSurfaceDeployed.HasValue
                             && TryClassifySnapshotSurfaceDeploy(module, out bool controlDeployed))
@@ -443,12 +444,12 @@ namespace Parsek
                     baseline.animateGenericDeployed = agExtended;
             }
             if (!hasDedicatedAnimateHandler)
-                ReadSnapshotAnimateGenericModules(modules, baseline, animateGenericStop);
+                ReadSnapshotAnimateGenericModules(modules, baseline, animateGenericStop, surfaces);
             else if (!hasHandlerBesideBay && cargoDeployModuleIndex >= 0 && cargoDeployModuleIndex < modules.Length
                 && IsSavedAnimateGeneric(modules[cargoDeployModuleIndex]))
                 // The part's animations beside the one its bay names
                 // (FlightRecorder.SkipsStandaloneAnimateGeneric).
-                ReadSnapshotAnimateGenericModules(modules, baseline, animateGenericStop, cargoDeployModuleIndex);
+                ReadSnapshotAnimateGenericModules(modules, baseline, animateGenericStop, surfaces, cargoDeployModuleIndex);
 
             // Mirror PartStateSeeder.SeedLights: a ColorChanger only stands in for a
             // cabin light on parts that carry no ModuleLight, so the two never
@@ -462,11 +463,18 @@ namespace Parsek
                 baseline.cargoBayOpen = null;
             }
             ReadSnapshotModPartModules(
-                partNode, modules, hasDedicatedAnimateHandler && !modPosesInStockPlace, !hasDedicatedAnimateHandler,
+                partNode, modules, (hasDedicatedAnimateHandler || surfaces > 0) && !modPosesInStockPlace,
+                !hasDedicatedAnimateHandler,
                 baseline);
             ReadSnapshotEngineModeClip(modules, baseline);
-            // Several surfaces on one part: each starts where its own module was saved.
-            if (!hasEarlierDeployableFamily && baseline.deployModuleStates == null && surfaceStates?.Count > 1)
+            // Surfaces beside the part's own animations, or several of them: each starts where its own
+            // module was saved.
+            if (surfaceStates != null && baseline.deployModuleStates != null)
+            {
+                baseline.deployModuleStates.AddRange(surfaceStates);
+                baseline.deployModuleStates.Sort((a, b) => a.Key.CompareTo(b.Key));
+            }
+            else if (!hasEarlierDeployableFamily && baseline.deployModuleStates == null && surfaceStates?.Count > 1)
                 baseline.deployModuleStates = surfaceStates;
             // Several deployables on one part: the first under module 0, the index its events carry.
             if (furtherDeployables != null && baseline.deployModuleStates == null && !modPosesInStockPlace)
@@ -488,17 +496,19 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Every saved ModuleAnimateGeneric of a part that has several. A subclass is saved under
+        /// Every saved ModuleAnimateGeneric of a part that has several, or one beside
+        /// <paramref name="surfaces"/> control surfaces or airbrakes. A subclass is saved under
         /// its own name and is known by the keys the base class persists. The one a cargo bay names
         /// (<paramref name="bayModuleIndex"/>) is left to the bay.
         /// </summary>
         private static void ReadSnapshotAnimateGenericModules(
-            ConfigNode[] modules, SnapshotPartBaseline baseline, Func<int, ConfigNode, float?> stop, int bayModuleIndex = -1)
+            ConfigNode[] modules, SnapshotPartBaseline baseline, Func<int, ConfigNode, float?> stop,
+            int surfaces, int bayModuleIndex = -1)
         {
             int count = 0;
             for (int i = 0; i < modules.Length; i++)
                 if (IsSavedAnimateGeneric(modules[i])) count++;
-            if (count < 2) return;
+            if (count == 0 || (count == 1 && (surfaces == 0 || bayModuleIndex >= 0))) return;
             baseline.deployModuleStates = new List<KeyValuePair<int, bool>>(count);
             for (int i = 0; i < modules.Length; i++)
             {

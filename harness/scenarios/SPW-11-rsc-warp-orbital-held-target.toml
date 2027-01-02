@@ -20,7 +20,7 @@ id = "SPW-11-rsc-warp-orbital-held-target"
 # orbiting Kerbal X, well inside Real Spawn Control's 100 m / 1 m/s gates.
 #
 # THE FLIGHT: LoadGame; Advanced complexity (the launcher is Advanced-only, RSC-1); a 1x
-# wait to UT 426 so the proximity scan's second sighting admits the row (RSC-1's settle);
+# wait to UT 431 so the proximity scan's second sighting admits the row (RSC-1's settle);
 # open Real Spawn Control; PRESS the first row's Warp (`UiAction op=warp`, the button's
 # own click body); a 1x wait of ~8 s for the watch to resolve; PRESS again: the target's
 # end is now in the past, so the row is gone or its button is greyed and the press is
@@ -67,6 +67,11 @@ id = "SPW-11-rsc-warp-orbital-held-target"
 # WARP-STARTS-A-RECORDING-WITH-RCS-ON). The setting stays on here, so this lane guards the fix: the
 # steadying must run out with no steering, and no recording may start.
 #
+# 2027-01-01, THE SAME AFTER A LOAD AND A TIME WARP: both set the ship down in physics as the jump
+# does. The first wait runs to UT 431, past the 5 s window of the load, and a rails warp to UT 520
+# with 12 s of 1x after it closes the lane. Each window must run out with no steering. Green in
+# this shape (`2027-01-01_0451`).
+#
 # FAST-LANE CHECKLIST: (1) EX-2's host and preset, RSC-1's press. (2) explicit-UT waits.
 # (3)/(4)/(5) none. (6) retry once. (7) count exact 1 (EX-2's). (8) operator until
 # measured. (9) flight_efficiency.py after the first green flight.
@@ -92,7 +97,7 @@ steps = [
   { cmd = "UiAction",   args = { op = "open", window = "main" }, expect = "OK" },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c0", expect = "OK" },
   { cmd = "MissionMark", args = { label = "spw11-loaded-count-${c0.count}-${c0.rec0spawned}" }, expect = "OK" },
-  { cmd = "WarpToUT",   args = { ut = "426", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "431", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "UiAction",   args = { op = "open", window = "spawncontrol" }, expect = "OK" },
   # THE PRESS.
   { cmd = "UiAction",   args = { op = "warp", window = "spawncontrol" }, expect = "OK", budget = 120 },
@@ -105,6 +110,11 @@ steps = [
   { cmd = "MissionMark", args = { label = "spw11-after-warp-${c1.rec0spawned}-${c1.rec0spawnedPid}-end" }, expect = "OK" },
   # THE REFUSAL: nothing left to warp to.
   { cmd = "UiAction",   args = { op = "warp", window = "spawncontrol" }, expect = "REJECTED", budget = 120 },
+  # A time warp on rails, then 1x while SAS steadies the ship.
+  { cmd = "WarpToUT",   args = { ut = "520", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "spw11-warped" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "532", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "spw11-steady" }, expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -127,6 +137,8 @@ required = [
   "WarpToRecordingEnd: jumping to UT=441\\.[0-9] for 'Single Point Holder' \\(delta=[0-9.]+s, mode=placement\\)",
   "Warp spawn watch armed: rec=([^ ]+) vessel=\"Single Point Holder\" targetUT=441\\.[0-9][\\s\\S]*?Warp spawn outcome: rec=\\1 vessel=\"Single Point Holder\" outcome=(?:Spawned cause=spawned|(?:Refused|Held) cause=collision-[a-z-]+) ",
   "MISSIONMARK label=spw11-after-warp-",
+  "Post-switch steadying after a load is over: pid=3620499050 ut=4[23][0-9]\\.[0-9] playerSteers=False rcsFired=(?:True|False)[\\s\\S]*?Real Spawn Control: warp to ",
+  "MISSIONMARK label=spw11-after-warp-[\\s\\S]*?Post-switch steadying after time warp is over: pid=3620499050 ut=5[23][0-9]\\.[0-9] playerSteers=False rcsFired=(?:True|False)[\\s\\S]*?MISSIONMARK label=spw11-steady ",
   "Post-switch steadying after the jump is over: pid=3620499050 ut=44[4-9]\\.[0-9] playerSteers=False rcsFired=(?:True|False)",
   # With no candidate left the window closes itself (SpawnControlUI.cs, VerboseOnChange),
   # so the second press finds it closed (first flight, header).

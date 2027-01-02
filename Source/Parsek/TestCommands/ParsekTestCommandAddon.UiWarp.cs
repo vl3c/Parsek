@@ -1,3 +1,6 @@
+using System.Collections;
+using UnityEngine;
+
 namespace Parsek.TestCommands
 {
     /// <summary>
@@ -26,7 +29,14 @@ namespace Parsek.TestCommands
     /// <c>warp-button-disabled</c> with the button's own disabled-hover text rather than
     /// warping anyway. REJECTED rather than ERROR because nothing was acted on.</para>
     ///
-    /// <para><b>ONE-PHASE.</b> Every warp is decided synchronously inside the click (or the
+    /// <para><b>PRESSED WHEN A MOUSE PRESSES.</b> Unity hands a window its clicks after the frame's physics
+    /// steps and before any <c>Update</c>: the clock is a step ahead of the orbits stock measured. The
+    /// <c>spawncontrol</c> form presses there (the step waits for it), not in the seam's own <c>Update</c>,
+    /// where the two agree and a fault that needs the difference stays hidden (todo
+    /// WARP-TO-REAL-ONE-STEP-OFF). <c>slow=</c> presses there in a frame of several physics steps
+    /// (<see cref="TestCommandUiWarpSlow"/>).</para>
+    ///
+    /// <para><b>THE TIMELINE FORM IS ONE-PHASE.</b> Every warp is decided synchronously inside the click (or the
     /// confirm callback); what follows - a spawn at recording end, the Space Center load a
     /// rewind requests and the pending forward warp it runs - belongs to the playback loop
     /// and the consumer, which a lane observes through its own log contracts.</para>
@@ -63,6 +73,14 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            if (!TestCommandUiWarpSlow.TryParse(cmd.Args, out int slowMs))
+            {
+                ParsekLog.Warn(Tag, "uiaction rejected reason=" + TestCommandUiWarpSlow.SlowArgInvalidReason
+                    + $" window={spec.Name} slow={ArgOrNull(cmd, TestCommandUiWarpSlow.SlowArg)}");
+                SetExecResult("REJECTED", null, $"{TestCommandUiWarpSlow.SlowArgInvalidReason} window={spec.Name}");
+                return;
+            }
+
             ParsekFlight flight = ParsekFlight.Instance;
             SpawnControlUI window = ParsekWindowSet.Of(ui).GetSpawnControlUI();
             if (flight == null || window == null)
@@ -76,6 +94,109 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            uiActionPending = new UiActionPending
+            {
+                Op = UiActionOp.Warp,
+                Window = spec.Name,
+                StartFrame = Time.frameCount,
+            };
+            uiWarpPressed = false;
+            StartCoroutine(slowMs > 0
+                ? PressRowWarpInASlowFrame(flight, window, spec.Name, slowMs)
+                : PressRowWarpAtClickTime(flight, window, spec.Name));
+            SetExecResult(PendingVerdict, null, null);
+        }
+
+        private bool uiWarpPressed;
+
+        private IEnumerator PressRowWarpAtClickTime(ParsekFlight flight, SpawnControlUI window, string windowName)
+        {
+            yield return new WaitForFixedUpdate();
+            PressPendingRowWarp(flight, window, windowName);
+        }
+
+        private IEnumerator PressRowWarpInASlowFrame(ParsekFlight flight, SpawnControlUI window, string windowName, int slowMs)
+        {
+            float maxDeltaBefore = Time.maximumDeltaTime;
+            Time.maximumDeltaTime = Mathf.Max(maxDeltaBefore, TestCommandUiWarpSlow.MaxDeltaSeconds);
+            bool pressed = false;
+            // Stock's first Update of the frame: all of the frame's physics steps are done and stock has not
+            // measured the ships again yet (Timing0 against VesselPrecalculate).
+            TimingManager.UpdateAction press = null;
+            try
+            {
+                float until = Time.realtimeSinceStartup + (float)TestCommandUiWarpSlow.SlowSeconds;
+                int frames = 0;
+                while (Time.realtimeSinceStartup < until)
+                {
+                    frames++;
+                    System.Threading.Thread.Sleep(slowMs);
+                    yield return null;
+                }
+                float fixedBefore = Time.fixedTime;
+                double utBefore = Planetarium.GetUniversalTime();
+                press = () =>
+                {
+                    if (pressed) return;
+                    pressed = true;
+                    ParsekLog.Info(Tag, TestCommandUiWarpSlow.FormatLine(slowMs, frames,
+                        Mathf.RoundToInt((Time.fixedTime - fixedBefore) / Time.fixedDeltaTime),
+                        utBefore, Planetarium.GetUniversalTime()));
+                    PressPendingRowWarp(flight, window, windowName);
+                };
+                TimingManager.UpdateAdd(TimingManager.TimingStage.ObscenelyEarly, press);
+                System.Threading.Thread.Sleep(slowMs);
+                yield return null;
+                yield return null;
+            }
+            finally
+            {
+                if (press != null)
+                    TimingManager.UpdateRemove(TimingManager.TimingStage.ObscenelyEarly, press);
+                Time.maximumDeltaTime = maxDeltaBefore;
+            }
+        }
+
+        private void PressPendingRowWarp(ParsekFlight flight, SpawnControlUI window, string windowName)
+        {
+            if (!awaitingCompletion || uiActionPending.Op != UiActionOp.Warp || flight == null)
+                return;
+            try
+            {
+                PressRowWarp(flight, window, windowName);
+            }
+            catch (System.Exception ex)
+            {
+                ParsekLog.Error(Tag, $"uiaction warp threw window={windowName}: {ex.GetType().Name}: {ex.Message}");
+                SetExecResult("ERROR", null, "threw-" + ex.GetType().Name);
+            }
+            uiWarpPressed = true;
+        }
+
+        private void TryCompleteUiActionWarp(double now)
+        {
+            bool expired = DeferralBudget.ShouldTimeout(
+                completionStartedAt, now, DeferralBudget.BudgetSeconds("UiAction"));
+            if (!uiWarpPressed && !expired)
+                return;
+            string id = completionId;
+            long seq = completionSeq;
+            string verb = completionVerb;
+            string windowName = uiActionPending.Window;
+            bool pressed = uiWarpPressed;
+            ClearTwoPhase();
+            uiActionPending = default(UiActionPending);
+            if (!pressed)
+            {
+                ParsekLog.Error(Tag, $"uiaction error reason={TestCommandUiAction.NotSettledReason} "
+                    + $"op={TestCommandUiAction.WarpOpToken} window={windowName} (no physics step came)");
+                SetExecResult("ERROR", null, $"{TestCommandUiAction.NotSettledReason} window={windowName}");
+            }
+            EmitExecutedTerminal(id, seq, verb, execVerdict ?? "ERROR", execPayload, execMsg, dequeueHead: true);
+        }
+
+        private void PressRowWarp(ParsekFlight flight, SpawnControlUI window, string windowName)
+        {
             if (!window.TryPressFirstRowWarpForTesting(flight,
                     out NearbySpawnCandidate cand, out SpawnCandidateRowPresentation row,
                     out string refusal, out string disabledReason))
@@ -85,16 +206,16 @@ namespace Parsek.TestCommands
                       + $"disabledReason={disabledReason ?? string.Empty}"
                     : string.Empty;
                 ParsekLog.Warn(Tag, $"uiaction rejected reason={refusal} "
-                    + $"window={spec.Name}{detail}");
-                SetExecResult("REJECTED", null, $"{refusal} window={spec.Name}{detail}");
+                    + $"window={windowName}{detail}");
+                SetExecResult("REJECTED", null, $"{refusal} window={windowName}{detail}");
                 return;
             }
 
-            ParsekLog.Info(Tag, $"uiaction warp window={spec.Name} vessel={cand.vesselName} "
+            ParsekLog.Info(Tag, $"uiaction warp window={windowName} vessel={cand.vesselName} "
                 + $"recording={cand.recordingIndex} departure={Bool(row.UsesDepartureWarp)}");
             SetExecResult("OK",
                 TestCommandUiAction.BuildWarpPayload(
-                    spec.Name, cand.vesselName, cand.recordingIndex, row.UsesDepartureWarp),
+                    windowName, cand.vesselName, cand.recordingIndex, row.UsesDepartureWarp),
                 null);
         }
 
@@ -102,6 +223,14 @@ namespace Parsek.TestCommands
 
         private void UiActionTimelineWarpOp(ParsedCommand cmd, ParsekUI ui, UiWindowSpec spec)
         {
+            if (ArgOrNull(cmd, TestCommandUiWarpSlow.SlowArg) != null)
+            {
+                ParsekLog.Warn(Tag, "uiaction rejected reason=" + TestCommandUiWarpTime.ArgUnsupportedReason
+                    + $" window={spec.Name} arg={TestCommandUiWarpSlow.SlowArg}");
+                SetExecResult("REJECTED", null,
+                    $"{TestCommandUiWarpTime.ArgUnsupportedReason} window={spec.Name} arg={TestCommandUiWarpSlow.SlowArg}");
+                return;
+            }
             if (!TestCommandUiWarpTime.TryParseDate(
                     ArgOrNull(cmd, TestCommandUiWarpTime.YearArg),
                     ArgOrNull(cmd, TestCommandUiWarpTime.DayArg),

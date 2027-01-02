@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the six committed `dkn-*` fixtures BY CONSTRUCTION (the DKN lanes' hosts).
+"""Build the seven committed `dkn-*` fixtures BY CONSTRUCTION (the DKN lanes' hosts).
 
 WHY THESE FIXTURES EXIST. The 2026-12-22 project review found three docking bugs no
 committed lane can reach: a claw grab of a ship that outranks the claw's own (the Klaw
@@ -26,6 +26,8 @@ WHAT EACH FIXTURE CARRIES:
                           (stock's Vessel.GetDominantVessel: equal types go by mass) and an
                           undock makes the DEPOT the new vessel; the tug active, and the
                           watcher as in the first drift host. DKN-14
+  dkn-magnets-blocked-lko  the ships of the first drift host with both ports sunk into their
+                          probe cores, so they pull and can never dock. DKN-17
   dkn-dead-base-lko       `DKN Lander` (active, type Lander, 2710526000) alone on the station's
                           orbit: the depot and the tug above it built as ONE ship, joined by a
                           PreAttached port pair, the root on the half with no command. DKN-11
@@ -43,6 +45,13 @@ the port axis at the starting speed, and stock's own port magnets take the last 
 metre. Nobody flies either ship, which is the point of DKN-2. The tug's elements are
 computed from the station's state vector with the offset and speed added
 (`elements_from_state`); only world up differs, so neither ship drifts along the track.
+
+THE BLOCKED PORTS. Stock pulls from 0.5 m between the two dockingNode transforms and captures
+under 0.06 m (ModuleDockingNode.acquireRange / captureRange; the pull asks for no clear line).
+Each port's face lies PORT_SUNK_M inside its own OKTO, whose closed hull the other ship cannot
+enter, so the two transforms stay 2 x PORT_SUNK_M apart or more, whatever the ships do. The tug
+comes at BLOCKED_SPEED: the two ships weigh the same, so the meeting leaves each with half of it,
+which tilts the station's orbit past the 0.01 degrees the first-change watch reads as a change.
 
 THE DESCENT. Periapsis 30 km, apoapsis 100 km, the station's angles; the mean anomaly
 puts the pair DESCENT_LEAD_S before 70 km on the way down.
@@ -93,7 +102,9 @@ DRIFT_DESCENT = "dkn-drift-dock-descent"
 DRIFT_DEPOT = "dkn-drift-dock-depot"
 DEAD_BASE = "dkn-dead-base-lko"
 TUG_KEEPS = "dkn-drift-dock-tug-keeps"
-FIXTURES = (CLAW, DRIFT_LKO, DRIFT_DESCENT, DRIFT_DEPOT, DEAD_BASE, TUG_KEEPS)
+BLOCKED = "dkn-magnets-blocked-lko"
+FIXTURES = (CLAW, DRIFT_LKO, DRIFT_DESCENT, DRIFT_DEPOT, DEAD_BASE, TUG_KEEPS,
+            BLOCKED)
 
 D_TANK = ("bdock-recorded", "Rockomax16.BW")
 
@@ -119,6 +130,15 @@ DRIFT_START_M = 8.0
 DRIFT_SPEED = 0.15
 DOCKED_ROOT_M = 2 * akf.OKTO_TO_PORT + akf.PORT_TO_PORT
 
+# Stock ModuleDockingNode defaults, which the Jr port keeps.
+ACQUIRE_RANGE_M = 0.5
+CAPTURE_RANGE_M = 0.06
+# How deep the face of a blocked port lies under the end of its OKTO, and where its root then is.
+PORT_SUNK_M = 0.18
+BLOCKED_PORT_Y = round(akf.OKTO_TO_PORT - akf.PORT_TO_PORT / 2 - PORT_SUNK_M, 4)
+BLOCKED_START_M = 60.0
+BLOCKED_SPEED = 1.2
+
 KERBIN_MU = 3.5316e12
 KERBIN_RADIUS = 600000.0
 ATMOSPHERE_M = 70000.0
@@ -140,10 +160,10 @@ def derelict_parts() -> List[PartSpec]:
                      att=(("bottom", 0), ("top", -1)))]
 
 
-def station_parts() -> List[PartSpec]:
+def station_parts(port_y: float = akf.OKTO_TO_PORT) -> List[PartSpec]:
     """An OKTO with a Ready Jr port on top and a Z-200 under it."""
     return [PartSpec(akf.D_OKTO, 0, "0,0,0", akf.IDENT, att=(("bottom", 2), ("top", 1))),
-            PartSpec(akf.D_JR, 0, akf._pos(0, akf.OKTO_TO_PORT, 0), akf.IDENT,
+            PartSpec(akf.D_JR, 0, akf._pos(0, port_y, 0), akf.IDENT,
                      att=(("top", -1), ("bottom", 0)), dock_state="Ready"),
             PartSpec(akf.D_Z200, 0, akf._pos(0, -akf.OKTO_TO_Z200, 0), akf.FLIP,
                      att=(("top", -1), ("bottom", 0)))]
@@ -156,10 +176,10 @@ def depot_parts() -> List[PartSpec]:
                      att=(("top", -1), ("bottom", 0)), dock_state="Ready")]
 
 
-def tug_parts() -> List[PartSpec]:
+def tug_parts(port_y: float = akf.OKTO_TO_PORT) -> List[PartSpec]:
     """The mirror: the Jr port under the OKTO, the Z-200 on top."""
     return [PartSpec(akf.D_OKTO, 0, "0,0,0", akf.IDENT, att=(("bottom", 1), ("top", 2))),
-            PartSpec(akf.D_JR, 0, akf._pos(0, -akf.OKTO_TO_PORT, 0), akf.FLIP,
+            PartSpec(akf.D_JR, 0, akf._pos(0, -port_y, 0), akf.FLIP,
                      att=(("top", -1), ("bottom", 0)), dock_state="Ready"),
             PartSpec(akf.D_Z200, 0, akf._pos(0, akf.OKTO_TO_Z200, 0), akf.IDENT,
                      att=(("top", -1), ("bottom", 0)))]
@@ -304,17 +324,21 @@ def build_vessels(name: str, labx: List[str], used: set) -> Tuple[List[List[str]
                                 used)
         return [place(lander, read_orbit(lander), "ORBITING")], LANDER
     depot = name in (DRIFT_DEPOT, TUG_KEEPS)
-    lower, parts = (DEPOT, depot_parts()) if depot else (STATION, station_parts())
+    blocked = name == BLOCKED
+    port_y = BLOCKED_PORT_Y if blocked else akf.OKTO_TO_PORT
+    start, speed = ((BLOCKED_START_M, BLOCKED_SPEED) if blocked
+                    else (DRIFT_START_M, DRIFT_SPEED))
+    lower, parts = (DEPOT, depot_parts()) if depot else (STATION, station_parts(port_y))
     lower_type = "Probe" if name == TUG_KEEPS else "Ship"
     station = akf.build_ship(labx, lower, lower_type, SLOTS[lower], parts, 0.0, used)
-    tug = akf.build_ship(labx, TUG, "Probe", SLOTS[TUG], tug_parts(), 0.0, used)
+    tug = akf.build_ship(labx, TUG, "Probe", SLOTS[TUG], tug_parts(port_y), 0.0, used)
     descent = name == DRIFT_DESCENT
     el = read_orbit(station)
     if descent:
         el = descent_elements(el)
     sit = "SUB_ORBITAL" if descent else "ORBITING"
     vessels = [place(station, el, sit),
-               place(tug, shifted_up(el, DRIFT_START_M, -DRIFT_SPEED), sit)]
+               place(tug, shifted_up(el, start, -speed), sit)]
     if descent or name == DRIFT_DEPOT:
         return vessels, TUG
     vessels.append(akf.build_ship(labx, WATCHER, "Probe", SLOTS[WATCHER], akf.watcher_parts(),

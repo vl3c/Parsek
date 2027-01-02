@@ -256,6 +256,30 @@ namespace Parsek.Tests
                 "The suppression clear must run before the retry so a vessel change is seen first.");
         }
 
+        [Theory]
+        [InlineData(7u, 9u, 0f)]     // another ship: its saved flight is looked for at once
+        [InlineData(0u, 9u, 0f)]
+        [InlineData(9u, 9u, 12.5f)]  // the missed-switch replay names the same ship every frame
+        [InlineData(7u, 0u, 12.5f)]
+        public void NextRestoreTry_AfterAVesselChange(uint previousPid, uint newPid, float expected)
+        {
+            Assert.Equal(expected,
+                ParsekFlightSwitchContinuation.NextRestoreTryAfterVesselChange(previousPid, newPid, 12.5f));
+        }
+
+        /// <summary>An undock in the second after `[` or `]` needs a recorder already running.</summary>
+        [Fact]
+        public void OnVesselSwitchComplete_MakesTheRestoreDueBeforeAnyWayOutOfASwitch()
+        {
+            string src = ReadStripped("Source", "Parsek", "Controllers", "ParsekFlight.cs");
+            string body = ExtractMethodBody(src, "internal void OnVesselSwitchComplete(Vessel newVessel)");
+
+            int noteIdx = body.IndexOf("SwitchContinuation.NoteVesselChange(previousChangePid, lastVesselChangePid)", StringComparison.Ordinal);
+            int landedIdx = body.IndexOf("lastLandedUT =", StringComparison.Ordinal);
+            Assert.True(noteIdx >= 0, "OnVesselSwitchComplete no longer makes the restore retry due.");
+            Assert.True(landedIdx > noteIdx, "The retry must be made due before the switch's own exits.");
+        }
+
         [Fact]
         public void DiscardTreeVerb_ArmsSuppressionAfterTheDiscard()
         {

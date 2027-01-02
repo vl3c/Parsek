@@ -748,7 +748,8 @@ namespace Parsek
                 {
                     UT = replaced != null ? replaced.StartUT : leg.StartUT,
                     Kind = StructureStepKind.Launch,
-                    Label = !string.IsNullOrEmpty(leg.EvaCrewName) ? "EVA " + leg.EvaCrewName : "Launch",
+                    Label = !string.IsNullOrEmpty(leg.EvaCrewName) ? "EVA " + leg.EvaCrewName
+                        : leg.StartsWithoutLaunch ? "Start" : "Launch",
                     Location = location,
                     VesselName = ctx.VesselOf(rootId),
                     RecordingId = rootId
@@ -1305,7 +1306,7 @@ namespace Parsek
                         graph, bp.Id, bp.ParentRecordingIds[0], missionNameResolver, out d))
                     return null;
             }
-            bool sameTree = string.Equals(d.PartnerTreeId, treeId, StringComparison.Ordinal);
+            bool sameTree = JoinedTreeId.HasPart(treeId, d.PartnerTreeId);
             return MissionChapters.FormatPartnerWithMission(
                 d.PartnerVesselName, sameTree ? null : d.PartnerMissionName);
         }

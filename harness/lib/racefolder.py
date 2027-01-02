@@ -285,7 +285,7 @@ STANDING = _allowed(STANDING=_allowed(
                                  SHIP=_allowed("recordingId startUT endUT drawnUntilUT"),
                                  # Told launch by launch: which part of a shared flight when, and its turn.
                                  WAY=_allowed("", SHIP=_allowed(
-                                     "recordingId part", BESIDE=_allowed("recordingId orbit clock from comes leaves then slides slidesBack circlesAside ahead at along"))),
+                                     "recordingId part", BESIDE=_allowed("recordingId orbit clock from comes leaves then slides slidesBack circlesAside wayIn ahead at along"))),
                                  # The numbers of a station's parts that a docked ship's recording has too.
                                  HIDES=_allowed("recordingId parts"),
                                  LAUNCH=_allowed("ut turn way orbit tilt hurry aside"))),
@@ -340,7 +340,7 @@ _MODULE = _allowed(
     "savedRotation currentModeIndex CurrentCharge status color slot blinkEnabled onMillis "
     "offMillis springRating invertTrackTexture steeringLocked steeringLimit isFlipped "
     "strutRotation wheelRotation strutExtension ControlValue isClone "
-    "Deployed EngineIgnited IsDeployed SavedState deployed deploymentState lightsOn "
+    "rcsIsOn Deployed EngineIgnited IsDeployed SavedState deployed deploymentState lightsOn "
     "nextIsReverse reverseAnimation scanning fairingEnabled broken Rotating fullyDeployed "
     "flameout experimentNumber experimentsNumber parsekPanelKept primaryDeployed turbineSpeed "
     "Enabled flapTarget leadingEdgeExtended positionOnVesselSet wingIsPointingLeft "

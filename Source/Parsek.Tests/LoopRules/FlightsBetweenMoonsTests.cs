@@ -156,9 +156,9 @@ namespace Parsek.Tests.LoopRules
         [InlineData("mun-station-minmus-station", "Mun", 0.4, 700.0)]
         [InlineData("minmus-station-mun-station", "Mun", 0.05, -700.0)]
         [InlineData("laythe-base-vall-station", "Vall", 0.8, 500.0)]
-        [InlineData("mun-minmus-stations-and-home", "Minmus", 0.4, 700.0)]
+        [InlineData("mun-minmus-stations-and-home", "Minmus", 0.3, 700.0)]
         [InlineData("mun-station-minmus-station", "Minmus", 0.5, 0.0, 0.2)]
-        [InlineData("mun-minmus-stations-and-home", "Minmus", 0.4, 0.0, 0.4)]
+        [InlineData("mun-minmus-stations-and-home", "Minmus", 0.3, 0.0, 0.4)]
         public void AShipUnderWay_FliesOnAsItLeft_AndTheNextMeetsThePushedStation(
             string name, string body, double share, double aheadSeconds, double tiltDegrees = 0.0)
         {

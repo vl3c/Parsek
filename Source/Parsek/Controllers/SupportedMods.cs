@@ -133,6 +133,8 @@ namespace Parsek
                 Module(ModPartModuleTable.FirespitterPropellerModuleName, "propellerName", "spinUpTime", "rotationSpeed",
                     "useRotorDiscSwap", "duplicatedBlades", "rotorDiscName", "rotorDiscFadeInStart", "rotorDiscSpeed"),
                 Module(ModPartModuleTable.FirespitterTweakModuleName),
+                Module(GhostFirespitterThrottle.ModuleName, "animationName", "responseSpeed", "animationLayer",
+                    "primaryModeRange"),
                 Module(ModPartModuleTable.FirespitterSwivelModuleName, "allowInvert", "targetObject"),
                 Module(GhostMeshSwitches.FsMeshSwitch, "selectedObject", "objects"),
                 Module(GhostMeshSwitches.FsTextureSwitch, "selectedTexture"),
@@ -141,6 +143,7 @@ namespace Parsek
             // Raidernick's packs bring both. The switches are Firespitter's code under other names.
             Mod("BDAnimationModules", "BDAnimationModules", Module("BDFSanimateGeneric"), Module("BDAnimatedDec"),
                 Module("BDAnimDecAnchor"), Module(ModPartModuleTable.AnimatedEngineModuleName),
+                Module(ModPartModuleTable.AnimatedRcsModuleName),
                 Module(GhostMeshSwitches.BdFsMeshSwitch, "selectedObject", "objects"),
                 Module(GhostMeshSwitches.BdFsTextureSwitch2, "selectedTexture", "objectNames", "textureNames", "mapNames",
                     "textureRootFolder")),

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Parsek
 {
@@ -34,6 +35,11 @@ namespace Parsek
         internal Vector3d MeasuredPosition;
         /// <summary>World velocity of the ghost against the player's vessel.</summary>
         internal Vector3d MeasuredRelativeVelocity;
+        /// <summary>A hold puts the waiting ship back, no recording's end does (null otherwise): the orbit it comes
+        /// back on is the hold's copy's.</summary>
+        internal HeldShipRelease Release;
         internal Func<double, PathRecording> RecordingAt;
+        /// <summary>The recordings from the drawn one to the one that spawns, in order.</summary>
+        internal Func<IReadOnlyList<Recording>> Flights;
     }
 }

@@ -42,6 +42,7 @@ namespace Parsek
             GameEvents.onPartUndock.Remove(OnBackgroundPartUndock);
             GameEvents.onVesselsUndocking.Remove(OnBackgroundVesselsUndocking);
             undockOriginByNewPid.Clear();
+            kerbalsWhoLeft.Clear();
             GameEvents.onPartDeCouple.Remove(OnBackgroundPartDeCouple);
             GameEvents.onStageSeparation.Remove(OnBackgroundStageSeparation);
             GameEvents.OnExperimentDeployed.Remove(OnBackgroundExperimentDeployed);
@@ -216,6 +217,8 @@ namespace Parsek
             uint newPid = newVessel.persistentId;
             if (oldPid == newPid || newPid == 0u || !tree.BackgroundMap.ContainsKey(oldPid)) return;
             undockOriginByNewPid[newPid] = oldPid;
+            if (newVessel.isEVA)
+                NoteKerbalWhoLeft(oldPid, newPid, newVessel.rootPart?.persistentId ?? 0u, ownBranch: false);
             ParsekLog.Verbose("BgRecorder",
                 $"Undock on a background vessel: newPid={newPid} name='{newVessel.vesselName ?? "<unnamed>"}' " +
                 $"type={newVessel.vesselType} left vesselPid={oldPid}");
@@ -437,6 +440,20 @@ namespace Parsek
                     $"preBreakVesselCount={snapshot.Count} cause={splitCause ?? "BROKE_OFF"} " +
                     $"undockedPort={undockedPortPid}");
             }
+        }
+
+        /// <summary>
+        /// A kerbal put this part back on the ship, so its next separation is a new one and not a
+        /// repeat of the joint break his detach raised.
+        /// </summary>
+        internal void ForgetDetachedPart(uint vesselPid, uint partPid)
+        {
+            BackgroundVesselState state;
+            if (!loadedStates.TryGetValue(vesselPid, out state)) return;
+            if (state.decoupledPartIds.Remove(partPid))
+                ParsekLog.Verbose("BgRecorder",
+                    $"Part back on background vessel: pid={partPid} vesselPid={vesselPid}, " +
+                    "its next separation counts again");
         }
 
         /// <summary>

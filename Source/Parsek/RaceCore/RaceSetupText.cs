@@ -259,10 +259,10 @@ namespace Parsek
                 : set == RacePartSets.RestockPlus ? "ReStock+" : set;
         }
 
-        /// <summary>A space center as a player knows it: numbered from one, in the order of the seats.</summary>
-        internal static string NumberOfSlot(int slot)
+        /// <summary>A space center as a player knows it: KSC A to KSC D, in the order of the seats (owner, 2027-01-02).</summary>
+        internal static string NameOfSlot(int slot)
         {
-            return "space center " + (slot + 1).ToString(CultureInfo.InvariantCulture);
+            return "KSC " + (char)('A' + slot);
         }
 
         /// <summary>

@@ -121,7 +121,7 @@ required = [
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   # Only past the redock: the mission's first undock meets the fixture's own open window
-  # (dock 11794.68), whose recording is committed and so rightly stays as it is.
+  # (dock 11794.68), whose committed recording is closed by a copy (lane RDK-8).
   "(?s)MISSIONMARK label=rdk7-docked .*?Route window of a split stay stays open",
   "partaction rejected",
   "evaboard refused",

@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using KSP.UI.Screens;
 using ToolbarControl_NS;
 using UnityEngine;
@@ -36,6 +37,11 @@ namespace Parsek
         // The docking-port part onPartUndock reported in the same Part.Undock() call; the
         // Undock branch point records it as its DecouplerPartId.
         private uint pendingUndockPartPid;
+        // The kerbal part the running Part.Undock() takes out of a command seat; 0 for any other
+        // undock. Stock gives that kerbal the focus right after it.
+        private uint kerbalLeavingSeatPartPid;
+        // He leaves it in the frame in which another kerbal did the same and took the focus.
+        private bool secondKerbalOffSeats;
 
         internal static int SafeCrewCount(Vessel v)
         {
@@ -1736,6 +1742,66 @@ namespace Parsek
             HandleTreeDockMerge();
         }
 
+        /// <summary>
+        /// A part is about to come off a ship through <c>Part.decouple</c> (<c>onPartDeCouple</c>,
+        /// before its joint is destroyed). When the ship docked in this frame, the dock is written
+        /// first: its recorder is stopped until then and would not see the joint break. The new
+        /// recorder is no receiver of the event that is running, so it is told here.
+        /// </summary>
+        internal void OnPartDeCouple(Part part)
+        {
+            if (!LeavesShipOfUnwrittenDock(
+                    host.pendingTreeDockMerge, host.pendingDockMergedPid, part?.vessel?.persistentId ?? 0u)
+                || IsBreakTakenByBackground(host.pendingDockMergedPid))
+                return;
+            SettlePendingDockFor("OnPartDeCouple");
+            host.recorder?.OnPartDeCouple(part);
+        }
+
+        /// <summary>
+        /// The same for a part torn off by force: stock names the break first and decouples after
+        /// it. Stock's own <c>DestroyJoint</c> calls (force 0) are left out: <c>Part.Couple</c> makes
+        /// them while the two ships are half joined.
+        /// </summary>
+        internal void OnPartJointBreak(PartJoint joint, float breakForce)
+        {
+            Part child = joint?.Child;
+            if (breakForce <= 0f || child == null
+                || !LeavesShipOfUnwrittenDock(
+                    host.pendingTreeDockMerge, host.pendingDockMergedPid, child.vessel?.persistentId ?? 0u)
+                || !FlightRecorder.IsStructuralJointBreak(
+                    joint == child.attachJoint, child.attachJoint != null, child.parent == null)
+                || IsBreakTakenByBackground(host.pendingDockMergedPid))
+                return;
+            SettlePendingDockFor("OnPartJointBreak");
+            host.recorder?.OnPartJointBreak(joint, breakForce);
+        }
+
+        // The background recorder hears a break first (it subscribed later, and stock calls the last
+        // one first). When the partner was a background leg it has the piece already, on that leg.
+        private bool IsBreakTakenByBackground(uint mergedPid)
+            => host.backgroundRecorder != null && host.backgroundRecorder.HasPendingSplitCheck(mergedPid);
+
+        /// <summary>Pure: the part comes off the ship whose dock of this frame is not written yet.</summary>
+        internal static bool LeavesShipOfUnwrittenDock(bool dockPending, uint dockMergedPid, uint partVesselPid)
+            => dockPending && partVesselPid != 0u && partVesselPid == dockMergedPid;
+
+        /// <summary>
+        /// The kerbal's part when this undock takes a kerbal out of a command seat, else 0.
+        /// <c>onPartUndock</c> comes before stock changes anything, so he still hangs on the seat
+        /// (decompiled <c>KerbalEVA.EjectFromSeat</c>). A claw that lets a kerbal go is not one:
+        /// the focus stays with the claw's ship there.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static uint KerbalPartLeavingSeat(Part undockedPart)
+        {
+            return undockedPart?.parent != null
+                && undockedPart.FindModuleImplementing<KerbalEVA>() != null
+                && undockedPart.parent.FindModuleImplementing<KerbalSeat>() != null
+                ? undockedPart.persistentId
+                : 0u;
+        }
+
         private bool FinishDeferredSplitNow(string what, string reason)
         {
             IEnumerator step = deferredSplitStep;
@@ -2627,6 +2693,11 @@ namespace Parsek
             if (host.pendingSplitInProgress && host.freshEvaPid != 0u)
                 host.preBreakVesselPids?.Add(host.freshEvaPid);
             SettlePendingSplitFor("OnCrewOnEva");
+            // Stepping out is the ship's first change while a crashed flight waits: the ship goes on
+            // in its own mission first, so the kerbal branches off it as below.
+            if (!host.IsRecording && PendingTreeSlot.HasPendingTree && data.from?.vessel != null
+                && data.from.vessel == FarWatchPlayerVessel.Resolve())
+                host.SaveWaitingFlightAndContinueShip("EVA");
             // Mid-recording EVA: tree branch (replaces legacy chain continuation)
             if (host.IsRecording)
             {
@@ -3162,6 +3233,14 @@ namespace Parsek
             RecorderStateLog.RecState("OnPartUndock:entry", host.CaptureRecorderState());
             ClearPendingUndockSeed();
             SettlePendingDockFor("OnPartUndock");
+            // Two kerbals leave their seats on one key: the first one's branch is written while he
+            // has the focus and the second still sits on the ship, which is then a background leg. A
+            // port's second undock joins the waiting split instead (TryFeedConcurrentUndockToCoalescer).
+            kerbalLeavingSeatPartPid = KerbalPartLeavingSeat(undockedPart);
+            secondKerbalOffSeats = false;
+            if (kerbalLeavingSeatPartPid != 0u && host.pendingSplitInProgress)
+                secondKerbalOffSeats = SettlePendingSplitFor("OnPartUndock (command seat)")
+                    && BorrowedFocus.FlownVessel()?.isEVA == true;
             if (host.recorder == null || !host.recorder.IsRecording) return;
             if (host.pendingSplitInProgress) return; // another split is already being processed
             if (undockedPart?.vessel == null)
@@ -3451,6 +3530,10 @@ namespace Parsek
 
             if (!host.IsRecording)
             {
+                // Nothing records the ship in front (the first-change watch waits), but the flight
+                // follows it in the background.
+                if (TryBranchKerbalOffBackgroundSeat(vehicleVessel, kerbalVessel, kerbalName, evaData))
+                    return;
                 host.StartCoroutine(host.DeferredKerbalLeftVehicleNotRecording(evaData, kerbalVessel));
                 return;
             }
@@ -3467,6 +3550,8 @@ namespace Parsek
                     recordedPid, oldVessel.persistentId, newVessel.persistentId)
                 == UndockSplitDecision.NotRecordedVessel)
             {
+                if (TryBranchKerbalOffBackgroundSeat(vehicleVessel, kerbalVessel, kerbalName, evaData))
+                    return;
                 ParsekLog.Verbose("Flight",
                     $"OnVesselsUndocking: kerbal-left-vehicle does not involve the recorded vessel " +
                     $"(recordedPid={recordedPid}), leaving recorder running");
@@ -3502,6 +3587,49 @@ namespace Parsek
             host.Log($"Kerbal left vehicle through an undock: '{kerbalName}' - starting deferred EVA branch");
             StartDeferredSplit(host.DeferredEvaBranch(kerbalName, evaData));
         }
+
+        /// <summary>
+        /// A kerbal leaves the command seat of a ship the flight follows in the background: the
+        /// second kerbal of one key, whose ship went to the background with the first one's branch,
+        /// or the ship in front while nothing records it. His EVA branches off his ship's leg one
+        /// frame later, when the focus stands (stock moves it to him in this same call, and his
+        /// focus change puts a live recorder into the background). The background recorder's split
+        /// check leaves him out, or he is recorded twice. From any other background ship he is a piece of
+        /// it (a bump threw him out, decompiled <c>KerbalEVA.On_stumble</c>): that check records him.
+        /// </summary>
+        private bool TryBranchKerbalOffBackgroundSeat(
+            Vessel vehicle, Vessel kerbal, string kerbalName, GameEvents.FromToAction<Part, Part> evaData)
+        {
+            string parentRecordingId = null;
+            bool followed = host.activeTree != null
+                && host.activeTree.BackgroundMap.TryGetValue(vehicle.persistentId, out parentRecordingId);
+            bool flownShipNotRecorded = !host.IsRecording && !host.pendingSplitInProgress
+                && ReferenceEquals(BorrowedFocus.FlownVessel(), vehicle);
+            if (!IsSeatLeftOnBackgroundShip(
+                    secondKerbalOffSeats || flownShipNotRecorded, kerbalLeavingSeatPartPid, kerbal.rootPart?.persistentId ?? 0u, followed, kerbalName))
+                return false;
+
+            // The seat's joint broke a moment ago and the background recorder looks for what came
+            // off: the kerbal is not a piece.
+            host.backgroundRecorder?.LeaveOutOfPendingSplitCheck(
+                vehicle.persistentId, kerbal.persistentId, kerbalLeavingSeatPartPid);
+            double ut = Planetarium.GetUniversalTime();
+            host.backgroundRecorder?.AppendStructuralEventSnapshot(
+                ut, new List<Vessel>(2) { vehicle, kerbal }, "EVA");
+            host.pendingSplitInProgress = true;
+            ParsekLog.Info("Flight",
+                $"Kerbal left the seat of a background ship: '{kerbalName}' kerbalPid={kerbal.persistentId} " +
+                $"vehiclePid={vehicle.persistentId} parentRec={parentRecordingId} - starting deferred EVA branch");
+            StartDeferredSplit(host.DeferredEvaBranchFromBackgroundParent(
+                parentRecordingId, vehicle.persistentId, kerbalName, evaData));
+            return true;
+        }
+
+        /// <summary>Pure gate of <see cref="TryBranchKerbalOffBackgroundSeat"/>.</summary>
+        internal static bool IsSeatLeftOnBackgroundShip(
+            bool secondKerbalOrFlownShip, uint seatKerbalPartPid, uint kerbalRootPartPid, bool shipFollowedInBackground, string kerbalName)
+            => secondKerbalOrFlownShip && seatKerbalPartPid != 0u && seatKerbalPartPid == kerbalRootPartPid
+                && shipFollowedInBackground && !string.IsNullOrEmpty(kerbalName);
 
         /// <summary>
         /// Zeros all dock pending-transition fields.

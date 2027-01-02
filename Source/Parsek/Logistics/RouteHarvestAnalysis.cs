@@ -672,10 +672,8 @@ namespace Parsek.Logistics
         /// root-most reachable leg. Returns the lineage OLDEST-FIRST (last
         /// element = <paramref name="source"/>), or null with a fallback
         /// reason when the walk cannot resolve unambiguously. Multi-parent
-        /// merge points are disambiguated by run-manifest pid overlap with
-        /// <paramref name="windowScope"/>: exactly one overlapping parent
-        /// proceeds; zero or several fall back (never picks-larger-overlap -
-        /// pids are craft-baked, not launch-unique).
+        /// merge points are told apart by <see cref="ResolveTransportParent"/>
+        /// with <paramref name="windowScope"/>; an unresolved one falls back.
         /// </summary>
         internal static List<LineageLeg> CollectTransportLineage(
             RecordingTree tree,
@@ -809,8 +807,8 @@ namespace Parsek.Logistics
         /// <see cref="CollectTransportLineage"/> walks the transport the untrimmed harvest
         /// check credits (parent branch point, chain parent, chain predecessor; a branch
         /// point found by its child list when the recording names none; a merge with
-        /// several parents takes the one whose run-manifest pids overlap
-        /// <paramref name="windowScope"/>). Only harvest windows on this line are the
+        /// several parents takes the ship of <paramref name="windowScope"/>,
+        /// <see cref="ResolveTransportParent"/>). Only harvest windows on this line are the
         /// transport's own mining: a separated stage, a depot's own leg after an undock
         /// and an in-tree station that docked are other vessels. Where a parent cannot
         /// be resolved (an ambiguous merge, a parent outside the tree, a cycle) the walk
@@ -902,7 +900,7 @@ namespace Parsek.Logistics
         }
 
         // The first branch point that lists recordingId as a child; null when none.
-        private static BranchPoint FindBranchPointByChild(RecordingTree tree, string recordingId)
+        internal static BranchPoint FindBranchPointByChild(RecordingTree tree, string recordingId)
         {
             if (tree?.BranchPoints == null || string.IsNullOrEmpty(recordingId))
                 return null;
@@ -937,11 +935,18 @@ namespace Parsek.Logistics
             return found;
         }
 
-        // Picks the transport-side parent at a branch point. Single parent
-        // resolves directly; multi-parent merge points resolve by run-manifest
-        // pid overlap with the window scope - exactly one overlapping parent
-        // wins, anything else falls back to legacy.
-        private static Recording ResolveTransportParent(
+        /// <summary>
+        /// The parent of <paramref name="bp"/> that is the ship of <paramref name="windowScope"/>
+        /// (the transport's part ids). A single parent is the ship. At a merge of several a kerbal
+        /// on EVA is never the ship; the ship is the one left, else the one parent whose run
+        /// manifest shares a part with the scope, else, when no manifest does (the optimizer voids
+        /// it at every cut and a background leg may carry none), the one parent whose recorded
+        /// parts do (<see cref="PartsOfMergeParent"/>). Several matches (two ships of one craft
+        /// file, a part that changed ships) or a parent whose parts are not known leave it
+        /// unresolved: null, with <paramref name="fallbackReason"/>. Never the larger overlap:
+        /// part ids are baked into the craft file, not launch-unique.
+        /// </summary>
+        internal static Recording ResolveTransportParent(
             RecordingTree tree,
             BranchPoint bp,
             HashSet<uint> windowScope,
@@ -969,25 +974,70 @@ namespace Parsek.Logistics
             if (parents.Count == 1)
                 return parents[0];
 
+            List<Recording> ships = parents.FindAll(p => string.IsNullOrEmpty(p.EvaCrewName));
+            if (ships.Count == 1)
+                return ships[0];
+
+            Recording match = SingleOverlap(ships, windowScope,
+                p => p.RouteRunManifest?.TransportPartPersistentIds, out int overlapping, out _);
+            if (overlapping == 1)
+                return match;
+
+            int byParts = 0;
+            int unknownParts = 0;
+            if (overlapping == 0)
+            {
+                match = SingleOverlap(ships, windowScope, PartsOfMergeParent, out byParts, out unknownParts);
+                if (byParts == 1 && unknownParts == 0)
+                {
+                    ParsekLog.VerboseRateLimited("Route", "merge-parent-by-parts|" + bp.Id,
+                        $"RouteAnalysis merge parent told by its recorded parts bp={bp.Id ?? "<none>"} " +
+                        $"type={bp.Type} parents={parents.Count.ToString(IC)} ship={match.RecordingId}");
+                    return match;
+                }
+            }
+
+            fallbackReason =
+                $"ambiguous-merge-parents bp={bp.Id ?? "<none>"} overlapping={overlapping.ToString(IC)} " +
+                $"byParts={byParts.ToString(IC)} unknownParts={unknownParts.ToString(IC)}";
+            return null;
+        }
+
+        // The last parent whose part list shares a part with the scope, how many do, and how many
+        // have no list.
+        private static Recording SingleOverlap(
+            List<Recording> parents, HashSet<uint> windowScope, Func<Recording, List<uint>> partsOf,
+            out int overlapping, out int unknown)
+        {
             Recording match = null;
-            int overlapping = 0;
+            overlapping = 0;
+            unknown = 0;
             for (int i = 0; i < parents.Count; i++)
             {
-                HashSet<uint> scope =
-                    ToScopeSet(parents[i].RouteRunManifest?.TransportPartPersistentIds);
-                if (ScopeOverlaps(scope, windowScope))
+                HashSet<uint> parts = ToScopeSet(partsOf(parents[i]));
+                if (parts == null || parts.Count == 0)
+                    unknown++;
+                else if (ScopeOverlaps(parts, windowScope))
                 {
                     overlapping++;
                     match = parents[i];
                 }
             }
+            return match;
+        }
 
-            if (overlapping == 1)
-                return match;
-
-            fallbackReason =
-                $"ambiguous-merge-parents bp={bp.Id ?? "<none>"} overlapping={overlapping}";
-            return null;
+        /// <summary>
+        /// The parts of a vessel as it went into a merge: its spawn snapshot (taken at the split
+        /// its leg began with, renewed at a breakup), else its ghost snapshot (the leg's start,
+        /// so the same parts and any it dropped on the way, which can only add a match and close
+        /// the walk). Empty when it has neither, which the caller reads as not known.
+        /// </summary>
+        private static List<uint> PartsOfMergeParent(Recording parent)
+        {
+            List<uint> parts = VesselSnapshotOps.CollectPartPersistentIds(parent.VesselSnapshot);
+            return parts.Count > 0
+                ? parts
+                : VesselSnapshotOps.CollectPartPersistentIds(parent.GhostVisualSnapshot);
         }
 
         /// <summary>
@@ -1285,6 +1335,16 @@ namespace Parsek.Logistics
                     if (RouteHarvestCapture.IsConvertedInputUnknown(hw))
                         convertedInputUnknown++;
                 }
+
+                List<BridgedHarvestGain> resumed = CollectResumedWindowGains(
+                    windows, anchorStartUT, dockUT);
+                for (int g = 0; g < resumed.Count; g++)
+                {
+                    AddAllTo(harvested, resumed[g].Witnessed);
+                    AddAllTo(plausible, resumed[g].Plausible);
+                    AddAllTo(converted, resumed[g].Converted);
+                    AddAllTo(plausibleConverted, resumed[g].PlausibleConverted);
+                }
             }
 
             // Bridged boundary deltas (plan D5, review BLOCKER 1 scope): only
@@ -1304,12 +1364,12 @@ namespace Parsek.Logistics
                 if (!(legN1.StartUT < dockUT))
                     continue;
 
-                // (b) both legs' pid scopes MATCH (same-scope manifests; a
+                // (b) the later leg is the same transport (BridgeScopesMatch; a
                 // merge/board seam with differing scopes is unbridgeable and
                 // any positive delta there stays unaccounted - fails closed).
-                if (!ScopeEquals(
-                        ToScopeSet(mN.TransportPartPersistentIds),
-                        ToScopeSet(mN1.TransportPartPersistentIds)))
+                bool chainOrContinuation = lineage[i + 1].ChainSeam
+                    || lineage[i + 1].SeamType == BranchPointType.VesselSwitchContinuation;
+                if (!BridgeScopesMatch(mN, mN1, chainOrContinuation))
                     continue;
 
                 // (c) a converter was witnessed active at the boundary.
@@ -1327,9 +1387,7 @@ namespace Parsek.Logistics
                 // Positive deltas, routable names only (admission direction:
                 // an undefined-name boundary delta must NOT count as
                 // harvested).
-                if (mN1.StartTransportResources == null)
-                    continue;
-                BridgedHarvestGain bridge = TryBridge(legN, legN1);
+                BridgedHarvestGain bridge = TryBridge(legN, legN1, chainOrContinuation);
                 if (bridge == null)
                     continue;
                 AddAllTo(harvested, bridge.Witnessed);
@@ -1346,6 +1404,8 @@ namespace Parsek.Logistics
         {
             /// <summary>Where the gain lands: the later leg's StartUT.</summary>
             public double BoundaryUT;
+            /// <summary>Where the gap it was made in began: the earlier leg's end.</summary>
+            public double GapStartUT;
             public Dictionary<string, double> Witnessed;
             public Dictionary<string, double> Plausible;
             /// <summary>The input the converters used across the seam to make <see cref="Witnessed"/>.</summary>
@@ -1356,14 +1416,16 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// The D5 bridged boundary gains of a mining-site start
-        /// (plan-route-loop-start-choice.md 2.4): every chain seam leg N -> N+1
-        /// where both legs are on <paramref name="carrierLine"/> (the transport's own
+        /// (plan-route-loop-start-choice.md 2.4): every seam leg N -> N+1 (a chain
+        /// seam, or the branch point leg N+1 starts at, which is what a switch to
+        /// another ship and back leaves) where both legs are on
+        /// <paramref name="carrierLine"/> (the transport's own
         /// line, <see cref="CollectCarrierLineIds"/>, so a seam of another vessel never
         /// credits the transport), the seam lies
         /// at or after <paramref name="fromUT"/> (leg N ended at or after it, so
         /// both legs' sides of the seam are inside the loop), both legs carry a
-        /// run manifest of the same pid scope, a converter was open at the
-        /// boundary and its window was not under the free-inputs cheat. The same
+        /// run manifest of the same transport (leg N's with its end read), a converter was
+        /// open at the boundary and its window was not under the free-inputs cheat. The same
         /// gates as <see cref="ComputeHarvestedTotals"/>; an optimizer-cut piece
         /// carries no run manifest, so a cut seam never bridges (the split keeps
         /// a straddling window whole on the first half instead). Pure.
@@ -1375,61 +1437,233 @@ namespace Parsek.Logistics
             if (tree?.Recordings == null || carrierLine == null || carrierLine.Count == 0)
                 return gains;
 
-            var ids = new List<string>(tree.Recordings.Keys);
+            var ids = new List<string>(carrierLine);
             ids.Sort(StringComparer.Ordinal);
             for (int r = 0; r < ids.Count; r++)
             {
-                Recording legN1 = tree.Recordings[ids[r]];
-                Recording legN = FindChainPredecessor(tree, legN1);
-                if (legN == null || legN.RecordingId == null || legN1?.RecordingId == null
-                    || !carrierLine.Contains(legN.RecordingId) || !carrierLine.Contains(legN1.RecordingId))
+                if (!tree.Recordings.TryGetValue(ids[r], out Recording legN1) || legN1 == null)
                     continue;
-                if (legN.EndUT < fromUT)
+                Recording legN = PreviousLegOnLine(tree, carrierLine, legN1, out bool chainOrContinuation);
+                if (legN == null || legN.EndUT < fromUT)
                     continue;
-                BridgedHarvestGain gain = TryBridge(legN, legN1);
+                BridgedHarvestGain gain = TryBridge(legN, legN1, chainOrContinuation);
                 if (gain != null)
                     gains.Add(gain);
             }
             return gains;
         }
 
-        private static BridgedHarvestGain TryBridge(Recording legN, Recording legN1)
+        // The leg of the line that leg ends and this one goes on from, over the links
+        // CollectCarrierLineIds walks; null when it is off the line or not the only one there.
+        private static Recording PreviousLegOnLine(
+            RecordingTree tree, HashSet<string> carrierLine, Recording leg, out bool chainOrContinuation)
+        {
+            chainOrContinuation = true;
+            Recording predecessor = FindChainPredecessor(tree, leg);
+            if (predecessor != null)
+                return carrierLine.Contains(predecessor.RecordingId ?? string.Empty) ? predecessor : null;
+
+            BranchPoint bp = (string.IsNullOrEmpty(leg.ParentBranchPointId)
+                    ? null
+                    : tree.BranchPoints?.Find(b => b != null && b.Id == leg.ParentBranchPointId))
+                ?? FindBranchPointByChild(tree, leg.RecordingId);
+            if (bp == null)
+            {
+                return !string.IsNullOrEmpty(leg.ParentRecordingId) && carrierLine.Contains(leg.ParentRecordingId)
+                    && tree.Recordings.TryGetValue(leg.ParentRecordingId, out Recording chainParent)
+                    ? chainParent
+                    : null;
+            }
+            chainOrContinuation = bp.Type == BranchPointType.VesselSwitchContinuation;
+            List<string> onLine = bp.ParentRecordingIds?.FindAll(id => id != null && carrierLine.Contains(id));
+            return onLine != null && onLine.Count == 1 && tree.Recordings.TryGetValue(onLine[0], out Recording parent)
+                ? parent
+                : null;
+        }
+
+        /// <summary>
+        /// The gains made INSIDE one recording between a window closed by a recorder's stop and
+        /// the next one, opened by the start of the recorder that resumed the recording (a
+        /// quickload, a resume in place): the converters ran on, and the seconds between the two
+        /// recorders belong to neither window. The two windows' own manifests are the operands
+        /// (one recording is one composition), limited like a D5 bridge to the converters' rate
+        /// over the gap. Windows under the free-inputs cheat, and a second window that opens
+        /// before the first one's end, bridge nothing. Pure.
+        /// </summary>
+        internal static List<BridgedHarvestGain> CollectResumedWindowGains(
+            List<RouteHarvestWindow> windows, double fromUT, double toUT)
+        {
+            var gains = new List<BridgedHarvestGain>();
+            if (windows == null || windows.Count < 2)
+                return gains;
+            var ordered = new List<RouteHarvestWindow>();
+            for (int i = 0; i < windows.Count; i++)
+            {
+                RouteHarvestWindow w = windows[i];
+                if (w != null && !double.IsNaN(w.StartUT) && w.StartUT >= fromUT && w.StartUT <= toUT)
+                    ordered.Add(w);
+            }
+            ordered.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
+            for (int i = 1; i < ordered.Count; i++)
+            {
+                RouteHarvestWindow before = ordered[i - 1];
+                RouteHarvestWindow after = ordered[i];
+                if (!before.ClosedAtRecordingStop || !after.OpenedAtRecordingStart
+                    || before.FreeInputsCheat || after.FreeInputsCheat
+                    || !(after.StartUT >= before.EndUT))
+                    continue;
+                BridgedHarvestGain gain = BuildBridgedGain(
+                    before.EndTransportResources, after.StartTransportResources,
+                    before.EndUT, after.StartUT,
+                    RouteHarvestCapture.MergePlausibleRates(before.PlausibleRates, after.PlausibleRates),
+                    RouteHarvestCapture.MergeConverterInputs(before.ConverterInputs, after.ConverterInputs));
+                if (gain != null)
+                    gains.Add(gain);
+            }
+            return gains;
+        }
+
+        // The transports of two legs a bridge may join: the same parts or, across a chain or
+        // switch-continuation seam, fewer in the later leg, the rule the anchor walk crosses
+        // such a seam by (FindGainAnchorIndex). A manifest's scope is the parts at the leg's
+        // start, and a stage dropped later starts no new leg, so a launched ship's first leg
+        // names parts it no longer has. What the earlier leg ended with is read over all of
+        // them, so a part lost at the seam lowers the gain and never makes one.
+        private static bool BridgeScopesMatch(
+            RouteRunCargoManifest earlier, RouteRunCargoManifest later, bool seamIsChainOrContinuation)
+        {
+            HashSet<uint> earlierScope = ToScopeSet(earlier.TransportPartPersistentIds);
+            HashSet<uint> laterScope = ToScopeSet(later.TransportPartPersistentIds);
+            return ScopeEquals(earlierScope, laterScope)
+                || (seamIsChainOrContinuation && ScopeCovers(earlierScope, laterScope));
+        }
+
+        /// <summary>
+        /// Stock converters catch up the time a ship was not simulated in the first frames
+        /// after it loads, so what they made between two legs lands either before the later
+        /// leg's first tank reading (the bridge) or just after it, inside the window that
+        /// leg's recorder opened at its start. That window's own limit, rate x its duration,
+        /// leaves the second case out although the gap is mission time like any other: its
+        /// excess is credited up to what the bridge left of rate x gap. A window under the
+        /// free-inputs cheat, without rates or opened later gets nothing.
+        /// </summary>
+        private static void CreditGapToResumedWindow(
+            RouteHarvestWindow first,
+            BridgedHarvestGain bridge,
+            Dictionary<string, double> gapRates,
+            double gapSeconds,
+            Dictionary<string, double> plausible,
+            Dictionary<string, double> plausibleConverted)
+        {
+            if (first == null || !first.OpenedAtRecordingStart || first.FreeInputsCheat
+                || first.PlausibleRates == null)
+                return;
+            Dictionary<string, double> made = RouteHarvestCapture.ComputeWindowHarvestedManifest(first);
+            Dictionary<string, double> own = RouteHarvestCapture.ComputeWindowPlausibleHarvest(first);
+            var extra = new Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, double> kvp in made)
+            {
+                own.TryGetValue(kvp.Key, out double credited);
+                double left = RouteHarvestCapture.ComputePlausibleLimit(gapRates, kvp.Key, gapSeconds);
+                if (bridge != null && bridge.Plausible.TryGetValue(kvp.Key, out double bridged))
+                    left -= bridged;
+                double add = Math.Min(kvp.Value - credited, left);
+                if (add > 0.0)
+                    extra[kvp.Key] = add;
+            }
+            if (extra.Count == 0)
+                return;
+            AddAllTo(plausible, extra);
+            AddAllTo(plausibleConverted, RouteHarvestCapture.ComputeConvertedInputs(
+                first.StartTransportResources, first.EndTransportResources, made,
+                RouteHarvestCapture.PlausibleShare(made, extra), first.ConverterInputs));
+        }
+
+        /// <summary>
+        /// What the converters made between two legs, as a bridge: the rise between leg N's
+        /// last tank reading and leg N+1's first one, plus what stock's catch-up put into leg
+        /// N+1's first window (<see cref="CreditGapToResumedWindow"/>; plausible only, that
+        /// window's own manifests witness it). Leg N's manifest must have its end: without one
+        /// everything aboard at leg N+1's start would read as made in between. Null when the
+        /// gates of a bridge are not met or nothing was made.
+        /// </summary>
+        private static BridgedHarvestGain TryBridge(Recording legN, Recording legN1, bool chainOrContinuation)
         {
             RouteRunCargoManifest mN = legN.RouteRunManifest;
             RouteRunCargoManifest mN1 = legN1.RouteRunManifest;
-            if (mN == null || mN1 == null || mN1.StartTransportResources == null)
+            if (mN == null || !mN.IsComplete || mN1 == null || mN1.StartTransportResources == null)
                 return null;
-            if (!ScopeEquals(ToScopeSet(mN.TransportPartPersistentIds), ToScopeSet(mN1.TransportPartPersistentIds)))
+            if (!BridgeScopesMatch(mN, mN1, chainOrContinuation))
                 return null;
             if (!WindowOpenAtBoundary(legN, legN1) || BoundaryWindowFreeInputsCheat(legN, legN1))
                 return null;
 
-            var gain = new BridgedHarvestGain
+            double gapSeconds = legN1.StartUT - legN.EndUT;
+            Dictionary<string, double> rates = BoundaryPlausibleRates(legN, legN1);
+            BridgedHarvestGain gain = BuildBridgedGain(
+                mN.EndTransportResources, mN1.StartTransportResources,
+                legN.EndUT, legN1.StartUT, rates, BoundaryConverterInputs(legN, legN1));
+
+            var caughtUp = new Dictionary<string, double>(StringComparer.Ordinal);
+            var caughtUpConverted = new Dictionary<string, double>(StringComparer.Ordinal);
+            CreditGapToResumedWindow(
+                FirstWindowByStartUT(legN1.RouteHarvestWindows), gain, rates, gapSeconds,
+                caughtUp, caughtUpConverted);
+            if (caughtUp.Count == 0)
+                return gain;
+            gain = gain ?? new BridgedHarvestGain
             {
                 BoundaryUT = legN1.StartUT,
+                GapStartUT = legN.EndUT,
+                Witnessed = new Dictionary<string, double>(StringComparer.Ordinal),
+                Plausible = new Dictionary<string, double>(StringComparer.Ordinal),
+                Converted = new Dictionary<string, double>(StringComparer.Ordinal),
+                PlausibleConverted = new Dictionary<string, double>(StringComparer.Ordinal)
+            };
+            AddAllTo(gain.Plausible, caughtUp);
+            gain.PlausibleConverted = gain.PlausibleConverted
+                ?? new Dictionary<string, double>(StringComparer.Ordinal);
+            AddAllTo(gain.PlausibleConverted, caughtUpConverted);
+            return gain;
+        }
+
+        // The routable gains between two tank readings at the ends of a gap, each limited to the
+        // converters' rate (null rates: unlimited), with the converter input used for them.
+        // Null when nothing was gained.
+        private static BridgedHarvestGain BuildBridgedGain(
+            Dictionary<string, ResourceAmount> before,
+            Dictionary<string, ResourceAmount> after,
+            double gapStartUT,
+            double boundaryUT,
+            Dictionary<string, double> rates,
+            List<string> inputNames)
+        {
+            if (after == null)
+                return null;
+            var gain = new BridgedHarvestGain
+            {
+                BoundaryUT = boundaryUT,
+                GapStartUT = gapStartUT,
                 Witnessed = new Dictionary<string, double>(StringComparer.Ordinal),
                 Plausible = new Dictionary<string, double>(StringComparer.Ordinal)
             };
-            Dictionary<string, double> rates = BoundaryPlausibleRates(legN, legN1);
-            double gapSeconds = legN1.StartUT - legN.EndUT;
-            foreach (KeyValuePair<string, ResourceAmount> kvp in mN1.StartTransportResources)
+            foreach (KeyValuePair<string, ResourceAmount> kvp in after)
             {
                 if (!ResourceTransferability.IsRoutableResource(kvp.Key, out _))
                     continue;
-                double delta = kvp.Value.amount - GetAmount(mN.EndTransportResources, kvp.Key);
+                double delta = kvp.Value.amount - GetAmount(before, kvp.Key);
                 if (delta <= 0.0)
                     continue;
                 AddTo(gain.Witnessed, kvp.Key, delta);
                 AddTo(gain.Plausible, kvp.Key,
-                    Math.Min(delta, RouteHarvestCapture.ComputePlausibleLimit(rates, kvp.Key, gapSeconds)));
+                    Math.Min(delta, RouteHarvestCapture.ComputePlausibleLimit(rates, kvp.Key, boundaryUT - gapStartUT)));
             }
             if (gain.Witnessed.Count == 0)
                 return null;
-            List<string> inputNames = BoundaryConverterInputs(legN, legN1);
             gain.Converted = RouteHarvestCapture.ComputeConvertedInputs(
-                mN.EndTransportResources, mN1.StartTransportResources, gain.Witnessed, 1.0, inputNames);
+                before, after, gain.Witnessed, 1.0, inputNames);
             gain.PlausibleConverted = RouteHarvestCapture.ComputeConvertedInputs(
-                mN.EndTransportResources, mN1.StartTransportResources, gain.Witnessed,
+                before, after, gain.Witnessed,
                 RouteHarvestCapture.PlausibleShare(gain.Witnessed, gain.Plausible), inputNames);
             return gain;
         }

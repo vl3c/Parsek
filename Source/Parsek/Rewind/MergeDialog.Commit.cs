@@ -71,6 +71,8 @@ namespace Parsek
         /// Rule 5) runs first; a refusal commits nothing and, when
         /// <paramref name="reShowDialogOnRefusal"/> is set (the dialog buttons), shows
         /// the merge dialog again with Discard only.
+        /// <paramref name="announce"/> false leaves the "Merged" screen message to the caller,
+        /// which shows its own (<c>ParsekFlightMergeFlow.TrySaveWaitingFlight</c>).
         /// </summary>
         internal static void MergeCommit(
             RecordingTree tree,
@@ -78,7 +80,8 @@ namespace Parsek
             int spawnCount,
             bool playerRequestedSeal = false,
             bool refreshQuicksaveAfterCommit = true,
-            bool reShowDialogOnRefusal = false)
+            bool reShowDialogOnRefusal = false,
+            bool announce = true)
         {
             if (tree == null)
             {
@@ -248,7 +251,9 @@ namespace Parsek
             // internally gated (test batch, restore window, prompted-once,
             // dismissed) and never throws into the commit path.
             Logistics.RouteRunPrompt.NotifyTreeCommitted(tree);
-            if (shownCount > 0)
+            if (!announce)
+                ParsekLog.Verbose("MergeDialog", "MergeCommit: the caller shows its own saved message");
+            else if (shownCount > 0)
                 ParsekLog.ScreenMessage(
                     $"Merged - {shownCount} vessel(s) will appear after ghost playback", 3f);
             else

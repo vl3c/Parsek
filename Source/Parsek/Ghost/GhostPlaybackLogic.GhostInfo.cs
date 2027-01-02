@@ -208,7 +208,7 @@ namespace Parsek
                 // Beside per-module states only a cargo bay has a state of its own.
                 if (actions.deployableTarget.HasValue && (!perModule || actions.deployableThroughCargoBayCascade))
                 {
-                    evt.moduleIndex = 0;
+                    evt.moduleIndex = SavedDeployClipIndex(state, pid);
                     if (actions.deployableThroughCargoBayCascade)
                         evt.eventType = actions.deployableTarget.Value
                             ? PartEventType.CargoBayOpened : PartEventType.CargoBayClosed;

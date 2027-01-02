@@ -30,11 +30,11 @@ namespace Parsek
         /// <summary>The longest name of a part.</summary>
         internal const int MaxNameLength = 200;
 
-        public UncountedPathWalk Walk { get; }
+        public UncountedPathWalk PathWalk { get; }
 
         internal PayloadPathNodes(RaceContentTable content, ICollection<string> partSets)
         {
-            Walk = new UncountedPathWalk(content, partSets ?? new string[0]);
+            PathWalk = new UncountedPathWalk(content, partSets ?? new string[0]);
         }
 
         public IEnumerator<string> Read(RaceFileKind kind, string id, byte[] file, PayloadPaths into)
@@ -204,7 +204,7 @@ namespace Parsek
                 if (names.Count > RacePayloadLimits.MaxPartNames)
                     yield return RacePayloadLimits.ReasonTooLarge;
                 foreach (ConfigNode part in craft.GetNodes("PART"))
-                    RaceExportSource.AddOutside(into.Aboard, part, Walk);
+                    RaceExportSource.AddOutside(into.Aboard, part, PathWalk);
                 if (into.Aboard.Count > MaxParts || into.Aboard.Exists(part => part.Name.Length > MaxNameLength))
                     yield return RacePayloadLimits.ReasonTooLarge;
                 yield return null;

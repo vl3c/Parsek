@@ -99,10 +99,9 @@ namespace Parsek
                 pendingRouteOriginProofStartPartPids,
                 stopIsChainBoundary);
             // M2 run manifest (plan D3 rule 4): complete the END half from the
-            // capture snapshot scoped to the START pid set - this is the only
-            // path that completes a manifest (active stops: StopRecording,
-            // chain boundary, pid change). ForceStop never builds a capture, so
-            // its legs keep a start-only manifest and degrade to legacy.
+            // capture snapshot scoped to the START pid set (active stops:
+            // StopRecording, chain boundary, pid change). A forced stop, which
+            // builds no capture, completes it in CaptureLogisticsAtForcedStop.
             RouteProofCapture.CompleteRunCargoManifestAtStop(capture, pendingRouteRunManifest);
             // M2 harvest windows (plan D4): close any open window from the
             // capture snapshot (close-at-stop) and forward the leg's windows.
@@ -193,6 +192,8 @@ namespace Parsek
                 }
             }
 
+            FinishPartStateFlicker();
+
             // Close final TrackSection
             CloseCurrentTrackSection(stopUT);
 
@@ -252,6 +253,7 @@ namespace Parsek
 
             FinishDeployLimits(stopUT);
             FinishPaint(stopUT);
+            FinishDrainValves(stopUT);
 
             // Sort part/flag events chronologically with STABLE semantics so same-UT
             // events retain their insertion order. See #263/#287 for the root-cause
@@ -680,6 +682,7 @@ namespace Parsek
             }
 
             CaptureAtStop = null;
+            LogisticsAtForcedStop = null;
             HasPendingJointBreakCheck = false;
             pendingJointChildPartOriginSeeds.Clear();
 
@@ -1116,7 +1119,7 @@ namespace Parsek
             if (object.ReferenceEquals(vessel, null) || vessel == null) return;
 
             double ut = Planetarium.GetUniversalTime();
-            if (!ShouldRefreshSnapshot(lastSnapshotRefreshUT, ut, snapshotRefreshIntervalUT, force))
+            if (!ShouldRefreshSnapshot(lastSnapshotRefreshUT, ut, snapshotRefreshIntervalUT, force, vessel.packed))
                 return;
 
             SnapshotBackupCost cost;
@@ -1170,11 +1173,8 @@ namespace Parsek
             string currentDigest = RecordingFinalizationCacheProducer.BuildVesselDigest(
                 vessel,
                 hasMeaningfulThrust);
-            bool requiresPeriodicRefresh = hasMeaningfulThrust
-                || inAtmosphere
-                || RecordingFinalizationCacheProducer.IsSurfaceTerminalSituation(vessel.situation)
-                || FinalizationCache == null
-                || FinalizationCache.Status == FinalizationCacheStatus.Failed;
+            bool requiresPeriodicRefresh = RequiresPeriodicFinalizationRefresh(
+                hasMeaningfulThrust, inAtmosphere, vessel.packed, vessel.situation, FinalizationCache);
 
             if (!RecordingFinalizationCacheProducer.ShouldRefresh(
                     lastFinalizationCacheRefreshUT,
@@ -1231,6 +1231,24 @@ namespace Parsek
             return success;
         }
 
+        /// <summary>
+        /// Pure: whether the ending is worked out again at each interval, not only when the vessel's
+        /// state changes. A ship standing on rails has its ending: the touch of every step moves its
+        /// time on, and the place cannot change. Its interval, game time, would be over at every step.
+        /// </summary>
+        internal static bool RequiresPeriodicFinalizationRefresh(
+            bool thrusting, bool inAtmosphere, bool packed, Vessel.Situations situation,
+            RecordingFinalizationCache cache)
+        {
+            if (cache == null || cache.Status == FinalizationCacheStatus.Failed) return true;
+            if (StandingShip.OnRails(packed, situation)
+                && cache.Status == FinalizationCacheStatus.Fresh
+                && (cache.TerminalState == TerminalState.Landed || cache.TerminalState == TerminalState.Splashed))
+                return false;
+            return thrusting || inAtmosphere
+                || RecordingFinalizationCacheProducer.IsSurfaceTerminalSituation(situation);
+        }
+
         private Recording BuildFinalizationCacheContext(double currentUT)
         {
             Recording context = null;
@@ -1281,11 +1299,18 @@ namespace Parsek
             return FinalizationCache;
         }
 
+        /// <summary>
+        /// Whether the backup snapshot is taken again. A packed ship keeps the one it has, in orbit
+        /// (which takes no sample on rails) and on the ground alike: a copy of a large ship takes
+        /// about 0.1 s, and in high warp the interval, game time, is over at every step. The
+        /// interval is long over when warp ends, so the first sample after it takes a fresh one.
+        /// </summary>
         internal static bool ShouldRefreshSnapshot(
-            double lastSnapshotRefreshUT, double currentUT, double intervalUT, bool force)
+            double lastSnapshotRefreshUT, double currentUT, double intervalUT, bool force, bool packed = false)
         {
             if (force) return true;
             if (lastSnapshotRefreshUT == double.MinValue) return true;
+            if (packed) return false;
             return currentUT - lastSnapshotRefreshUT >= intervalUT;
         }
 

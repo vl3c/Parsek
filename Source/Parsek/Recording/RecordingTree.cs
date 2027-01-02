@@ -113,6 +113,9 @@ namespace Parsek
             return clone;
         }
 
+        /// <summary>What <see cref="JoinedFlight"/> worked out for this tree; never saved.</summary>
+        [NonSerialized] internal JoinedFlight.Memo JoinedFlightMemo;
+
         // The ship this tree belongs to (ForShip), 0 for every stored one.
         [NonSerialized] internal int Ship;
 
@@ -648,6 +651,19 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>A view of the tree, on its own recordings, whose active piece is
+        /// <paramref name="activeId"/>.</summary>
+        internal RecordingTree WithActive(string activeId)
+        {
+            var view = (RecordingTree)MemberwiseClone();
+            view.ActiveRecordingId = activeId;
+            return view;
+        }
+
+        /// <summary>The tree a <see cref="WithoutUndockedHalves"/> view was made of; any other tree is its own.</summary>
+        internal RecordingTree WithUndockedHalves => withUndockedHalves ?? this;
+        private RecordingTree withUndockedHalves;
+
         /// <summary>
         /// The tree as if no half with no command part had been recorded at its undock
         /// (<see cref="Recording.UndockedHalf"/>): without those recordings and what broke off them, without
@@ -676,6 +692,7 @@ namespace Parsek
             }
 
             var view = (RecordingTree)MemberwiseClone();
+            view.withUndockedHalves = this;
             view.Recordings = new Dictionary<string, Recording>();
             foreach (KeyValuePair<string, Recording> kv in Recordings)
                 if (!gone.Contains(kv.Key))

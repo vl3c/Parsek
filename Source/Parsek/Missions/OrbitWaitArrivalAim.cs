@@ -388,6 +388,8 @@ namespace Parsek
             // A pass of a wait has its corner chosen with it.
             public double SharpestEdgeStep(double pathDeg) => Reaches(pathDeg) ? 0.0 : double.PositiveInfinity;
 
+            public double OverTheLimit(double pathDeg) => Meets(pathDeg) ? 0.0 : double.PositiveInfinity;
+
             public double WayOnExtraDegrees(double pathDeg, out double fromUT)
             {
                 fromUT = owner.FarSideUT;
