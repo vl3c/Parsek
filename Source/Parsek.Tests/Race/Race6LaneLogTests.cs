@@ -183,14 +183,14 @@ namespace Parsek.Tests.Race
         public void ASecondShareOfTheFlight_IsGreenOnlyWhenItsFilesWereCopied()
         {
             string text = PlayLane(1.1, true);
-            Assert.Matches("copied out seq=2 files=3 of=3\n[\\s\\S]*copied out seq=3 files=0 of=3\n[\\s\\S]*ownSeq=3 ownFlights=1 ", text);
+            Assert.Matches("copied out seq=2 files=3 of=3\n[\\s\\S]*copied out seq=4 files=0 of=3\n[\\s\\S]*ownSeq=4 ownFlights=1 ", text);
             Assert.Empty(Reds(text));
             foreach (string[] defect in new[]
             {
                 new[] { "seq=2 files=3 of=3", "seq=2 files=0 of=3" },
                 new[] { "seq=2 files=3 of=3", "seq=2 files=2 of=3" },
-                new[] { "seq=3 files=0 of=3", "seq=3 files=0 of=4" },
-                new[] { ".*copied out seq=3 .*\n", "" },
+                new[] { "files=0 of=3", "files=0 of=4" },
+                new[] { ".*copied out seq=\\d+ files=0 of=3\n", "" },
             })
             {
                 string changed = Regex.Replace(text, defect[0], defect[1]);
@@ -203,7 +203,7 @@ namespace Parsek.Tests.Race
         [InlineData("the flight is not shared", "flights=1 trees=1", "flights=0 trees=0")]
         [InlineData("a file of it stays behind", "files=3 of=3", "files=2 of=3")]
         [InlineData("Bob shares before he has looked", ".*not shared: reason=first-import.*\n", "")]
-        [InlineData("Bob misses a file", ",2,1,3/3", ",2,1,2/3")]
+        [InlineData("Bob misses a file", ",3,1,3/3", ",3,1,2/3")]
         [InlineData("Bob is in another race", "(Join: raceId=race_)[0-9a-f]{4}", "$1zzzz")]
         [InlineData("stock paid no orbit", ".*MilestoneAchieved 'Kerbin/Orbit'.*\n", "")]
         [InlineData("the export has no milestone", "milestones=2 ", "milestones=0 ")]
@@ -222,17 +222,17 @@ namespace Parsek.Tests.Race
         [InlineData("a rewatch does not freeze", ".*Freeze: on reason=rewatch.*\n", "")]
         [InlineData("the exchange goes on in a rewatch", ".*stopped, reason=frozen:rewatch.*\n", "")]
         [InlineData("the freeze outlives the rewatch", ".*Freeze: off after=.*\n", "")]
-        [InlineData("the rewatch brings the share number back", "(a-rewatching ut=[\\s\\S]*?)ownSeq=2", "${1}ownSeq=1")]
+        [InlineData("the rewatch brings the share number back", "(a-rewatching ut=[\\s\\S]*?)ownSeq=3", "${1}ownSeq=2")]
         [InlineData("the rewatch takes the flight out", "(a-rewatching ut=[\\s\\S]*?)ownFlights=1", "${1}ownFlights=0")]
         [InlineData("nobody told of Bob", ".*Message posted: Bob.*\n", "")]
         [InlineData("a look takes the flight back", ".*not shared: reason=withdrawal.*\n", "")]
         [InlineData("no upgrade", ".*kscaction .*\n", "")]
         [InlineData("the player is not told", ".*Message posted: 1 shared.*\n", "")]
         [InlineData("the player is told twice", "(.*Message posted: 1 shared.*\n)", "$1$1")]
-        [InlineData("a share number used twice", "seq=3 flights=0", "seq=2 flights=0")]
-        [InlineData("Bob keeps the flight", ",3,0,0/0", ",3,1,3/3")]
-        [InlineData("Bob stays at the share before", ",3,0,0/0", ",2,1,3/3")]
-        [InlineData("the older save forks the chain", "latest=2 chain=ok", "latest=2 chain=broken at=2")]
+        [InlineData("a share number used twice", "seq=4 flights=0", "seq=3 flights=0")]
+        [InlineData("Bob keeps the flight", ",4,0,0/0", ",4,1,3/3")]
+        [InlineData("Bob stays at the share before", ",4,0,0/0", ",3,1,3/3")]
+        [InlineData("the older save forks the chain", "latest=3 chain=ok", "latest=3 chain=broken at=3")]
         public void ADefect_TurnsTheLaneRed(string defect, string line, string instead)
         {
             string changed = Regex.Replace(Played, line, instead);

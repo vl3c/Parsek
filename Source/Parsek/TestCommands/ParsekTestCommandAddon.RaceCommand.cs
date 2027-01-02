@@ -230,7 +230,8 @@ namespace Parsek.TestCommands
             long seq = completionSeq;
             RaceSession session = RaceSession.Current;
             double seconds = now - completionStartedAt;
-            bool works = session != null && session.Sync.Step();
+            // What this player shares is final when it ends: the numbers of a flight go out in a share of their own, after the flight's.
+            bool works = session != null && (session.Sync.Step() || session.Sync.HasNumbersToShare);
             string lastSync = session?.Runtime.ReadLastSync();
             if (session != null && (raceSyncNow ? TestCommandRaceCommand.IsRequestedSyncDone(session.Sync.IsSyncRequested, seconds, works)
                     : TestCommandRaceCommand.IsSyncDone(session.Local?.LastSyncRealTime, lastSync, seconds, works)))

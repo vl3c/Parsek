@@ -122,6 +122,8 @@ namespace Parsek.Tests.Race.Sim
             this.own = own;
         }
 
+        public bool CountStats() => own.CountStats();
+
         public ulong ChangeToken()
         {
             return own.ChangeToken();
@@ -169,7 +171,7 @@ namespace Parsek.Tests.Race.Sim
 
         private static PublicState WithHeld(PublicState of, List<PublicTreeNotReady> held)
         {
-            return new PublicState(of.Recordings.ToList(), of.Trees.ToList(), held, of.Milestones.ToList(), null, null, of.SaveMarks, of.DebugCompletions, of.Loops);
+            return new PublicState(of.Recordings.ToList(), of.Trees.ToList(), held, of.Milestones.ToList(), null, null, of.SaveMarks, of.DebugCompletions, of.Loops).With(of.Stats);
         }
 
         private static PublicTreeNotReady GivenUp(PublicTreeNotReady held)
@@ -221,6 +223,8 @@ namespace Parsek.Tests.Race.Sim
 
         // The save.
         internal List<FakePublicState.Flight> Flights = new List<FakePublicState.Flight>();
+        /// <summary><see cref="FakePublicState.FromFlights"/>.</summary>
+        internal readonly List<StandingStat> Numbers = new List<StandingStat>();
         /// <summary>Why a mission cannot be read, by its id.</summary>
         internal readonly Dictionary<string, string> Held = new Dictionary<string, string>();
         internal readonly List<PublicMilestone> Milestones = new List<PublicMilestone>();
@@ -418,6 +422,7 @@ namespace Parsek.Tests.Race.Sim
         {
             own.Flights.Clear();
             own.Flights.AddRange(Flights);
+            own.FromFlights = Numbers;
             own.Milestones.Clear();
             own.Milestones.AddRange(Milestones);
             own.Pending = Flies;

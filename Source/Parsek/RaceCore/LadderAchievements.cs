@@ -57,6 +57,11 @@ namespace Parsek
             Find("Eeloo", 47, "Randolith", "Anniversary3"),
         }.ToDictionary(row => row.Id.Substring(0, row.Id.IndexOf('/')), StringComparer.Ordinal);
 
+        private static readonly HashSet<string> AnomalyIds = new HashSet<string>(Anomalies.Values.SelectMany(row => row.StockIds), StringComparer.Ordinal);
+
+        /// <summary>A stock milestone that is the find of an anomaly, as the rows of the ladder count them.</summary>
+        internal static bool IsAnomaly(string stockId) => AnomalyIds.Contains(stockId);
+
         /// <summary>The rows listed under a world, behind its steps.</summary>
         internal static IEnumerable<LadderMilestone> Of(string world)
         {

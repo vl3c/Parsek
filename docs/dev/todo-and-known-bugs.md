@@ -5160,6 +5160,19 @@ Tests: `RaceExportStandsTests.WhatOtherShipsBrokeOffIt_...`, `StandingCodecTests
 
 ---
 
+## MP-STATISTICS-AND-RECORDS: two more tabs in the Space Race window, how many times and the best single one [owner request 2027-01-02, branch `multiplayer`; the counting of what flights save is built (R9-02), no tab yet]
+
+- Should: design 7.13 "Statistics and Records" and the rulings of 2027-01-02 in its section 0. Every entry and its rule: `docs/dev/plans/multiplayer/r9-statistics-and-records.md`.
+- Order: the counting first (R9-02 to R9-04), measured on a large save, then the tabs (R9-05), then a lane with two players (R9-06).
+- Built in R9-02: the table of entries (`RaceCore/Stats/StatTable.cs`), the shared block `STATS`, the comparison, and the reading of the flights in small steps beside the sharing (`OwnStatsPass`).
+- ~~The numbers of a flight could reach the rivals up to a minute after it (RACE-13b red, `2027-01-02_0325`).~~ They go out within a second of being counted, and `RaceCommand action=sync` waits for them.
+- Known gaps, each with its reason in the plan, section 4a:
+  - A hop shorter than 0.5 s in air, or 3 s below 100 m on a world without air, is not seen: two landings or drives around it are one.
+  - A dropped stage that the player flies again with a Re-Fly and crashes is not counted as a crashed ship.
+  - The most science in one transmission is saved in no flight; it waits for the watch (R9-03).
+  - Telling the ships apart is one step of about 10 ms at 1,000 flights, once after each change. Measure on the owner's career; if it shows, `VesselIdentity.Resolve` needs steps.
+  - Not measured in the game yet: the first reading of a large career.
+
 ## ~~MP-RIVALS-BY-MAIN-6EF6: what main's loops and routes learned between 2026-12-31 and 2027-01-01 is drawn for rivals too~~ [BUILT 2027-01-02, branch `mp/main-into-mp-0101`, before any player had it]
 
 Main up to 6ef6dd6761 (#4272) is in `multiplayer`. Found with the computed flights (`LaunchListTests`), which compare the place of
@@ -5171,7 +5184,7 @@ each ship in a rival's game with the one in its owner's, and mended in the merge
 
 ---
 - Lanes green 2027-01-02 on 45ee4cab78: RACE-46 (`2027-01-02_0009`), RACE-53 (`_0014`), RACE-10 (`_0018`), RACE-65 (`_0021`), RACE-64 (`_0023`), RACE-63 (`_0028`).
-- The race folder `rival-led-in-route` of RACE-59 is written again: by main's new rule its second ship follows the station's path over its last 12 minutes in steps of 20 s, where it turned twice before.
+- The race folder `rival-led-in-route` of RACE-59 is written again: by main's new rule its second ship follows the station's path over its last 17 minutes in steps of 20 s, where it turned twice before.
 
 ## MP-LOOP-ROW-AFTER-A-SHAKE: a loop to one example station is shared anew after its station shook a few metres [OPEN, minor; measured in unit tests 2026-12-31]
 

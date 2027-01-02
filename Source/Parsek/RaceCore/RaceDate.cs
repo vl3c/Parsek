@@ -22,9 +22,11 @@ namespace Parsek
 
         internal bool IsKnown => Day > 0;
 
+        internal static bool CanBeShown(double ut) => RaceCalendar.IsValidDate(ut) && ut <= LatestShown;
+
         internal static RaceDate Of(double ut, GameCalendar calendar)
         {
-            if (!RaceCalendar.IsValidDate(ut) || ut > LatestShown)
+            if (!CanBeShown(ut))
                 return default(RaceDate);
             long seconds = (long)Math.Floor(ut);
             int rest = (int)(seconds % calendar.Day);

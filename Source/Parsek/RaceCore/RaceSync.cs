@@ -56,6 +56,7 @@ namespace Parsek
             RaceStages stages = result.Stages = inputs.Memory.Rivals.Stages;
             DateTime now = GameTime(ports.Clock, inputs);
             result.Board = RaceBoard.Compute(inputs.Race, players, inputs.KnownBodies);
+            result.Stats = StatBoard.Next(inputs.Memory.Stats, inputs.Race, players);
             result.Finals = RaceFinal.ComputeAll(inputs.Race, stages, players, inputs.KnownBodies, now);
             result.Final = result.Finals.Count == stages.CurrentStage ? result.Finals[result.Finals.Count - 1] : null;
             result.WaitsFor = result.Final?.WaitsFor;

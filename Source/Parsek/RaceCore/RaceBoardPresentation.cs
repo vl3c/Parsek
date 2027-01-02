@@ -199,9 +199,9 @@ namespace Parsek
                 foreach (StandingRecording rec in board.Players[player].Applied?.Recordings ?? new List<StandingRecording>())
                 {
                     flights[player][rec.Id] = rec;
-                    RaceDate start = RaceDate.Of(rec.StartUT, view.Calendar);
-                    if (rec.LaunchSite != null && start.IsKnown)
-                        view.Launches.Add(new RaceLaunchView { Player = player, Flight = rec, When = start, ShipName = ShipOf(board.Players[player], rec.Id) });
+                    if (RaceTimeline.IsLaunch(rec))
+                        view.Launches.Add(new RaceLaunchView
+                            { Player = player, Flight = rec, When = RaceDate.Of(rec.StartUT, view.Calendar), ShipName = ShipOf(board.Players[player], rec.Id) });
                 }
             }
             SortByStart(view.Launches);

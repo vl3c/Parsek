@@ -476,7 +476,18 @@ In the order to build them.
 | R7-15 | Achievements as extra entries of the scoring table | M | R7-12 | - | - | ruled | RACE-54 | - | merged #4009 |
 | R7-16 | The game goes on after a win: stages | L | the end-date messages | - | - | ruled | RACE-57, pictures | - | merged #4037, #4053 |
 | R7-17 | A game with the planets of a mod | M | R1-28, R2-02, R7-04 | - | - | ruled | RACE-62, RACE-16, RACE-9 | - | merged #4113 |
-| R7-18 | A filter button for each rival on the map and in the Tracking Station | S-M | R4-10 | - | - | done | RACE-65, pictures | - | PR 4270 |
+| R7-18 | A filter button for each rival on the map and in the Tracking Station | S-M | R4-10 | - | - | done | RACE-65, pictures | - | merged #4270, #4289 |
+
+### A.13 `r9-statistics-and-records.md` (6 tasks, the owner's request of 2027-01-02; not counted in the totals below)
+
+| Id | Task | Size | Needs | PC | State |
+|---|---|---|---|---|---|
+| R9-01 | The plan and the rulings in the design | S | - | - | with this row |
+| R9-02 | The table, the block `STATS`, the comparison; the walk, the join and the simple entries; measured | L | R9-01 | measuring | next |
+| R9-03 | The watch while flying, its notes and their entries; the same ore for all in new games | M-L | R9-02 | in-game | - |
+| R9-04 | Trips, rounds of a world, formation | L | R9-02 | - | - |
+| R9-05 | The two tabs, Ranking's buttons and header, the gallery's pictures | M-L | R9-02 | pictures | - |
+| R9-06 | The lane: two scripted players, the numbers computed by the harness as well | M | R9-03 to R9-05 | RACE lane | - |
 
 Total without A.12: 269 task headings in 11 plans, each listed once: 17 dropped, 252 live, 224 merged, 11 spikes
 flown, 16 left in 15 pull requests; the P2a-01 specification is the one that is none of these.

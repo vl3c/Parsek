@@ -20,6 +20,7 @@ namespace Parsek.Tests.Generators
             internal string Tree = "t1";
             internal double EndUT = 100;
             internal string Name = "Ship";
+            internal string LaunchSite = "LaunchPad";
             internal StandingMark[] Tools = new StandingMark[0];
             internal StandingMark[] Uncounted = new StandingMark[0];
             /// <summary>Another number: other bytes, as after the flight was flown on.</summary>
@@ -49,6 +50,12 @@ namespace Parsek.Tests.Generators
         /// <summary>The game's date and what it loops; no date in a scene that knows neither, no list in one that plans none.</summary>
         internal double? NowUT;
         internal List<StandingLoop> Loops;
+        /// <summary>The player's numbers; null: as the real source works them out from the rest.</summary>
+        internal OwnStats Stats;
+        /// <summary>Numbers that the flights would say, beside those this one works out.</summary>
+        internal IReadOnlyList<StandingStat> FromFlights = new StandingStat[0];
+        /// <summary>What this one can answer: it has no samples and no routes.</summary>
+        private static readonly StatEntry[] Counted = StatTable.Entries.Where(e => !e.ReadsShips && e.Id != "routes").ToArray();
         internal string NotReady;
         /// <summary>
         /// Why a mission cannot be shared now, by its id. Of one that is <c>inert</c> only the ids of its
@@ -145,7 +152,7 @@ namespace Parsek.Tests.Generators
             foreach (IGrouping<string, Flight> mission in Flights.GroupBy(f => f.Tree))
             {
                 List<PublicRecording> rows = mission.Select(f => new PublicRecording(f.Id, f.Tree, 1, f.EndUT, f.Name, false,
-                    f.From("Prec").Substring(5), NameOf(f, "Prec", out _), f.From("Ghost").Substring(6), false, NameOf(f, "Ghost", out _), 2, 4, f.Tools, f.Uncounted)).ToList();
+                    f.From("Prec").Substring(5), NameOf(f, "Prec", out _), f.From("Ghost").Substring(6), false, NameOf(f, "Ghost", out _), 2, 4, f.Tools, f.Uncounted, f.LaunchSite)).ToList();
                 string reason;
                 if (!Held.TryGetValue(mission.Key, out reason) && mission.Any(f => Kinds.Any(k => refused.Contains(f.Id + f.From(k)))))
                     reason = "refused";
@@ -162,9 +169,11 @@ namespace Parsek.Tests.Generators
                 trees.Add(new PublicTree(mission.Key, "Trip " + mission.Key, TreeFile(mission)));
                 recs.AddRange(rows);
             }
-            return new PublicStateResult { Shared = new PublicState(recs, trees, held, Milestones.ToList(),
+            var state = new PublicState(recs, trees, held, Milestones.ToList(),
                 Leftovers.Where(l => recs.Any(r => r.Id == l.RecordingId)).ToList(), Flags.Where(f => recs.Any(r => r.Id == f.RecordingId)).ToList(),
-                SaveMarks, DebugCompletions, NowUT.HasValue ? new PublicLoops(NowUT.Value, Loops) : null) };
+                SaveMarks, DebugCompletions, NowUT.HasValue ? new PublicLoops(NowUT.Value, Loops) : null);
+            return new PublicStateResult { Shared = state.With(Stats ?? OwnStats.Ask(OwnFacts.Of(state, new StatWorld[0], false), new StatWorld[0], GameCalendar.StockKerbin, Counted)
+                .With(new OwnStats(FromFlights, new string[0]))) };
         }
 
         /// <summary>The mission and, once all its flights' files are there, their proofs.</summary>
@@ -229,6 +238,20 @@ namespace Parsek.Tests.Generators
                     refused.Add(file.Id + file.From);
                 return true;
             };
+        }
+
+        /// <summary>So many calls of <see cref="CountStats"/> are left until <see cref="Stats"/> are these.</summary>
+        internal int CountSteps;
+        internal OwnStats WhenCounted;
+
+        public bool CountStats()
+        {
+            if (CountSteps == 0)
+                return false;
+            if (--CountSteps > 0)
+                return true;
+            Stats = WhenCounted;
+            return false;
         }
 
         public void RetryFailed()

@@ -44,7 +44,8 @@ namespace Parsek
         /// <summary>
         /// One SHA-256 over what a standing says of its player, so that an unchanged state is not shared
         /// again (design 7.5). Not in it is what differs between two standings of one state: the number,
-        /// the stamp, the chain, the note, since when a date is shared and what was seen of the others.
+        /// the stamp, the chain, the note, since when a date is shared, what was seen of the others and the numbers that a rival's
+        /// doing changes.
         ///
         /// <para>Taken of standings that were read, never of one still to be written: reading trims
         /// a name, and a state that reads back otherwise than it was made would be shared anew each time.</para>
@@ -133,6 +134,7 @@ namespace Parsek
             }
             AddStands(node, s);
             AddLoops(node, s.Loops);
+            AddStats(node, s.Stats, withSince ? null : (Func<string, bool>)StatTable.IsNoNews);
             ConfigNode names = node.AddNode(NodeNames);
             AddNames(names, NodeVesselName, s.VesselNames);
             AddNames(names, NodeMissionName, s.MissionNames);

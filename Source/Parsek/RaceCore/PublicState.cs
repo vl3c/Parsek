@@ -150,6 +150,8 @@ namespace Parsek
         internal readonly IReadOnlyList<StandingDebugCompletion> DebugCompletions;
         /// <summary>Null when neither the date nor the loops are known now.</summary>
         internal readonly PublicLoops Loops;
+        /// <summary>The player's own numbers; <see cref="With"/> alone sets them.</summary>
+        internal OwnStats Stats = OwnStats.Nothing;
         /// <summary>The last moment any shared flight covers; 0 with none.</summary>
         internal readonly double FrontierUT;
 
@@ -178,6 +180,14 @@ namespace Parsek
                 if (rec.EndUT > FrontierUT)
                     FrontierUT = rec.EndUT;
             }
+        }
+
+        /// <summary>The same state with these numbers, which are worked out from it.</summary>
+        internal PublicState With(OwnStats stats)
+        {
+            var state = (PublicState)MemberwiseClone();
+            state.Stats = stats;
+            return state;
         }
     }
 

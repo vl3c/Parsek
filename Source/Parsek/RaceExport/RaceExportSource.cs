@@ -50,6 +50,7 @@ namespace Parsek
         internal RaceExportSource(OwnMirrorIndex files, Func<string, double> gravParameterOf, Func<RecordingTree> flownTree,
             Func<bool> hasOwnVessel, RaceContentTable content = null, ICollection<string> partSets = null)
         {
+            worlds = StatWorld.AllOf(content);
             walk = content != null ? new UncountedPathWalk(content, partSets ?? new string[0]) : null;
             this.files = files;
             this.gravParameterOf = gravParameterOf;
@@ -182,9 +183,9 @@ namespace Parsek
                 if (!trees.Exists(t => t.Id == waiting.Id) && !notReady.Exists(t => t.TreeId == waiting.Id))
                     notReady.Add(new PublicTreeNotReady { TreeId = waiting.Id, Reason = ReasonNotMerged, CanPass = true });
             }
-            return new PublicStateResult { Shared = new PublicState(recordings, trees, notReady, Milestones(reading.Missions.Keys),
+            return new PublicStateResult { Shared = WithStats(new PublicState(recordings, trees, notReady, Milestones(reading.Missions.Keys),
                 Leftovers(recordings), Flags(reading.Visible, recordings, awaitingMerge.Count > 0),
-                SaveMarks(EffectiveState.ComputeELS()), DebugCompletions(), Loops()) };
+                SaveMarks(EffectiveState.ComputeELS()), DebugCompletions(), Loops()), reading) };
         }
 
         public bool HasPendingFlight()

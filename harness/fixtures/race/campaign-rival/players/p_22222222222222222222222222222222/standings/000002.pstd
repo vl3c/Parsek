@@ -5,7 +5,7 @@ STANDING
 	playerId = p_22222222222222222222222222222222
 	exportedRealTime = 2026-12-22T19:00:00Z
 	prevSeq = 1
-	prevHash = 4dff466a011dd79d84f4a5ccaf3b856ef5450041795f9c650bf7bb784bb111e5
+	prevHash = 43c1722073c99c7f5de4addf31160f2d30f1d5d8e52d7d3e9fffbd7dbfd720a0
 	frontierUT = 70400
 	LOOK
 	{
@@ -112,6 +112,33 @@ STANDING
 			pickupUT = 
 		}
 	}
+	STATS
+	{
+		S
+		{
+			id = anomalies
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = flags
+			r = 1
+			v = 1
+		}
+		S
+		{
+			id = launches
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = routes
+			r = 1
+			v = 0
+		}
+	}
 	NAMES
 	{
 		VESSEL
@@ -136,4 +163,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 2054 3c8af93f9da96fc787d25a525be026e9509c9ac837cad4b7bd4184a0e6894f02
+// parsek-proof 2251 c7b8bcfc326bec3647817e61c88e19b9a123b09b650d936396b104c5f3acc4d7

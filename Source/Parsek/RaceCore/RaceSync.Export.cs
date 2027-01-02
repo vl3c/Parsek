@@ -91,6 +91,7 @@ namespace Parsek
             AddCarried(next, carried, latest);
             next.Milestones.AddRange(milestones.Rows);
             next.Loops.AddRange(loops);
+            int repeated = NextStats(next, state.Stats, carried, latest);
             next.Seq = seq;
             next.PlayerId = inputs.PlayerId;
             StampNext(next, changes, latest, inputs.Memory, now, later);
@@ -173,6 +174,7 @@ namespace Parsek
                 next.Milestones.Count, milestones.WithoutFlight, milestones.LeftOut,
                 next.Game.Mods != null ? next.Game.Mods.nodes.Count : 0,
                 next.Leftovers.Count, next.Flags.Count, next.Loops.Count) + Choices(next));
+            LogStats(next, repeated, state.Stats);
             return null;
         }
 
@@ -253,21 +255,26 @@ namespace Parsek
             return true;
         }
 
+        internal static StandingRecording RowOf(PublicRecording rec)
+        {
+            var row = new StandingRecording
+            {
+                Id = rec.Id, TreeId = rec.TreeId, StartUT = rec.StartUT, EndUT = rec.EndUT,
+                Prec = rec.PrecName, Ghost = rec.GhostName, FormatVersion = rec.Format, SchemaGeneration = rec.Generation,
+                LaunchSite = rec.LaunchSite,
+            };
+            row.Tools.AddRange(rec.Tools);
+            row.Uncounted.AddRange(rec.Uncounted);
+            return row;
+        }
+
         /// <summary>What a standing of this state says of the player; its number, stamp and chain are the caller's.</summary>
         internal static Standing Compose(PublicState state, StandingLook look, StandingGame game)
         {
             var s = new Standing { FrontierUT = state.FrontierUT, Look = look, Game = game };
             foreach (PublicRecording rec in state.Recordings)
             {
-                var row = new StandingRecording
-                {
-                    Id = rec.Id, TreeId = rec.TreeId, StartUT = rec.StartUT, EndUT = rec.EndUT,
-                    Prec = rec.PrecName, Ghost = rec.GhostName, FormatVersion = rec.Format, SchemaGeneration = rec.Generation,
-                    LaunchSite = rec.LaunchSite,
-                };
-                row.Tools.AddRange(rec.Tools);
-                row.Uncounted.AddRange(rec.Uncounted);
-                s.Recordings.Add(row);
+                s.Recordings.Add(RowOf(rec));
                 s.VesselNames[rec.Id] = rec.VesselName;
             }
             foreach (PublicTree tree in state.Trees)
@@ -284,7 +291,8 @@ namespace Parsek
         /// Names every difference between the state and the newest standing, one per flight that is new,
         /// other or gone and one for all the rest, and notes when each was first seen. What is carried is no
         /// difference. A flight of a mission that cannot be shared as it is now is noted too, for the day it
-        /// can, and is not in the list.
+        /// can, and is not in the list. Nor are the player's numbers (<see cref="Standing.Stats"/>): they follow from the flights, and one
+        /// worked out later must not make a flight look later than it is.
         /// </summary>
         private static List<string> NoteChanges(PublicState state, MilestoneTable milestones, List<StandingLoop> loops, Standing latest, CarriedRows carried,
             SyncInputs inputs, DateTime now)

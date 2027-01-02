@@ -17,7 +17,7 @@ namespace Parsek
         /// <summary>
         /// The rows of the newest standing that the next one repeats, by the reason each mission waits for.
         /// A block of the standing that a later task adds puts its rows of these flights in here too. The loops are
-        /// not here: <see cref="LoopRows"/> keeps the rows of a mission that waits.
+        /// not here: <see cref="LoopRows"/> keeps the rows of a mission that waits. Nor are the numbers (<see cref="NextStats"/>).
         /// </summary>
         private sealed class CarriedRows
         {
@@ -107,7 +107,7 @@ namespace Parsek
                 flags.Add(kept);
             }
             return new PublicState(state.Recordings.ToList(), state.Trees.ToList(), state.NotReadyTrees.ToList(),
-                state.Milestones.ToList(), leftovers, flags, state.SaveMarks, state.DebugCompletions, state.Loops);
+                state.Milestones.ToList(), leftovers, flags, state.SaveMarks, state.DebugCompletions, state.Loops).With(state.Stats);
         }
 
         private static double? First(double? a, double? b)

@@ -1909,6 +1909,17 @@ namespace Parsek.Tests
             Assert.Equal("a:LaunchPad b:" + RaceExportSource.UnnamedSite, Launches());
         }
 
+        /// <summary>R9-02: worked out from the rows that are shared, with every snapshot.</summary>
+        [Fact]
+        public void TheNumbersOfTheTabs_ComeWithTheState()
+        {
+            AddTree("t-a", FromPad("a", 10), FromPad("a2", 20));
+            AddTree("t-b", FromPad("b", 30));
+            PublicState state = Snapshot();
+            Assert.Equal("launches=2 flags=0 anomalies=0 routes=0", string.Join(" ", state.Stats.Rows.Select(r => r.Id + "=" + r.Value)));
+            Assert.Equal(StatTable.Entries.Where(e => e.ReadsShips).Select(e => e.Id), state.Stats.NotAsked);
+        }
+
         [Fact]
         public void AReFlyCopiesItsLaunchSite_AndIsNoLaunch()
         {

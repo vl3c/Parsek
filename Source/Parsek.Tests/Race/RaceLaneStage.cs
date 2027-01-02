@@ -23,7 +23,7 @@ namespace Parsek.Tests.Race
         private const string Seam = "TestCommands";
         // Short, as in RaceLaneRig.
         private readonly string root = Path.Combine(Path.GetTempPath(), "prs-" + Guid.NewGuid().ToString("N").Substring(0, 12));
-        private readonly ParsekRaceBoot boot = new ParsekRaceBoot();
+        private readonly ParsekRaceBoot boot = new ParsekRaceBoot { BodyForTesting = FlightFactsBodies.Of };
         private readonly List<string> log = new List<string>();
         private RaceLink link;
         private string save;
@@ -183,6 +183,14 @@ namespace Parsek.Tests.Race
                 TestCommandNewGame.BuildCompletePayload(NewGameMode.Career, NewGamePreset.Normal, saveName, "SPACECENTER", 1, 25000, 0, 0)), 11.0));
         }
 
+        private bool readsFlights;
+
+        /// <summary>The flights of a save come with their samples, so that their numbers are those of the game. Without it none of them can be read.</summary>
+        protected void CountsFlights()
+        {
+            readsFlights = true;
+        }
+
         private void LeaveSave()
         {
             if (save == null)
@@ -282,7 +290,11 @@ namespace Parsek.Tests.Race
                 RecordingTree tree = RecordingTree.Load(node);
                 RecordingStore.AddCommittedTreeInternal(tree);
                 foreach (Recording rec in tree.Recordings.Values)
+                {
+                    if (readsFlights)
+                        FlightFactsCorpus.LoadFiles(Path.Combine(SaveDirectory, "Parsek", "Recordings"), rec);
                     Commit(rec);
+                }
             }
             string ledger = Path.Combine(career, "Parsek", "GameState", "ledger.pgld");
             if (File.Exists(ledger))
@@ -450,8 +462,9 @@ namespace Parsek.Tests.Race
         {
             Assert.Null(TestCommandRaceCommand.DecideSyncStart(true, session.HasFolder, inFlight, null));
             // The stamp counts whole seconds, and between two exchanges of the game there is more than one.
-            while (session.Runtime.ReadLastSync() == RaceTimestamp.Format(DateTime.UtcNow))
-                Thread.Sleep(5);
+            var clock = new RaceClock();
+            if (session.Runtime.ReadLastSync() == RaceTimestamp.Format(clock.UtcNow))
+                RaceClock.AheadForTesting += TimeSpan.FromMilliseconds(1000 - clock.UtcNow.Millisecond);
             DateTime began = DateTime.UtcNow;
             string lastSync;
             do
@@ -461,7 +474,7 @@ namespace Parsek.Tests.Race
                 Assert.True((DateTime.UtcNow - began).TotalSeconds < 20, "the exchange does not end:\n" + string.Join("\n", log));
             }
             while (!TestCommandRaceCommand.IsSyncDone(session.Local.LastSyncRealTime, lastSync,
-                (DateTime.UtcNow - began).TotalSeconds + TestCommandRaceCommand.SyncMinSeconds, session.Sync.Step()));
+                (DateTime.UtcNow - began).TotalSeconds + TestCommandRaceCommand.SyncMinSeconds, RaceLaneRig.StepToTheLastShare(session.Sync)));
             ParsekRaceStageEnd.Tick(session);
             ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildSyncPayload(lastSync,
                 session.Runtime.ReadOwnStanding(), session.Runtime.ReadRivals())));
@@ -573,7 +586,7 @@ namespace Parsek.Tests.Race
             do
             {
                 Thread.Sleep(5);
-                works = session.Sync.Step();
+                works = session.Sync.Step() || session.Sync.HasNumbersToShare;
                 Assert.True((DateTime.UtcNow - began).TotalSeconds < 20, "the exchange does not end:\n" + string.Join("\n", log));
             }
             while (!TestCommandRaceCommand.IsRequestedSyncDone(session.Sync.IsSyncRequested, (DateTime.UtcNow - began).TotalSeconds + 0.5, works));
@@ -860,8 +873,16 @@ namespace Parsek.Tests.Race
                 Assert.Contains(mark, text);
                 Assert.DoesNotMatch(forbidden[i], text);
                 string line = "[Parsek][" + (cases[i].Length > 3 ? cases[i][3] : "INFO") + "][" + cases[i][0] + "] " + cases[i][1] + "\n";
-                Assert.Matches(forbidden[i], Regex.Replace(text, "(.*" + mark + ")", line.Replace("$", "$$") + "$1"));
+                Assert.Matches(forbidden[i], BeforeEach(text, mark, line));
             }
+        }
+
+        /// <summary>The line above each one that has the mark. By hand: a pattern that begins with any text takes seconds over a log with long lines.</summary>
+        private static string BeforeEach(string text, string mark, string line)
+        {
+            for (int at = text.IndexOf(mark, StringComparison.Ordinal); at >= 0; at = text.IndexOf(mark, at + line.Length + mark.Length, StringComparison.Ordinal))
+                text = text.Insert(text.LastIndexOf('\n', at) + 1, line);
+            return text;
         }
 
         /// <summary>The defect changes what was written, and the lane sees it.</summary>

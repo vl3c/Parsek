@@ -104,6 +104,9 @@ namespace Parsek
             return timeline;
         }
 
+        /// <summary>A flight that is listed as a launch: it begins at one, and at a date that can be shown.</summary>
+        internal static bool IsLaunch(StandingRecording rec) => rec.LaunchSite != null && RaceDate.CanBeShown(rec.StartUT);
+
         internal static long SpanOf(long day)
         {
             return (day - 1) / SpanDays * SpanDays + 1;

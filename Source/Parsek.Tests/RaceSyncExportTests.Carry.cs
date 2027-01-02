@@ -51,7 +51,8 @@ namespace Parsek.Tests
                 source.Held["t2"] = reason;
             }
 
-            // Another flight is new all the same, and dated by itself.
+            // Another flight is new all the same, and dated by itself. (Not a launch: the number of those would be news at the end.)
+            c.LaunchSite = null;
             source.Flights.Add(c);
             Standing s = SessionAt(At(19, 0));
             Assert.Equal(2, s.Seq);

@@ -6796,7 +6796,8 @@ do. It starts no poll and shares nothing by itself: a scene begins with a poll, 
 the player did something the exchange sees it, so a lane issues `sync` after a load and after each such
 step. It answers when all of this holds: `local.cfg` has another `lastSyncRealTime` than the scene
 began with (the scene's first poll reached the folder and is over), 1.5 s have passed since the verb
-began (one more look was taken), and the driver has no work. OK payload, all read from this PC's race
+began (one more look was taken), the driver has no work, and the player's own numbers (Statistics and Records, plan R9) are
+counted and shared: they follow a flight in a share of their own, so what the payload names is this player's last share. OK payload, all read from this PC's race
 directory: `action`, `lastSync`, `ownSeq` and `ownFlights` (the newest own standing; 0 with none),
 `rivals`, and `rival1`.. as `<player id>,<share number in effect>,<its flights>,<files here>/<files it
 names>`. The log line is `racecommand sync:` with the same fields. REJECTED: `racecommand-no-race`,

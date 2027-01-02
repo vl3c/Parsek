@@ -21,6 +21,7 @@ namespace Parsek
         /// <summary>What is read from the own model, by whoever reads it.</summary>
         internal const string ExportTag = "RaceExport";
         internal const string BoardTag = "RaceBoard";
+        internal const string StatsTag = "RaceStats";
 
         /// <summary>File names listed in one log line.</summary>
         private const int MaxListed = 5;
@@ -64,6 +65,10 @@ namespace Parsek
         private bool sharedPending;
         /// <summary>A flight's files were not saved yet then.</summary>
         private bool sharedUnsaved;
+        /// <summary>The player's numbers are being counted, or were counted since the last run.</summary>
+        private bool numbersWait;
+        /// <summary>They are not counted to the end yet.</summary>
+        private bool counting;
         /// <summary>What the last run could not share for want of files; null when it wanted none.</summary>
         private ulong? derivedToken;
         /// <summary>The shared folder is being asked, and local.cfg does not say so yet.</summary>
@@ -75,6 +80,8 @@ namespace Parsek
 
         /// <summary><see cref="SyncMemory.Board"/>.</summary>
         internal RaceBoard Board => inputs?.Memory.Board;
+        /// <summary><see cref="SyncMemory.Stats"/>.</summary>
+        internal StatBoard Stats => inputs?.Memory.Stats;
         /// <summary><see cref="SyncMemory.Finals"/>.</summary>
         internal IReadOnlyList<RaceFinal> Finals => inputs?.Memory.Finals;
         /// <summary>The end that counts now (<see cref="RaceStages.CurrentEnd"/>); null when there is none.</summary>
@@ -218,6 +225,9 @@ namespace Parsek
 
         private bool HasWork => preparing || derive != null || HasFolderWork;
 
+        /// <summary>The player's numbers are not all in a share yet. No work: nothing of the game waits for them, only a test that wants the last share.</summary>
+        internal bool HasNumbersToShare => numbersWait;
+
         /// <summary>A frame's worth of the work. False when there is none now; a later call may find some.</summary>
         internal bool Step()
         {
@@ -226,7 +236,10 @@ namespace Parsek
             if (IsPast(lastEndLook, LookEvery))
                 Guarded(TellTheEnd);
             if (!HasWork && !frozen && !requested && !IsTimeToLook())
+            {
+                CountSome();
                 return false;
+            }
             Guarded(() =>
             {
                 string reason;
@@ -258,7 +271,23 @@ namespace Parsek
                 if (noteSync && !HasWork)
                     NoteSync();
             });
+            if (!preparing && derive == null)
+                CountSome();
             return HasWork;
+        }
+
+        /// <summary>
+        /// The player's numbers, while nothing that is shared is being made. It is no <see cref="HasWork"/>: a share never waits for them, and
+        /// when they are there the next look shares them.
+        /// </summary>
+        private void CountSome()
+        {
+            if (frozen || inputs.Leaving)
+                return;
+            frame.Restart();
+            while ((counting = ports.Own.CountStats()) && frame.Elapsed.TotalMilliseconds < StepMs)
+                numbersWait = true;
+            numbersWait |= counting;
         }
 
         /// <summary>
@@ -312,6 +341,9 @@ namespace Parsek
             string loops = ports.Own.LoopsToken(inputs.Mirror.Latest?.Loops);
             if (ports.Own.ChangeToken() != sharedToken || loops != null && loops != inputs.Memory.SharedLoops || sharedPending && !ports.Own.HasPendingFlight()
                 || sharedUnsaved && !ports.Own.HasUnsavedFlight())
+                BeginRun();
+            // In a flight they stay with the source, and the next scene begins with a run.
+            else if (numbersWait && !counting && !inputs.InFlight && !HasWork)
                 BeginRun();
             else if (!inputs.InFlight && !HasWork && IsPast(lastPoll, PollEvery))
                 Poll();
@@ -544,6 +576,7 @@ namespace Parsek
 
         private void Run()
         {
+            numbersWait = false;
             sharedToken = ports.Own.ChangeToken();
             inputs.Memory.SharedLoops = ports.Own.LoopsToken(inputs.Mirror.Latest?.Loops) ?? inputs.Memory.SharedLoops;
             sharedPending = ports.Own.HasPendingFlight();
@@ -773,6 +806,8 @@ namespace Parsek
         private void KeepBoard(SyncResult result)
         {
             inputs.Memory.Board = result.Board;
+            LogStats(result.Stats);
+            inputs.Memory.Stats = result.Stats;
             inputs.Memory.Final = result.Final;
             inputs.Memory.Finals = result.Finals;
             inputs.Memory.WaitsFor = result.WaitsFor;
@@ -814,6 +849,20 @@ namespace Parsek
                 if (IsNews("stage", line))
                     ParsekLog.Info(BoardTag, line);
             }
+        }
+
+        /// <summary>Once for each new set of standings: with the same ones it is the same board.</summary>
+        private void LogStats(StatBoard stats)
+        {
+            if (stats == null || stats == inputs.Memory.Stats)
+                return;
+            string line = stats.Describe();
+            if (IsNews("stats", line))
+                ParsekLog.Info(StatsTag, line);
+            else
+                ParsekLog.Verbose(StatsTag, line);
+            foreach (string passedOver in stats.PassedOver())
+                ParsekLog.Verbose(StatsTag, passedOver);
         }
 
         private void LogPartsAndSaveMarks(bool isNew)

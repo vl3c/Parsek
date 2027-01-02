@@ -437,6 +437,25 @@ which end-game stage"). Built 2026-12-29 (7.10 "Stages", R7-16):
   values were edited stay guarded, and a game made before keeps its rule (7.2, 7.12). This replaces the ticks of 2026-11-15 and
   2026-12-22.
 
+**2027-01-02**, on counts and records (7.13, plan `docs/dev/plans/multiplayer/r9-statistics-and-records.md`; not built yet)
+
+- Two more tabs in the Space Race window: "i would separate Statistics and Records tabs".
+- What goes where: "milestones basically records the time when each player did the thing; statistics is how many times a player did the thing etc.
+  records is self evident"; "the ranking can stay on the Ranking tab, no sense to add it to other pages, lets keep it simple and clear"; "i like the
+  design with the columns dark gray separated by light gray"; no list of the newest records ("not really needed for now").
+- "we cound what was manually achieved, not automated": what a loop or a route repeats never counts, in no total either.
+- The supply record is the most of a resource in ONE delivery: "yes in one, not total".
+- Anomalies discovered are a statistic, the most of them a record. The tabs show the number, never which.
+- The further entries (formation, stops of one supply flight, glides, jumps and the others of the plan's section 4): "yes, we can remove later".
+  Out: saved by Re-Fly, biggest asteroid.
+- Debris left in orbit: "we need to count total even if players or game deletes debris".
+- "make sure we architect the bean counting correctly so its modular and fast".
+- The look: all eight suggestions of a design review ("yes"); a record nobody holds is an empty row ("leave the line empty") and its hover says so ("put "Nobody
+  yet" in the hover text").
+- After the end of a game the buttons on Ranking are "Final score" and "Current score" ("Scored phase end or something shorted.. "Today" references
+  time not "current state""), and stand on that tab alone.
+- The space centers are "KSC A", "KSC B" and so on, "instead of "space center n"" (7.3, built).
+
 **UI exception.** The standing rule "no new player-facing UI surfaces" gets five owner exceptions
 from the rulings above: the Singleplayer / Multiplayer window that Start New opens, the race setup
 dialog, the Space Race window, the dialog at the end of a stage (2026-12-28, 7.10), and, only if spike S7 shows the stock plaque
@@ -734,6 +753,7 @@ saves/<save>/Parsek/Race/
 | The loops the player flies (7.7): which recordings, and from when until when. Of a plain one the first launch and the time between launches; of one to a moon or round the Sun its next 12 launches and its newest 40 past ones, each with its date, its turn and the orbits it is aimed on | Every other loop, which shows its flight once; the exporter logs why |
 | Disclosure facts: mod list, difficulty settings and their digest, cheat and debug tool use per flight, whether test tooling ran in the save | Facility levels, tech, anything else of the career |
 | Frontier (latest committed game date) | Anything from a save that is not a race save |
+| With R9 (2027-01-02, not built yet): the player's totals, and for each record they set the value, the date and the flight: at most the ship's weight, value, parts, thrust, antennas and kerbals aboard as numbers, what an instrument read, the science of one transmission, the ore under a drill (with the flight's date that tells the place) and the cargo handed over by a supply flight flown by hand | Kerbals' names, the science total, a depot and its contents, what a loop or route carries, that a flight was flown again |
 
 ### 4.4 Read from the shared folder, or copy?
 
@@ -1142,6 +1162,24 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               recording that is not shared, overlaps one before it or
                               has a kind this build does not know is left out alone
                               and counted, never the file
+  STATS { S id r v ut recordingId ... }
+                            - the player's own numbers for the tabs Statistics and
+                              Records (7.13, R9), a row for each entry that has a
+                              value: id = the entry, of an entry of a world with "/"
+                              and the world behind it (peak/Mun), of one with names
+                              with the name (supply/LiquidFuel); r = the number of
+                              its rule; v = the value in metres, seconds, tonnes and
+                              so on, rounded to what the tab shows, of a milestone
+                              without points its date. A record and a milestone have
+                              the date and the flight that shows it too, a total neither.
+                              At most 1,000 rows. A row that does not read, or comes
+                              second under one id, is left out alone; an id that a
+                              build does not know is passed over. Optional: a
+                              standing without it has no numbers yet. They are part
+                              of what makes a standing new, but for those that a
+                              rival's doing changes, and never of when a flight was
+                              shared (7.5). While a mission cannot be read, what was
+                              last shared of it stays
   NAMES { }                                  - mission and vessel names
   DISCLOSURE { MOD_LIST { MOD id version ... }, DIFFICULTY { }, testTooling,
                DEBUG_COMPLETION ..., SAVE_MARK ..., contentDiffers }
@@ -2404,7 +2442,7 @@ game only as names on ghost labels, so equal names never collide.
 A player's public state is exported as a new standing whenever it changed. At each sync tick
 (below) the exporter computes a digest of the public state: the effective committed recording
 set with content hashes, the milestone table, the leftovers, the flags, names, the player's own
-name, look and site, disclosure facts. If it differs from `lastStandingDigest` in the local race
+name, look and site, disclosure facts, the player's own numbers (`STATS`, 6.1). If it differs from `lastStandingDigest` in the local race
 file, it writes any new payload, then the standing (to the local `own/` folder first, from where it
 is copied to the shared folder), and stores the new digest. While the newest own standing reads, it
 says for itself what was shared last, and the stored digest is not asked. One whose file was
@@ -3653,6 +3691,20 @@ Station (owner, 2026-11-15).
 
 It shows nothing of anyone's ledger.
 
+**Statistics and Records** (owner, 2027-01-02; plan `docs/dev/plans/multiplayer/r9-statistics-and-records.md`; the counting is built, the tabs are not). Two more tabs: Milestones says when,
+Statistics how many, Records the best single one and who holds it. The rules for players:
+
+- Only what was flown by hand counts, never what a loop or a route repeats. Neither tab gives points.
+- A flight counts up to its first tool, uncounted part or mark on the save, as for a milestone.
+- Equal values: the earlier date holds the record; the same value at the same second: both hold it.
+- A landing is one that stays down for 10 s after at least 10 s off the ground. A dock counts once, for both ships together.
+- A stage that was dropped with nobody aboard and not flown afterwards is no crashed ship.
+- "First splashdown", "first supply flight", "into orbit in one piece" and "into orbit by jetpack" are milestones without points, and no records.
+- Each resource that a player delivered has a row of its own, mod resources too. Kerbin counts as no world visited or landed on.
+- Every player works out their own numbers and shares the results; the others only compare. Nothing else waits for the numbers.
+- A record nobody holds is an empty row, and its hover says "Nobody yet" and what the record is.
+- All tabs but Ranking show the current state, also after the end of a game.
+
 ### 7.14 Career, Science and Sandbox
 
 Nothing is pooled, so the three modes differ only in what each player's own game has.
@@ -4220,7 +4272,7 @@ Per the standing convention (`[Parsek][LEVEL][Subsystem] message`), with batch c
 per-item loops. One plain tag per subsystem, never a nested form: `Race` (mark, setup,
 gate), `RaceSites` (move, patches, scenery), `RaceLaunchGuard` (refused launches),
 `RaceExport`, `RaceSync` (every sync, import and poll line), `RivalStore`, `RivalLane` (the
-rival ghost lane), `RaceBoard`, `RaceLooks`. A race file that logs under a tag not on this
+rival ghost lane), `RaceBoard`, `RaceStats` (the reading of the own flights and the numbers of 7.13), `RaceLooks`. A race file that logs under a tag not on this
 list fails a source gate. The race sync messages are posted from one place, the sync
 driver, which logs each as `[RaceSync] Message posted:`.
 
@@ -4769,6 +4821,7 @@ meantime ship from main as 1.0.x. What is merged and what is left is in the plan
 | R6 | End date and final board (level total points name joint winners), disclosure marks (naming the changed difficulty settings), the no-retakes house rule, missing-parts and newer-version notes, the uncounted-parts mark with its 0-point hover, the "not scoring" player mark and the count of installed parts that do not count. The copy worker (if the owner allows it, open: question Q-18, section 13) and the poll tuning wait for spike S8 and are the last pieces | |
 | R7 | Hardening of 7.15, as far as the owner wants it: signed standings, the flight check (claim, teleport, sky, launch), the any-time replay viewer, the sealed-race house rule | Optional and not planned for the first build; the formats reserve room from R3 |
 | R8 | Recorded opponents and the solo race (15.10): the `Opponents` folder, one more setup choice, a harness campaign that produces opponents | Optional and not planned for the first build. After R4, independent of R7; needs no change to R1 to R6 beyond the `kind` field and seat reservation they already carry |
+| R9 | The Statistics and Records tabs (7.13; owner, 2027-01-02) | After R4 and R7-06; independent of R7 and R8 of this table. Planned and ruled |
 
 The full run of every harness lane flies once, at release time, on the final state of the
 work (owner answer to Q-05).
