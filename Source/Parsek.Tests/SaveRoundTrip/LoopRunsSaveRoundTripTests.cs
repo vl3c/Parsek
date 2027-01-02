@@ -112,6 +112,7 @@ namespace Parsek.Tests.SaveRoundTrip
             var written = (StationReadings)StationReadings.Noting(world.Bodies);
             written.CountedFrom = rt.Build<StationLadderBase>();
             written.CountedFromIsDeferred = true;
+            written.Windows = rt.Build<Reaim.KeptWindows>();
             FieldInfo field = typeof(StationReadings).GetField("read", BindingFlags.Instance | BindingFlags.NonPublic);
             var stations = (Dictionary<(uint pid, string guid), StationLiveOrbit>)field.GetValue(written);
             stations[(7u, "a launch")] = rt.Build<StationLiveOrbit>();
@@ -125,8 +126,41 @@ namespace Parsek.Tests.SaveRoundTrip
             Assert.True(read.CountedFromIsDeferred);
             AssertSame(rt, written.CountedFrom, read.CountedFrom, "the counted launch");
             AssertSame(rt, stations, field.GetValue(read), "the stations");
+            AssertSame(rt, written.Windows, read.Windows, "the windows its launches are counted by");
             // Any other field needs a line above, or a reason here.
-            AssertFields(typeof(StationReadings), "bodies", "live", "answersAsSaved", "askedUT", "read", "CountedFrom", "CountedFromIsDeferred");
+            AssertFields(typeof(StationReadings), "bodies", "live", "answersAsSaved", "askedUT", "read", "CountedFrom", "CountedFromIsDeferred", "Windows");
+        });
+
+        // A flight that waits docked for a moon, as a loop and as a supply route with two further ships. A save of 1.0.6 or an earlier
+        // 1.0.7 has no such node: then nothing is kept until the next build notes it.
+        [Fact]
+        public void TheWindowsOfAFlight_EveryFieldRoundTrips() => FieldRoundTrip.UnderCommaCulture(() =>
+        {
+            FieldRoundTrip rt = Filler();
+            var windows = rt.Build<Reaim.KeptWindows>();
+            StationLaunchCommitment.ResetForTesting();
+            StationLaunchCommitment.KeepWindows("a loop", 0xfedcba9876543210UL, windows, 100.5);
+            StationLaunchCommitment.KeepWindows("a route", 12UL, windows, 0.0);
+            StationLaunchCommitment.KeepFurtherShips("a route", 77.25, new[] { 4L, 2L });
+            var parent = new ConfigNode("RUNS");
+            Assert.Equal(2, StationLaunchCommitment.SaveWindowsOfFlights(parent, 200.0));
+            StationLaunchCommitment.ResetForTesting();
+            Assert.Equal(0, StationLaunchCommitment.WindowsOf("a loop", 300.0).Count);
+            StationLaunchCommitment.LoadWindowsOfFlights(parent);
+            AssertSame(rt, windows, StationLaunchCommitment.WindowsOf("a loop", 300.0), "the windows of the loop");
+            AssertSame(rt, windows, StationLaunchCommitment.WindowsOf("a route", 300.0), "the windows of the route");
+            Assert.True(StationLaunchCommitment.AreWindowsOf("a loop", 0xfedcba9876543210UL));
+            Assert.False(StationLaunchCommitment.AreWindowsOf("a loop", 12UL));
+            Assert.Equal(0, StationLaunchCommitment.WindowsOf("a loop", 100.0).Count); // before its first ship left
+            Assert.Equal(0, StationLaunchCommitment.WindowsOf("a route", 100.0).Count); // the clock went back behind the save
+            Assert.False(StationLaunchCommitment.TryGetFirstWindowOf("a loop", 77.25, 1, 3, out _));
+            Assert.False(StationLaunchCommitment.TryGetFirstWindowOf("a route", 78.0, 1, 3, out _)); // switched on anew
+            Assert.True(StationLaunchCommitment.TryGetFirstWindowOf("a route", 77.25, 1, 3, out long second));
+            Assert.Equal(4L, second);
+            Assert.True(StationLaunchCommitment.TryGetFirstWindowOf("a route", 77.25, 2, 3, out long third));
+            Assert.Equal(2L, third);
+            StationLaunchCommitment.LoadWindowsOfFlights(new ConfigNode("RUNS"));
+            Assert.Equal(0, StationLaunchCommitment.WindowsOf("a loop", 300.0).Count);
         });
 
         [Fact]

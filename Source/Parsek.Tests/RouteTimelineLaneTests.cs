@@ -375,6 +375,8 @@ namespace Parsek.Tests
         [InlineData("FFL-206-supply-ship-to-eve-when-a-station-is-pushed.toml", true)]
         [InlineData("FFL-208-cargo-of-a-supply-ship-whose-station-was-pushed.toml", false)]
         [InlineData("FFL-208-cargo-of-a-supply-ship-whose-station-was-pushed.toml", true)]
+        [InlineData("FFL-209-supply-ships-at-ike-when-the-duna-station-is-pushed.toml", false)]
+        [InlineData("FFL-209-supply-ships-at-ike-when-the-duna-station-is-pushed.toml", true)]
         [InlineData("FFL-159-start-station-moved-behind-the-ship-route.toml", false)]
         [InlineData("FFL-159-start-station-moved-behind-the-ship-route.toml", true)]
         [InlineData("FFL-38-ground-station-duna-station-route.toml", false)]

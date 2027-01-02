@@ -144,6 +144,13 @@ namespace Parsek
         internal static GhostPlaybackLogic.LoopUnit OwnClockOf(string missionId, in GhostPlaybackLogic.LoopUnit unit)
             => missionId != null && runs.TryGetValue(missionId, out LoopRun run) ? run.OwnClock : unit;
 
+        /// <summary>The same whatever flight it was of.</summary>
+        internal static LoopRun LastRunOf(string missionId)
+            => missionId != null && runs.TryGetValue(missionId, out LoopRun run) ? run : null;
+
+        /// <summary>Drops what <see cref="RunOf"/> finds, not what <see cref="RouteRunOf"/> does.</summary>
+        internal static void ForgetWayOf(string missionId) => runs.Remove(missionId);
+
         internal static GhostPlaybackLogic.EarlierLoopRun FinishingOf(string missionId)
             => missionId != null && runs.TryGetValue(missionId, out LoopRun run) ? run.Finishing : null;
 
@@ -215,6 +222,7 @@ namespace Parsek
             foreach (string key in gone)
                 byMission.Remove(key);
             dockedShips.Remove(FlightOf(missionId));
+            windowsOf.Remove(missionId);
             ForgetRun(missionId);
         }
 
@@ -224,6 +232,7 @@ namespace Parsek
         {
             runs.Clear();
             dockedShips.Clear();
+            windowsOf.Clear();
             if (byMission.Count == 0)
                 return;
             ParsekLog.Verbose("StationApproach",
@@ -239,6 +248,7 @@ namespace Parsek
         {
             runs.Clear();
             dockedShips.Clear();
+            windowsOf.Clear();
             byMission.Clear();
         }
     }

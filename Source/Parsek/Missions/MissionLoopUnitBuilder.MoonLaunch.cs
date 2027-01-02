@@ -145,7 +145,7 @@ namespace Parsek
                         spanStartUT, spanEndUT, referenceUT, pad, shape.MoonExitUT,
                         launchNotBeforeUT: referenceUT,
                         waitAtTargetSeconds: LongestWaitAtTarget(request, moonPlan.TargetBody, roomToWaitAtTarget),
-                        station: station, climb: climb);
+                        station: station, climb: climb, kept: request.Kept);
                     if (sched.Valid || !(climb?.AimedInstead is ClimbToStation aimed))
                         break;
                     climb = aimed;

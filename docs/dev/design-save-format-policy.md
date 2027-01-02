@@ -177,6 +177,10 @@ An older build opening a save from a newer one keeps what it cannot read and wri
   their way, as what their stations answered when they were timed, never as positions. Each run, list of launches and way over in it has its own `savedUT`, and is taken up only at that
   time: parts of a loop that is off are handed on from save to save. An older build drops it, and any run that
   cannot be timed again to the same launch is left out with one log line, so the ship is timed by its stations as they are.
+  Its `FLIGHT_WINDOWS` nodes (2027-01-02, `StationLaunchCommitment.KeptWindows`) say, for a flight that waits docked for a moon before it leaves for another planet,
+  how many windows lie between two launches of one ship, when its first window opens and, on a supply route, the first window of each further ship. `windows`, `firstWindowUT` and `windowAsked` in a saved run
+  are the same of that run. All are optional keys and nodes, so the format keeps its number. A save without them (1.0.6, or an earlier 1.0.7) loses nothing: the first build after
+  the load notes what the flight is counted by then, and a push after that keeps to it. An older build drops them.
   `DOCKED_SHIPS` in it, and in a run (2026-12-31), has the docked waits of the ships under way round several moons; without it they are chosen anew.
   Its `TOUR` nodes (2026-12-31) are the launches of a flight past several stops that have left since a station of it was pushed: the
   times of those that are over, and for each ship in the air the same answers. The times of the last 50 are kept, of those before their number. A node

@@ -39,6 +39,9 @@ namespace Parsek
         internal StationLadderBase CountedFrom;
         internal bool CountedFromIsDeferred;
 
+        /// <summary><see cref="Mission.KeptWindows"/> of these builds.</summary>
+        internal Reaim.KeptWindows Windows;
+
         /// <summary>When the build asked, by the game's clock.</summary>
         public double NowUT => answersAsSaved ? askedUT : ((ILaunchClock)bodies).NowUT;
 
@@ -92,6 +95,7 @@ namespace Parsek
             if (CountedFromIsDeferred)
                 node.AddValue("deferred", "True");
             StationLaunchCommitment.SaveBase(node, CountedFrom);
+            StationLaunchCommitment.SaveWindows(node, Windows);
             foreach (KeyValuePair<(uint pid, string guid), StationLiveOrbit> station in read)
             {
                 StationLiveOrbit at = station.Value;
@@ -134,6 +138,7 @@ namespace Parsek
             var readings = new StationReadings(source, true, savedUT)
             {
                 CountedFrom = StationLaunchCommitment.LoadBase(node), CountedFromIsDeferred = node.GetValue("deferred") == "True",
+                Windows = StationLaunchCommitment.LoadWindows(node),
             };
             foreach (ConfigNode n in node.GetNodes(StationNode))
             {

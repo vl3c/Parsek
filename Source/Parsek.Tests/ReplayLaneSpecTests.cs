@@ -122,6 +122,8 @@ namespace Parsek.Tests
             private readonly LoopFlight drawn;
             private readonly LoopCirclingLog flightWaits = new LoopCirclingLog("flight"), mapWaits = new LoopCirclingLog("map");
             private readonly List<AuditRow> docks = new List<AuditRow>();
+            // Of a loop's other ships that were on their way at a push, each with the time it is said at.
+            private readonly List<(double SaidUT, string Line)> docksOfOtherShips = new List<(double, string)>();
             private readonly List<AuditRow> docksElsewhere = new List<AuditRow>(); // measured in the game while a far watch is there
             private readonly List<AuditRow> leaves = new List<AuditRow>();
             private bool looping;
@@ -164,6 +166,7 @@ namespace Parsek.Tests
             {
                 seat = station;
                 docks.Clear();
+                docksOfOtherShips.Clear();
                 docksElsewhere.Clear();
                 leaves.Clear();
                 // A loop that leaves a station and meets none after it has no approach plan: its launches still leave from there.
@@ -179,6 +182,25 @@ namespace Parsek.Tests
                 foreach (AuditRow d in seen.Of(LoopEventKind.Dock).Where(d => m.Unit.StationApproachOf(d.Event.Member)?.StationPid == d.Event.StationPid))
                     (d.Event.StationPid == station ? docks : docksElsewhere).Add(d);
                 leaves.AddRange(seen.Of(LoopEventKind.Undock).Where(u => u.Event.StationPid == station));
+                if (pushedOnTheWay) DockTheOtherShips(station);
+            }
+
+            // The real station's distance to each of them as it docks: drawn, not worked out.
+            private void DockTheOtherShips(uint station)
+            {
+                foreach (ReplayLaneModel ship in m.FurtherShips)
+                    for (LoopStationApproachPlan p = ship.Unit.StationApproach; p != null; p = p.Next)
+                    {
+                        if (p.StationPid != station || p.IsStartDock || !GhostPlaybackLogic.TryComputeUnitLoopUT(ship.Unit, now, out _, out long launch))
+                            continue;
+                        double at = ship.LiveAt(launch, p.DockUT);
+                        foreach (ProbeGhost g in ProbeOf(ship).Flight(at).Where(g => g.Member == p.CarrierIndex && g.Reason == null))
+                            docksOfOtherShips.Add((at, RouteLaneDryFlight.DockLine(new AuditRow
+                            {
+                                Launch = launch, Event = new LoopEvent { Kind = LoopEventKind.Dock, UT = p.DockUT, Member = g.Member, StationPid = station },
+                                LiveUT = at, MissMeters = (g.Pos - m.World.StationPos(station, at)).magnitude,
+                            }, ship.Unit, 0.0)));
+                    }
             }
 
             // What is drawn of the first launches does not change until the loop is built again: a lane that sits on several stations
@@ -436,6 +458,7 @@ namespace Parsek.Tests
                                 now = from;
                             }
                             log.AddRange(docks.Where(d => SaidAt(d) > now && SaidAt(d) <= to).Select(d => DockLine(d)));
+                            log.AddRange(docksOfOtherShips.Where(d => d.SaidUT > now && d.SaidUT <= to).Select(d => d.Line));
                             bool atOne = s.Args.TryGetValue("maxRate", out string most) && most == "1";
                             if (watching && atOne)
                                 log.AddRange(docksElsewhere.Where(d => SaidAt(d) > now && SaidAt(d) <= to)

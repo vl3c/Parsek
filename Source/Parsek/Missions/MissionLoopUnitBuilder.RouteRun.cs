@@ -37,7 +37,7 @@ namespace Parsek
                 Finishing = last?.Finishing, LaunchesFromUT = last?.LaunchesFromUT ?? 0.0, FinishingStations = last?.FinishingStations,
                 By = source as StationReadings, FinishingBy = last?.FinishingBy, FinishingKept = last?.FinishingKept, FinishingFromUT = last?.FinishingFromUT ?? 0.0,
             };
-            if (unit.EarlierRun == null && last != null && last.Finishing == null && LosesItsShip(last.Unit, unit, nowUT, out double launchUT, out double untilUT))
+            if (unit.EarlierRun == null && last != null && last.Finishing == null && LosesItsShip(last.Unit, unit, nowUT, out double launchUT, out double untilUT, !double.IsNaN(mission.RouteShipsFromUT)))
             {
                 GhostPlaybackLogic.LoopUnit flying = last.Unit;
                 now.FinishingStations = last.Stations;
@@ -65,14 +65,18 @@ namespace Parsek
         // planets a launch may move by days within its window: the ship has the weeks of that coast to go over. Round the planet it
         // left it has not.
         internal static bool LosesItsShip(
-            in GhostPlaybackLogic.LoopUnit was, in GhostPlaybackLogic.LoopUnit unit, double nowUT, out double launchUT, out double untilUT)
+            in GhostPlaybackLogic.LoopUnit was, in GhostPlaybackLogic.LoopUnit unit, double nowUT, out double launchUT, out double untilUT,
+            bool hasFurtherShips = true)
         {
             launchUT = untilUT = double.NaN;
-            // Of several ships each flies on as it left by itself (KeepsShipOfSeveral).
-            if (was.EarlierRun != null || WindowsPerLaunch(was) > 1 || WindowsPerLaunch(unit) > 1)
+            // Of several ships each flies on as it left by itself (KeepsShipOfSeveral). The one of a route that is to get more of them
+            // ends its run first: the launches of several are counted from their own first.
+            if (was.EarlierRun != null || WindowsPerLaunch(was) > 1 || (hasFurtherShips && WindowsPerLaunch(unit) > 1))
                 return false;
             if (!TryGetRunUnderWay(was, nowUT, out launchUT, out untilUT, out double recordedUT))
             {
+                if (HasYetToLeave(was, unit, nowUT, out launchUT, out untilUT, out _))
+                    return true;
                 // Its run is over, and the other clock would have it on its way again.
                 launchUT = GhostPlaybackLogic.LastLoopLaunchUT(was, nowUT);
                 untilUT = nowUT;
@@ -80,6 +84,20 @@ namespace Parsek
                     && Math.Abs(againUT - launchUT) < SameWindowSeconds(unit, was);
             }
             return IsLostIn(was, launchUT, untilUT, recordedUT, unit, nowUT);
+        }
+
+        // No ship of `was` is on its way, and `unit` has one in the middle of a run that by `was` leaves at launchUT, later: a push has put
+        // that launch before the push itself. It leaves as it was announced, for no ship is found on a way it never set out on.
+        private static bool HasYetToLeave(
+            in GhostPlaybackLogic.LoopUnit was, in GhostPlaybackLogic.LoopUnit unit, double nowUT,
+            out double launchUT, out double untilUT, out double unitUntilUT)
+        {
+            launchUT = untilUT = unitUntilUT = double.NaN;
+            if (!TryGetRunUnderWay(unit, nowUT, out double leftUT, out unitUntilUT) || nowUT - leftUT <= SameShipSeconds)
+                return false;
+            double nextUT = GhostPlaybackLogic.NextLoopLaunchUT(was, nowUT);
+            return !double.IsNaN(nextUT) && TryGetRunUnderWay(was, nextUT + SameClockSeconds, out launchUT, out untilUT)
+                && Math.Abs(WindowOfRunUT(was, nextUT + SameClockSeconds, launchUT) - WindowOfRunUT(unit, nowUT, leftUT)) < SameWindowSeconds(unit, was);
         }
 
         private static bool IsLostIn(

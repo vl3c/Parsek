@@ -253,6 +253,8 @@ Not released yet.
   its place after a save and load. (SHIP-UNDER-WAY-STEPS-WHEN-ITS-STATION-IS-PUSHED)
 - **A supply ship whose first station is pushed brings its cargo when it docks at the next one,**
   not days before or after. (LOOP-MISSES-A-STATION-PUSHED-WHILE-ON-ITS-WAY)
+- **Pushing a station no longer makes a looped or supply ship vanish,** with its cargo paid at once.
+  (ROUTE-LOSES-ITS-SHIPS-WHEN-A-PUSH-CHANGES-THEIR-NUMBER)
 - **A click anywhere on a supply route's row opens or closes its details,** except on its buttons.
   The details now start with the next launch, above what each run delivers.
 - **The Create Route and Trim Route windows no longer list the cargo twice:** it stays in the Cargo

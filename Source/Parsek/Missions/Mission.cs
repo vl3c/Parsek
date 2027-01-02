@@ -271,6 +271,10 @@ namespace Parsek
         /// one this is. Empty on every other mission. Never stored.</summary>
         internal (Reaim.TourLaunches Flight, int Ship) FurtherShipOf;
 
+        /// <summary>What the launches of this flight are counted by since an earlier build
+        /// (<see cref="StationLaunchCommitment.WindowsOf"/>), set anew at every build. Never stored with the mission.</summary>
+        internal Reaim.KeptWindows KeptWindows;
+
         /// <summary>The launches of the loop as 1.0.6 flew it, while a build waits for them, and the date it needs them up to: known,
         /// they change the signature the loop is built again by. Never stored.</summary>
         internal (MissionRelaunchSchedule Launches, double UntilUT) AwaitsRunOf106;
@@ -285,6 +289,7 @@ namespace Parsek
         {
             Mission of = Clone(ShipRowId.Of(Id, ship));
             of.Name = Name;
+            of.KeptWindows = KeptWindows;
             // The rows of a further ship have ids no supersede row names: the flight is settled here.
             of.TreeId = MissionFlight.FlownTreeId(this, trees);
             of.FlightTreeId = null;

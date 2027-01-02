@@ -43,10 +43,17 @@ namespace Parsek
             out GhostPlaybackLogic.LoopUnit unit,
             out int[] memberArray)
         {
+            GhostPlaybackLogic.LoopUnit onItsOwnClock = default;
             bool BuildOnce(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)
-                => TryBuildMissionUnit(
-                    mission, trees, committed, indexById, autoLoopIntervalSeconds, bodyInfo,
-                    transitedBodyRotationMode, forceFaithful, dockGraph, allMissions, supersedes, timing, out built, out members);
+            {
+                if (!TryBuildMissionUnit(
+                        mission, trees, committed, indexById, autoLoopIntervalSeconds, bodyInfo,
+                        transitedBodyRotationMode, forceFaithful, dockGraph, allMissions, supersedes, timing, out built, out members))
+                    return false;
+                if (!timing.StartsOver && !timing.IsTrial)
+                    onItsOwnClock = built;
+                return true;
+            }
             // The even steps count from the first after the switch-on. Where the window before it is still open, the
             // loop starts with that one: it would wait a whole window for nothing.
             bool Build(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)
@@ -79,9 +86,11 @@ namespace Parsek
                 IBodyInfo now = bodyInfo;
                 double nowUT = mission.RouteLadderBuildUT;
                 (StationLadderBase from, bool deferred, bool nextSet) = (mission.RouteLadderBase, mission.RouteLadderBaseDeferred, mission.RouteLadderNextSet);
+                KeptWindows windows = mission.KeptWindows;
                 try
                 {
                     bodyInfo = by;
+                    mission.KeptWindows = by.Windows;
                     // Its next launch is among the kept ones.
                     (mission.RouteLadderBase, mission.RouteLadderBaseDeferred, mission.RouteLadderNextSet) = (by.CountedFrom, by.CountedFromIsDeferred, false);
                     if (!double.IsNaN(nowUT))
@@ -92,14 +101,39 @@ namespace Parsek
                 finally
                 {
                     bodyInfo = now;
+                    mission.KeptWindows = windows;
                     mission.RouteLadderBuildUT = nowUT;
                     (mission.RouteLadderBase, mission.RouteLadderBaseDeferred, mission.RouteLadderNextSet) = (from, deferred, nextSet);
                 }
             }
 
             bodyInfo = StationReadings.Noting(bodyInfo);
+            void CountBy(in KeptWindows windows)
+            {
+                mission.KeptWindows = windows;
+                if (bodyInfo is StationReadings readings)
+                    readings.Windows = windows;
+            }
+            // After a run that is finished first: the first of its windows, `stepSeconds` apart, whose ship leaves after that. The longest
+            // wait there can be would leave out windows whose own wait is shorter.
+            bool BuildFromItsNextWindow(in UnitTiming timing, double stepSeconds, double notBeforeUT, out GhostPlaybackLogic.LoopUnit built, out int[] members)
+            {
+                GhostPlaybackLogic.LoopUnit ownClock = onItsOwnClock;
+                built = default;
+                members = null;
+                for (int window = 0; window < 4; window++)
+                {
+                    CountBy(mission.KeptWindows.AtWindow(ItsOwnWindowAfter(ownClock, timing.FloorLaunches(0.0), stepSeconds) + window * stepSeconds));
+                    if (!BuildOnce(timing, out built, out members))
+                        return false;
+                    if (!(built.Launches.LaunchUT(0) < notBeforeUT))
+                        break;
+                }
+                return true;
+            }
             if (bodyInfo is StationReadings asked)
                 (asked.CountedFrom, asked.CountedFromIsDeferred) = (mission.RouteLadderBase, mission.RouteLadderBaseDeferred);
+            CountBy(StationLaunchCommitment.WindowsOf(mission.Id, BuildClock(mission, bodyInfo)));
             bool isLoop = !TripTiming.KnowsItsStations(mission);
             // First, so that the launches it announces are those the next build keeps to.
             List<SavedRun> saved = TakeUpSavedRuns(mission, bodyInfo as StationReadings, BuildAsSaved, out GhostPlaybackLogic.LoopUnit? waitsAs);
@@ -111,19 +145,33 @@ namespace Parsek
             // A wait of the build before is over when this one does not wait again; one whose launches are known stays in the signature.
             if (mission.AwaitsRunOf106.Launches?.IsWorkingOutAfter(mission.AwaitsRunOf106.UntilUT) == true)
                 mission.AwaitsRunOf106 = default;
-            if (!TryBuildWithShorterStays(mission, Build, out unit, out memberArray))
+            bool isBuilt = TryBuildWithShorterStays(mission, Build, out unit, out memberArray);
+            if (isBuilt && mission.KeptWindows.Count > 0 && !StationLaunchCommitment.AreWindowsOf(mission.Id, FlightHash(FlightKey(mission, unit, committed))))
+            {
+                CountBy(default);
+                isBuilt = TryBuildWithShorterStays(mission, Build, out unit, out memberArray);
+            }
+            if (!isBuilt)
             {
                 if (isLoop)
                     StationLaunchCommitment.ForgetRun(mission.Id);
                 return false;
             }
             KeepSavedRuns(mission, unit, committed, bodyInfo as StationReadings, saved);
+            if (WaitsForAMoon(onItsOwnClock))
+                StationLaunchCommitment.KeepWindows(
+                    mission.Id, FlightHash(FlightKey(mission, unit, committed)),
+                    new KeptWindows { Count = WindowsPerLaunch(onItsOwnClock), FirstDepartureUT = WindowStartUT(onItsOwnClock) },
+                    // A push may put the first launch off once more, and its ship has left by then.
+                    mission.KeptWindows.Count > 0 ? 0.0 : onItsOwnClock.PhaseAnchorUT);
             // A loop that waits for its launches of 1.0.6 has not changed them.
             bool waits = mission.AwaitsRunOf106.Launches?.IsWorkingOutAfter(mission.AwaitsRunOf106.UntilUT) == true;
             if (isLoop && !waits && FinishesItsRun(mission, unit, committed, bodyInfo as IStationGeometrySource, out UnitTiming finishing))
             {
                 // The window before its own next one is another ship's of the same flight.
-                bool ok = WindowsPerLaunch(unit) > 1
+                bool ok = WaitsForAMoon(onItsOwnClock)
+                    ? BuildFromItsNextWindow(finishing, onItsOwnClock.CadenceSeconds, finishing.EarlierRun?.UntilUT ?? double.NegativeInfinity, out unit, out memberArray)
+                    : WindowsPerLaunch(unit) > 1
                     ? BuildOnce(finishing, out unit, out memberArray) : Build(finishing, out unit, out memberArray);
                 if (!ok)
                     return false;
@@ -131,10 +179,15 @@ namespace Parsek
                 StationLaunchCommitment.KeepDrawnUnit(mission.Id, unit);
             }
             if (!isLoop && FinishesItsLostRun(mission, unit, committed, bodyInfo as IStationGeometrySource, out UnitTiming ending)
-                && !BuildOnce(ending, out unit, out memberArray))
+                && !(WaitsForAMoon(onItsOwnClock)
+                    ? BuildFromItsNextWindow(ending, onItsOwnClock.ReaimSchedule.Value.SynodicPeriodSeconds, ending.FloorLaunches(0.0), out unit, out memberArray)
+                    : BuildOnce(ending, out unit, out memberArray)))
                 return false;
             if (!isLoop)
+            {
+                MoveShipsToTheirRows(mission, unit, committed, bodyInfo as StationReadings, BuildAsSaved);
                 unit = KeepsShipOnItsWay(mission, unit, committed, bodyInfo as IStationGeometrySource);
+            }
             // Which build is the last one is known only here, so a loop's chain of launches is announced here:
             // one counted from another start would take the kept launches of the last one's place.
             unit.RelaunchSchedule?.AnnounceLoopChain(mission.Id);
@@ -497,7 +550,7 @@ namespace Parsek
                         now.FinishingFromUT = last.LaunchesFromUT;
                     }
                     double overUT = underWay ? untilUT : nowUT;
-                    now.LaunchesFromUT = FromItsNextOwnWindow(mission, unit, launchUT, overUT);
+                    now.LaunchesFromUT = FromItsNextOwnWindow(unit, underWay ? flying : unit, nowUT, launchUT, overUT);
                     // An interval the player has set runs from the launch of the run that is finished.
                     if (underWay && flying.RelaunchSchedule?.MinSpacingSeconds > 0.0)
                         now.LaunchesFromUT = Math.Max(now.LaunchesFromUT, launchUT + flying.RelaunchSchedule.SpacingAfterLaunchAt(launchUT));
@@ -717,16 +770,36 @@ namespace Parsek
 
         // One of several ships of a flight leaves again at its own next window, the one its launch at launchUT is
         // followed by: the windows between are the other ships'. Half a window before it, as its own path may leave early.
+        // Where a ship waits docked for a moon that may be for longer than a window is long, so its departures say which is which.
         private static double FromItsNextOwnWindow(
-            Mission mission, in GhostPlaybackLogic.LoopUnit unit, double launchUT, double overUT)
+            in GhostPlaybackLogic.LoopUnit unit, in GhostPlaybackLogic.LoopUnit flying, double nowUT, double launchUT, double overUT)
         {
             int windows = WindowsPerLaunch(unit);
             if (windows <= 1 || double.IsNaN(launchUT))
                 return overUT;
-            double window = unit.CadenceSeconds / windows;
-            return unit.PhaseAnchorUT + (Math.Round((launchUT - unit.PhaseAnchorUT) / unit.CadenceSeconds) + 1.0) * unit.CadenceSeconds
+            double window = unit.CadenceSeconds / windows, startUT = WindowStartUT(unit);
+            return startUT + (Math.Round((WindowOfRunUT(flying, nowUT, launchUT) - startUT) / unit.CadenceSeconds) + 1.0) * unit.CadenceSeconds
                 - 0.5 * window;
         }
+
+        // Which window the run in the air at nowUT, launched at launchUT, flies, as WindowStartUT counts them.
+        private static double WindowOfRunUT(in GhostPlaybackLogic.LoopUnit unit, double nowUT, double launchUT)
+            => WaitsForAMoon(unit) && unit.Launches.TryGetActive(nowUT, out long launch) ? WindowStartUT(unit) + launch * unit.CadenceSeconds : launchUT;
+
+        private static bool WaitsForAMoon(in GhostPlaybackLogic.LoopUnit unit) => unit.MoonLaunch?.Climb?.Moon != null;
+
+        /// <summary>A supply route whose loop starts over at the launches of <paramref name="unit"/> leaves in the same windows: a start at
+        /// that date alone would leave out the first ones, whose own wait is shorter than the longest one.</summary>
+        internal static void CountOnFromItsFirstWindow(string missionId, in GhostPlaybackLogic.LoopUnit unit)
+        {
+            if (WaitsForAMoon(unit))
+                StationLaunchCommitment.KeepWindows(
+                    missionId, StationLaunchCommitment.NextFlight, new KeptWindows { Count = WindowsPerLaunch(unit), FirstDepartureUT = WindowStartUT(unit) }, 0.0);
+        }
+
+        // The first window of a ship that leaves from then on: fromUT is what FromItsNextOwnWindow said.
+        private static double ItsOwnWindowAfter(in GhostPlaybackLogic.LoopUnit ownClock, double fromUT, double stepSeconds)
+            => WindowStartUT(ownClock) + Math.Ceiling((fromUT - WindowStartUT(ownClock)) / stepSeconds) * stepSeconds;
 
         private static bool SameStations(uint[] a, uint[] b)
             => (a == null && b == null) || (a != null && b != null && a.SequenceEqual(b));
