@@ -6,8 +6,8 @@ namespace Parsek
 {
     /// <summary>
     /// The rule that found the live vessel which IS a recorded vessel (todo
-    /// LOOPED-DOCK-LIVE-STATION). Ordered by preference: a higher value wins over a lower one when
-    /// two live vessels answer.
+    /// LOOPED-DOCK-LIVE-STATION), the best one last but for <see cref="Part"/>, which is asked only when
+    /// no other answers. The numbers are saved (<see cref="StationReadings"/>), so none changes.
     /// </summary>
     internal enum LiveStationMatch
     {
@@ -21,6 +21,10 @@ namespace Parsek
         Link = 2,
         /// <summary>The recorded launch guid itself, any pid.</summary>
         Guid = 3,
+        /// <summary>The station is docked to a ship that kept its own id: the live vessel carries
+        /// the part that was the station's root when it docked. A part's flightID is launch-unique,
+        /// as a guid is.</summary>
+        Part = 4,
     }
 
     /// <summary>
@@ -35,6 +39,10 @@ namespace Parsek
         /// guid (<c>Vessel.id</c>, null when unknown). False for a slot that is never a
         /// candidate (no vessel, a ghost map ProtoVessel, the camera drone).</summary>
         bool TryGet(int index, out uint pid, out Guid? launchGuid);
+
+        /// <summary>True when the vessel at <paramref name="index"/> has the part with flightID
+        /// <paramref name="partFlightId"/>, loaded or not. Asked only of a candidate.</summary>
+        bool Carries(int index, uint partFlightId);
     }
 
     /// <summary>
@@ -49,7 +57,12 @@ namespace Parsek
     /// <see cref="VesselLaunchIdentity.GuidsPositivelySameIdentity"/>), any pid: an undock
     /// returns a station under a fresh pid and guid, linked by an UndockReturn row;</item>
     /// <item>else the live vessel with the recorded pid when a guid is unknown on either
-    /// side.</item>
+    /// side;</item>
+    /// <item>else the live vessel that carries the station's root part, when a dock put the station
+    /// into a ship that kept its own id (stock keeps one id of the two, and the station's is gone
+    /// until it undocks). The part is known by its flightID from the row the dock left
+    /// (<see cref="VesselLaunchIdentity.RootPartsOfDocked"/>); a part's persistentId is baked into
+    /// the craft file as a vessel's is, and is never asked.</item>
     /// </list>
     /// A pid match whose guid conclusively differs with no link is another launch of the same
     /// craft and never matches. An unknown guid is null, blank or the all-zero guid on either
@@ -76,6 +89,14 @@ namespace Parsek
         private readonly HashSet<Guid> linkedGuids = new HashSet<Guid>();
         private bool linkedGuidsBuilt;
         private int linkedGuidsVersion;
+
+        // The root parts the station docked with, by the rows of the docks it was absorbed in, kept like
+        // the linked guids; and the vessel that carried one last, which is asked first.
+        private List<uint> dockedRoots;
+        private bool dockedRootsBuilt;
+        private int dockedRootsVersion;
+        private int dockedRootsLinkVersion;
+        private int lastCarrier;
 
         private bool logged;
         private LiveStationMatch loggedMatch;
@@ -109,12 +130,16 @@ namespace Parsek
         /// <summary>The recorded launch guid as stored (null when unknown).</summary>
         internal string GuidText { get; }
 
+        /// <summary>The flightID of the station's root part on the ship it is docked to, by the last
+        /// <see cref="Resolve"/>; 0 when the found vessel is the station itself, or none was found.</summary>
+        internal uint DockedRootPartUId { get; private set; }
+
         /// <summary>How many times the joined guid set was (re)built from the link rows, for tests.</summary>
         internal int LinkedGuidBuildsForTesting { get; private set; }
 
         /// <summary>
         /// Scans <paramref name="set"/> and returns the best rule any live vessel answers
-        /// (Guid over Link over Pid; the first vessel wins a tie), its index in
+        /// (Guid over Link over Pid over Part; the first vessel wins a tie), its index in
         /// <paramref name="index"/> (-1 on None). The first pass looks for the recorded guid and
         /// pid; the link rows are consulted, in a second pass, only when no vessel carries the
         /// recorded guid and some live guid is joined to it. <paramref name="pidHeldByOtherLaunch"/>
@@ -180,9 +205,52 @@ namespace Parsek
                     }
                 }
             }
+            DockedRootPartUId = 0u;
+            if (best == LiveStationMatch.None && TryFindCarrier(ref set, count, out index, out bestPid, out bestGuid))
+                best = LiveStationMatch.Part;
             pidHeldByOtherLaunch = best == LiveStationMatch.None && pidOnOtherGuid;
             NoteOutcome(best, bestPid, bestGuid, pidHeldByOtherLaunch);
             return best;
+        }
+
+        private bool TryFindCarrier<TSet>(ref TSet set, int count, out int index, out uint pid, out Guid? guid)
+            where TSet : struct, ILiveVesselSet
+        {
+            index = -1;
+            pid = 0u;
+            guid = null;
+            List<uint> roots = DockedRoots();
+            if (roots == null)
+                return false;
+            for (int n = -1; n < count; n++)
+            {
+                int i = n < 0 ? lastCarrier : n;
+                if (i >= count || !set.TryGet(i, out uint livePid, out Guid? liveGuid))
+                    continue;
+                for (int r = 0; r < roots.Count; r++)
+                {
+                    if (!set.Carries(i, roots[r]))
+                        continue;
+                    DockedRootPartUId = roots[r];
+                    index = lastCarrier = i;
+                    pid = livePid;
+                    guid = liveGuid;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private List<uint> DockedRoots()
+        {
+            int version = VesselLaunchIdentity.DockRowsVersion, links = VesselLaunchIdentity.LinkRowsVersion;
+            if (dockedRootsBuilt && version == dockedRootsVersion && links == dockedRootsLinkVersion)
+                return dockedRoots;
+            dockedRootsBuilt = true;
+            dockedRootsVersion = version;
+            dockedRootsLinkVersion = links;
+            dockedRoots = guidKnown ? VesselLaunchIdentity.RootPartsOfDocked(GuidText) : null;
+            return dockedRoots;
         }
 
         // Both directions: a link points from the fresh guid to the identity it continues, and
@@ -239,6 +307,7 @@ namespace Parsek
                 line = "Live station identity: rule=" + match.ToString() + " " + recorded
                     + " livePid=" + livePid.ToString(ic) + " liveGuid="
                     + (liveGuid.HasValue ? liveGuid.Value.ToString("N", ic) : "(unknown)")
+                    + (match == LiveStationMatch.Part ? " dockedRootPart=" + DockedRootPartUId.ToString(ic) : "")
                     + " site=" + (site ?? "?");
             if (verbose)
                 ParsekLog.Verbose(logTag, line + " (identity re-created after a cache eviction)");

@@ -38,6 +38,12 @@ duna-station-ike-recorded).
 chain: the computed port axes point at the other ship within 1.7 degrees
 (`harness/lib/test_second_station.py`).
 
+THE OTHER WAY ROUND. `vtype="Station"` makes the newcomer a station of 9 t, which outranks a small
+station by its mass: stock then keeps the newcomer's id, and the recorded station is a part of it
+until it undocks. `port` names the port both have (Clamp-O-Tron, or the Jr of the LSD-5 stations).
+`gap` is shorter there: the port axis lies near the orbit plane low over Kerbin, where the pull moves
+the two apart sideways the soonest.
+
 `--check` compares the committed fixtures with a fresh derivation. A new target is one row in
 `TARGETS`; `--only <name>` builds that one.
 
@@ -76,6 +82,10 @@ D_SIDE = ("bdock-recorded", "rcsTankRadialLong")
 PORT_NAME = "dockingPort2"
 # Two joined Clamp-O-Trons stand 0.563 m apart, root to root (bdock-second-dock-recorded).
 PORT_TO_FACE = 0.2817
+JR_NAME = "dockingPort3"
+JR_TO_FACE = akf.PORT_TO_PORT / 2.0
+# The root of a port from the hull it stands on: a Clamp-O-Tron's node is under it, a Jr's is at it.
+PORTS = {PORT_NAME: (D_PORT, PORT_TO_FACE, PORT_TO_FACE), JR_NAME: (akf.D_JR, JR_TO_FACE, 0.0)}
 TANK_HALF = 0.9375
 OKTO_HALF = 0.1875
 TANK_LF = 720.0
@@ -89,13 +99,17 @@ BODIES = {"1": (3.5316e12, 90.0, 21549.425), "2": (6.5138398e10, 230.0, 138984.3
 
 class Target(object):
     def __init__(self, source: str, ship_pid: str, station: str, station_pid: int, slot: int,
-                 mono: bool = False):
+                 mono: bool = False, port: str = PORT_NAME, vtype: str = "Probe",
+                 gap: float = GAP_M):
         self.source = source
         self.ship_pid = ship_pid
         self.station = station
         self.station_pid = station_pid
         self.slot = slot
         self.mono = mono
+        self.port = port
+        self.vtype = vtype
+        self.gap = gap
 
     @property
     def tank(self) -> int:
@@ -113,6 +127,10 @@ TARGETS: Dict[str, Target] = {
     # DSI-2: pad -> the owner's Duna station -> Ike orbit -> this station, in one tree.
     "ike-first-station": Target("duna-station-ike-recorded", "1567898946", "Ike Station",
                                 2710533000, 33, mono=True),
+    # RDK-10: a supply route's station, docked to a bigger station that keeps its own id.
+    "route-station-big-station": Target("bdock-redock-transfer-recorded", "2710513000", "Big Station",
+                                        2710534000, 34, port=JR_NAME, vtype="Station",
+                                        gap=5.0),
 }
 
 
@@ -179,7 +197,7 @@ def body_to_orbit_frame(ref: str, ut: float, v: Vec) -> Vec:
 class Ship(object):
     """What the drift needs of a vessel: its state, its port and its attitude."""
 
-    def __init__(self, vessel: Sequence[str], ut: float):
+    def __init__(self, vessel: Sequence[str], ut: float, port: str = PORT_NAME):
         at = vessel.index(_VK + "ORBIT")
         orbit = vessel[at:akf._block_end(vessel, at)]
         self.ref = akf._value(orbit, _P, "REF")
@@ -191,7 +209,7 @@ class Ship(object):
         self.rot = tuple(float(c) for c in akf._value(vessel, _VK, "rot").split(","))
         com = tuple(float(c) for c in akf._value(vessel, _VK, "CoM").split(","))
         ports = [vessel[s:e] for s, e in akf.part_ranges(vessel)
-                 if vessel[s + 2] == _P + "name = " + PORT_NAME]
+                 if vessel[s + 2] == _P + "name = " + port]
         assert len(ports) == 1, "docking ports: %d" % len(ports)
         assert _P + "\tstate = Ready" in ports[0], "the ship's port is not free"
         pos = tuple(float(c) for c in akf._value(ports[0], _P, "position").split(","))
@@ -199,14 +217,15 @@ class Ship(object):
         axis = qrot(turn, (0.0, 1.0, 0.0))
         self.axis_body = qrot(self.rot, axis)
         self.axis = body_to_orbit_frame(self.ref, ut, self.axis_body)
-        face = tuple(pos[k] + PORT_TO_FACE * axis[k] - com[k] for k in range(3))
+        face = tuple(pos[k] + PORTS[port][1] * axis[k] - com[k] for k in range(3))
         # The port's face, from the centre of mass, in the ORBIT frame.
         self.face = body_to_orbit_frame(self.ref, ut, qrot(self.rot, face))
 
 
-def station_parts(mono: bool) -> List[PartSpec]:
+def station_parts(mono: bool, port: str = PORT_NAME) -> List[PartSpec]:
+    donor, _face, above = PORTS[port]
     parts = [PartSpec(D_TANK, 0, "0,0,0", akf.IDENT, att=(("top", 1), ("bottom", 2))),
-            PartSpec(D_PORT, 0, akf._pos(0, TANK_HALF + PORT_TO_FACE, 0), akf.IDENT,
+            PartSpec(donor, 0, akf._pos(0, TANK_HALF + above, 0), akf.IDENT,
                      att=(("bottom", 0), ("top", -1)), dock_state="Ready"),
             PartSpec(akf.D_OKTO, 0, akf._pos(0, -(TANK_HALF + OKTO_HALF), 0), akf.IDENT,
                      att=(("top", 0), ("bottom", -1)))]
@@ -257,18 +276,18 @@ def _turn_y_onto(v: Vec) -> Tuple[float, float, float, float]:
 def build_station(target: Target, ship: Ship, ut: float, used: set) -> List[str]:
     akf.VESSEL_PIDS[target.station] = target.station_pid
     labx = akf._labx(akf._lines(akf.BASE_NAME))
-    out = akf.build_ship(labx, target.station, "Probe", target.slot, station_parts(target.mono),
-                         0.0, used)
+    out = akf.build_ship(labx, target.station, target.vtype, target.slot,
+                         station_parts(target.mono, target.port), 0.0, used)
     fuel = _fill_tanks(out, target.mono)
     parts = [out[s:e] for s, e in akf.part_ranges(out)]
     dry = [float(akf._value(p, _P, "mass")) for p in parts]
     ys = [float(akf._value(p, _P, "position").split(",")[1]) for p in parts]
     com = sum(m * y for m, y in zip(dry, ys)) / (sum(dry) + fuel)
-    face = ys[1] + PORT_TO_FACE - com
+    face = ys[1] + PORTS[target.port][1] - com
 
     mu = BODIES[ship.ref][0]
     # From the ship's centre of mass to the station's, along the one port axis.
-    reach = GAP_M + face
+    reach = target.gap + face
     r = tuple(ship.r[k] + ship.face[k] + reach * ship.axis[k] for k in range(3))
     v = tuple(ship.v[k] - SPEED * ship.axis[k] for k in range(3))
     el = elements(mu, r, v)
@@ -308,7 +327,7 @@ def build_sfs(name: str) -> str:
     assert len(ships) == 1, "ship %s" % target.ship_pid
     start, end = ships[0]
     used: set = set()
-    station = build_station(target, Ship(lines[start:end], ut), ut, used)
+    station = build_station(target, Ship(lines[start:end], ut, target.port), ut, used)
     for ident in used | {str(target.station_pid)}:
         assert ident not in raw, "identity %s is in the source save" % ident
     for i in range(start, end):

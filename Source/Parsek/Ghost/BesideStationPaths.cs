@@ -375,7 +375,7 @@ namespace Parsek
         private LiveStation ReadStation(uint pid, string guid, in BodyRotation rotation, double liveUT, bool byId)
         {
             StationLiveOrbit live = source.ReadStationOrbit(pid, guid);
-            if (!live.Found || live.OnSurface || (byId && live.VesselPid != pid)
+            if (!live.Found || live.OnSurface || (byId && live.VesselPid != pid && live.Match != LiveStationMatch.Part)
                 || !string.Equals(live.Elements.bodyName, rotation.BodyName, StringComparison.Ordinal)
                 || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(live.Elements, rotation.GravParameter, out TwoBodyOrbit orbit))
                 return default(LiveStation);

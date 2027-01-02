@@ -2265,6 +2265,14 @@ look on from. It is `fw43-rewound.sfs` of lane `FW-43-landed-ship-stands-until-i
 hold two flights like this, with the switch link and no mark. The rewind save is pruned and its name cleared,
 as every harvest does. Gated by `harness/lib/test_rover_two_flights_unmarked.py`.
 
+### route-station-big-station (GAME Mode = SANDBOX, derived from bdock-redock-transfer-recorded)
+
+The host of `RDK-10-route-to-a-station-on-a-bigger-station`: the source save byte for byte plus one vessel, `Big Station`
+(type Station, 9 t, 2710534000), built and placed as `duna-second-station`'s is. Its port stands 5 m in front of Station B's
+free one and closes at 0.15 m/s, so the two dock by themselves about 33 s after the save's UT 3900.37. Both are of type Station
+and it is the heavier, so stock keeps its id and Station B (root part flightID 1710013000) is a part of it from then on. Built
+by `harness/tools/build_second_station.py`, drift-gated by `harness/lib/test_second_station.py`.
+
 ### dkn-dock-rewound (GAME Mode = SANDBOX, recorded, one recording edited)
 
 The host of `WSH-7-station-whose-last-sample-is-newer-than-its-end-orbit`: `dkn-drift-dock-lko` at UT 358.15,

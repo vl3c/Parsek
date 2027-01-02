@@ -59,6 +59,42 @@ namespace Parsek
             putBackGuidRule = rule;
         }
 
+        /// <summary>
+        /// The flightIDs of the root parts a vessel had when docks absorbed it into another one, for
+        /// the vessel with a launch guid or one joined to it through the link rows. Installed beside
+        /// <see cref="GuidLinkRule"/>; read through <see cref="RootPartsOfDocked"/>.
+        /// </summary>
+        private static Func<string, List<uint>> dockedRootsRule;
+
+        private static int dockRowCount;
+
+        internal static void InstallDockedRootsRule(Func<string, List<uint>> rule)
+        {
+            dockedRootsRule = rule;
+        }
+
+        /// <summary>Moves whenever the rows <see cref="RootPartsOfDocked"/> reads change.</summary>
+        internal static int DockRowsVersion { get; private set; }
+
+        /// <summary>Called by the store that holds the dock rows after it changed them.</summary>
+        internal static void NoteDockRowsChanged(int rowCount)
+        {
+            unchecked { DockRowsVersion++; }
+            dockRowCount = rowCount < 0 ? 0 : rowCount;
+        }
+
+        /// <summary>
+        /// The root parts (flightIDs) under which the vessel <paramref name="guid"/> names may be found
+        /// on a ship it is docked to; null when it is in no dock Parsek saw, or the guid is unknown.
+        /// </summary>
+        internal static List<uint> RootPartsOfDocked(string guid)
+        {
+            if (dockRowCount == 0 || KnownGuidOrNull(guid) == null)
+                return null;
+            List<uint> roots = dockedRootsRule?.Invoke(guid);
+            return roots == null || roots.Count == 0 ? null : roots;
+        }
+
         private static int linkRowsVersion;
         private static int linkRowCount;
 

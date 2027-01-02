@@ -22,6 +22,22 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~STATION-DOCKED-INTO-A-BIGGER-SHIP: a station docked to a bigger ship that keeps its own id reads as gone~~ [FOUND 2027-01-01 reading the rules table against the code; supply routes and loops; FIXED 2027-01-02, unit tests, lane RDK-10 authored, flight owed]
+
+- What the player saw: a supply route to the station held every run ("station gone") until the two undocked; a loop went on with a ghost of the station. The rules table asks for a dock at the same part, on the bigger ship.
+- Cause: stock keeps one vessel id of a docked pair, that of the higher type or the heavier one. The timing and the drawing looked for the station's launch id, one linked to it, or its number, never for its parts. The cargo and the ground gate did find it.
+- Fix: a fourth step of the one identity rule (`LiveStationIdentity`, `LiveStationMatch.Part`), asked when the others find nothing: the vessel that carries the part which was the station's root when it docked. Parsek writes that part at every live dock (`DOCK_ABSORB` rows), by its flightID, which no other launch has; a part's persistentId is never asked. Loaded and saved parts, flight, Space Center and Tracking Station, and the saved game between two scenes.
+- The ship is drawn at the station's own port: the station is measured from its own root part on the bigger ship (`LiveStationVessels.TryReadPartPose`), loaded or not. Measured from the bigger ship's root it would dock that many metres beside.
+- By case: the pair is flown to another orbit or landed, the route holds as for any station that left; two stops docked to each other are each found and judged on their own orbit; the bigger ship may be the supply ship itself; undocked again, the station is found by its link as before.
+- Left: a dock Parsek did not see (made without the mod, or before vessel links were kept) has no row. A base on the ground is found as before by the cargo and the gate and is not rebound to the ship docked to it.
+
+## STATION-LEAVE-FROM-A-BIGGER-SHIP: a looped or supply ship that undocks from a station docked to a bigger ship is drawn leaving from the recorded place [FOUND 2027-01-02 in the fix of STATION-DOCKED-INTO-A-BIGGER-SHIP; loops, and routes that start at such a station; looks only, low; OPEN, read in the code, not measured]
+
+- While docked the ship stands at the station's port. From the undock on `StationLeave.IsInTheWorld` and the anchor bind of the resolver (`ParsekFlight.TryResolveLiveLaunchMatchedAnchorPoseForResolver`) look for the station by its vessel number, do not find it, and draw the recorded way.
+- How far off: what the station's root part is from its recorded place at that moment. That is its distance from the pair's centre of mass and the turn of the pair, so up to about the length of the bigger ship, plus what the orbit is off within its limit.
+- The same holds for a station an undock gave a new id (found by its link).
+- Way: both ask `LiveStationVessels.Find` and move the pose to the docked root part, as `TryResolveStationApproachPose` does. The double-draw guard (`WasLiveBoundThisOrLastFrame`) keys on the same bind and has to follow.
+
 ## ~~LOOP-PARKED-SHIP-READ-AS-A-STATION: a loop that docks with one station never meets it when another vessel is parked beside that station~~ [FOUND 2027-01-01 in the sweep of every loop and route for flights no method times; loops; FIXED 2027-01-02, unit tests, no lane]
 
 - Seen in the fixture `dkn-dock-rewound`, tree `7f68561b`: a tug starts in space, docks with DKN Station (pid 2710523000) at UT 401.37 and is recorded to 417.99. Refused by every method (`whole-periods: station-not-usable`), so it left every 45 s and passed the station at 100 to 583 km.

@@ -69,6 +69,7 @@ namespace Parsek
             VesselLaunchIdentity.GuidLinkRule = GuidContinuesIdentity;
             VesselLaunchIdentity.JoinedGuidsRule = GuidsJoinedToIdentity;
             VesselLaunchIdentity.InstallPutBackGuidRule(PutBackGuidOf);
+            VesselLaunchIdentity.InstallDockedRootsRule(DockedRootPartsOf);
             return true;
         }
 
@@ -181,6 +182,26 @@ namespace Parsek
             return null;
         }
 
+        /// <summary>
+        /// The root parts of every dock-absorb row of <paramref name="guid"/> or a guid joined to it
+        /// (<see cref="GuidsJoinedToIdentity"/>); several when a respawn copied a row. Null for none.
+        /// </summary>
+        internal static List<uint> DockedRootPartsOf(string guid)
+        {
+            string start = NormalizeKnownGuid(guid);
+            if (start == null || dockAbsorbs.Count == 0) return null;
+            List<string> joined = GuidsJoinedToIdentity(start);
+            List<uint> roots = null;
+            foreach (DockAbsorbRow row in dockAbsorbs.Values)
+            {
+                if (!string.Equals(row.Guid, start, StringComparison.OrdinalIgnoreCase)
+                    && (joined == null || !joined.Exists(g => string.Equals(row.Guid, g, StringComparison.OrdinalIgnoreCase))))
+                    continue;
+                (roots = roots ?? new List<uint>()).Add(row.RootPartUId);
+            }
+            return roots;
+        }
+
         /// <summary>The dock-absorb row keyed by <paramref name="rootPartUId"/>, if any.</summary>
         internal static bool TryGetDockAbsorb(uint rootPartUId, out DockAbsorbRow row)
             => dockAbsorbs.TryGetValue(rootPartUId, out row);
@@ -261,6 +282,7 @@ namespace Parsek
                 return false;
             dockAbsorbs[rootPartUId] = new DockAbsorbRow { RootPartUId = rootPartUId, Guid = g };
             Version++;
+            VesselLaunchIdentity.NoteDockRowsChanged(dockAbsorbs.Count);
             ParsekLog.Info(Tag, "Dock absorb row recorded: rootUid=" + rootPartUId.ToString(CultureInfo.InvariantCulture) +
                 " guid=" + g + " reason=" + (reason ?? "<none>") +
                 " rows=" + dockAbsorbs.Count.ToString(CultureInfo.InvariantCulture));
@@ -287,6 +309,7 @@ namespace Parsek
             }
             dockAbsorbs.Remove(leavingRootPartUId);
             Version++;
+            VesselLaunchIdentity.NoteDockRowsChanged(dockAbsorbs.Count);
             bool added = AddLink(leavingGuid, row.Guid, VesselIdentityLinkKind.UndockReturn, reason);
             ParsekLog.Info(Tag, "Undock: dock absorb row hit rootUid=" +
                 leavingRootPartUId.ToString(CultureInfo.InvariantCulture) + " absorbedGuid=" + row.Guid +
@@ -312,6 +335,7 @@ namespace Parsek
             if (copies.Count > 0)
             {
                 Version++;
+                VesselLaunchIdentity.NoteDockRowsChanged(dockAbsorbs.Count);
                 ParsekLog.Info(Tag, "Dock absorb rows re-keyed for regenerated part uids: copied=" +
                     copies.Count.ToString(CultureInfo.InvariantCulture) + " reason=" + (reason ?? "<none>") +
                     " rows=" + dockAbsorbs.Count.ToString(CultureInfo.InvariantCulture));
@@ -563,6 +587,7 @@ namespace Parsek
                 }
                 dockAbsorbs[uid] = new DockAbsorbRow { RootPartUId = uid, Guid = g };
             }
+            VesselLaunchIdentity.NoteDockRowsChanged(dockAbsorbs.Count);
             SpawnIdentityMap.Decode(node, ref skipped);
         }
 
@@ -573,6 +598,7 @@ namespace Parsek
             SpawnIdentityMap.Clear();
             linkApplyDue = false;
             VesselLaunchIdentity.NoteLinkRowsChanged(links.Count);
+            VesselLaunchIdentity.NoteDockRowsChanged(dockAbsorbs.Count);
         }
     }
 }

@@ -720,11 +720,15 @@ section records only how it hangs off the station lock.
   guid, on any pid; else one whose guid continues the recorded guid through an identity link
   row, either direction (`VesselLaunchIdentity.GuidsPositivelySameIdentity`; an undock
   returns the station under a fresh pid and guid and writes an `UndockReturn` row); else the
-  recorded pid when a guid is unknown on one side. A pid whose guid conclusively differs with
+  recorded pid when a guid is unknown on one side; else the vessel that carries the part which
+  was the station's root when a dock put it into a ship that kept its own id
+  (`VesselLaunchIdentity.RootPartsOfDocked`, the `DOCK_ABSORB` rows, a part flightID; the
+  reading keeps the station's guid and its attitude, and the approach measures from that part).
+  A pid whose guid conclusively differs with
   no link is another launch, and `StationOrbitMatch.Classify` reads the guids with the links
   variant (`GuidsConclusivelyDifferAllowingLinks`). An all-zero guid is unknown on both
   paths (`VesselLaunchIdentity.KnownGuidOrNull`). The rule that found the station is logged
-  once per change (`Live station identity: rule=Guid|Link|Pid|None`). Cost: each call site
+  once per change (`Live station identity: rule=Guid|Link|Pid|Part|None`). Cost: each call site
   keeps a `LiveStationIdentityCache` keyed by the recorded (pid, guid) (capacity 1024, least
   recently used half evicted past it; an identity re-created after an eviction logs its first
   outcome at Verbose), because the per-frame loop signature probes every anchor of every

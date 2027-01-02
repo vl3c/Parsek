@@ -48,10 +48,21 @@ namespace Parsek
     /// </summary>
     internal struct StationLiveOrbit
     {
+        /// <summary>Records the rule that found the vessel. A ship the station is docked to has a guid of
+        /// its own, which says nothing against the station being there: the part was found by an id no other
+        /// launch has. So the reading carries the recorded guid, and every check of it still holds.</summary>
+        internal void NoteFoundBy(LiveStationMatch match, string recordedGuid)
+        {
+            Match = match;
+            if (match == LiveStationMatch.Part)
+                LaunchGuid = recordedGuid;
+        }
+
         /// <summary>A live vessel is the recorded station (loaded or on rails).</summary>
         public bool Found;
         /// <summary>The rule that found it (<see cref="LiveStationIdentity"/>): the recorded
-        /// guid, a guid linked to it, or the recorded pid; None when not found.</summary>
+        /// guid, a guid linked to it, the recorded pid, or the ship that carries its root part; None
+        /// when not found. Set through <see cref="NoteFoundBy"/>.</summary>
         public LiveStationMatch Match;
         /// <summary>The live vessel's own id (<c>Vessel.persistentId</c>), 0 when that is not known.</summary>
         public uint VesselPid;
@@ -337,7 +348,7 @@ namespace Parsek
 
             if (!live.Found)
                 return Fail(result, StationOrbitClass.Gone,
-                    "no live vessel is the station (its guid, a guid linked to it, or its pid)");
+                    "no live vessel is the station (its guid, a guid linked to it, its pid, or its root part on another ship)");
             // The links variant: a station re-keyed by an undock (fresh pid and guid, joined to
             // the recorded guid by a link row) is still the station. An all-zero guid on either
             // side is unknown (VesselLaunchIdentity.KnownGuidOrNull), as LiveStationIdentity

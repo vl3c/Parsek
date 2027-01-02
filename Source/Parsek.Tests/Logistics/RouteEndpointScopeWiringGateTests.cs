@@ -180,8 +180,9 @@ namespace Parsek.Tests.Logistics
 
             MatchCollection holds = Regex.Matches(body, "if\\s*\\([^;{}]*" + holdCall + @"\s*\)\s*return\s+false\s*;");
             Assert.True(holds.Count == 2, "resolver: a held end must return false at once at both exits");
-            MatchCollection returned = Regex.Matches(body, @"\bFindReturnedShip\s*\(\s*endpoint\s*\)");
-            Assert.Equal(2, returned.Count);
+            MatchCollection returned = Regex.Matches(body, @"\bFindReturnedShip\s*\(\s*endpoint\s*,\s*alsoDocked\s*:\s*(true|false)\s*\)");
+            // The proximity step would bind a base for good to the ship it is docked to.
+            Assert.Equal(new[] { "false", "true" }, returned.Cast<Match>().Select(m => m.Groups[1].Value));
             int pidStep = IndexOrFail(body, @"step\s*==\s*EndpointResolutionStep\s*\.\s*Pid");
             int search = IndexOrFail(body, @"\bTrySurfaceFallbackPure\s*\(");
             int rebind = IndexOrFail(body, @"RouteEndpointTransfer\s*\.\s*ApplyTransfers\s*\(");

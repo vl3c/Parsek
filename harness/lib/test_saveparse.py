@@ -5414,6 +5414,9 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     # every Parsek/ sidecar stay byte-identical (gated by lib/test_cs_career_mun4_vessel_repair.py),
     # so it pins its source's payload.
     RECORDED_FIXTURES["cs-career-mun4-vessel-repair"] = RECORDED_FIXTURES["cs-career-mun4"]
+    # RDK-10's host, built by harness/tools/build_second_station.py: one live vessel more, which no
+    # recording names (gated by lib/test_second_station.py), so it pins its source's payload.
+    RECORDED_FIXTURES["route-station-big-station"] = RECORDED_FIXTURES["bdock-redock-transfer-recorded"]
     # The mid-career install lanes' Parsek careers (tools/build_preparsek_midcareer.py):
     # `cs-career-mc1` with its whole Parsek folder; the gap save adds `savedAtUT` and
     # moves the clock, neither of which touches the recording payload.

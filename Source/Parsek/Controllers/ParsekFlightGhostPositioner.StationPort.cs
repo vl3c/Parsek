@@ -94,31 +94,38 @@ namespace Parsek
             recordedRot = liveRot = Quaternion.identity;
             if (port.PartPid == 0u)
                 return false;
-            Vessel v = LiveStationVessels.Find(StationIdentityFor(stationPid, stationGuid), out _, out _);
+            LiveStationIdentity station = StationIdentityFor(stationPid, stationGuid);
+            Vessel v = LiveStationVessels.Find(station, out LiveStationMatch match, out _);
             if (v == null)
                 return false;
+            // Docked into a bigger ship the station is measured from the part that was its root, as it was recorded.
+            uint dockedRoot = match == LiveStationMatch.Part ? station.DockedRootPartUId : 0u;
             if (v.loaded)
             {
-                if (v.rootPart == null || !port.TryRecordedPose(v.rootPart.persistentId, out recordedPos, out recordedRot))
+                Part rootPart = dockedRoot == 0u ? v.rootPart : LiveStationVessels.PartOf(v, dockedRoot);
+                if (rootPart == null || !port.TryRecordedPose(rootPart.persistentId, out recordedPos, out recordedRot))
                     return false;
                 int at = LoadedPortIndex(port, v.parts);
                 if (at < 0)
                     return false;
-                Transform root = v.rootPart.partTransform, part = v.parts[at].partTransform;
+                Transform root = rootPart.partTransform, part = v.parts[at].partTransform;
                 livePos = root.InverseTransformPoint(part.position);
                 liveRot = Quaternion.Inverse(root.rotation) * part.rotation;
                 return true;
             }
             ProtoVessel saved = v.protoVessel;
             List<ProtoPartSnapshot> parts = saved?.protoPartSnapshots;
-            if (parts == null || saved.rootIndex < 0 || saved.rootIndex >= parts.Count
-                || !port.TryRecordedPose(parts[saved.rootIndex].persistentId, out recordedPos, out recordedRot))
+            int savedRoot = dockedRoot == 0u ? saved?.rootIndex ?? -1 : LiveStationVessels.IndexOfPart(parts, dockedRoot);
+            if (parts == null || savedRoot < 0 || savedRoot >= parts.Count
+                || !port.TryRecordedPose(parts[savedRoot].persistentId, out recordedPos, out recordedRot))
                 return false;
             int index = SavedPortIndex(port, parts);
             if (index < 0)
                 return false;
             livePos = parts[index].position;
             liveRot = parts[index].rotation;
+            if (dockedRoot != 0u)
+                LiveStationVessels.OnPart(parts[savedRoot].position, parts[savedRoot].rotation, ref livePos, ref liveRot);
             return true;
         }
 

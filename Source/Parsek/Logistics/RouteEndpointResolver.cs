@@ -422,7 +422,7 @@ namespace Parsek.Logistics
                 // (ROUTE-ENDPOINT-CHAIN-GHOST-PROXIMITY-REBIND). A ship no saved flight brings
                 // back is not held and still transfers below. And once the ship is back under a
                 // new identity it is the only candidate, wherever its neighbours stand.
-                Vessel returnedBase = FindReturnedShip(endpoint);
+                Vessel returnedBase = FindReturnedShip(endpoint, alsoDocked: false);
                 if (returnedBase == null && IsHeldForSavedFlight(endpoint, out reason))
                     return false;
 
@@ -529,7 +529,7 @@ namespace Parsek.Logistics
 
             // An end with no surface to search (an orbital station, or its own ship only): the same two questions
             // before it reads as lost.
-            vessel = FindReturnedShip(endpoint);
+            vessel = FindReturnedShip(endpoint, alsoDocked: true);
             if (vessel != null)
                 return true;
             if (IsHeldForSavedFlight(endpoint, out reason))
@@ -552,15 +552,17 @@ namespace Parsek.Logistics
         /// its recorded spot, keep the recorded identity, which finds the ship again after another
         /// rewind too (two spawns of one ship are not linked to each other). A surface end whose
         /// ship stands at its spot is then rebound to it by the proximity step. A vessel another
-        /// endpoint of the same route is bound to is never the answer.
+        /// endpoint of the same route is bound to is never the answer. With
+        /// <paramref name="alsoDocked"/> the ship it is docked to answers too, when that ship kept its own
+        /// id; never on the ground, where the proximity step would bind the base to that ship for good.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static Vessel FindReturnedShip(RouteEndpoint endpoint)
+        private static Vessel FindReturnedShip(RouteEndpoint endpoint, bool alsoDocked)
         {
             if (VesselLaunchIdentity.KnownGuidOrNull(endpoint.LaunchGuid) == null) return null;
             Vessel v = LiveStationVessels.Find(
-                returnedShips.For(endpoint.VesselPersistentId, endpoint.LaunchGuid), out _, out _);
-            if (v == null) return null;
+                returnedShips.For(endpoint.VesselPersistentId, endpoint.LaunchGuid), out LiveStationMatch match, out _);
+            if (v == null || match == LiveStationMatch.Part && !alsoDocked) return null;
             bool otherEnd = RouteEndpointTransfer.IsOtherRouteEndpoint(
                 v.persistentId, RouteEndpointTransfer.TryReadLaunchGuid(v), ResolveRootPartFlightId(v),
                 RouteEndpointTransfer.CollectOtherEndpointIdentities(
@@ -1218,13 +1220,8 @@ namespace Parsek.Logistics
                 Vessel v = vessels[i];
                 if (v == null || GhostMapPresence.IsGhostOrDroneVessel(v.persistentId))
                     continue;
-                for (int p = 0; v.parts != null && p < v.parts.Count; p++)
-                    if (v.parts[p] != null && v.parts[p].flightID == rootPartUId)
-                        return v;
-                List<ProtoPartSnapshot> snaps = v.parts == null || v.parts.Count == 0 ? v.protoVessel?.protoPartSnapshots : null;
-                for (int p = 0; snaps != null && p < snaps.Count; p++)
-                    if (snaps[p] != null && snaps[p].flightID == rootPartUId)
-                        return v;
+                if (LiveStationVessels.Carries(v, rootPartUId))
+                    return v;
             }
             return null;
         }

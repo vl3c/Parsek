@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using UnityEngine;
 
 namespace Parsek
 {
@@ -32,6 +33,8 @@ namespace Parsek
                 launchGuid = v.id;
                 return true;
             }
+
+            public bool Carries(int index, uint partFlightId) => LiveStationVessels.Carries(Vessels[index], partFlightId);
         }
 
         // The vessels of the loaded game itself (HighLogic.CurrentGame), which outlive a scene.
@@ -53,6 +56,67 @@ namespace Parsek
                 launchGuid = v.vesselID;
                 return true;
             }
+
+            public bool Carries(int index, uint partFlightId)
+                => IndexOfPart(Vessels[index]?.protoPartSnapshots, partFlightId) >= 0;
+        }
+
+        /// <summary>True when <paramref name="v"/> has the part with flightID
+        /// <paramref name="partFlightId"/>: its live parts, or the saved ones of a vessel on rails.</summary>
+        internal static bool Carries(Vessel v, uint partFlightId)
+        {
+            if (v == null || partFlightId == 0u)
+                return false;
+            if (v.parts != null && v.parts.Count != 0)
+                return PartOf(v, partFlightId) != null;
+            return IndexOfPart(v.protoVessel?.protoPartSnapshots, partFlightId) >= 0;
+        }
+
+        internal static Part PartOf(Vessel v, uint partFlightId)
+        {
+            for (int p = 0; v.parts != null && p < v.parts.Count; p++)
+                if (v.parts[p] != null && v.parts[p].flightID == partFlightId)
+                    return v.parts[p];
+            return null;
+        }
+
+        internal static int IndexOfPart(List<ProtoPartSnapshot> parts, uint partFlightId)
+        {
+            for (int p = 0; partFlightId != 0u && parts != null && p < parts.Count; p++)
+                if (parts[p] != null && parts[p].flightID == partFlightId)
+                    return p;
+            return -1;
+        }
+
+        /// <summary>
+        /// Where the part with flightID <paramref name="partFlightId"/> sits on <paramref name="v"/>,
+        /// against the vessel's own root (<c>vesselTransform</c>), and how it is turned. A station
+        /// docked into a bigger ship is flown to by this part, which was its root. False when the
+        /// vessel has no such part. A saved part's place is stock's own <c>orgPos</c> / <c>orgRot</c>,
+        /// measured from the root of the whole ship.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool TryReadPartPose(Vessel v, uint partFlightId, out Vector3 offset, out Quaternion turn)
+        {
+            offset = Vector3.zero;
+            turn = Quaternion.identity;
+            if (v == null || partFlightId == 0u)
+                return false;
+            Part live = PartOf(v, partFlightId);
+            Transform own = v.vesselTransform;
+            if (live != null && own != null)
+            {
+                turn = TrajectoryMath.PureMultiply(TrajectoryMath.PureInverse(own.rotation), live.transform.rotation);
+                offset = TrajectoryMath.PureRotateVector(TrajectoryMath.PureInverse(own.rotation), live.transform.position - own.position);
+                return true;
+            }
+            List<ProtoPartSnapshot> saved = v.protoVessel?.protoPartSnapshots;
+            int index = IndexOfPart(saved, partFlightId);
+            if (index < 0)
+                return false;
+            offset = saved[index].position;
+            turn = saved[index].rotation;
+            return true;
         }
 
         /// <summary>True when the scene has a real vessel; false between two scenes, when KSP has
@@ -79,6 +143,24 @@ namespace Parsek
             return station.Resolve(ref set, out _, out _) != LiveStationMatch.None;
         }
 
+        /// <summary>A pose on a ship's root, read from the part at <paramref name="offset"/> and
+        /// <paramref name="turn"/> on it instead.</summary>
+        internal static void OnPart(Vector3 offset, Quaternion turn, ref Vector3 position, ref Quaternion rotation)
+        {
+            Quaternion back = TrajectoryMath.PureInverse(turn);
+            position = TrajectoryMath.PureRotateVector(back, position - offset);
+            rotation = TrajectoryMath.PureMultiply(back, rotation);
+        }
+
+        /// <summary>The pose of a part that sits at <paramref name="offset"/> with
+        /// <paramref name="turn"/> on a ship whose root stands at <paramref name="position"/> with
+        /// <paramref name="rotation"/>, written over those two.</summary>
+        internal static void MoveToPart(Vector3 offset, Quaternion turn, ref Vector3d position, ref Quaternion rotation)
+        {
+            position += (Vector3d)TrajectoryMath.PureRotateVector(rotation, offset);
+            rotation = TrajectoryMath.PureMultiply(rotation, turn);
+        }
+
         /// <summary>True when <paramref name="set"/> has a real vessel (no ghost, no drone).</summary>
         internal static bool HasAnyVessel<TSet>(ref TSet set)
             where TSet : struct, ILiveVesselSet
@@ -91,7 +173,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The live vessel that IS <paramref name="station"/> (guid, then link, then pid; see
+        /// The live vessel that IS <paramref name="station"/> (guid, then link, then pid, then the
+        /// bigger ship it is docked to; see
         /// <see cref="LiveStationIdentity"/>), or null. <paramref name="match"/> names the rule;
         /// <paramref name="pidHeldByOtherLaunch"/> is true when the recorded pid is on another
         /// launch of the craft and nothing matched. One scan of the vessel list, no allocation
@@ -115,6 +198,18 @@ namespace Parsek
             if (match == LiveStationMatch.None || index < 0 || index >= vessels.Count)
                 return null;
             return vessels[index];
+        }
+
+        /// <summary>The same, with how the station is turned on the ship it is docked to (none when the
+        /// vessel is the station itself): a bigger ship's attitude is not the station's.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static Vessel Find(
+            LiveStationIdentity station, out LiveStationMatch match, out bool pidHeldByOtherLaunch, out Quaternion turn)
+        {
+            Vessel v = Find(station, out match, out pidHeldByOtherLaunch);
+            if (match != LiveStationMatch.Part || !TryReadPartPose(v, station.DockedRootPartUId, out _, out turn))
+                turn = Quaternion.identity;
+            return v;
         }
     }
 

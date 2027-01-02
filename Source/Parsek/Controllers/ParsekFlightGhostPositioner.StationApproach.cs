@@ -177,7 +177,7 @@ namespace Parsek
         /// The live station's world pose when its identity resolves (<see cref="LiveStationIdentity"/>:
         /// the recorded guid, a guid linked to it, or the pid with an unknown guid): position in doubles from its orbit
         /// while packed, its transform while loaded; rotation from its transform (see the R2 note
-        /// above). Also read by the LateUpdate reapply of a station approach entry.
+        /// above). Of a station docked into a bigger ship, the pose of its own root part there. Also read by the LateUpdate reapply of a station approach entry.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal bool TryResolveStationApproachPose(
@@ -187,7 +187,8 @@ namespace Parsek
             rotation = Quaternion.identity;
             if (stationPid == 0u)
                 return false;
-            Vessel v = LiveStationVessels.Find(StationIdentityFor(stationPid, stationGuid), out _, out _);
+            LiveStationIdentity station = StationIdentityFor(stationPid, stationGuid);
+            Vessel v = LiveStationVessels.Find(station, out LiveStationMatch match, out _);
             if (v == null)
                 return false;
             Transform t = v.transform;
@@ -206,6 +207,13 @@ namespace Parsek
             {
                 position = t.position;
             }
+            // Docked into a bigger ship: the recorded offset is held against the station's own root part.
+            if (match == LiveStationMatch.Part)
+            {
+                if (!LiveStationVessels.TryReadPartPose(v, station.DockedRootPartUId, out Vector3 at, out Quaternion turn))
+                    return false;
+                LiveStationVessels.MoveToPart(at, turn, ref position, ref rotation);
+            }
             return ParsekFlight.IsFiniteVector3d(position);
         }
 
@@ -219,12 +227,13 @@ namespace Parsek
             relativeRot = Quaternion.identity;
             Vessel v = LiveStationVessels.Find(StationIdentityFor(frame.StationPid, frame.StationGuid), out _, out _);
             Orbit orbit = v != null ? v.orbit : null;
-            if (orbit == null || state.ghost == null)
+            if (orbit == null || state.ghost == null
+                || !TryResolveStationApproachPose(frame.StationPid, frame.StationGuid, out _, out Quaternion stationRot))
                 return false;
             double now = Planetarium.GetUniversalTime();
             return LoopStationAnchor.TryResolveAlongOrbit(
                 frame, orbit.getRelativePositionAtUT(now), orbit.getOrbitalVelocityAtUT(now),
-                v.transform.rotation, state.ghost.transform.rotation, out offset, out relativeRot);
+                stationRot, state.ghost.transform.rotation, out offset, out relativeRot);
         }
 
         /// <summary>Where a held ship stands: the live station's pose applied to its recorded offset at

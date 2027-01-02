@@ -278,6 +278,8 @@ Not released yet.
   moon, instead of calling the jump a flight. (DESIGN-REVIEW-2026-12-23)
 - **A supply route that stopped because its station was gone goes on by itself** when that very
   station is there again, also in orbit. (DESIGN-REVIEW-2026-12-23)
+- **Supply routes and loops still dock with a station you docked to a bigger ship in orbit:** they
+  took it for gone. The cargo goes into the station. (STATION-DOCKED-INTO-A-BIGGER-SHIP)
 - **What a science lab pays counts once after a rewind,** also when you discarded the visit or
   flew it with nothing recording. (DESIGN-REVIEW-2026-12-23)
 - **A base that another ship broke parts off stays without them after a rewind:** a ghost until

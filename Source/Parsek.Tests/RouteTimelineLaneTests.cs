@@ -94,6 +94,53 @@ namespace Parsek.Tests
             Assert.Equal(10255.72, route.LadderNextUT, 2);
         }
 
+        // Lane RDK-10: the route of RDK-1's host, whose Station B docks to a heavier station before the first run.
+        // catches: a route held for good because its station is a part of another vessel now, and a lane whose numbers are another run's.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AStationOnABiggerStation_TheRunsAreTheSame(bool docked)
+        {
+            const uint big = 2710534000u, rootOfB = 1710013000u;
+            string spec = System.IO.File.ReadAllText(System.IO.Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios",
+                "RDK-10-route-to-a-station-on-a-bigger-station.toml")).Replace("\r\n", "\n");
+            List<ReplayLaneSpecTests.Step> steps = ReplayLaneSpecTests.Steps(spec);
+            double[] waits = steps.Where(s => s.Cmd == "WarpToUT").Select(s => double.Parse(s.Args["ut"], IC)).ToArray();
+            F.Loaded f = F.Load("route-station-big-station");
+            LoopWorld world = LoopWorld.Stock();
+            try
+            {
+                Assert.Equal(4, world.AddStationsFromSave(FixtureCorpus.LoadTextNode(System.IO.Path.Combine(
+                    FixtureCorpus.HarnessSavesRoot(), "route-station-big-station", "persistent.sfs"))));
+                Assert.Equal(rootOfB, world.RootPartOf(F.StationBPid));
+                var env = new RouteLaneCargo { Resource = "Ore" };
+                env.Stage(F.StationAPid, 150.0, 225.0);
+                env.Stage(docked ? big : F.StationBPid, 45.0, 225.0);
+                env.Install();
+                if (docked)
+                {
+                    world.DockInto(F.StationBPid, big);
+                    env.ByRootPart[rootOfB] = big;
+                }
+                Route route = W.CreateAndActivate(f, waits[0], 0);
+                RouteOrchestrator.LoopUnitBodyInfoForTesting = world.Bodies;
+                W.TickTo(waits[0] + 1.0, waits[waits.Length - 1], 1.0, 50.0, env);
+                Assert.Equal(new[] { "4547.63" }, Docks());
+                Assert.InRange(4547.63, waits[2] + 2.0, waits[3] - 2.0);
+                Assert.Equal((105.0, 90.0), (Math.Round(env.Amount[F.StationAPid], 6), Math.Round(env.Amount[docked ? big : F.StationBPid], 6)));
+                Assert.Equal((1, 0), (route.CompletedCycles, route.SkippedCycles));
+                string log = string.Join("\n", lines).Replace("site=loop-world", "site=station-orbit") + "\n";
+                foreach (string what in new[] { "Dock absorb row recorded", "Live station identity", "Station route reading seeded" })
+                {
+                    string pattern = Regex.Matches(spec, @"(?m)^  ""(.*)"",$").Cast<Match>().Select(m => m.Groups[1].Value.Replace(@"\\", @"\"))
+                        .First(r => r.Contains(what));
+                    pattern = pattern.Substring(pattern.IndexOf(what, StringComparison.Ordinal));
+                    Assert.True(docked == Regex.IsMatch(log, pattern) || !docked && what.StartsWith("Station route", StringComparison.Ordinal), pattern + "\n" + log);
+                }
+            }
+            finally { world.Dispose(); }
+        }
+
         // Lines only the running game writes: a lane pins one as a lane that has flown green pins it.
         private static readonly string[] FlownLanes =
         {

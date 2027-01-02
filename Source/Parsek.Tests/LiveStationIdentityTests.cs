@@ -11,9 +11,11 @@ namespace Parsek.Tests
         internal Guid? Guid;
         /// <summary>A ghost map ProtoVessel or the camera drone: never a candidate.</summary>
         internal bool Ghost;
+        /// <summary>The flightIDs of its parts.</summary>
+        internal uint[] Parts;
 
-        internal static TestLiveVessel Of(uint pid, string guid, bool ghost = false)
-            => new TestLiveVessel { Pid = pid, Guid = guid == null ? (Guid?)null : new Guid(guid), Ghost = ghost };
+        internal static TestLiveVessel Of(uint pid, string guid, bool ghost = false, uint[] parts = null)
+            => new TestLiveVessel { Pid = pid, Guid = guid == null ? (Guid?)null : new Guid(guid), Ghost = ghost, Parts = parts };
     }
 
     /// <summary>The test live set: a list of vessels, ghosts skipped as the production set does.</summary>
@@ -30,6 +32,9 @@ namespace Parsek.Tests
             launchGuid = v.Guid;
             return !v.Ghost;
         }
+
+        public bool Carries(int index, uint partFlightId)
+            => Vessels[index].Parts != null && Array.IndexOf(Vessels[index].Parts, partFlightId) >= 0;
 
         internal static LiveStationMatch Resolve(LiveStationIdentity station, List<TestLiveVessel> vessels,
             out int index, out bool otherLaunch)
@@ -69,6 +74,47 @@ namespace Parsek.Tests
             VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
+        }
+
+        // catches: a station docked to a ship that kept its own id, never found; and a stranger taken for it.
+        [Fact]
+        public void DockedToAShipThatKeptItsId_FoundByItsRootPart_AndOnlyThen()
+        {
+            LiveStationIdentity station = Station();
+            var vessels = new List<TestLiveVessel>
+            {
+                TestLiveVessel.Of(RecordedPid, OtherGuid, parts: new[] { 7u }), // another launch of the same craft
+                TestLiveVessel.Of(5u, "11111111111111111111111111111111", ghost: true, parts: new[] { 40u }),
+                TestLiveVessel.Of(6u, "22222222222222222222222222222222", parts: new[] { 30u, 40u }),
+            };
+            Assert.Equal(LiveStationMatch.None, TestLiveVesselSet.Resolve(station, vessels, out _, out bool other));
+            Assert.True(other);
+            VesselNameStore.RecordDockAbsorb(40u, RecordedGuid, "test");
+            Assert.Equal(LiveStationMatch.Part, TestLiveVesselSet.Resolve(station, vessels, out int index, out other));
+            Assert.Equal((2, 40u, false), (index, station.DockedRootPartUId, other));
+            // The same launch looked up by another recorded guid of it, and one that is not it.
+            AddFixtureUndockLink();
+            Assert.Equal(LiveStationMatch.Part, TestLiveVesselSet.Resolve(Station(LivePid, LiveGuid), vessels, out index, out _));
+            Assert.Equal(2, index);
+            Assert.Equal(LiveStationMatch.None, TestLiveVesselSet.Resolve(Station(RecordedPid, "33333333333333333333333333333333"), vessels, out _, out _));
+            Assert.Equal(LiveStationMatch.Pid, TestLiveVesselSet.Resolve(Station(guid: null), vessels, out _, out _));
+            // A vessel that is the station itself comes first.
+            vessels.Add(TestLiveVessel.Of(LivePid, LiveGuid));
+            Assert.Equal(LiveStationMatch.Link, TestLiveVesselSet.Resolve(station, vessels, out index, out _));
+            Assert.Equal((3, 0u), (index, station.DockedRootPartUId));
+        }
+
+        // catches: the station lost when the end of a flight puts the docked pair back with new part numbers.
+        [Fact]
+        public void ThePairPutBackWithNewPartNumbers_IsStillFound()
+        {
+            LiveStationIdentity station = Station();
+            VesselNameStore.RecordDockAbsorb(40u, RecordedGuid, "test");
+            var vessels = new List<TestLiveVessel> { TestLiveVessel.Of(6u, OtherGuid, parts: new[] { 140u }) };
+            Assert.Equal(LiveStationMatch.None, TestLiveVesselSet.Resolve(station, vessels, out _, out _));
+            VesselNameStore.CopyDockAbsorbsForUidMap(new Dictionary<uint, uint> { [40u] = 140u }, "test");
+            Assert.Equal(LiveStationMatch.Part, TestLiveVesselSet.Resolve(station, vessels, out _, out _));
+            Assert.Equal(140u, station.DockedRootPartUId);
         }
 
         /// <summary>The fixture's VESSEL_NAMES link row (kind UndockReturn).</summary>

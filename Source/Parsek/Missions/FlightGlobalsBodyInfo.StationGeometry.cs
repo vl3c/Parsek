@@ -21,7 +21,7 @@ namespace Parsek
         /// <summary>The live vessel that IS the recorded station (<paramref name="vesselPid"/>
         /// plus <paramref name="recordedGuid"/>, resolved by <see cref="LiveStationIdentity"/>:
         /// the guid on any pid, else a guid linked to it, else the pid with a guid unknown on one
-        /// side), loaded or on rails, read once: identity, surface flag and orbit elements in
+        /// side, else the ship it is docked to), loaded or on rails, read once: identity, surface flag and orbit elements in
         /// KSP-native units. Not found when no live vessel is it (a Parsek ghost or the drone
         /// never resolves).</summary>
         StationLiveOrbit ReadStationOrbit(uint vesselPid, string recordedGuid);
@@ -60,18 +60,20 @@ namespace Parsek
             // (ghost-map and drone vessels never resolve). Between two scenes the last reading holds.
             if (TryHoldBetweenScenes(vesselPid, recordedGuid, out StationLiveOrbit held))
                 return held;
-            Vessel v = FindStationVessel(vesselPid, recordedGuid, out LiveStationMatch match);
-            return NoteStationReading(vesselPid, recordedGuid, v, match);
+            Vessel v = FindStationVessel(vesselPid, recordedGuid, out LiveStationMatch match, out UnityEngine.Quaternion turn);
+            return NoteStationReading(vesselPid, recordedGuid, v, match, turn);
         }
 
         /// <summary>The reading of a found station (or none), remembered for the next scene change.</summary>
-        private StationLiveOrbit NoteStationReading(uint vesselPid, string recordedGuid, Vessel v, LiveStationMatch match)
+        private StationLiveOrbit NoteStationReading(uint vesselPid, string recordedGuid, Vessel v, LiveStationMatch match, UnityEngine.Quaternion turn)
         {
             var live = default(StationLiveOrbit);
             if (!object.ReferenceEquals(v, null))
             {
                 live = ReadStationOrbitCore(v);
-                live.Match = match;
+                live.NoteFoundBy(match, recordedGuid);
+                if (match == LiveStationMatch.Part)
+                    live.SurfaceAttitude = TrajectoryMath.PureMultiply(live.SurfaceAttitude, turn);
             }
             else
                 live.ReadUT = ReadClockCore();
@@ -129,10 +131,10 @@ namespace Parsek
             new LiveStationIdentityCache("MissionPeriodicity", "station-orbit");
 
         /// <summary>The live vessel that IS the recorded (pid, guid): <see cref="LiveStationVessels.Find"/>.</summary>
-        private Vessel FindStationVessel(uint vesselPid, string recordedGuid, out LiveStationMatch match)
+        private Vessel FindStationVessel(uint vesselPid, string recordedGuid, out LiveStationMatch match, out UnityEngine.Quaternion turn)
         {
             LiveStationIdentity identity = stationIdentities.For(vesselPid, recordedGuid);
-            return LiveStationVessels.Find(identity, out match, out _);
+            return LiveStationVessels.Find(identity, out match, out _, out turn);
         }
 
         // The text of each live launch guid, kept because the loop signature reads every station

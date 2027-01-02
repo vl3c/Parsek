@@ -4657,7 +4657,8 @@ namespace Parsek
             // the looped station dock's live approach shares): the recorded launch guid on any
             // pid, else a live guid that continues it through the identity link rows (an undock
             // returns a station under a fresh pid and guid), else the recorded pid when a guid is
-            // unknown on one side. The craft-baked pid is reused by every launch of the craft, so
+            // unknown on one side, else the ship that carries its root part (a dock took its id).
+            // The craft-baked pid is reused by every launch of the craft, so
             // a pid whose guid conclusively differs with no link is a DIFFERENT launch and never
             // resolves. FlightGlobals.Vessels scan with the ghost-map / drone guard, so a Parsek
             // map proto ghost never reads as a live anchor. Loaded and packed/on-rails vessels
@@ -4665,8 +4666,8 @@ namespace Parsek
             // unit first built before the scene's vessels load keeps its station.
             if (TryHoldBetweenScenes(vesselPid, recordedVesselGuid, out StationLiveOrbit held))
                 return TryAsPhaseAnchor(held, out periodSeconds, out orbitBodyName);
-            Vessel v = FindStationVessel(vesselPid, recordedVesselGuid, out LiveStationMatch match);
-            NoteStationReading(vesselPid, recordedVesselGuid, v, match);
+            Vessel v = FindStationVessel(vesselPid, recordedVesselGuid, out LiveStationMatch match, out UnityEngine.Quaternion turn);
+            NoteStationReading(vesselPid, recordedVesselGuid, v, match, turn);
             if (v == null)
                 return false;
             // Surface pre-check, ahead of the orbit read purely so the log can name the reason:

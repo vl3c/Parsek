@@ -1,0 +1,160 @@
+# =============================================================================
+# RDK-10: A SUPPLY ROUTE'S STATION IS DOCKED TO A BIGGER STATION WHICH KEEPS ITS OWN ID
+# (todo STATION-DOCKED-INTO-A-BIGGER-SHIP).
+#
+# THE STORY. A route carries 45 Ore from Station A to Station B. Before the first run the player
+# docks Station B to a bigger station. Stock keeps one vessel of the two, the heavier one, so
+# Station B's own id and launch guid leave the world until it undocks. The route must go on: its
+# ship docks at Station B's port, on the bigger station, and fills Station B's tanks.
+#
+# WHAT WAS BROKEN. The loop builder asked for a live vessel with Station B's id, guid or a guid
+# linked to it, found none and read the station as gone: the route held every run.
+#
+# HOST: `route-station-big-station` (harness/tools/build_second_station.py), UT 3900.37: the save
+# of `bdock-redock-transfer-recorded` (RDK-1's) with one vessel more, `Big Station` (2710534000,
+# type Station, 9 t), which drifts onto Station B's free port at 0.15 m/s with nobody flying.
+# Ports closed by such a drift on DSS-1, MDK-1, DSI-2 and DKN-2. Station B (focused,
+# 0.5 t) is the lighter of two stations, so `Vessel.GetDominantVessel` keeps Big Station.
+#
+# THE DRIVE. Load, seal, create the route; 1x until the two are docked (about UT 3934); save and
+# load on the joined station, so the station is read over a scene change too; activate; warp to the
+# dock of the first run and watch it at 1x.
+#
+# WHAT IT GATES:
+#   1. The dock: Parsek's row of it (root part 1710013000, Station B's guid), no vessel 2710513000.
+#   2. The identity: `rule=Part`, recorded 2710513000, live 2710534000, before and after the load.
+#   3. The reading: Match, Locked, never Gone; no hold, no BLOCKED run.
+#   4. The ship at the dock, measured from Station B's root part on the joined station.
+#   5. The cargo: A 150 -> 105, Station B's tanks 45 -> 90, one run.
+#
+# NUMBERS: dry-run by `RouteTimelineLaneTests.AStationOnABiggerStation_TheRunsAreTheSame` (the run
+# launches at 4385.25 and docks at 4547.63, as on RDK-1's host).
+# RED WITHOUT THE FIX: no `rule=Part` line; the reading is seeded `notMatched=true class=Gone`, the
+# first crossing is BLOCKED and Station B keeps 45 Ore.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse: RDK-0's recorded flight; no flight here, the
+# dock is a drift. (2) explicit-UT waits. (3) one 1x stretch of 60 s, the drift itself, and 8 s at
+# the dock. (4)(5) no burn, no coast lead. (6) a seam lane, a refusal is immediate; retry once.
+# (7) recordings 10..10, Ore pinned by `expect` reads. (8) operator until the first green flight,
+# expected wall 3 to 4 min. (9) flight_efficiency.py owed.
+# Takes no mouse and no focus.
+#
+# STATUS: AUTHORED 2027-01-02, not flown.
+# =============================================================================
+schema = 1
+id = "RDK-10-route-to-a-station-on-a-bigger-station"
+tier = "operator"
+description = "RDK-10 (todo STATION-DOCKED-INTO-A-BIGGER-SHIP): a supply route's destination station docks to a bigger station that keeps its own id before the first run. The route finds it by its root part, its ship docks at that station's port on the joined station and 45 Ore go into that station's tanks; nothing is held, also over a load."
+instanceProfile = "stock-minimal"
+tags = ["logistics", "route", "dock", "docked-station", "RDK-10"]
+
+[fixture]
+saveTemplate = "fixtures/saves/route-station-big-station"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # As recorded: A 150, B 45.
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "r0a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "SealSlot",            args = { tree = "${c0.rec0tree}" },                      expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",        args = { action = "create", tree = "${c0.rec0tree}", name = "RDK10 Ore Run" }, expect = "OK", budget = 120 },
+  # 1: the ports meet about 33 s after the save's UT.
+  { cmd = "MissionMark",         args = { label = "rdk10-drift" },                        expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "3960", maxRate = "1" },                   expect = "OK", budget = 240 },
+  { cmd = "MissionMark",         args = { label = "rdk10-docked" },                       expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710534000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "r1b", expect = "OK" },
+  # 2: the route runs from here on, over a scene change.
+  { cmd = "RouteCommand",        args = { action = "activate", route = "RDK10 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "3965", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "SaveGame",            args = { name = "rdk10-mid" },                           expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "rdk10-mid", focusPid = "2710534000", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "rdk10-loaded" },                       expect = "OK" },
+  # 3: over the launch to the dock, the last seconds at 1x beside it.
+  { cmd = "WarpToUT",            args = { ut = "4544", maxRate = "50" },                  expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "rdk10-near" },                         expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "4552", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "rdk10-ran" },                          expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:105", tolerance = "0.01" }, label = "rra", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710534000", resources = "Ore", expect = "Ore:90", tolerance = "0.01" }, label = "rrb", expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# RDK-0's committed tree; this lane records nothing.
+count = { min = 10, max = 10 }
+
+[expectations.routes]
+# Report-only until read on two flights.
+gating                = false
+count                 = { min = 1, max = 1 }
+dormant               = { max = 0 }
+stops                 = { min = 1, max = 1 }
+completedCycles       = { min = 1, max = 1 }
+skippedCycles         = { min = 0, max = 0 }
+statuses              = { Active = { min = 1, max = 1 } }
+connectionKinds       = { DockingPort = { min = 1, max = 1 } }
+destinationVesselPids = ["2710513000"]
+
+[expectations.logContracts]
+required = [
+  "sealslot complete mode=tree tree=[0-9a-f]{32} ",
+  "routecommand complete action=create tree=[0-9a-f]{32} route=[^ \\r\\n]+ name='RDK10 Ore Run' status=Paused ",
+  # 1. THE DOCK: Station B is the absorbed one, by its root part and its own launch guid.
+  "(?s)MISSIONMARK label=rdk10-drift (?:(?!MISSIONMARK label=rdk10-docked ).)*?Dock absorb row recorded: rootUid=1710013000 guid=5129a5cfff90eb45e6bae72cfa7d5ca2 ",
+  # 2. THE IDENTITY, while the route is active and again after the load.
+  "(?s)MISSIONMARK label=rdk10-docked (?:(?!MISSIONMARK label=rdk10-loaded ).)*?Live station identity: rule=Part recordedPid=2710513000 recordedGuid=5129a5cfff90eb45e6bae72cfa7d5ca2 livePid=2710534000 liveGuid=[0-9a-f]{32} dockedRootPart=1710013000 site=station-orbit",
+  "(?s)MISSIONMARK label=rdk10-near (?:(?!MISSIONMARK label=rdk10-ran ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=454[5-9]\\.[0-9]+",
+  # 3. THE READING: in place, and the route runs.
+  "(?s)MISSIONMARK label=rdk10-docked (?:(?!MISSIONMARK label=rdk10-ran ).)*?Station route reading seeded: mission='[^'\\r\\n]*' station=2710513000 name='[^'\\r\\n]*' notMatched=false class=Match [^\\r\\n]* lock=Locked -> the route runs",
+  # 4. THE SHIP AT THE DOCK, measured from Station B's own root part.
+  "(?s)MISSIONMARK label=rdk10-near (?:(?!MISSIONMARK label=rdk10-ran ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=[0-9]+ mode=LiveApproach origin=[a-z-]+ dockUT=633\\.95 [^\\r\\n]*? ghostToStation=[0-9]\\.[0-9]{2}m ",
+  # 5. THE CARGO: into Station B's own tanks on the joined station.
+  "(?s)MISSIONMARK label=rdk10-near (?:(?!MISSIONMARK label=rdk10-ran ).)*?Delivery write: route=[^ \\r\\n]+ dest=[^\\r\\n]* pid=2710534000 resource=Ore requested=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) written=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) [^\\r\\n]* path=loaded ",
+  "(?s)MISSIONMARK label=rdk10-ran (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=105\\.0000 actual=10[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=90\\.0000 actual=(?:89|90)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+  "(?s)MISSIONMARK label=rdk10-ran (?:(?!MISSIONMARK label=).)*?listhandles route index=0 id=\\S+ name='RDK10 Ore Run' status=Active completed=1 skipped=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  # The bigger station absorbed by Station B: the host is wrong, not the rule.
+  "Dock absorb row recorded: rootUid=1710034000 ",
+  # The station taken for gone, or the route held, at any time.
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "RouteHeld: route ",
+  "station-off-orbit",
+  "Station route reading changed: [^\\r\\n]* station=2710513000 [^\\r\\n]* notMatched=true ",
+  # Cycle 1 launches at 6342, after this lane.
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED",
+]
+
+[runtime]
+# Two LoadGames (300 s each), a seal, a route create, 75 s at 1x, about 560 game s of rails warp at
+# 50x, five reads and two saves.
+budgetSeconds = 1500
+
+[retry]
+policy = "once"

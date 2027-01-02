@@ -433,6 +433,7 @@ namespace Parsek.Tests.LoopRules
             internal OrbitSegment Orbit;
             internal bool OnSurface;
             internal double Lat, Lon, Alt;
+            internal uint[] Parts;
         }
 
         private readonly List<Station> stations = new List<Station>();
@@ -459,7 +460,7 @@ namespace Parsek.Tests.LoopRules
         // The stations as the product's identity rule reads them, in the same order.
         private List<TestLiveVessel> vessels = new List<TestLiveVessel>();
 
-        private void ReadVessels() => vessels = stations.Select(s => TestLiveVessel.Of(s.Pid, s.Guid)).ToList();
+        private void ReadVessels() => vessels = stations.Select(s => TestLiveVessel.Of(s.Pid, s.Guid, parts: s.Parts)).ToList();
 
         /// <summary>The same stations as a save written at <paramref name="ut"/> holds them: each orbit told from that time on.</summary>
         internal void TellStationsAnewAt(double ut)
@@ -495,6 +496,25 @@ namespace Parsek.Tests.LoopRules
             OrbitSegment o = s.Orbit;
             o.meanAnomalyAtEpoch += degrees * Math.PI / 180.0;
             s.Orbit = o;
+        }
+
+        /// <summary>The flightIDs of a station's parts, the first its root.</summary>
+        internal void GiveParts(uint pid, params uint[] flightIds)
+        {
+            Get(pid).Parts = flightIds;
+            ReadVessels();
+        }
+
+        internal uint RootPartOf(uint pid) => Get(pid).Parts[0];
+
+        /// <summary>A dock that leaves <paramref name="into"/>'s id and takes <paramref name="pid"/>'s away, as stock does:
+        /// one vessel with the parts of both, and the row Parsek writes of it. <paramref name="into"/> is where both are.</summary>
+        internal void DockInto(uint pid, uint into)
+        {
+            Station absorbed = Get(pid), stays = Get(into);
+            VesselNameStore.RecordDockAbsorb(absorbed.Parts[0], absorbed.Guid, "test dock");
+            stays.Parts = (stays.Parts ?? new uint[0]).Concat(absorbed.Parts).ToArray();
+            RemoveStation(pid);
         }
 
         internal void RemoveStation(uint pid)
@@ -604,6 +624,7 @@ namespace Parsek.Tests.LoopRules
                         longitudeOfAscendingNode = N(o, "LAN"), argumentOfPeriapsis = N(o, "LPE"),
                         meanAnomalyAtEpoch = N(o, "MNA"), epoch = N(o, "EPH"),
                     });
+                GiveParts(pid, node.GetNodes("PART").Select(p => uint.TryParse(p.GetValue("uid"), out uint uid) ? uid : 0u).ToArray());
                 return 1;
             }
             foreach (ConfigNode child in node.nodes)
@@ -670,17 +691,18 @@ namespace Parsek.Tests.LoopRules
                     return new StationLiveOrbit { ReadUT = w.ClockUT };
                 Station s = w.Get(pid);
                 CelestialBody b = B(s.Orbit.bodyName);
-                return new StationLiveOrbit
+                var live = new StationLiveOrbit
                 {
                     Found = true, ReadUT = w.ClockUT,
-                    Match = TestLiveVesselSet.Resolve(Identities.For(vesselPid, recordedGuid),
-                        new List<TestLiveVessel> { TestLiveVessel.Of(s.Pid, s.Guid) }, out _, out _),
                     LaunchGuid = s.Guid, VesselName = s.Name, VesselPid = s.Pid,
                     // ReplayProbe.StationAttitude: it does not turn in space.
                     SurfaceAttitude = TrajectoryMath.PureMultiply(TrajectoryMath.PureInverse(w.GroundAttitude(s.Orbit.bodyName, w.ClockUT > 0.0 ? w.ClockUT : w.clock.time)), w.StationAttitude), OnSurface = s.OnSurface, Latitude = s.Lat, Longitude = s.Lon, Packed = true, Elements = s.Orbit,
                     BodyGravParameter = b.gravParameter, BodyRadius = b.Radius, BodyHasAtmosphere = b.atmosphere,
                     BodyAtmosphereDepth = b.atmosphereDepth,
                 };
+                live.NoteFoundBy(TestLiveVesselSet.Resolve(Identities.For(vesselPid, recordedGuid),
+                    new List<TestLiveVessel> { TestLiveVessel.Of(s.Pid, s.Guid, parts: s.Parts) }, out _, out _), recordedGuid);
+                return live;
             }
 
             public bool TryGetVesselOrbit(uint vesselPid, string recordedVesselGuid, out double periodSeconds, out string orbitBodyName)

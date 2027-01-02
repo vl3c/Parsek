@@ -71,6 +71,28 @@ namespace Parsek.Tests
                 && l.Contains("pid=2710513000") && l.Contains("name='Station B'"));
         }
 
+        // catches: a route that holds through every scene change because its station is docked to a bigger ship.
+        [Fact]
+        public void DockedToABiggerShip_TheReadingIsHeldToo()
+        {
+            try
+            {
+                VesselNameStore.ResetForTesting();
+                VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled();
+                var hold = new StationReadHold();
+                LiveStationIdentity station = Station();
+                hold.Note(station, Reading());
+                TestLiveVessel ship = TestLiveVessel.Of(77u, "0123456789abcdef0123456789abcdef", parts: new[] { 1u, 2u, 3u });
+                Assert.False(Hold(hold, station, out _, ship));
+                VesselNameStore.RecordDockAbsorb(2u, Guid1, "test");
+                Assert.True(Hold(hold, station, out StationLiveOrbit held, ship));
+                Assert.True(held.Found);
+                ship.Parts = new[] { 1u, 3u };
+                Assert.False(Hold(hold, station, out _, ship));
+            }
+            finally { VesselNameStore.ResetForTesting(); }
+        }
+
         [Fact]
         public void TheStationLeftTheGame_NothingIsHeld()
         {

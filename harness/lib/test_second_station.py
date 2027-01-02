@@ -22,8 +22,11 @@ LANES = {"duna-second-station": "DSS-1-second-duna-station-dock-record.toml",
 # What each lane hands over: (resource, amount). The capsule at Ike has no fuel tank left.
 CARGO = {"duna-second-station": ("LiquidFuel", 60.0), "minmus-first-station": ("LiquidFuel", 60.0),
          "ike-first-station": ("MonoPropellant", 20.0)}
+# A supply route's own station is the ship here, and a bigger one drifts onto it: no cargo moves.
+BIG_STATION = "route-station-big-station"
+BIG_STATION_LANE = "RDK-10-route-to-a-station-on-a-bigger-station.toml"
 # mlib.STOCK_BODY_GRAVITY's name of each body by ORBIT REF, and its highest ground (m).
-BODY_NAMES = {"3": ("Minmus", 5725.0), "6": ("Duna", 8264.0), "7": ("Ike", 12738.0)}
+BODY_NAMES = {"1": ("Kerbin", 40000.0), "3": ("Minmus", 5725.0), "6": ("Duna", 8264.0), "7": ("Ike", 12738.0)}
 # Ike has no row there: mu, radius, SOI radius (B23-ike-orbit.toml's header).
 IKE = (1.8568369e10, 130000.0, 1049598.93)
 
@@ -43,7 +46,7 @@ class SecondStationTests(unittest.TestCase):
     def setUpClass(cls):
         cls.b = _load_builder()
         cls.specs = {}
-        for save, lane in LANES.items():
+        for save, lane in dict(LANES, **{BIG_STATION: BIG_STATION_LANE}).items():
             with open(os.path.join(HARNESS_ROOT, "scenarios", lane), "rb") as fh:
                 cls.specs[save] = tomllib.load(fh)
         cls.saves = {name: cls._vessels(name) for name in cls.b.TARGETS}
@@ -68,13 +71,14 @@ class SecondStationTests(unittest.TestCase):
     def _ships(self, save, ready=None):
         """The vessels of a committed save that own one docking port, by persistent id."""
         ut, vessels = self._vessels(save)
+        port = self.b.TARGETS[save].port if save in self.b.TARGETS else self.b.PORT_NAME
         out = {}
         for pid, block in vessels.items():
             # Ship refuses a used port; the undocked pairs of the attitude cell are read anyway.
             if ready:
                 block = [l.replace("state = Disengage", "state = Ready") for l in block]
-            if sum(l == "\t\t\t\tname = " + self.b.PORT_NAME for l in block) == 1:
-                out[pid] = self.b.Ship(block, ut)
+            if sum(l == "\t\t\t\tname = " + port for l in block) == 1:
+                out[pid] = self.b.Ship(block, ut, port)
         return out
 
     def test_the_committed_fixtures_match_a_fresh_derivation(self):
@@ -99,7 +103,7 @@ class SecondStationTests(unittest.TestCase):
             gap = [q + b - p - a for p, a, q, b in
                    zip(ship.r, ship.face, station.r, station.face)]
             along = self.b.dot(gap, ship.axis)
-            self.assertAlmostEqual(self.b.GAP_M, along, delta=0.01)
+            self.assertAlmostEqual(target.gap, along, delta=0.01)
             aside = [g - along * a for g, a in zip(gap, ship.axis)]
             self.assertLess(self.b.norm(aside), 0.01)
             speed = [q - p for p, q in zip(ship.v, station.v)]
@@ -126,7 +130,8 @@ class SecondStationTests(unittest.TestCase):
         """Seconds until the faces meet and how far apart they are sideways then, both ships
         falling round the body, their attitude held (`spin` 0) or turning with the world."""
         ut, ship, station = self._pair(name)
-        one, two = self.b.Ship(ship, ut), self.b.Ship(station, ut)
+        port = self.b.TARGETS[name].port
+        one, two = self.b.Ship(ship, ut, port), self.b.Ship(station, ut, port)
         mu, dt, t = self.b.BODIES[one.ref][0], 0.05, 0.0
         ends = [(list(s.r), list(s.v)) for s in (one, two)]
 
@@ -158,14 +163,15 @@ class SecondStationTests(unittest.TestCase):
         self.assertLess(self.b.SPEED, 0.3)
         for name, spec in self.specs.items():
             ut, ship, _station = self._pair(name)
-            period = self.b.BODIES[self.b.Ship(ship, ut).ref][2]
+            period = self.b.BODIES[self.b.Ship(ship, ut, self.b.TARGETS[name].port).ref][2]
             waits = [float(s["args"]["ut"]) for s in spec["driver"]["steps"] if s["cmd"] == "WarpToUT"]
             for spin in (0.0, 2.0 * math.pi / period):
                 seconds, aside = self._drift(name, spin)
                 self.assertLess(aside, 0.1, name)
-                # The transfer is asked for once the ports have been closed for half a minute.
-                self.assertGreater(waits[0] - ut - seconds, 30.0, name)
-            self.assertLess(waits[-1] - ut, 120.0, name)
+                # The transfer is asked for once the ports have been closed for half a minute; a lane
+                # that only reads the joined station needs less.
+                self.assertGreater(waits[0] - ut - seconds, 15.0 if name == BIG_STATION else 30.0, name)
+            self.assertLess((waits[0] if name == BIG_STATION else waits[-1]) - ut, 120.0, name)
 
     def test_both_vessels_stand_on_one_low_safe_orbit(self):
         sys.path.insert(0, os.path.join(HARNESS_ROOT, "missions", "lib"))
@@ -208,6 +214,8 @@ class SecondStationTests(unittest.TestCase):
 
     def test_the_ship_has_the_cargo_the_station_has_room_for(self):
         for name, target in self.b.TARGETS.items():
+            if name == BIG_STATION:
+                continue
             _ut, ship, station = self._pair(name)
             resource, amount = CARGO[name]
             tanks = self._tanks(station, resource)
@@ -219,10 +227,27 @@ class SecondStationTests(unittest.TestCase):
             moved = next(s for s in steps if s.get("args", {}).get("button") == "transfer")
             self.assertEqual(resource, moved["args"]["resource"])
 
+    def test_the_bigger_station_keeps_its_id_and_is_the_only_new_vessel(self):
+        """Stock keeps the higher type, and of equal types the one more than 10 kg heavier."""
+        _ut, small, big = self._pair(BIG_STATION)
+        akf, vk = self.b.akf, self.b._VK
+        self.assertEqual(["Station", "Station"], [akf._value(v, vk, "type") for v in (small, big)])
+        tonnes = [sum(float(akf._value(v[s:e], self.b._P, "mass")) for s, e in akf.part_ranges(v))
+                  + sum(held * unit for name, unit in (("Ore", 0.01), ("LiquidFuel", 0.005), ("Oxidizer", 0.005))
+                        for held, _room in self._tanks(v, name)) for v in (small, big)]
+        self.assertGreater(tonnes[1], tonnes[0] + 5.0)
+        self.assertEqual([], self._tanks(big, "Ore"))
+        source = self._vessels(self.b.TARGETS[BIG_STATION].source)[1]
+        have = self.saves[BIG_STATION][1]
+        self.assertEqual({str(self.b.TARGETS[BIG_STATION].station_pid)}, set(have) - set(source))
+        self.assertEqual(source, {pid: have[pid] for pid in source})
+
     def test_the_ship_is_the_one_its_tree_was_recording(self):
         """The live vessel is the tree's last recording, launch for launch, so the tree goes on.
         Minmus and Ike: the save also holds the copy the ship was still recording into."""
         for name, target in self.b.TARGETS.items():
+            if name == BIG_STATION:
+                continue
             _ut, ship, _station = self._pair(name)
             with open(os.path.join(self.b.akf.SAVES, name, "persistent.sfs"), encoding="utf-8") as fh:
                 trees = fh.read().split("\n\t\tRECORDING_TREE\n")[1:]
@@ -240,9 +265,11 @@ class SecondStationTests(unittest.TestCase):
                     self.assertTrue(any("activeRec='%s'" % last in p for p in required))
 
     def test_the_lane_names_the_station_and_its_tank(self):
-        self.assertEqual(set(self.b.TARGETS), set(LANES))
+        self.assertEqual(set(self.b.TARGETS), set(LANES) | {BIG_STATION})
         for name, spec in self.specs.items():
             self.assertEqual("fixtures/saves/" + name, spec["fixture"]["saveTemplate"])
+            if name == BIG_STATION:
+                continue
             target = self.b.TARGETS[name]
             steps = spec["driver"]["steps"]
             moved = next(s for s in steps if s.get("args", {}).get("button") == "transfer")

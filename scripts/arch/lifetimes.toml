@@ -1287,6 +1287,9 @@ linkRowsVersion = "process: version counter VesselNameStore moves through NoteLi
 JoinedGuidsRule = "process: dependency-inversion rule installed once by VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled"
 putBackGuidRule = "process: dependency-inversion rule installed once by VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled"
 linkRowCount = "process: mirror of VesselNameStore's link row count, written by NoteLinkRowsChanged on every add, load and clear of the rows"
+dockedRootsRule = "process: dependency-inversion rule installed once by VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled"
+"<DockRowsVersion>k__BackingField" = "process: version counter VesselNameStore moves through NoteDockRowsChanged whenever the dock-absorb rows change; caches key on it, never reset"
+dockRowCount = "process: mirror of VesselNameStore's dock-absorb row count, written by NoteDockRowsChanged on every add, load and clear of the rows"
 LaunchGuidText = "process: memo of Guid.ToString(N), a pure function of its key; bounded, emptied when full"
 
 [[type]]
