@@ -4,7 +4,7 @@
 #
 # AUTHORED 2027-01-01 (design docs/dev/design-far-watch.md 7.4, todo MINED-RUN-PROOF-THROUGH-FAR-WATCH). First flight
 # 2027-01-01_2318 INVALID(driver-gate): the way back had stopped the drills (todo FAR-WATCH-STOPS-THE-DRILLS, fixed),
-# so there was no drill left to stop. Green flight owed.
+# so there was no drill left to stop. Flown green 2027-01-02_0013 (354 s): 0.783 Ore over 445 s, the drills' full rate.
 #
 # THE RULE. Past 50 km the far watch takes a watch over, which puts the player's ship out of the scene while its
 # drills run. The hand-over voids the run's proof as any switch does and holds it in memory (FarWatchRunCarry);

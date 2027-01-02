@@ -148,7 +148,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - A far watch costs a supply run with mining nothing either: MINED-RUN-PROOF-THROUGH-FAR-WATCH.
 - Tests: `FarWatchStep3Tests`, `FarWatchPassTests`, `FarWatchGroundViewTests`, `FarWatchTakeoverGateTests`, `FarWatchOverlapCopyWTests`; 36 lanes re-timed and the new MINE-26 (`autotest-status/2027-01-01-near-camera-50km.md`).
 
-## ~~MINED-RUN-PROOF-THROUGH-FAR-WATCH: a supply run that has mined lost its proof to a far watch~~ [FOUND 2027-01-01 while building NEAR-CAMERA-50KM; watch and supply routes, medium; FIXED 2027-01-01, unit tests; lane MINE-26 flight owed]
+## ~~MINED-RUN-PROOF-THROUGH-FAR-WATCH: a supply run that has mined lost its proof to a far watch~~ [FOUND 2027-01-01 while building NEAR-CAMERA-50KM; watch and supply routes, medium; FIXED 2027-01-01, unit tests; proven in game by MINE-26 `2027-01-02_0013`]
 
 - Should: watching a far ship costs a supply run nothing (owner ruling V1 of 2026-11-28, `design-far-watch.md` 7.4).
 - Was: the hand-over voided the run's manifest, because nothing measured what the drills make while the ship waits.
@@ -156,14 +156,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Left: a ship whose recording does not go on after the watch (nothing on it changes) stays unproven until it does. A drill started and stopped again within the 5 seconds after the return, before the recording goes on, is not counted.
 - Tests: `FarWatchRunCarryTests`, `RouteRunManifestCaptureTests`; lane MINE-26, which ends with a route from the mining site.
 
-## ~~FAR-WATCH-STOPS-THE-DRILLS: after a far watch the drills of the player's own ship stand still~~ [FOUND 2027-01-02 in the first flight of MINE-26 (`2027-01-01_2318`); watch, medium; FIXED 2027-01-02, unit tests; lane MINE-26 flight owed]
+## ~~FAR-WATCH-STOPS-THE-DRILLS: after a far watch the drills of the player's own ship stand still~~ [FOUND 2027-01-02 in the first flight of MINE-26 (`2027-01-01_2318`); watch, medium; FIXED 2027-01-02, unit tests; proven in game by MINE-26 `2027-01-02_0013`]
 
 - Should: the ship is as the player left it when a far watch ends. Running drills run on.
 - Was: all four drills of the rover ran when the far watch took over and were off when the rover came off rails again. Nobody had touched them, and nothing said so.
-- Cause: the ship is unloaded for the watch and loaded again beside ground that is still being built, and a drill whose raycast misses the ground on a step of normal length switches itself off (stock `ModuleResourceHarvester.PrepareRecipe`, decompiled 1.12.5). The same check stops the drills of a ship Parsek spawns (`SpawnedHarvesterRestore`). That the raycast missed here is concluded from the code and from those flights: the log of the flight does not hold the drill's own message.
+- Cause: the ship is unloaded for the watch and loaded again beside ground that is still being built, and a drill whose raycast misses the ground on a step of normal length switches itself off (stock `ModuleResourceHarvester.PrepareRecipe`, decompiled 1.12.5). The same check stops the drills of a ship Parsek spawns (`SpawnedHarvesterRestore`). That the raycast missed here is concluded from the code and from those flights: the log of the first flight does not hold the drill's own message. In the second one the rover was put away with all four drills on, all four were off after the return, and the fix, which takes only drills stopped for want of ground contact, started all four.
 - Fix: the drills that run when the far watch takes over are noted, and the ones that lost the ground are started again once the ship has stood for 2 s, with their clock put back to where they stopped, so no time is lost. One that lost the ground in the frames before the unload is marked running in the unloaded ship, or stock would skip the whole time away for it. A drill that stopped for heat, power or want of ore stays off, and so does one the player stops himself.
 - Left: stock does the same to any ship it loads or takes out of warp while the ground is not there yet (MINE-19 on the owner's miner). That is stock's and not touched.
-- Tests: `SpawnedHarvesterRestoreTests`; lane MINE-26.
+- Tests: `SpawnedHarvesterRestoreTests`; lane MINE-26 (0.783 Ore over 445 s, the drills' full rate, 313 s of it with the rover put away).
 
 ## ~~WATCH-LANDED-GHOST-FAR-FROM-SHIP: a watched ship on the ground, far from the player's own, is shown with a leaning, turning picture and no real ground~~ [FOUND 2027-01-01 by the owner, pressing Watch on a harvester route on Minmus from a depot in orbit; watch, high; FIXED 2027-01-01, unit tests; lanes FXC-1 `2027-01-01_1724` and PP-74 `2027-01-01_1741` and FFL-43 `2027-01-01_1759` PASS, near and far watch level in all three; FW-25 `2027-01-01_1831` PASS for the refused case]
 
