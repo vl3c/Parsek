@@ -20,9 +20,11 @@ namespace Parsek
             internal bool IsBooster;
             internal bool IsWheel;
             internal bool IsWheelUp;
-            internal readonly List<CraftPart> Children = new List<CraftPart>();
+            /// <summary>Null for none: most parts have none or one, and a craft has hundreds.</summary>
+            internal List<CraftPart> Children;
         }
 
+        private readonly List<CraftPart> noParts = new List<CraftPart>(0);
         private readonly Dictionary<uint, CraftPart> parts = new Dictionary<uint, CraftPart>();
         private readonly Dictionary<ulong, CraftPart> burning = new Dictionary<ulong, CraftPart>();
         private readonly HashSet<uint> canopies = new HashSet<uint>();
@@ -33,23 +35,31 @@ namespace Parsek
         {
             this.rec = rec;
             ConfigNode craft = rec.GhostVisualSnapshot ?? rec.VesselSnapshot;
-            ConfigNode[] nodes = craft != null ? craft.GetNodes("PART") : new ConfigNode[0];
             var inOrder = new List<CraftPart>();
+            var parentOf = new List<int>();
             int seated = 0;
-            foreach (ConfigNode node in nodes)
+            for (int n = 0; n < (craft?.nodes.Count ?? 0); n++)
             {
+                ConfigNode node = craft.nodes[n];
+                if (node.name != "PART")
+                    continue;
                 CraftPart part = Make(node);
                 inOrder.Add(part);
-                seated += node.GetValues("crew").Length;
+                for (int v = 0; v < node.values.Count; v++)
+                    seated += node.values[v].name == "crew" ? 1 : 0;
+                int parent;
+                parentOf.Add(int.TryParse(node.GetValue("parent"), NumberStyles.Integer, CultureInfo.InvariantCulture, out parent) ? parent : -1);
                 uint id;
                 if (uint.TryParse(node.GetValue("persistentId"), NumberStyles.Integer, CultureInfo.InvariantCulture, out id))
                     parts[id] = part;
             }
-            for (int i = 0; i < nodes.Length; i++)
+            for (int i = 0; i < inOrder.Count; i++)
             {
-                int parent;
-                if (int.TryParse(nodes[i].GetValue("parent"), NumberStyles.Integer, CultureInfo.InvariantCulture, out parent) && parent != i && parent >= 0 && parent < inOrder.Count)
-                    inOrder[parent].Children.Add(inOrder[i]);
+                int parent = parentOf[i];
+                if (parent == i || parent < 0 || parent >= inOrder.Count)
+                    continue;
+                inOrder[parent].Children = inOrder[parent].Children ?? new List<CraftPart>(1);
+                inOrder[parent].Children.Add(inOrder[i]);
             }
             kerbalsAtStart = rec.StartCrew != null ? Sum(rec.StartCrew) : seated;
             IsKerbal = !string.IsNullOrEmpty(rec.EvaCrewName);
@@ -68,9 +78,10 @@ namespace Parsek
             string name = PartName(node.GetValue("name"));
             var part = new CraftPart { IsClamp = IsClampName(name) };
             bool isEngine = false;
-            foreach (ConfigNode module in node.GetNodes("MODULE"))
+            for (int i = 0; i < node.nodes.Count; i++)
             {
-                switch (module.GetValue("name"))
+                ConfigNode module = node.nodes[i];
+                switch (module.name == "MODULE" ? module.GetValue("name") : null)
                 {
                     case "LaunchClamp":
                         part.IsClamp = true;
@@ -91,10 +102,11 @@ namespace Parsek
                         break;
                 }
             }
-            foreach (ConfigNode resource in node.GetNodes("RESOURCE"))
+            for (int i = 0; i < node.nodes.Count && isEngine; i++)
             {
+                ConfigNode resource = node.nodes[i];
                 double most;
-                if (isEngine && name != EscapeTower && resource.GetValue("name") == "SolidFuel"
+                if (resource.name == "RESOURCE" && name != EscapeTower && resource.GetValue("name") == "SolidFuel"
                     && double.TryParse(resource.GetValue("maxAmount"), NumberStyles.Float, CultureInfo.InvariantCulture, out most))
                     part.IsBooster = most >= SmallestBooster;
             }
@@ -201,7 +213,7 @@ namespace Parsek
                 if (part.IsGone)
                     continue;
                 part.IsGone = true;
-                foreach (CraftPart child in part.Children)
+                foreach (CraftPart child in part.Children ?? noParts)
                     open.Push(child);
             }
         }

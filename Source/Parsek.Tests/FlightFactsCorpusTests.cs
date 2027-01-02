@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -268,6 +269,38 @@ namespace Parsek.Tests
         {
             Time(what, () => steps.MoveNext() && steps.Current == null);
             return steps.Current;
+        }
+
+        /// <summary>What the reading throws away is tidied in the middle of a frame. What it keeps is counted here too.</summary>
+        [Fact]
+        public void ReadingLeavesLittleToTidy()
+        {
+            // Mono has the counter, the Windows host has not.
+            MethodInfo method = typeof(GC).GetMethod("GetAllocatedBytesForCurrentThread", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+            if (method == null)
+                return;
+            var allocated = (Func<long>)Delegate.CreateDelegate(typeof(Func<long>), method);
+            long opened = 0, read = 0, keys = 0, samples = 0;
+            List<Recording> flights = FixtureCorpus.SaveDirs().Where((d, i) => i % 3 == 0).SelectMany(d => FlightFactsCorpus.FlightsOf(FlightFactsCorpus.Load(d))).ToList();
+            foreach (Recording rec in flights)
+            {
+                // The first look at a flight's dates walks it, and the recording keeps them.
+                FlightFactsMemory.KeyOf(rec);
+                long before = allocated();
+                FlightFactsMemory.KeyOf(rec);
+                keys += allocated() - before;
+                before = allocated();
+                FlightFacts facts;
+                FlightFactsWalk walk = FlightFactsPass.Open(rec, FlightFactsBodies.Of, out facts);
+                opened += allocated() - before;
+                before = allocated();
+                while (walk.Step(FlightFactsPass.StepSamples)) { }
+                read += allocated() - before;
+                samples += walk.Samples;
+            }
+            string said = "flights=" + flights.Count + " samples=" + samples + " bytes: a key=" + keys / flights.Count + " an opening=" + opened / flights.Count + " a sample=" + (double)read / samples;
+            output.WriteLine(said);
+            Assert.True(keys / flights.Count < 200 && opened / flights.Count < 10000 && read / samples < 60, said);
         }
 
         /// <summary>The missions of a third of the fixtures as one player's.</summary>

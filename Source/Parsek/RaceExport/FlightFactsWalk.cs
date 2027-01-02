@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Parsek
 {
     /// <summary>A body of the running game, as far as the reading of a flight needs it.</summary>
-    internal struct FlightBody
+    internal sealed class FlightBody
     {
         internal string Name;
         /// <summary>The body it goes around; null for the sun.</summary>
@@ -113,7 +113,7 @@ namespace Parsek
         internal Recording Rec;
         internal FlightFacts Facts;
         internal FlightCraft Craft;
-        internal Func<string, FlightBody?> BodyOf;
+        internal Func<string, FlightBody> BodyOf;
         /// <summary>Tonnes of one unit of a resource, NaN for one the game does not have; null where nobody can say.</summary>
         internal Func<string, double> DensityOf;
     }
@@ -135,7 +135,7 @@ namespace Parsek
         private const byte StructuralFlag = 1;
 
         private readonly FlightRead read;
-        private readonly IReadOnlyList<FlightReader> readers;
+        private readonly FlightReader[] readers;
         private readonly List<PartEvent> events;
         private readonly IList<TrackSection> sections;
         private int nextEvent, section = -1, at;
@@ -150,16 +150,16 @@ namespace Parsek
 
         internal int Samples { get; private set; }
 
-        internal FlightFactsWalk(FlightRead read, IReadOnlyList<FlightReader> readers)
+        internal FlightFactsWalk(FlightRead read, FlightReader[] readers)
         {
             this.read = read;
             this.readers = readers;
-            events = new List<PartEvent>(read.Rec.PartEvents ?? new List<PartEvent>());
+            events = read.Rec.PartEvents ?? new List<PartEvent>();
             for (int i = 1; i < events.Count; i++)
             {
                 if (events[i].ut < events[i - 1].ut)
                 {
-                    SortByDate(events);
+                    events = SortedByDate(events);
                     break;
                 }
             }
@@ -169,14 +169,13 @@ namespace Parsek
         }
 
         // In place would mix up what happened at one date.
-        private static void SortByDate(List<PartEvent> list)
+        private static List<PartEvent> SortedByDate(List<PartEvent> list)
         {
             var order = new List<KeyValuePair<int, PartEvent>>();
             for (int i = 0; i < list.Count; i++)
                 order.Add(new KeyValuePair<int, PartEvent>(i, list[i]));
             order.Sort((a, b) => a.Value.ut != b.Value.ut ? a.Value.ut.CompareTo(b.Value.ut) : a.Key.CompareTo(b.Key));
-            for (int i = 0; i < list.Count; i++)
-                list[i] = order[i].Value;
+            return order.ConvertAll(one => one.Value);
         }
 
         /// <summary>Reads on for so many samples; false when the flight is read.</summary>
@@ -262,18 +261,18 @@ namespace Parsek
         {
             if (isBodyKnown && body.Name == name)
                 return true;
-            FlightBody? entered = name == null ? null : read.BodyOf(name);
+            FlightBody entered = name == null ? null : read.BodyOf(name);
             isBodyKnown = entered != null;
             isNewStart = true;
-            if (isBodyKnown)
-                body = entered.Value;
+            body = entered ?? body;
             return isBodyKnown;
         }
 
         private void Orbits(List<OrbitSegment> paths, double fromUT, double untilUT)
         {
-            foreach (OrbitSegment path in paths ?? new List<OrbitSegment>())
+            for (int i = 0; i < (paths?.Count ?? 0); i++)
             {
+                OrbitSegment path = paths[i];
                 double start = Math.Max(path.startUT, fromUT), end = Math.Min(path.endUT, untilUT);
                 if (path.isPredicted || !(end > start) || end <= lastUT || !EnterBody(path.bodyName) || double.IsNaN(path.semiMajorAxis + path.eccentricity))
                     continue;
