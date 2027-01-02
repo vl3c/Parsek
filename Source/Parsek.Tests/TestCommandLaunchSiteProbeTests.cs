@@ -175,6 +175,35 @@ namespace Parsek.Tests
                 TestCommandLaunchSiteProbe.DecideSettle(false, true, f * 10, s * 10, true));
         }
 
+        [Fact]
+        public void Summary_IsPressedOnlyBehindTheSpaceCentersProceed()
+        {
+            const LaunchSiteProbePath sc = LaunchSiteProbePath.SpaceCenter;
+            Assert.True(TestCommandLaunchSiteProbe.ShouldPressSummary(sc, "proceed", false, true, 0));
+            Assert.False(TestCommandLaunchSiteProbe.ShouldPressSummary(sc, "proceed", false, false, 0));
+            Assert.False(TestCommandLaunchSiteProbe.ShouldPressSummary(sc, "proceed", true, true, 0));
+            Assert.False(TestCommandLaunchSiteProbe.ShouldPressSummary(sc, "abort", false, true, 0));
+            Assert.False(TestCommandLaunchSiteProbe.ShouldPressSummary(
+                LaunchSiteProbePath.Editor, "proceed", false, true, 0));
+            Assert.False(TestCommandLaunchSiteProbe.ShouldPressSummary(sc, "proceed", false, true,
+                TestCommandLaunchSiteProbe.MaxSummaryPresses));
+            Assert.Contains("closing the recovery summary path=spacecenter vessel=Bill_Kerman ",
+                TestCommandLaunchSiteProbe.FormatSummaryLine(sc, "Bill Kerman"));
+        }
+
+        [Fact]
+        public void Settle_TheLaunchBehindAClosedSummaryIsWaitedForThenReadAsStayed()
+        {
+            const LaunchSiteProbeTarget site = LaunchSiteProbeTarget.Site;
+            double limit = TestCommandLaunchSiteProbe.LaunchAfterSummarySeconds;
+            Assert.Equal(LaunchSiteProbeSettleOutcome.NotYet,
+                TestCommandLaunchSiteProbe.DecideSettle(false, false, 500, 5, false, site, 3));
+            Assert.Equal(LaunchSiteProbeSettleOutcome.Launched,
+                TestCommandLaunchSiteProbe.DecideSettle(true, false, 500, 5, false, site, 3));
+            Assert.Equal(LaunchSiteProbeSettleOutcome.Stayed,
+                TestCommandLaunchSiteProbe.DecideSettle(false, false, 5000, limit + 2, false, site, limit));
+        }
+
         // ----- button roles -----
 
         [Fact]

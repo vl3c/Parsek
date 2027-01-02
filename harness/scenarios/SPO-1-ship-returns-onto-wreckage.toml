@@ -9,7 +9,7 @@
 #       `clear` (the three launch clamps stand 5 m and more away). Reverted fix: no line for him.
 #   (c) THE NEXT LAUNCH CLEARS HIM: his landedAt is blank (his snapshot was taken in the air and the
 #       spawn corrects it to landed), so stock alone counts three clamps of type Debris on the pad,
-#       asks nothing and builds the Jumping Flea into him. With the fix the site holds four, stock
+#       asks nothing and builds the next ship into him. With the fix the site holds four, stock
 #       raises its own warning, and `Recover and launch` recovers him before the ship is built.
 #       Reverted fix: `obstructing=3 `, `dialog=none outcome=launched`, no `without its name` line,
 #       and he is still in the produced save.
@@ -20,13 +20,19 @@
 # two committed single-recording trees, both from 60 to 660 s after the save's clock. The fact
 # ReturnToTakenPlace_TheShipsPlaceIsWreckage... checks both places against the host's own file.
 #
-# NEVER FLOWN (authored 2027-01-02). Guesses a first red should be read against:
-#   - both ends are crossed by the Space Center warp and spawn in the 5 s at 1x after it;
-#   - Bill's made-up EVA snapshot (one kerbalEVA part, no modules) loads on rails and is recovered by
-#     stock; he never comes off rails in this lane;
-#   - `first=` is the name stock's own rule gives (the last one that is no wreckage): Bill;
-#   - the picker lists the stock Jumping Flea (LS-1 found it there);
-#   - whether a recovered kerbal writes a ledger row in a sandbox save is not pinned.
+# FIRST FLIGHT `2027-01-02_0619` (PR 4310, 7fea24440a): PARSEK-FAIL(expectation), (a) and (b) right
+# (`De-overlap for #0 "Wreck Returner": nudged 30.0m`, `#1 "Bill Kerman": clear`), (c) a spec error and a
+# gap in the verb, RE-FLIGHT OWED:
+#   - the site was counted right (`obstructing=4`), but `start path=spacecenter` always prints
+#     `obstructing=0 first=-`: the picker names the site later. The count is pinned on the
+#     `pressing Launch` line now. `first=` is the first vessel of stock's list, a clamp, not Bill;
+#   - `outcome=stayed`: a recovered kerbal opens the recovery's own summary window, and stock launches
+#     only when that is closed (LaunchSiteFacility.onMissionDialogDismiss -> launchChecks). The verb
+#     closes it through its own button now and waits for the launch.
+# The ship launched is the one-part Settings Probe since, not the Jumping Flea: with two kerbals in orbit, one
+# missing and Bill on the pad nobody is left for a pod, and stock asks once more about a ship that
+# nobody can control (PreFlightTests.NoControlSources). A probe core needs nobody.
+# Still a guess: a recovered kerbal's ledger row in a sandbox save, not pinned.
 #
 # NOT SHOWN HERE: the same place asked for while flying (loaded colliders), the kerbal standing in the
 # ship's place (the same skip list, unit tests), and a chain tip or a held ship.
@@ -40,7 +46,7 @@
 schema = 1
 id = "SPO-1-ship-returns-onto-wreckage"
 tier = "nightly"
-description = "A returning ship and wreckage, a returning kerbal and the next launch: root-autostrut-stack plus the return-to-taken-place preset (a probe that ends Landed in the place of the host's nose cone debris, and Bill who ends standing on the LaunchPad with a blank landedAt), both ends crossed by a warp at the Space Center; the probe must go beside the wreckage, Bill's place must be asked for, and the Jumping Flea's launch from the picker must count him on the pad, raise stock's own warning and recover him before the ship is built."
+description = "A returning ship and wreckage, a returning kerbal and the next launch: root-autostrut-stack plus the return-to-taken-place preset (a probe that ends Landed in the place of the host's nose cone debris, and Bill who ends standing on the LaunchPad with a blank landedAt), both ends crossed by a warp at the Space Center; the probe must go beside the wreckage, Bill's place must be asked for, and the next launch from the picker must count him on the pad, raise stock's own warning and recover him before the ship is built."
 instanceProfile = "stock-minimal"
 tags = ["SPO-1", "spawn", "end-spawn", "ksc-spawn", "landed-de-overlap", "wreckage", "eva",
         "launch-site-clear", "injected-recordings", "kerbin", "sandbox"]
@@ -62,7 +68,11 @@ steps = [
   { cmd = "WarpToUT",   args = { ut = "1090", maxRate = "1" }, expect = "OK", budget = 60 },
   { cmd = "MissionMark", args = { label = "spo1-spawned" }, expect = "OK" },
   # (c) the next launch from the same pad.
-  { cmd = "LaunchSiteProbe", args = { facility = "VAB", craft = "Jumping Flea", answer = "proceed" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchSiteProbe", args = { facility = "VAB", craft = "Settings Probe", answer = "proceed" }, expect = "OK", budget = 120 },
+  # The launched probe is on the pad, in flight; Bill's vessel is asked for there.
+  { cmd = "WarpToUT",   args = { ut = "1150" }, expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { rec = "return-on-the-pad" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "spo1-launched" }, expect = "OK" },
   { cmd = "SaveGame",   expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
@@ -78,11 +88,11 @@ allowedAnomalies = []
 [expectations.recordings]
 count = { min = 2, max = 2 }
 
-# Report-only until flown: both came back, the ship is still there and Bill went home.
+# Report-only until green: both came back, the ship is still there, Bill went home and the next ship flies.
 [expectations.recordings.structure]
 committedTrees = { min = 2, max = 2 }
 terminalStates = { Landed = { min = 2, max = 2 } }
-vesselNames    = { "Wreck Returner" = { min = 1, max = 1 }, "Bill Kerman" = { min = 0, max = 0 } }
+vesselNames    = { "Wreck Returner" = { min = 1, max = 1 }, "Bill Kerman" = { min = 0, max = 0 }, "Settings Probe" = { min = 1, max = 1 } }
 
 [expectations.logContracts]
 required = [
@@ -94,9 +104,12 @@ required = [
   "\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \\\"Bill Kerman\\\" pid=[0-9]+ sit=LANDED[\\s\\S]*?MISSIONMARK label=spo1-spawned ",
   # (c) THE FIX: stock's search finds him by his position (LaunchSiteUnnamedVesselPatches.cs).
   "\\[LaunchSiteClear\\] Vessel on launch site 'LaunchPad' without its name: 'Bill Kerman' \\(pid=[0-9]+ type=EVA\\)",
-  "launchsiteprobe start path=spacecenter [^\\r\\n]*site=LaunchPad obstructing=4 first=Bill_Kerman",
+  "launchsiteprobe pressing Launch path=spacecenter craft=Settings_Probe site=LaunchPad obstructing=4 first=Kerbal_X_Debris ",
   "launchsiteprobe dialog path=spacecenter name=LaunchSiteWarning buttons=3 ",
   "launchsiteprobe complete path=spacecenter site=LaunchPad dialog=LaunchSiteWarning [^\\r\\n]*pressed=proceed outcome=launched obstructingBefore=4 ",
+  "launchsiteprobe closing the recovery summary path=spacecenter vessel=Bill_Kerman ",
+  # The ship that was launched flies, and no Bill stands on its pad.
+  "launchsiteprobe complete path=spacecenter [^\\r\\n]*outcome=launched [\\s\\S]*?\\[FLIGHT GLOBALS\\]: Switching To Vessel Settings Probe [\\s\\S]*?readvesselresources vessel index=0 rec=return-on-the-pad found=false[\\s\\S]*?MISSIONMARK label=spo1-launched ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -106,6 +119,8 @@ forbidden = [
   "Vessels without a name on launch site [^\\r\\n]* not read",
   "spiral-exhausted",
   "launchsiteprobe rejected",
+  "launchsiteprobe no launch behind the closed recovery summary",
+  "readvesselresources vessel index=0 rec=return-on-the-pad found=true",
   "launchsiteprobe error",
   "Spawn RETIRED",
   "Spawn ABANDONED",
@@ -114,8 +129,8 @@ forbidden = [
 ]
 
 [runtime]
-# 300 load + 180 warp + 120 probe + 120 save + margin.
-budgetSeconds = 900
+# 300 load + 300 warp + 120 probe + 120 save + margin.
+budgetSeconds = 1020
 
 [retry]
 policy = "once"
