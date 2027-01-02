@@ -5160,20 +5160,21 @@ Tests: `RaceExportStandsTests.WhatOtherShipsBrokeOffIt_...`, `StandingCodecTests
 
 ---
 
-## MP-STATISTICS-AND-RECORDS: two more tabs in the Space Race window, how many times and the best single one [owner request 2027-01-02, branch `multiplayer`; the counting of what flights save (R9-02) and of trips (R9-04) is built, no tab yet]
+## MP-STATISTICS-AND-RECORDS: two more tabs in the Space Race window, how many times and the best single one [owner request 2027-01-02, branch `multiplayer`; the counting is built (R9-02 what flights save, R9-03 what the running game notes, R9-04 trips), no tab yet]
 
 - Should: design 7.13 "Statistics and Records" and the rulings of 2027-01-02 in its section 0. Every entry and its rule: `docs/dev/plans/multiplayer/r9-statistics-and-records.md`.
 - Order: the counting first (R9-02 to R9-04), measured on a large save, then the tabs (R9-05), then a lane with two players (R9-06).
 - Built in R9-02: the table of entries (`RaceCore/Stats/StatTable.cs`), the shared block `STATS`, the comparison, and the reading of the flights in small steps beside the sharing (`OwnStatsPass`).
 - Built in R9-04: trips through docks, stages and kerbals (`RaceCore/Stats/ShipTrips.cs`), and with them the fastest landing, around by land, Mun and back, Mun and Minmus, Jool-5, worlds and anomalies in one trip; formation and launches at once.
-- Left of R9-04: cheapest Mun trip and lightest to land and return, after the watch (R9-03).
+- Built in R9-03: the watch over the flown ship (`FlightNoteWatch`, in a multiplayer game only), its notes in the save (`FLIGHT_NOTES`), 17 entries from them, and one ore map for all players of a new game (`RaceOreMap`). Owed: its in-game test (category `RaceStats`) in a lane, a flight with every instrument, and the cost of a tick in the game.
 - Known gaps, each with its reason in the plan, section 4a:
   - A hop shorter than 0.5 s in air, or 3 s below 100 m on a world without air, is not seen: two landings or drives around it are one.
   - A dropped stage that the player flies again with a Re-Fly and crashes is not counted as a crashed ship.
   - A crew that another ship, launched later, brings home ends the trip of that ship, not of the one they left with: no recording says who is aboard.
   - Time at an old station counts: a trip that docks there begins with the station's launch.
+  - Flights from before R9-03 have no notes, so no number in the entries that need them, and games from before it have no "richest ore spot".
+  - A piece without a probe core that was undocked on the way does not break "in one piece".
   - No fixture has a formation or a landing on the Mun with the way home, so those are tested on flights made by hand only.
-  - The most science in one transmission is saved in no flight; it waits for the watch (R9-03).
   - Telling the ships apart is one step of about 10 ms at 1,000 flights, once after each change. Measure on the owner's career; if it shows, `VesselIdentity.Resolve` needs steps.
   - Not measured in the game yet: the first reading of a large career.
 

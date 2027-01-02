@@ -610,7 +610,10 @@ namespace Parsek
             // Staging changes what the vessel can still do; the recorder reads the settled
             // delta-v after stock recalculates. A split that follows writes its own snapshots.
             if (IsRecording && recorder != null)
+            {
                 recorder.RequestDeltaVSnapshot(DeltaVTrigger.Staging, "onStageActivate stage=" + stage);
+                recorder.FlushFlightNotes("stage", isStop: false);
+            }
 
             bool suppressLaunchAutoRecordForTimeJump =
                 TimeJumpManager.IsTimeJumpLaunchAutoRecordSuppressed(

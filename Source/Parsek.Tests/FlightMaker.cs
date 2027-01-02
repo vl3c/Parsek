@@ -106,6 +106,19 @@ namespace Parsek.Tests
 
         internal FlightMaker Space(double seconds, double height) => Way(SegmentEnvironment.ExoBallistic, seconds, latitude, longitude, height, t => double.NaN);
 
+        /// <summary>What the running game noted at this moment.</summary>
+        internal FlightMaker Note(FlightNoteKind kind, double value)
+        {
+            FlightNoteList.Insert(ref Rec.FlightNotes, FlightNote.Of(kind, ut, value, world));
+            return this;
+        }
+
+        /// <summary>The three notes of a ship that came into an orbit.</summary>
+        internal FlightMaker Weighed(double weight, double value, int parts)
+        {
+            return Note(FlightNoteKind.OrbitWeight, weight).Note(FlightNoteKind.OrbitValue, value).Note(FlightNoteKind.OrbitParts, parts);
+        }
+
         internal FlightMaker Gap(double seconds)
         {
             ut += seconds;
@@ -164,7 +177,7 @@ namespace Parsek.Tests
         internal FlightFacts Facts()
         {
             FlightFacts facts;
-            FlightFactsWalk walk = FlightFactsPass.Open(Rec, FlightFactsBodies.Of, out facts);
+            FlightFactsWalk walk = FlightFactsPass.Open(Rec, FlightFactsBodies.Of, out facts, resource => resource == "LiquidFuel" ? 0.005 : double.NaN);
             while (walk.Step(7))
             {
             }

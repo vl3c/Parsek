@@ -204,10 +204,14 @@ namespace Parsek.Tests.SaveRoundTrip
         internal static FieldSpec CrewTakenOutSpec() => new FieldSpec(typeof(CrewTakenOut))
             .Fill("Raw", () => null);
 
+        // The name of a kind this build does not know: FlightNotesTests pins that such a note stays.
+        internal static FieldSpec FlightNoteSpec() => new FieldSpec(typeof(FlightNote))
+            .Fill("KindName", () => null);
+
         internal static FieldSpec[] All() => new[]
         {
             Recording(), StartDockedSeamHalf(), InventoryPayloadItem(), ScienceDataMoveSpec(), CrewSeatingSpec(),
-            CrewTakenOutSpec(),
+            CrewTakenOutSpec(), FlightNoteSpec(),
         };
     }
 
@@ -225,6 +229,7 @@ namespace Parsek.Tests.SaveRoundTrip
     [SaveRoundTripCovers(typeof(ScienceDataMoveCodec))]
     [SaveRoundTripCovers(typeof(CrewSeatingCodec))]
     [SaveRoundTripCovers(typeof(CrewTakenOutCodec))]
+    [SaveRoundTripCovers(typeof(FlightNotesCodec))]
     [SaveRoundTripCovers(typeof(RecordingStore))]
     [SaveRoundTripCovers(typeof(SurfacePosition))]
     [SaveRoundTripCovers(typeof(StandingShipNotes))]

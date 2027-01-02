@@ -53,9 +53,35 @@ namespace Parsek
 
         private static StatValue? ThereAndBack(OwnFacts facts, IReadOnlyList<string> worlds, bool withKerbal)
         {
+            return Best(ComesHome(facts, worlds, withKerbal).Select(SinceFirstLaunch), least: true);
+        }
+
+        private static IEnumerable<TripLanding> ComesHome(OwnFacts facts, IReadOnlyList<string> worlds, bool withKerbal)
+        {
             Func<ShipStay, bool> counts = l => !withKerbal || l.Touchdown.First.Kerbals > 0;
-            return Best(facts.Trips.SelectMany(t => t.Landings).Where(home => home.IsHome && counts(home.Down)
-                && worlds.All(w => home.Before.Any(l => l.World == w && counts(l)))).Select(SinceFirstLaunch), least: true);
+            return facts.Trips.SelectMany(t => t.Landings).Where(home => home.IsHome && counts(home.Down)
+                && worlds.All(w => home.Before.Any(l => l.World == w && counts(l))));
+        }
+
+        internal static StatValue? CheapestMunTrip(OwnFacts facts)
+        {
+            return Best(ComesHome(facts, OneMoon, withKerbal: false).Select(home => OfLaunches(facts, home, f => f.ValueAtLaunch)), least: true);
+        }
+
+        /// <summary>Alone, because what a ship docks with on the way did part of the lifting.</summary>
+        internal static StatValue? LightestThereAndBack(OwnFacts facts)
+        {
+            return Best(facts.Trips.SelectMany(t => t.Landings).Where(home => home.IsHome && home.Launches.Count == 1 && home.Before.Any(l => l.World != facts.StartWorld))
+                .Select(home => OfLaunches(facts, home, f => f.WeightAtLaunch)), least: true);
+        }
+
+        /// <summary>Of all launches that led to a landing, added up; null where one of them is not known, or was not noted.</summary>
+        private static StatValue? OfLaunches(OwnFacts facts, TripLanding home, Func<FlightFacts, double> atLaunch)
+        {
+            if (double.IsNaN(home.FirstLaunchUT))
+                return null;
+            double sum = Ships(facts).SelectMany(s => s.Flights).Where(f => home.Launches.Contains(f.Facts.RecordingId)).Sum(f => atLaunch(f.Facts));
+            return sum > 0 ? (StatValue?)Of(sum, home.Down) : null;
         }
 
         /// <summary>How many there are, each name once, with the date of the last new one; null for none.</summary>

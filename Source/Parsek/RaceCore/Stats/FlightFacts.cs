@@ -116,6 +116,21 @@ namespace Parsek
         internal readonly SortedDictionary<string, double> Given = new SortedDictionary<string, double>(System.StringComparer.Ordinal);
 
         internal const string StoredParts = "parts";
+
+        /// <summary>Of the resources alone: what a stored part weighs is not saved. NaN when one of them is not known to the game.</summary>
+        internal double Tonnes = double.NaN;
+    }
+
+    /// <summary>The ship as it was in a stable orbit, weighed by the running game.</summary>
+    internal struct FlightWeighing
+    {
+        internal double UT;
+        internal string World;
+        /// <summary>In tonnes.</summary>
+        internal double Weight;
+        /// <summary>In funds, with what is in its tanks.</summary>
+        internal double Value;
+        internal int Parts;
     }
 
     /// <summary>
@@ -162,5 +177,33 @@ namespace Parsek
         /// <summary>When the first part was dropped or lost; +Infinity for never. A launch clamp is none.</summary>
         internal double FirstDropUT = double.PositiveInfinity;
         internal readonly List<FlightHandover> Handovers = new List<FlightHandover>();
+
+        // What the running game noted of the flown ship (plan R9, section 2, layer 1); all of it is empty for a flight without notes.
+
+        /// <summary>At its launch, in tonnes, launch clamps left out; NaN for a flight that began at no launch. For the lightest to land and
+        /// return, and the share a tanker gave.</summary>
+        internal double WeightAtLaunch = double.NaN;
+        /// <summary>At its launch, in funds, with what was in its tanks; NaN as above. For the cheapest Mun trip.</summary>
+        internal double ValueAtLaunch = double.NaN;
+        /// <summary>As it came into an orbit, or began in one; a docked ship is in it as the one ship it is then.</summary>
+        internal readonly List<FlightWeighing> OrbitWeighings = new List<FlightWeighing>();
+        /// <summary>In tonnes, once it was down for 10 s or was left before that.</summary>
+        internal readonly List<StatStep> LandedWeights = new List<StatStep>();
+        /// <summary>How fast it sank right before it touched ground or water, in metres a second.</summary>
+        internal readonly List<StatStep> Touches = new List<StatStep>();
+        /// <summary>Held for a second.</summary>
+        internal readonly StatSteps TopGForce = new StatSteps();
+        /// <summary>In kN.</summary>
+        internal readonly StatSteps TopThrust = new StatSteps();
+        internal readonly StatSteps MostAntennas = new StatSteps();
+        internal readonly StatSteps HottestReading = new StatSteps();
+        internal readonly StatSteps ColdestReading = new StatSteps(least: true);
+        internal readonly StatSteps TopPressure = new StatSteps();
+        internal readonly StatSteps TopGravity = new StatSteps();
+        /// <summary>Metres from the middle of the home world.</summary>
+        internal readonly StatSteps FarthestSignal = new StatSteps();
+        /// <summary>From 0 to 1.</summary>
+        internal readonly StatSteps RichestOre = new StatSteps();
+        internal readonly StatSteps MostScienceSent = new StatSteps();
     }
 }

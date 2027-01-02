@@ -30,6 +30,7 @@ namespace Parsek
             mutated |= ScienceDataMoveList.TrimPastUT(rec.ScienceDataMoves, cutoffUT);
             mutated |= CrewSeatingList.TrimPastUT(rec.CrewSeatings, cutoffUT);
             mutated |= CrewTakenOutList.TrimPastUT(rec.CrewTakenOutAlive, cutoffUT);
+            mutated |= FlightNoteList.TrimPastUT(rec.FlightNotes, cutoffUT);
             mutated |= TrimHarvestWindowsPastUT(rec, cutoffUT);
             mutated |= ToolUseFacts.DropPastUT(rec, cutoffUT, "quickload-trim");
 

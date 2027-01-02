@@ -33,6 +33,7 @@ namespace Parsek
         internal const string Explored = "Explored";
         internal const string Supply = "Supply, most in one flight";
         internal const string Landings = "Landings";
+        internal const string Instruments = "Instruments";
         /// <summary>What nobody wants to hold: it is not in "records held".</summary>
         internal const string HallOfShame = "Hall of shame";
     }

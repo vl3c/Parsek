@@ -421,7 +421,8 @@ namespace Parsek
                 }
                 RaceLinkCodec.Write(proto.GetData(), link);
                 game.Seed = RaceIds.GameSeed(link.RaceId);
-                ParsekLog.Info(Tag, "Mark: seed=" + game.Seed.ToString(CultureInfo.InvariantCulture) + " raceId=" + link.RaceId);
+                bool hasOre = SeedOre(link.RaceId);
+                ParsekLog.Info(Tag, "Mark: seed=" + game.Seed.ToString(CultureInfo.InvariantCulture) + " ore=" + (hasOre ? "1" : "0") + " raceId=" + link.RaceId);
                 GamePersistence.SaveGame(game, SaveFile, saveName, SaveMode.OVERWRITE);
 
                 // SaveGame answers the same whether or not the file is whole.
@@ -433,6 +434,17 @@ namespace Parsek
                     return false;
                 detail = RaceGate.SameLink(written, link) ? null : "mark-differs";
                 return detail == null;
+            }
+
+            /// <summary>The static form answers the module that is there already too. Without it the game can be played all the same.</summary>
+            private bool SeedOre(string raceId)
+            {
+                var attribute = (KSPScenario)Attribute.GetCustomAttribute(typeof(ResourceScenario), typeof(KSPScenario));
+                ProtoScenarioModule proto = attribute == null ? null : Game.AddProtoScenarioModule(game.scenarios, false, true, typeof(ResourceScenario), attribute.TargetScenes);
+                if (proto == null)
+                    return false;
+                RaceOreMap.Write(proto.GetData(), raceId);
+                return true;
             }
 
             public bool Start(bool unscoredAccepted)

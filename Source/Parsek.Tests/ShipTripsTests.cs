@@ -104,6 +104,31 @@ namespace Parsek.Tests
             Assert.Null(Value("fastest-landing", "Minmus"));
         }
 
+        /// <summary>Every launch on the way is paid for; only a ship that went alone lifted all by itself.</summary>
+        [Theory]
+        [InlineData(false, true, 20000.0, 30.0)]
+        [InlineData(true, true, 65000.0, null)]
+        [InlineData(true, false, null, null)]
+        public void TheCheapestAndTheLightestTrip(bool docks, bool isTankerNoted, double? cost, double? weight)
+        {
+            Launch("a", 1000, "ship");
+            flights["a"].Rec.FlightNotes = new List<FlightNote> { FlightNote.Of(FlightNoteKind.LaunchWeight, 1000, 30, "Kerbin"), FlightNote.Of(FlightNoteKind.LaunchValue, 1000, 20000, "Kerbin") };
+            if (docks)
+            {
+                Launch("t", 200, "tanker");
+                if (isTankerNoted)
+                    flights["t"].Rec.FlightNotes = new List<FlightNote> { FlightNote.Of(FlightNoteKind.LaunchValue, 200, 45000, "Kerbin") };
+                Coast("m", 1300, "ship", "a");
+                Dock(1300, "m", "ship", "tanker");
+            }
+            Lands("b", 1500, "ship", "a", "Mun");
+            Assert.Null(Value("cheapest-mun-trip"));
+            Assert.Null(Value("lightest-trip"));
+            Home("c", 2000, "ship", "a");
+            Assert.Equal(cost, Value("cheapest-mun-trip"));
+            Assert.Equal(weight, Value("lightest-trip"));
+        }
+
         /// <summary>From where nobody knows when it was launched, from another world, or with no launch at all, no time is counted.</summary>
         [Fact]
         public void ATripBeginsWithALaunchOnKerbin()

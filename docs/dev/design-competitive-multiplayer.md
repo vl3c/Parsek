@@ -3702,6 +3702,7 @@ Statistics how many, Records the best single one and who holds it. The rules for
 - "First splashdown", "first supply flight", "into orbit in one piece" and "into orbit by jetpack" are milestones without points, and no records.
 - Each resource that a player delivered has a row of its own, mod resources too. Kerbin counts as no world visited or landed on.
 - Every player works out their own numbers and shares the results; the others only compare. Nothing else waits for the numbers.
+- The ground holds the same ore for every player of a new game, so that "richest ore spot" compares; a game made before has no such record.
 - A record nobody holds is an empty row, and its hover says "Nobody yet" and what the record is.
 - All tabs but Ranking show the current state, also after the end of a game.
 

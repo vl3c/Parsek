@@ -114,6 +114,8 @@ namespace Parsek
         internal FlightFacts Facts;
         internal FlightCraft Craft;
         internal Func<string, FlightBody?> BodyOf;
+        /// <summary>Tonnes of one unit of a resource, NaN for one the game does not have; null where nobody can say.</summary>
+        internal Func<string, double> DensityOf;
     }
 
     /// <summary>

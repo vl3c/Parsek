@@ -318,7 +318,7 @@ namespace Parsek.Tests
                 "..", "..", "..", "..", "..", "Source", "Parsek"));
             var allowed = new[]
             {
-                "CrewSeatingTracker.cs", "ParsekScenario.Trim.cs", "Recording.cs", "RecordingOptimizer.TailTrim.cs",
+                "CrewSeatingTracker.cs", "FlightCraft.cs", "FlightFactsPass.cs", "ParsekScenario.Trim.cs", "Recording.cs", "RecordingOptimizer.TailTrim.cs",
                 "RecordingOptimizer.cs", "RecordingTreeRecordCodec.cs", "WatchKerbalItinerary.cs",
                 "WatchModeController.MountedCamera.cs",
             };

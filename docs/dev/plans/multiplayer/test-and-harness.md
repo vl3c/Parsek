@@ -2353,6 +2353,7 @@ T-12, T-19) and of every log literal a race lane pins as present or absent,
 | RaceExchange | SPACECENTER | RACE-9; RACE-8 (over a flight) | R3E-24 |
 | RaceFacts | FLIGHT | RACE-10; RACE-20 (single-player save) | R3E-08, R3E-13, R3E-09 |
 | RaceFactsTrackingStation | TRACKSTATION | RACE-11; RACE-20 (single-player save) | R3E-13 |
+| RaceStats | FLIGHT | none yet; R9-06 (any save with a ship on its pad or in an orbit) | R9-03 |
 | RaceRivalLane | FLIGHT | RACE-10 | R3W |
 | RaceRivalIsolation | FLIGHT | RACE-10 | R3W-30 |
 | RaceRivalLaneTrackingStation | TRACKSTATION | RACE-11 | R3W-20 |

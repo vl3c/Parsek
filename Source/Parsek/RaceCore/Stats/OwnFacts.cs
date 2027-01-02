@@ -19,6 +19,9 @@ namespace Parsek
         internal IReadOnlyList<StandingFlag> TheirFlags = new StandingFlag[0];
         /// <summary>How many supply routes the player has now.</summary>
         internal int Routes;
+        /// <summary>The ground of this save holds its ore where the ground of every player of the game does. Not so in a game that was made before
+        /// Parsek saw to it: KSP draws the places for each save by itself.</summary>
+        internal bool HasSharedOre;
         /// <summary>Null while the flights are still being read.</summary>
         internal IReadOnlyList<ShipFacts> Ships;
         /// <summary>When own ships flew near each other in the air; none until the flights were looked at in pairs.</summary>

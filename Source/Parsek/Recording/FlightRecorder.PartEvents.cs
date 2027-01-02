@@ -107,6 +107,7 @@ namespace Parsek
             GameEvents.onPartDeCouple.Add(OnPartDeCouple);
             GameEvents.onStageSeparation.Add(OnStageSeparation);
             GameEvents.OnExperimentDeployed.Add(OnExperimentDeployed);
+            SubscribeNotes(true);
             partEventsSubscribed = true;
             ParsekLog.Verbose("Recorder", "Subscribed part event hooks");
         }
@@ -119,6 +120,7 @@ namespace Parsek
             GameEvents.onPartDeCouple.Remove(OnPartDeCouple);
             GameEvents.onStageSeparation.Remove(OnStageSeparation);
             GameEvents.OnExperimentDeployed.Remove(OnExperimentDeployed);
+            SubscribeNotes(false);
             decoupleFireWatch.Clear();
             partEventsSubscribed = false;
             ParsekLog.Verbose("Recorder", "Unsubscribed part event hooks");
