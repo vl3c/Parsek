@@ -723,11 +723,11 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LOOP-COUNTS-FROM-0-AFTER-A-STATION-LOADS: a loop between planets takes a station you only visited for one that moved [FILED 2027-01-02, lane FFL-42 red (`2027-01-02_0012`), on main before PR #4284 too; OPEN; mission loops, low]
+## ~~LOOP-COUNTS-FROM-0-AFTER-A-STATION-LOADS: a loop between planets counts its launches from 0 once you visited its station~~ [FILED 2027-01-02, lane FFL-42 red (`2027-01-02_0012`); CLOSED the same day as harmless, the lane takes every number, its flight owed; mission loops]
 
-- What happens: while a looped ship is on its way, the player loads a station it docks with. The loop then takes the station as changed (`its launches changed with its stations` in the log), finishes the ship as it left and counts its next launches from 0. Ship, launch times and docks are right: in FFL-42 all three runs leave when they did on 2026-12-26 and the third docks at 0.00 and 0.01 m.
-- Cause: loading a station changes its orbit by a hair, and `FinishesItsRun` (`MissionLoopUnitBuilder.HandOver.cs`) asks for the same arrival to 0.01 s (`SameArrivalStation`). In a test without the game a push of 0, read anew, is enough, on main as on PR #4284. FFL-180 met the same on 2026-12-31, and its lane takes both numbers.
-- To find out: whether the watch hand-over, the run history or anything done once per run hangs on the number. If so the comparison needs a tolerance that fits a loaded station; if not, FFL-42 takes both numbers as FFL-180 does.
+- What happens: while a looped ship is on its way, the player loads a station it docks with. The loop says `its launches changed with its stations`, finishes the ship as it left and counts its next launches from 0. Ship, launch times and docks stay right: in FFL-42 all three runs leave when they did on 2026-12-26 and the third docks at 0.00 and 0.01 m.
+- Why no tolerance: loading turns the station's orbit by a hair, and the dock it is timed to was recorded long ago. In a test without the game a push of 0.1 mm/s puts the station 14 s (some 10 km) elsewhere at that dock, so the arrival has to be aimed again, and a ship under way must end as it left. That is the hand-over of a pushed station, at its smallest.
+- Why it is harmless: no window shows the number and no save keeps it, a loop does nothing once per run by it (only supply routes do, and they keep their own count, `RouteOrchestrator.HandOver.cs`), and both scenes rebuild a ghost whose run is another one, also where both have the same number (`GhostPlaybackLogic.MembersHandedOver`), which is what a watch follows.
 
 ---
 
