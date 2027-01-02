@@ -47,7 +47,7 @@ namespace Parsek.InGameTests
             "lensFlareWritten", "lensFlareWrittenOn", "writtenLevel", "writtenAngle", "writtenPosition",
             "writtenDegrees", "writtenLength", "writtenFraction", "writtenOffset",
             "writtenTime", "writtenHang", "writtenSteering",
-            "writtenValue", "writtenEnabled",
+            "writtenValue", "writtenEnabled", "writtenSize", "writtenFoamUT", "writtenFoamOffset",
             // An engine light's own numbers, worked out again in the first frame.
             "shown", "shownPower", "shownGlow",
             // The whole clip behind a Deploy Limit, resolved once a move asks for it and kept.

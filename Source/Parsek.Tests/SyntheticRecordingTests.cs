@@ -13624,6 +13624,36 @@ namespace Parsek.Tests
                 DriftStationVisitedFixture.StationId + ".prec")));
         }
 
+        /// <summary>
+        /// Injects the <c>depot-visited</c> preset behind <c>SR-3</c>
+        /// (<see cref="DepotVisitedFixture"/>), the same way: a target save at another UT, or
+        /// without the depot, is refused before anything is written.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("depot-visited-fixture")]
+        public void InjectDepotVisited()
+        {
+            string saveName = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_SAVE_NAME")
+                ?? "depot-visited-fixture";
+            string targetSave = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_TARGET_SAVE")
+                ?? "1.sfs";
+            string kspRoot = ResolveKspRoot();
+            string saveDir = Path.Combine(kspRoot, "saves", saveName);
+            double saveUT = ReadUTFromSave(Path.Combine(saveDir, targetSave));
+            Assert.True(Math.Abs(saveUT - DepotVisitedFixture.HostSaveUT) < 1e-3,
+                "another host: UT " + saveUT.ToString("R", CultureInfo.InvariantCulture));
+            Assert.Contains("name = " + DepotVisitedFixture.DepotName,
+                File.ReadAllText(Path.Combine(saveDir, targetSave)));
+            var guard = new ScenarioWriter();
+            if (!guard.TryPurgeRecordingSidecarsForInject(
+                    null, Path.Combine(kspRoot, "KSP.log"), out string refusalMessage))
+                throw new Xunit.Sdk.SkipException(refusalMessage);
+            AppendToRecordedHost(saveDir, targetSave, DepotVisitedFixture.PopulateWriter,
+                DepotVisitedFixture.DepotId);
+            Assert.True(File.Exists(Path.Combine(saveDir, "Parsek", "Recordings",
+                DepotVisitedFixture.DepotId + ".prec")));
+        }
+
         private static void AppendToRecordedHost(
             string saveDir, string targetSave, Action<ScenarioWriter> add, params string[] holds)
         {

@@ -258,6 +258,31 @@ Angel-125's Buffalo 2 1.12.1, DSEV 3.35.2 and Airships 2.22.0 (folder `Heisenber
 
 **Status:** xUnit-proven (`WildBlueMotionTests`, over stand-in modules). PP-159 to PP-161 flew on `modded-buffalo` on 2026-12-29 and found six faults, which are fixed (todo WILD-BLUE-MOTIONS); all three flew green the same day.
 
+## Sunk Works Maritime (read on 2027-01-01)
+
+Angel-125's Sunk Works Maritime 1.4.4, read from its public source after the owner's go of 2027-01-01 (todo SUNK-WORKS-MARITIME). Code GPL-3; art all rights reserved, sounds licensed to the mod alone: Parsek carries nothing of it. The zip holds its own WildBlueCore 1.7.1, byte for byte Buffalo 2's. It needs ModuleManager and, for WildBlueCore, Harmony.
+
+- **No clash found.** Nothing of it pays, charges or saves data of its own beside the parts. Its boats and submarines are stock vessels in stock's water.
+- **Under water.** A submarine is SPLASHED at any depth, so it is recorded and replayed like a boat. The real one comes back at its recorded depth, never below the sea floor. Buoyancy and tank contents are in the part's saved modules, which the mod applies itself on load.
+- **Divers.** The mod adds its gear and its faster swimming to a kerbal from what he carries. Replayed kerbals follow the recorded path and clips, so the speed needs nothing.
+
+**How the parts replay.** Rows of `ModPartModuleTable` and the classes named here, read by reflection; no new event type.
+
+| Module | Recorded as | On the ghost |
+| --- | --- | --- |
+| `WBIModuleProceduralHull` (boat hull) | nothing (shaped in the editor) | the hull, deck and railings as the mod's own builders make them from the saved numbers (`ProceduralPartCopy`) |
+| `WBIModulePartSubvariants` (its colours) | nothing | the chosen pictures on each named piece (`GhostMeshSwitches`) |
+| `WBIAquaticEngine` | as `ModuleEnginesFX`; `isReverseThrust`: ModulePoseSet | the thrust transform turned by 180 degrees at once, the jet with it |
+| `WBIAquaticRCS` | as `ModuleRCSFX` | the screw turns at `propellerRPM` and the nozzle's power, above 0.1 of it (`GhostModSpin`) |
+| `WBISupercavitator` + `WBISupercavitatorFX` | `CavityScale`, in tenths: ModulePoseSet, below 0 while the bubble is hidden | `GhostSupercavity`: a bubble of the same outline in the colours of the config, foam running along it, the jets at the nose |
+| `WBIBallastTank` | `ventState` VentingBallast: ModulePoseSet | the particles of `ventBallastEffect` |
+| `WBIModuleWearableItem` (WildBlueCore; scuba gear, liquid breathing pack, fins) | nothing (the inventory in the snapshot) | `GhostWornGear`: each model on its bone, stock's packs but the jetpack hidden where it asks for it |
+| `ModuleParafoil` (WildBlueCore) | as a stock parachute | as a stock parachute |
+
+- Known gaps: a vent left open out of the water, or with the flow switched off, sprays on (the mod stops the spray, not the vent); foam switched in flight keeps its look from the start; the sounds of pumps, flooding, sonar and the dive computer are not replayed; gear changed during a flight shows from the next recording on.
+
+**Status:** xUnit-proven (`SunkWorksTests`). Lanes PP-190 to PP-193 on `modded-sunkworks` are green (2027-01-01): every part stowed and deployed, all 8 hull colour choices, the bubble, reverse thrust, the vent and the screw beside real parts, every piece of diving gear on a real kerbal, and a submarine that came back at its recorded depth.
+
 ## Part mods to support next, and KIS
 The owner's ranked list of popular part mods, what is done and what is left, and the per-mod
 gaps are in `docs/dev/plans/part-mod-support-priority.md` (todo PART-MOD-SUPPORT-PRIORITY).
@@ -600,6 +625,12 @@ Todo NERTEA-PARTS-2. Read from the configs and the decompiled plugins of Far Fut
 - **Waterfall's `custom` controllers.** The plumes of the pulsed engines hang on controllers Waterfall leaves to other modules. The plume reader draws them only when a pulse engine of the part names them (`WaterfallPlumeInput.Pushed`); any other custom controller still leaves its effect out.
 - **High warp.** When one frame covers more than a quarter of a cycle the pulses cannot be seen apart, and the engine burns steadily at the brightest of each curve (`GhostPlaybackLogic.PulseSteadyShare`), as every steady flame does under warp.
 
+**What a scoop gathers is mined cargo** (todo SPACEDUST-SCOOPS-NO-ROUTE, `GasScoops.cs`). `ModuleSpaceDustHarvester` is on SpaceDust's two processors and on Far Future Technologies' atmosphere and exosphere scoops. It is a plain `PartModule`, not a stock `BaseConverter`, and keeps no clock.
+
+- While its `Enabled` is on, a harvest window is open, like a drill's (supply routes design 19.4 M2). How much a scoop gathers hangs on speed, height and heading, so while it is on its gases have no limit in the window's `PlausibleRates` (one a refinery aboard makes too only where the scoop finds it); the rate read from the mod's own map at the opening, closing and part changes stands in `UncappedRates` and serves the edge slack alone.
+- Over a Parsek jump the mod's own code gathers: a loaded scoop's `DoFocusedHarvesting` once with the seconds of the jump, an unloaded ship's `SpaceDustHarvesterBackground.Process` (recorder design 15.7). Not Parsek's: for a ship far away in an atmosphere that code leaves out the gas's density, so it gathers far less than the loaded scoop.
+- SpaceDustNext (commit `17050f0`) and SpaceDust Unbound (2022, its forerunner) are configs: more gases and bands for the same modules, nothing of their own. Parsek reads the gases off the part and the mod's map, so both need nothing. SpaceDustNext is on the test install (lane MINE-25); Unbound was read, not run. The regolith scoops both change are `ModuleSystemHeatHarvester`, a stock drill by inheritance.
+
 Known gaps, all small:
 
 - The ghost's pulses start at the recorded ignition, or where the ghost comes into view, so a replay is not flash for flash the flight.
@@ -610,6 +641,7 @@ Known gaps, all small:
 - Not Parsek's: the thin steering rods of Kerbal Atomics' smallest engine (`ntr-sc-0625-1`) stand along the part's axis, the one direction in which stock's look-at leaves the turn about the rod open. The shine on them can sit on another side than on the ship.
 - The Orion's plate moves by its own stroke all the time it burns, so a picture of the ship and one of its replay show it at two heights.
 - Not Parsek's: the Harrier of Cryogenic Engines draws its old particle flames and its Waterfall plume together, because the pack's patch does not remove the first (`!EFFECTS` without braces).
+- Parsek's record of a scoop's work is the ship's own tanks over the time it ran. A scoop that overheats switches itself off, which is recorded as a retract like one the player switched off.
 - SpaceDust's found resource bands (`SpaceDustScenario`) come back as of the rewind point like the state of any mod without an adapter ("Any mod with its own saved state").
 
 ## Station, shuttle and surface part packs (HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies, Universal Storage 2)

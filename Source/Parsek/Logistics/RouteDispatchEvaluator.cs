@@ -182,30 +182,11 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// Pure per-cycle eligibility gate (plan Phase 4 task 3, must-fix #3).
-        /// Runs ONLY the per-cycle condition checks (ERS sources, endpoint
-        /// resolution for every stop + non-KSC origin, the origin and destination stations'
-        /// recorded orbits (<see cref="RouteStationOrbitGate"/>), origin cargo, destination
-        /// capacity) and returns the first failure (or
-        /// <see cref="EligibilityResult.Ok"/>). It does NOT touch route status,
-        /// scheduling, or the <c>PendingDeliveryUT</c> self-timer — that
-        /// machinery is owned by <see cref="EvaluateRoute"/> for the legacy path
-        /// and is intentionally bypassed by the loop-clock path, which calls this
-        /// helper directly before emitting a full cycle. The check ORDER mirrors
-        /// the inline <see cref="EvaluateRoute"/> steps 4-8 so both paths surface
-        /// the same first-failure reason. Pure: no logging, no mutation (the station gate reads
-        /// the backing mission's last Missions-side reading, a runtime static).
+        /// The part of <see cref="CheckEligibility"/> that says whether the route can fly at all at
+        /// <paramref name="currentUT"/>: its flights are there, its ends resolve and stand where it expects them.
         /// </summary>
-        internal static EligibilityResult CheckEligibility(
-            Route route,
-            double currentUT,
-            IRouteRuntimeEnvironment env)
+        internal static EligibilityResult CheckEnds(Route route, double currentUT, IRouteRuntimeEnvironment env)
         {
-            if (route == null)
-                return new EligibilityResult(EligibilityFailureKind.SourcesStale, "null-route", 0.0);
-            if (env == null)
-                return new EligibilityResult(EligibilityFailureKind.SourcesStale, "null-env", 0.0);
-
             // 4. ERS validation (defensive — RouteStore.RevalidateSources owns the canonical check).
             if (!env.RouteHasValidSourcesInErs(route))
                 return new EligibilityResult(EligibilityFailureKind.SourcesStale, "sources-stale", 0.0);
@@ -251,6 +232,38 @@ namespace Parsek.Logistics
                 return new EligibilityResult(
                     EligibilityFailureKind.EndpointLost, stationDetail, 0.0);
             }
+
+            return EligibilityResult.Ok();
+        }
+
+        /// <summary>
+        /// Pure per-cycle eligibility gate (plan Phase 4 task 3, must-fix #3).
+        /// Runs ONLY the per-cycle condition checks (ERS sources, endpoint
+        /// resolution for every stop + non-KSC origin, the origin and destination stations'
+        /// recorded orbits (<see cref="RouteStationOrbitGate"/>), origin cargo, destination
+        /// capacity) and returns the first failure (or
+        /// <see cref="EligibilityResult.Ok"/>). It does NOT touch route status,
+        /// scheduling, or the <c>PendingDeliveryUT</c> self-timer — that
+        /// machinery is owned by <see cref="EvaluateRoute"/> for the legacy path
+        /// and is intentionally bypassed by the loop-clock path, which calls this
+        /// helper directly before emitting a full cycle. The check ORDER mirrors
+        /// the inline <see cref="EvaluateRoute"/> steps 4-8 so both paths surface
+        /// the same first-failure reason. Pure: no logging, no mutation (the station gate reads
+        /// the backing mission's last Missions-side reading, a runtime static).
+        /// </summary>
+        internal static EligibilityResult CheckEligibility(
+            Route route,
+            double currentUT,
+            IRouteRuntimeEnvironment env)
+        {
+            if (route == null)
+                return new EligibilityResult(EligibilityFailureKind.SourcesStale, "null-route", 0.0);
+            if (env == null)
+                return new EligibilityResult(EligibilityFailureKind.SourcesStale, "null-env", 0.0);
+
+            EligibilityResult ends = CheckEnds(route, currentUT, env);
+            if (!ends.Eligible)
+                return ends;
 
             // 6. Origin has cargo. The gate's measured shortfall rides in the
             //    EligibilityResult Shortfall field: the hold token is a

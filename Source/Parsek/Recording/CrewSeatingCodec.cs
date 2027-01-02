@@ -6,7 +6,11 @@ namespace Parsek
     /// <summary>
     /// The optional <c>CREW_SEATS</c> child node of a recording's metadata node: one <c>LAYOUT</c>
     /// per <see cref="CrewSeating"/>, with a <c>ut</c> and one <c>seat = part,seat,kerbal</c> per
-    /// kerbal aboard. Additive under design-save-format-policy.md (no format bump): no list, no node.
+    /// kerbal aboard, in which a stand-in's seat has the name of the kerbal it is held for, as in the ship
+    /// snapshots. Beside them <c>standIns</c>, how many of the seats stand-ins hold, and for each of those
+    /// <c>standIn = n,name</c>, the stand-in's own name in the n-th seat line from 0. A layout without
+    /// <c>standIns</c> was written before they were named and does not say who sat there.
+    /// Additive under design-save-format-policy.md (no format bump): no list, no node.
     /// </summary>
     internal static class CrewSeatingCodec
     {
@@ -32,7 +36,12 @@ namespace Parsek
             n.AddValue("ut", layout.UT.ToString("R", ic));
             for (int i = 0; i < layout.Seats.Count; i++)
                 n.AddValue("seat", layout.Seats[i].PartPid.ToString(ic) + "," + layout.Seats[i].Seat.ToString(ic)
-                    + "," + layout.Seats[i].Kerbal);
+                    + "," + layout.Seats[i].SnapshotName);
+            if (!layout.NamesStandIns) return;
+            n.AddValue("standIns", layout.Seats.FindAll(s => s.StandsInFor != null).Count.ToString(ic));
+            for (int i = 0; i < layout.Seats.Count; i++)
+                if (layout.Seats[i].StandsInFor != null)
+                    n.AddValue("standIn", i.ToString(ic) + "," + layout.Seats[i].Kerbal);
         }
 
         /// <summary>Reads the list back, null when there is none. A layout this build cannot read is
@@ -70,10 +79,32 @@ namespace Parsek
                 readable = TryReadSeat(seats[i], out CabinSeat seat);
                 if (readable) layout.Seats.Add(seat);
             }
+            readable = readable && TryReadStandIns(n, layout);
             if (readable) return true;
             layout.Seats.Clear();
+            layout.NamesStandIns = false;
             layout.Raw = n.CreateCopy();
             return false;
+        }
+
+        private static bool TryReadStandIns(ConfigNode n, CrewSeating layout)
+        {
+            string count = n.GetValue("standIns");
+            string[] standIns = n.GetValues("standIn");
+            layout.NamesStandIns = count != null;
+            if (count == null) return standIns.Length == 0;
+            if (count != standIns.Length.ToString(CultureInfo.InvariantCulture)) return false;
+            for (int i = 0; i < standIns.Length; i++)
+            {
+                int comma = standIns[i].IndexOf(',');
+                if (comma < 0 || comma == standIns[i].Length - 1
+                    || !int.TryParse(standIns[i].Substring(0, comma), NumberStyles.None, CultureInfo.InvariantCulture, out int at)
+                    || at >= layout.Seats.Count || layout.Seats[at].StandsInFor != null)
+                    return false;
+                layout.Seats[at].StandsInFor = layout.Seats[at].Kerbal;
+                layout.Seats[at].Kerbal = standIns[i].Substring(comma + 1);
+            }
+            return true;
         }
 
         // The name is last, so a comma in it does no harm.

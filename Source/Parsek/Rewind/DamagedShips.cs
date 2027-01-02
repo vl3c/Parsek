@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Runtime.CompilerServices;
 
 namespace Parsek
@@ -36,6 +37,7 @@ namespace Parsek
         internal const string NodeName = "DAMAGED_SHIPS";
         internal const string RowName = "DAMAGED_SHIP";
         private const string PartKey = "part";
+        private const string CommandModule = "ModuleCommand";
 
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
         private static readonly List<DamagedShip> rows = new List<DamagedShip>();
@@ -62,6 +64,39 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The damaged ship a vessel with these parts is the rest of, or null. A vessel with a command part
+        /// that is none of the ship's pieces (a tug docked to one) is more than a piece and stands on
+        /// without it.
+        /// </summary>
+        internal static DamagedShip ShipOfPiece(List<(uint flightId, bool command)> parts)
+        {
+            DamagedShip ship = FindByParts(parts.ConvertAll(p => p.flightId));
+            return ship == null || parts.Exists(p => p.command && !ship.Parts.Contains(p.flightId)) ? null : ship;
+        }
+
+        internal static DamagedShip ShipOfPiece(ProtoVessel vessel)
+        {
+            if (!Any || vessel?.protoPartSnapshots == null)
+                return null;
+            var parts = new List<(uint, bool)>();
+            foreach (ProtoPartSnapshot part in vessel.protoPartSnapshots)
+                if (part != null)
+                    parts.Add((part.flightID, part.modules != null && part.modules.Exists(m => m?.moduleName == CommandModule)));
+            return ShipOfPiece(parts);
+        }
+
+        internal static DamagedShip ShipOfPiece(ConfigNode vessel)
+        {
+            if (!Any || vessel == null)
+                return null;
+            var parts = new List<(uint, bool)>();
+            foreach (ConfigNode part in vessel.GetNodes("PART"))
+                if (uint.TryParse(part.GetValue("uid"), NumberStyles.None, IC, out uint id))
+                    parts.Add((id, Array.Exists(part.GetNodes("MODULE"), m => m.GetValue("name") == CommandModule)));
+            return ShipOfPiece(parts);
+        }
+
+        /// <summary>
         /// Is the ship <paramref name="rec"/> left in the world one of them? It stands as its
         /// pieces, so it is not put back beside them.
         /// </summary>
@@ -75,27 +110,47 @@ namespace Parsek
 
         /// <summary>
         /// Hands each ship no piece of which stands any more to <paramref name="lost"/>, once.
-        /// The row is gone before the call, so the loss itself reads no damaged ship.
+        /// The row is gone before the call, so the loss itself reads no damaged ship. After a rewind a ship
+        /// whose loss is still ahead stands until then, whatever a saved flight does with its pieces.
         /// </summary>
         internal static void Settle(double ut, Func<ICollection<uint>, bool> anyPartStands, Action<DamagedShip, double> lost)
         {
             for (int i = rows.Count - 1; i >= 0; i--)
             {
                 DamagedShip ship = rows[i];
-                if (anyPartStands(ship.Parts))
+                if (anyPartStands(ship.Parts) || IsLostLater(ship, ut))
                     continue;
                 rows.RemoveAt(i);
                 lost(ship, ut);
             }
         }
 
+        /// <summary>Is the loss of <paramref name="ship"/> saved for after <paramref name="ut"/>? Not by a flight
+        /// that is being flown again: it may not happen.</summary>
+        private static bool IsLostLater(DamagedShip ship, double ut)
+        {
+            // The recordings that count leave out what a running Re-Fly replaces.
+            IReadOnlyList<Recording> ers = EffectiveState.ComputeERS();
+            Recording Find(string id) => ers.FirstOrDefault(r => r?.RecordingId == id);
+            return ReFlyInvokeHold.CollectLossClaims(
+                    EffectiveState.ComputeELS(), ut, id => Find(id) == null, out _, Find)
+                .Exists(loss => loss.Names(ship.Pid, ship.Guid));
+        }
+
         /// <summary>
         /// Does a part with one of these flightIDs stand in the world? Not counting the vessel
         /// <paramref name="leavingPid"/>, which is about to leave it. In the VAB and SPH, where stock
-        /// recovers a ship to clear the launch pad, the world is the flight state's saved vessels.
+        /// recovers a ship to clear the launch pad, the world is the flight state's saved vessels. A piece a
+        /// rewind holds until its later end stands too, as a ghost.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static bool AnyPartStandsInWorld(ICollection<uint> flightIds, uint leavingPid = 0u)
+        {
+            return AnyPartStandsReal(flightIds, leavingPid)
+                || RewindVesselHold.AnyPartWaits(flightIds, Planetarium.GetUniversalTime());
+        }
+
+        private static bool AnyPartStandsReal(ICollection<uint> flightIds, uint leavingPid)
         {
             if (HighLogic.LoadedSceneIsEditor)
                 return AnyPartStandsIn(HighLogic.CurrentGame?.flightState?.protoVessels, flightIds, leavingPid);

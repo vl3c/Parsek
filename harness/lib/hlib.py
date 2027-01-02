@@ -170,7 +170,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # Resource Pack, Avalanche and Pasiphae Launch Systems, the host of the part parity lane PP-141
 # (todo PASIPHAE-AVALANCHE).
 # modded-nertea is modded-compat plus Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future
-# Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2).
+# Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2), and SpaceDustNext,
+# for MINE-25 (todo SPACEDUST-SCOOPS-NO-ROUTE).
 # stock-nofixes is stock-minimal without KSPCommunityFixes and the config-only mods (only what
 # Parsek needs and the test stack), the host of the lanes NCF-1 to NCF-4 (todo
 # NEXT-TESTS-TO-BUILD-2026-11-11).
@@ -219,6 +220,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-wheels is modded-restock plus REKT, Recycled Parts, Retro Future, PLANA and Critter Crawler, the host
 # of the part parity lanes PP-181 to PP-184 (todo KSPWHEEL-PACKS), and Stockalike Mining Extension, the host
 # of PP-188 and MINE-24 (todo STOCKALIKE-MINING-EXTENSION).
+# modded-sunkworks is stock-minimal plus Sunk Works Maritime, the host of the lanes PP-190 to PP-193
+# (todo SUNK-WORKS-MARITIME).
 # modded-jnsq is stock-minimal plus JNSQ, whose planets replace stock's, with Kopernicus and
 # Kronometer, the host of the lanes PP-165 to PP-168 (todo RESCALED-SYSTEMS-SUPPORT).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
@@ -234,7 +237,8 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-lights", "modded-background", "modded-wildblue", "modded-rescale", "modded-cryo",
                                       "modded-avalanche", "modded-seamless", "modded-krash", "modded-kiu",
                                       "modded-funding", "modded-paint", "modded-buffalo", "modded-pbr",
-                                      "modded-scrapyard", "modded-jnsq", "modded-wheels")
+                                      "modded-scrapyard", "modded-jnsq", "modded-wheels",
+                                      "modded-sunkworks")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -671,6 +675,14 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # at another UT. No RP. Consumer:
                                         # WSH-15-station-waits-between-two-dockings.
                                         "drift-station-visited",
+                                        # depot-visited: ONE committed tree APPENDED
+                                        # to miner-rover-pad: a crew ship docks to the
+                                        # Ore Depot and leaves it, all before the
+                                        # save's clock. `--filter InjectDepotVisited`;
+                                        # refuses a save at another UT. No RP.
+                                        # Consumer:
+                                        # SR-3-revert-between-two-dockings.
+                                        "depot-visited",
                                         # old-ground-route: no recording. The
                                         # two-stop relay route of
                                         # rover-relay-c-recorded as a build
@@ -7103,15 +7115,16 @@ CLEANVESSEL_ERROR_REASONS: Tuple[str, ...] = (
 
 
 # CheatTeleport: mirrored from TestCommands/TestCommandCheatTeleport.cs
-# (CheatTeleportSourceSyncTests). `op=orbit|orbit-direct`, `body=` and `sma=` REQUIRED;
-# `confirm=` 0 or 1 (`orbit-direct`: 0 only, it opens no dialog).
+# (CheatTeleportSourceSyncTests). `op=orbit|orbit-direct|escape-direct`, `body=` and `sma=`
+# REQUIRED; `confirm=` 0 or 1 (the direct ops: 0 only, they open no dialog).
 CHEATTELEPORT_VERB = "CheatTeleport"
 CHEATTELEPORT_OP_KEY = "op"
 CHEATTELEPORT_BODY_KEY = "body"
 CHEATTELEPORT_SMA_KEY = "sma"
 CHEATTELEPORT_CONFIRM_KEY = "confirm"
-CHEATTELEPORT_OPS: Tuple[str, ...] = ("orbit", "orbit-direct")
 CHEATTELEPORT_DIRECT_OP = "orbit-direct"
+CHEATTELEPORT_ESCAPE_OP = "escape-direct"
+CHEATTELEPORT_OPS: Tuple[str, ...] = ("orbit", CHEATTELEPORT_DIRECT_OP, CHEATTELEPORT_ESCAPE_OP)
 CHEATTELEPORT_ARG_KEYS: Tuple[str, ...] = ("op", "body", "sma", "confirm")
 CHEATTELEPORT_REASONS: Tuple[str, ...] = (
     "cheatteleport-op-arg-missing", "cheatteleport-op-arg-invalid",
@@ -7565,9 +7578,9 @@ def validate_krash_practice_step(index: int, step_args: Dict) -> List[str]:
 
 
 def validate_cheat_teleport_step(index: int, step_args: Dict) -> List[str]:
-    """Pre-launch shape check for one ``CheatTeleport`` step: ``op=orbit|orbit-direct``, a
-    non-blank ``body=`` and a positive finite ``sma=`` REQUIRED, ``confirm=`` 0 or 1 when present
-    (``orbit-direct``: 0 only), and no other key."""
+    """Pre-launch shape check for one ``CheatTeleport`` step:
+    ``op=orbit|orbit-direct|escape-direct``, a non-blank ``body=`` and a positive finite ``sma=`` REQUIRED, ``confirm=`` 0 or 1 when present
+    (the direct ops: 0 only), and no other key."""
     errors: List[str] = []
     op = step_args.get(CHEATTELEPORT_OP_KEY)
     if op is None or str(op) == "":
@@ -7600,10 +7613,10 @@ def validate_cheat_teleport_step(index: int, step_args: Dict) -> List[str]:
     if confirm is not None and str(confirm) not in ("0", "1"):
         errors.append("driver.steps[%d].args.%s: %r is not 0 or 1; the seam answers REJECTED "
                       "cheatteleport-confirm-arg-invalid" % (index, CHEATTELEPORT_CONFIRM_KEY, confirm))
-    elif confirm is not None and str(confirm) == "1" and str(op) == CHEATTELEPORT_DIRECT_OP:
+    elif confirm is not None and str(confirm) == "1" and str(op) in (CHEATTELEPORT_DIRECT_OP, CHEATTELEPORT_ESCAPE_OP):
         errors.append("driver.steps[%d].args.%s: op=%s opens no dialog to confirm; the seam "
                       "answers REJECTED cheatteleport-confirm-arg-invalid"
-                      % (index, CHEATTELEPORT_CONFIRM_KEY, CHEATTELEPORT_DIRECT_OP))
+                      % (index, CHEATTELEPORT_CONFIRM_KEY, op))
     known = CHEATTELEPORT_ARG_KEYS
     extra = sorted(str(k) for k in step_args if k not in known)
     if extra:

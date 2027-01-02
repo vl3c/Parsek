@@ -40,13 +40,20 @@ namespace Parsek
 
     /// <summary>
     /// A part whose own mod module turns something: a centrifuge (ModuleSpinStarted / Stopped) or
-    /// a propeller spinner that follows the part's recorded engine power.
+    /// a propeller that follows the part's recorded engine or RCS power.
     /// </summary>
     internal sealed class ModSpinGhostInfo
     {
         public uint partPersistentId;
         public List<ModSpinBody> bodies = new List<ModSpinBody>();
         public bool followsEngine;
+        /// <summary>The place among the part's RCS modules of the one that turns it; -1 for a part whose turning no
+        /// RCS module drives.</summary>
+        public int rcsModuleIndex = -1;
+        /// <summary>The nozzles whose power the module adds up, of which the recorded power is the mean.</summary>
+        public int rcsNozzles = 1;
+        /// <summary>The turning follows another recorded state, so no spin event is this part's.</summary>
+        public bool FollowsPower => followsEngine || rcsModuleIndex >= 0;
         /// <summary>Propellers: the engine power from which the disc shows.</summary>
         public float blurPower = ModPartModuleTable.PropBlurPower;
         /// <summary>Propellers: shown below <see cref="blurPower"/> / from it on.</summary>
@@ -171,7 +178,7 @@ namespace Parsek
             bool matched = false;
             for (int i = 0; spins != null && i < spins.Count; i++)
             {
-                if (spins[i].partPersistentId != pid || spins[i].followsEngine) continue;
+                if (spins[i].partPersistentId != pid || spins[i].FollowsPower) continue;
                 spins[i].spawnSpinning = spinning;
                 SetModSpinning(spins[i], spinning, 0.0, ramped: false);
                 matched = true;
@@ -227,7 +234,7 @@ namespace Parsek
             bool matched = false, changed = false;
             for (int i = 0; i < spins.Count; i++)
             {
-                if (spins[i].partPersistentId != evt.partPersistentId || spins[i].followsEngine) continue;
+                if (spins[i].partPersistentId != evt.partPersistentId || spins[i].FollowsPower) continue;
                 matched = true;
                 changed |= SetModSpinning(spins[i], on, evt.ut, evt.value > 0f);
             }
@@ -295,6 +302,38 @@ namespace Parsek
                 SetModSpinning(spin, anyRuns, evt.ut, ramped: spin.propeller != null && evt.ut > trajectoryStartUT);
                 if (running || !anyRuns)
                     SetPropBlur(spin, running && evt.value >= spin.blurPower);
+            }
+        }
+
+        /// <summary>Pure: what an RCS event says of the module's power; false for every other event type.</summary>
+        internal static bool TryReadRcsPower(PartEvent evt, out float power)
+        {
+            bool fires = evt.eventType == PartEventType.RCSActivated || evt.eventType == PartEventType.RCSThrottle;
+            power = fires ? evt.value : 0f;
+            return fires || evt.eventType == PartEventType.RCSStopped;
+        }
+
+        /// <summary>The screw of an RCS unit, which turns with the unit's power.</summary>
+        internal static void ApplyRcsLinkedMods(GhostPlaybackState state, PartEvent evt)
+        {
+            List<ModSpinGhostInfo> spins = ModSpinsOf(state);
+            if (spins == null || !TryReadRcsPower(evt, out float power)) return;
+            for (int i = 0; i < spins.Count; i++)
+                if (spins[i].partPersistentId == evt.partPersistentId && spins[i].rcsModuleIndex == evt.moduleIndex)
+                    SetScrewPower(spins[i], power * spins[i].rcsNozzles, evt.ut);
+        }
+
+        /// <summary>Pure over the info: a screw goes on from where it stands at the speed of a new power, at once.
+        /// The module turns it only above <see cref="ModPartModuleTable.ScrewStartPower"/>.</summary>
+        internal static void SetScrewPower(ModSpinGhostInfo spin, float power, double ut)
+        {
+            bool turns = power > ModPartModuleTable.ScrewStartPower;
+            spin.spinning = turns;
+            foreach (ModSpinBody b in spin.bodies)
+            {
+                b.segmentStartAngle = ModSpinAngleAt(b, ut);
+                b.segmentStartUT = ut;
+                b.segmentStartRate = b.segmentTargetRate = turns ? b.degreesPerSecond * power : 0.0;
             }
         }
 

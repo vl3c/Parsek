@@ -433,6 +433,9 @@ namespace Parsek
                 EffectiveState.ComputeELS(), rewindUT, retired, out lossesSkipped,
                 RecordingStore.FindRecordingById);
             changeClaims.AddRange(lossClaims);
+            Dictionary<uint, ReFlyInvokeHold.RootPartWitness> rootParts =
+                ParsekScenario.CollectRootPartWitnesses(flightState.protoVessels);
+            changeClaims.AddRange(ReFlyInvokeHold.CollectPieceLossClaims(lossClaims, rootParts));
             int rescueClaims, damageClaims;
             changeClaims.AddRange(CollectPutBackClaims(
                 ParsekScenario.ReadVesselCrews(flightState.protoVessels), EffectiveState.ComputeELS(), rewindUT,
@@ -441,7 +444,7 @@ namespace Parsek
                 changeClaims, ParsekScenario.CollectSpaceObjectGuids(flightState.protoVessels));
             int partWitnessRefused;
             int partWitnessClaims = ReFlyInvokeHold.AdoptPartWitnessedClaimLaunches(
-                changeClaims, ParsekScenario.CollectRootPartWitnesses(flightState.protoVessels),
+                changeClaims, rootParts,
                 out partWitnessRefused);
             int matchedWithoutFuture;
             List<ReFlyHoldEntry> entries = ClassifyInvokeSurvivors(

@@ -311,6 +311,113 @@ namespace Parsek.Tests
             Assert.Equal(0, flight.SpawnHost.DeferredChainMapStandInCount);
         }
 
+        // ---------------------------------------------------------------- the ship's own place before the first claim
+
+        // todo MAP-STAND-IN-NAMED-AFTER-THE-LAST-FLIGHT: a depot a miner docks with much later
+        private const uint Miner = 1119998887u;
+        private const string DepotRecId = "depot-own-flight";
+
+        private static void CommitMinerTip(bool plays = true)
+        {
+            RecordingStore.AddCommittedInternal(new Recording
+            {
+                RecordingId = TipId, VesselName = "Miner", VesselPersistentId = Miner,
+                ExplicitStartUT = UndockUT, ExplicitEndUT = SpawnUT,
+                TerminalStateValue = TerminalState.Orbiting, PlaybackEnabled = plays,
+            });
+        }
+
+        private static void CommitDepotFlight(string id, double startUT, double endUT, TerminalState terminal)
+        {
+            RecordingStore.AddCommittedInternal(new Recording
+            {
+                RecordingId = id, VesselName = "Depot", VesselPersistentId = Lander,
+                RecordedVesselGuid = "0ca84f8005b34d658a54cb879e2fbfac",
+                ExplicitStartUT = startUT, ExplicitEndUT = endUT, TerminalStateValue = terminal,
+            });
+        }
+
+        [Fact]
+        public void BeforeTheFirstClaim_TheShipIsWhereItsOwnLastFlightLeftIt_ThenTheTipTakesOver()
+        {
+            CommitMinerTip();
+            CommitDepotFlight("depot-older", VisitStartUT - 900, VisitStartUT - 800, TerminalState.Orbiting);
+            CommitDepotFlight(DepotRecId, VisitStartUT - 500, VisitStartUT - 400, TerminalState.Orbiting);
+            CommitDepotFlight("depot-later", UndockUT - 50, UndockUT - 40, TerminalState.Landed);
+            ParsekFlight flight = Flight(new VesselGhoster());
+
+            flight.SpawnHost.FilterAndGhostChains(
+                Feed(), VisitStartUT, out Dictionary<uint, GhostChain> active, out int _);
+            flight.activeGhostChains = active;
+            Assert.Equal(new List<string> { Lander + "|" + DepotRecId }, created);
+
+            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT - 100.0, 0.0);
+            Assert.Single(created);
+            Assert.Empty(removed);
+
+            flight.SpawnHost.CreateDueChainMapStandIns(SpawnUT - 0.01, 1.0);
+            Assert.Equal(new List<uint> { Lander }, removed);
+            Assert.Contains(logLines, l => l.Contains("Chain map stand-in leaves its own orbit: chain=2747893727"));
+            // The tip plays now and shows itself; no stand-in beside it.
+            Assert.Single(created);
+        }
+
+        [Fact]
+        public void AtTheFirstClaim_NothingElseShowsIt_TheTipsStandInTakesItsPlaceAtOnce()
+        {
+            CommitMinerTip(plays: false);
+            CommitDepotFlight(DepotRecId, VisitStartUT - 500, VisitStartUT - 400, TerminalState.Orbiting);
+            ParsekFlight flight = Flight(new VesselGhoster());
+
+            flight.SpawnHost.FilterAndGhostChains(
+                Feed(), VisitStartUT, out Dictionary<uint, GhostChain> active, out int _);
+            flight.activeGhostChains = active;
+            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT, 0.0);
+            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT + 1.0, 1.0);
+
+            Assert.Equal(new List<uint> { Lander }, removed);
+            Assert.Equal(new List<string> { Lander + "|" + DepotRecId, Lander + "|" + TipId }, created);
+        }
+
+        [Fact]
+        public void BeforeTheFirstClaim_NoOrbitOfItsOwn_NothingIsDrawnUnderTheOtherShipsName()
+        {
+            CommitMinerTip();
+            CommitDepotFlight(DepotRecId, VisitStartUT - 500, VisitStartUT - 400, TerminalState.Landed);
+            ParsekFlight flight = Flight(new VesselGhoster());
+
+            flight.SpawnHost.FilterAndGhostChains(
+                Feed(), VisitStartUT, out Dictionary<uint, GhostChain> active, out int _);
+            flight.activeGhostChains = active;
+            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT - 100.0, 0.0);
+            flight.SpawnHost.CreateDueChainMapStandIns(UndockUT - 90.0, 10.0);
+
+            Assert.Empty(created);
+            Assert.Single(logLines, l => l.Contains("Chain map stand-in waits"));
+            Assert.Equal(1, flight.SpawnHost.DeferredChainMapStandInCount);
+            Assert.Contains(logLines, l => l.Contains("Chain map stand-in waits: chain=2747893727")
+                && l.Contains("reason=no-own-place-before-first-claim"));
+        }
+
+        [Fact]
+        public void StandInRecording_FromTheFirstClaimOnTheTip_BeforeItNeverAnotherShip()
+        {
+            var tip = new Recording { RecordingId = TipId, VesselPersistentId = Miner,
+                TerminalStateValue = TerminalState.Orbiting };
+            var none = new List<Recording>();
+            Assert.Same(tip, ParsekFlightSpawnHost.ResolveChainStandInRecording(LanderChain(), tip, none, UndockUT));
+            Assert.Null(ParsekFlightSpawnHost.ResolveChainStandInRecording(LanderChain(), tip, none, VisitStartUT));
+            // Another launch of the same craft is not the ship.
+            var other = new Recording { RecordingId = "other", VesselPersistentId = Lander,
+                RecordedVesselGuid = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                ExplicitStartUT = 10, ExplicitEndUT = 20, TerminalStateValue = TerminalState.Orbiting };
+            Assert.Null(ParsekFlightSpawnHost.ResolveChainStandInRecording(
+                LanderChain(), tip, new List<Recording> { other }, VisitStartUT));
+            // The same ship's own tip serves while nothing older is recorded.
+            tip.VesselPersistentId = Lander;
+            Assert.Same(tip, ParsekFlightSpawnHost.ResolveChainStandInRecording(LanderChain(), tip, none, VisitStartUT));
+        }
+
         // ---------------------------------------------------------------- held out of the world
 
         private static ReFlyHoldEntry HoldEntry(uint pid)
@@ -607,7 +714,8 @@ namespace Parsek.Tests
             flight.SpawnHost.FilterAndGhostChains(
                 Feed(), VisitStartUT, out Dictionary<uint, GhostChain> active, out int _);
 
-            Assert.Equal(new[] { Lander + "|" + TipId }, created);
+            // On the orbit of that earlier recording: the tip's is where it goes later.
+            Assert.Equal(new[] { Lander + "|lander-earlier" }, created);
             Assert.Equal(0, flight.SpawnHost.DeferredChainMapStandInCount);
             Assert.True(active.ContainsKey(Lander));
             Assert.DoesNotContain(logLines, l => l.Contains("Chain map stand-in deferred"));

@@ -110,6 +110,7 @@ namespace Parsek
             // click, so fail closed: log and return keep (no auto-discard).
             try
             {
+                host.scienceHoldings?.CheckBeforeTheVisitIsJudged(host.activeTree, host.recorder);
                 host.FlushRecorderIntoActiveTreeForSerialization();
                 // A committed-restore clone is discarded whole on a no-op, so the
                 // classifier also tail-checks every other member. Close the on-rails
@@ -310,6 +311,7 @@ namespace Parsek
                 // tree recordings — so the tail check below sees a background
                 // member's real trajectory change (e.g. an SOI crossing flushes a
                 // body-changed segment) instead of missing it.
+                host.scienceHoldings?.CheckBeforeTheVisitIsJudged(host.activeTree, host.recorder);
                 host.FlushRecorderIntoActiveTreeForSerialization();
                 if (host.backgroundRecorder != null)
                 {

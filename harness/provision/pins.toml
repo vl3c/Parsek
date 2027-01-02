@@ -1839,6 +1839,17 @@ downloadUrl = "https://github.com/Angel-125/Airships/releases/download/v2.22.0/H
 sha256 = "199509fa9b720508a36ab92e468f7787365bcd0d67f0456466372240ac36ad8c"
 gamedataFolders = ["WildBlueIndustries/Heisenberg"]
 
+[sunkworks]
+# Sunk Works Maritime 1.4.4 (Angel-125) with its own copy of WildBlueCore 1.7.1 (byte for byte
+# [buffalo2]'s), GPL-3.0, art all rights reserved: the added mod of modded-sunkworks (2027-01-01, todo
+# SUNK-WORKS-MARITIME). Source read. 49320087 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.4.4"
+downloadUrl = "https://github.com/Angel-125/SunkWorks/releases/download/v1.4.4/SunkWorks_1_4_4.zip"
+sha256 = "1f7fe232fdc851d2490f9378ceedf28ed465c2623018d854ce4924a1312e865a"
+gamedataFolders = ["WildBlueIndustries/00WildBlueCore", "WildBlueIndustries/SunkWorks"]
+
 [mk33]
 # Mk-33 1.3.2 (Angel-125), parts only, GPL-3.0: on modded-wildblue beside the Wild Blue plugins and on
 # modded-lights without them (2026-12-28, todo WILD-BLUE-LOOKS-ON-REPLAYS). It needs only
@@ -1957,6 +1968,18 @@ version = "0.5.5"
 downloadUrl = "https://github.com/KSPModStewards/SpaceDust/releases/download/0.5.5/SpaceDust_0_5_5.zip"
 sha256 = "a54f83cbb048cf666162febf5d330b74eae8a10154f811e324146c4abb654add"
 gamedataFolders = ["SpaceDust"]
+
+[spacedustnext]
+# SpaceDustNext (NerdyBoy709): more gases in more atmospheres for SpaceDust's scoops, configs only.
+# MIT. GitHub has no release, so this is the repository's archive at the commit of 2027-01-01
+# (downloaded twice, same hash). 159158 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "17050f0"
+downloadUrl = "https://codeload.github.com/NerdyBoy709/SpaceDustNext/zip/17050f066f5b02f2e2089ac0c47b86d87d59426c"
+sha256 = "690b74e95c993917fe71f6ccb3e4bd26a03dd3b94193ee5ae3a651679c484c34"
+gamedataRoot = "SpaceDustNext-17050f066f5b02f2e2089ac0c47b86d87d59426c"
+gamedataFolders = ["SpaceDustNext"]
 
 [aviationlights]
 # Aviation Lights /L 4.2.1.2 (LisiasT), CC-BY-NC-SA-4.0 (todo

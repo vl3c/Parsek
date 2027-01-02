@@ -315,7 +315,8 @@ namespace Parsek
         /// orbit segment keeps that segment (the endpoint was drawn from it, so the coast starts
         /// where the ghost ended, with the segment's own attitude); otherwise the terminal orbit
         /// the end spawn would use, whose attitude is encoded from the ghost's end pose. Only an
-        /// orbiting end coasts: any other end keeps today's end behaviour. With
+        /// orbiting end coasts, and an escape from the Sun (<see cref="EscapingEnding.HoldEnding"/>): any
+        /// other end keeps today's end behaviour. With
         /// <paramref name="allowUnfinished"/> (the watch holds only) an end whose vessel flies on
         /// (<see cref="FarWatchGapDecisions.EndsWithVesselFlyingOn"/>) coasts too, and one that stores no orbit,
         /// or stores one older than its last burn (<see cref="IsStoredOrbitOlderThanItsEnd"/>), takes
@@ -333,7 +334,7 @@ namespace Parsek
             encodeEndAttitude = false;
             source = null;
             bool unfinished = allowUnfinished && rec != null && FarWatchGapDecisions.EndsWithVesselFlyingOn(rec.TerminalStateValue);
-            if (rec == null || (rec.TerminalStateValue != TerminalState.Orbiting && !unfinished))
+            if (rec == null || (EscapingEnding.HoldEnding(rec) != TerminalState.Orbiting && !unfinished))
             {
                 source = "terminal-not-orbiting";
                 return false;
@@ -449,7 +450,7 @@ namespace Parsek
                 source = "unfinished:" + source;
                 return true;
             }
-            if (rec == null || rec.TerminalStateValue != TerminalState.Orbiting)
+            if (rec == null || EscapingEnding.HoldEnding(rec) != TerminalState.Orbiting)
             {
                 source = "terminal-not-orbiting";
                 return false;
@@ -604,7 +605,7 @@ namespace Parsek
             if (traj == null || rec == null)
                 return false;
             bool atRecordingEnd = endUT >= rec.EndUT - LineEndToleranceSeconds;
-            if (atRecordingEnd && FarWatchGapDecisions.ChoosePastEndHold(rec.TerminalStateValue, true)
+            if (atRecordingEnd && FarWatchGapDecisions.ChoosePastEndHold(EscapingEnding.HoldEnding(rec), true)
                 != FarWatchEndSpawnHold.Inertial)
             {
                 source = "ending-does-not-coast";

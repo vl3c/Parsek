@@ -25,8 +25,8 @@ namespace Parsek
     /// <summary>
     /// Where a kerbal is in a recorded flight, moment by moment: in a cabin, in an outside seat or on
     /// EVA (docs/dev/design-far-watch.md 7.12). Pure: read from the EVA rows, the recorded seats and the
-    /// snapshots of the flight's rows. Kerbals go by the name the snapshots and the seats use, in which
-    /// a stand-in carries the name of the kerbal whose place it holds.
+    /// snapshots of the flight's rows. Kerbals go by their own names (<see cref="CrewOwnNames"/>): a kerbal
+    /// and the stand-in who holds his place can both be on the flight.
     /// </summary>
     internal sealed class WatchKerbalItinerary
     {
@@ -142,9 +142,12 @@ namespace Parsek
         {
             double start = flown.StartUT, end = flown.EndUT;
             ConfigNode snapshot = flown.GhostVisualSnapshot ?? flown.VesselSnapshot;
-            ReadSnapshot(snapshot, partNameOf, out bool aboard, out bool outsidePart, out string onlyKerbal);
+            List<CrewSeating> seatings = CrewOwnNames.Seatings(flown.CrewSeatings, flown.GhostVisualSnapshot, flown.VesselSnapshot);
+            int opening = CrewSeatingList.FirstReadable(seatings);
+            ReadSnapshot(snapshot, opening >= 0 ? seatings[opening] : null, partNameOf, out bool aboard, out bool outsidePart, out string onlyKerbal);
             bool eva = !string.IsNullOrEmpty(flown.EvaCrewName);
-            // The snapshot names a stand-in's kerbal as the seats do; the EVA name can be the stand-in's own.
+            // A flight from before the snapshots kept the stand-ins can have his own name only here, where no
+            // other row uses it.
             if (eva) aboard = string.Equals(onlyKerbal ?? flown.EvaCrewName, Kerbal, StringComparison.Ordinal);
 
             // The later piece of a cut row opens with copies, which are as old as what they were copied from.
@@ -154,9 +157,8 @@ namespace Parsek
             bool startsWithHim = aboard && !double.IsNaN(openingSeen);
 
             int before = stays.Count;
-            List<CrewSeating> seatings = flown.CrewSeatings;
             // In an outside seat he is a part of the ship, which the recorded seats leave out.
-            int first = eva || outsidePart ? -1 : CrewSeatingList.FirstReadable(seatings);
+            int first = eva || outsidePart ? -1 : opening;
             // Before the first entry the ship is as it started (GhostCabinRules.SeatingAt).
             if (startsWithHim)
                 Add(row, start, first >= 0 ? Math.Min(end, seatings[first].UT) : end, outside: eva,
@@ -221,15 +223,16 @@ namespace Parsek
 
         // Whether he is on the ship as it started, as a kerbal part of his own (an outside seat) or not;
         // and the kerbal of a snapshot that has a single one.
-        private void ReadSnapshot(ConfigNode snapshot, Func<string, string> partNameOf,
+        private void ReadSnapshot(ConfigNode snapshot, CrewSeating opening, Func<string, string> partNameOf,
             out bool aboard, out bool outsidePart, out string onlyKerbal)
         {
             aboard = outsidePart = false;
             onlyKerbal = null;
             int kerbals = 0;
             ConfigNode[] parts = snapshot != null ? snapshot.GetNodes("PART") : new ConfigNode[0];
+            Func<ConfigNode, string[]> crewOf = CrewOwnNames.OfSnapshot(snapshot, opening);
             for (int i = 0; i < parts.Length; i++)
-                foreach (string kerbal in parts[i].GetValues("crew"))
+                foreach (string kerbal in crewOf(parts[i]))
                 {
                     if (string.IsNullOrEmpty(kerbal)) continue;
                     onlyKerbal = ++kerbals == 1 ? kerbal : null;

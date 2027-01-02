@@ -134,7 +134,11 @@ namespace Parsek.Logistics
         }
 
         /// <summary>The escrow key of a stored part, beside the bare resource names.</summary>
-        internal static string PartEscrowKey(string identityHash) => "stored-part:" + identityHash;
+        internal static string PartEscrowKey(string identityHash) => PartEscrowPrefix + identityHash;
+
+        private const string PartEscrowPrefix = "stored-part:";
+
+        internal static bool IsPartEscrowKey(string key) => key.StartsWith(PartEscrowPrefix, StringComparison.Ordinal);
 
         /// <summary>
         /// How much of <paramref name="stored"/> on vessel <paramref name="pid"/> route

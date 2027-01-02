@@ -621,12 +621,13 @@ class ModdedPlanetsProfileTests(unittest.TestCase):
 
 
 class ModdedNerteaProfileTests(unittest.TestCase):
-    """modded-nertea (todo NERTEA-PARTS-2, lanes PP-53 to PP-56) is modded-compat plus EXACTLY
-    Nertea's engine and tank packs and what they need, each folder owned by one pin."""
+    """modded-nertea (todo NERTEA-PARTS-2, lanes PP-53 to PP-56 and MINE-25) is modded-compat plus
+    EXACTLY Nertea's engine and tank packs, what they need and SpaceDustNext, each folder owned by one pin."""
 
     ADDED = [("KerbalAtomics", "kerbalatomics"), ("CryoEngines", "cryoengines"),
              ("CryoTanks", "cryotanks"), ("FarFutureTechnologies", "farfuturetechnologies"),
-             ("SpaceDust", "spacedust"), ("SystemHeat", "systemheat")]
+             ("SpaceDust", "spacedust"), ("SystemHeat", "systemheat"),
+             ("SpaceDustNext", "spacedustnext")]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -1106,6 +1107,24 @@ class ModdedBuffaloProfileTests(unittest.TestCase):
         for key in set(sm) | set(mb):
             if key not in ("name", "instanceDir", "optionalMods"):
                 self.assertEqual(sm.get(key), mb.get(key), key)
+
+
+class ModdedSunkWorksProfileTests(unittest.TestCase):
+    """modded-sunkworks (todo SUNK-WORKS-MARITIME) is stock-minimal plus EXACTLY Sunk Works Maritime."""
+
+    def test_it_adds_exactly_the_mod_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-sunkworks.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, sw = loaded
+        self.assertEqual(["sunkworks"], [o.get("pin") for o in sw["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in sw["optionalMods"]))
+        self.assertEqual("modded-sunkworks", sw["name"])
+        self.assertEqual("automation/modded-sunkworks", sw["instanceDir"])
+        for key in set(sm) | set(sw):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), sw.get(key), key)
 
 
 class C1CareerProfileTests(unittest.TestCase):

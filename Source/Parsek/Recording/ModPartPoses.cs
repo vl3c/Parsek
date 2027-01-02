@@ -40,6 +40,9 @@ namespace Parsek
         /// keeps no angle of its own that could be recorded: it is read from the transform
         /// (<see cref="TrackingDish"/>).</summary>
         Dish,
+        /// <summary>The gas bubble a supercavitator makes around a fast submarine, with the jets at its nose.
+        /// The target is <see cref="SupercavityModule"/>'s, read from two modules.</summary>
+        Bubble,
         /// <summary>Of several groups of objects only the one the target counts is shown.</summary>
         Show,
         /// <summary>The place on its texture that a label shows, by the text of the target.</summary>
@@ -48,6 +51,9 @@ namespace Parsek
         Clip,
         /// <summary>The model's particle emitters run while the target is not 0.</summary>
         Emit,
+        /// <summary>The particles of one of the part's EFFECTS groups, at the target as their power; the config
+        /// field <see cref="ModPoseRow.transformField"/> names the group.</summary>
+        Effect,
     }
 
     /// <summary>
@@ -71,8 +77,9 @@ namespace Parsek
         /// <summary>Dish: the config field with a limit, -1 for none. Without one the angle counts from the
         /// transform's own rest.</summary>
         internal string limitField;
-        /// <summary>The config field with the turning axis. Null for X.</summary>
+        /// <summary>The config field with the turning axis. Null for X, or for Y with <see cref="aboutY"/>.</summary>
         internal string axisField;
+        internal bool aboutY;
         /// <summary>The angle written for a target of one degree.</summary>
         internal float sign = 1f;
         /// <summary>Turn: a config number that multiplies <see cref="sign"/>. Null for none.</summary>
@@ -200,14 +207,21 @@ namespace Parsek
         /// <summary>Clip: the config field with the place the clip stands at until the part first deploys.</summary>
         internal string foldedField;
 
-        /// <summary>A Show, Label, Clip or Emit: its target is a choice of the player's that is not a turn or a
+        /// <summary>The text of the target that counts as 1, for a module that keeps a word; any other is 0.</summary>
+        internal string onText;
+
+        /// <summary>The target is a word, not a number or a bool.</summary>
+        internal bool ReadsText => kind == ModPoseKind.Label || onText != null;
+
+        /// <summary>A Show, Label, Clip, Emit or Effect: its target is a choice of the player's that is not a turn or a
         /// slide of one transform.</summary>
         internal bool IsChoice => kind >= ModPoseKind.Show;
 
         /// <summary>Pure: this pose's target from its live or saved text; null when it says none.</summary>
         internal float? ReadTarget(string raw)
-            => kind != ModPoseKind.Label ? ParseTarget(raw)
-                : string.IsNullOrEmpty(raw) ? (float?)null : TextCode(raw.Trim());
+            => !ReadsText ? ParseTarget(raw)
+                : string.IsNullOrEmpty(raw) ? (float?)null
+                : onText == null ? TextCode(raw.Trim()) : raw.Trim() == onText ? 1f : 0f;
 
         /// <summary>Pure: a target from its live or saved text; null when it is neither a number nor a bool.</summary>
         internal static float? ParseTarget(string raw)
@@ -251,7 +265,7 @@ namespace Parsek
         internal ModPoseRow row;
         internal ModPartMember target;
         /// <summary>A balloon's state, read from several members (<see cref="KerBalloonModule.BindState"/>), or
-        /// an arm's place (<see cref="MepLabArm.BindPlace"/>), or a dish's angle
+        /// an arm's place (<see cref="MepLabArm.BindPlace"/>), a bubble's size, or a dish's angle
         /// (<see cref="TrackingDish.BindAngle"/>); null for every other pose.</summary>
         internal Func<float?> readState;
         /// <summary><see cref="ModPoseRow.onlyWhileFlag"/> and <see cref="ModPoseRow.busyFlag"/>; null for none.</summary>
@@ -305,7 +319,7 @@ namespace Parsek
                 pose.standing = standing ?? float.NaN;
                 if (standing.HasValue && pose.moving?.ReadText(module) == pose.row.standingText) return standing;
             }
-            return pose.row.kind == ModPoseKind.Label ? pose.row.ReadTarget(pose.target.ReadText(module))
+            return pose.row.ReadsText ? pose.row.ReadTarget(pose.target.ReadText(module))
                 : ReadTarget(pose.target, module) - pose.row.restValue;
         }
 
@@ -390,6 +404,7 @@ namespace Parsek
                 if (pose.kind == ModPoseKind.Balloon
                     && (readState = KerBalloonModule.BindState(module, out failure)) == null) continue;
                 if (pose.kind == ModPoseKind.LabArm) readState = MepLabArm.BindPlace(module, target);
+                if (pose.kind == ModPoseKind.Bubble) readState = SupercavityModule.BindState(module, () => ReadTarget(target, module));
                 if (pose.kind == ModPoseKind.Dish && (readState = TrackingDish.BindAngle(module, pose.transformField,
                         pose.restField, pose.limitField)) == null)
                 {

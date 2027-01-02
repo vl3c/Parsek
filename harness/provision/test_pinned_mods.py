@@ -498,6 +498,13 @@ class PinnedModArtifactTests(unittest.TestCase):
             pin = self.pins[key]
             self.assertEqual((version, sha, folders),
                              (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+        # No release and not in CKAN with a digest: the archive of one commit, downloaded 2027-01-01.
+        pin, commit = self.pins["spacedustnext"], "17050f066f5b02f2e2089ac0c47b86d87d59426c"
+        self.assertEqual("https://codeload.github.com/NerdyBoy709/SpaceDustNext/zip/" + commit, pin["downloadUrl"])
+        self.assertEqual("SpaceDustNext-" + commit, pin["gamedataRoot"])
+        self.assertEqual("690b74e95c993917fe71f6ccb3e4bd26a03dd3b94193ee5ae3a651679c484c34", pin["sha256"])
+        self.assertTrue(commit.startswith(pin["version"]))
+        want["spacedustnext"] = None
         opts = {o["pin"] for o in _load("profiles/modded-nertea.toml")["optionalMods"] if "pin" in o}
         self.assertLessEqual(set(want), opts)
 
@@ -1070,6 +1077,15 @@ class PinnedModArtifactTests(unittest.TestCase):
                              [n for n in names if any(o.get("pin") == key
                                                       for o in _load("profiles/" + n).get("optionalMods", []))], key)
         self.assertEqual([], provlib.pinned_mod_conflicts(self.pins, _load("profiles/modded-buffalo.toml")))
+
+    def test_the_sunk_works_pin_is_the_build_whose_source_was_read(self):
+        # Downloaded and hashed 2027-01-01.
+        pin = self.pins["sunkworks"]
+        self.assertEqual(
+            ("1.4.4", "1f7fe232fdc851d2490f9378ceedf28ed465c2623018d854ce4924a1312e865a",
+             ["WildBlueIndustries/00WildBlueCore", "WildBlueIndustries/SunkWorks"]),
+            (pin["version"], pin["sha256"], pin["gamedataFolders"]))
+        self.assertEqual([], provlib.pinned_mod_conflicts(self.pins, _load("profiles/modded-sunkworks.toml")))
 
     def test_the_kronometer_pin_carries_ckans_newest_1_12_build(self):
         # Downloaded and hashed on the owner's PC 2026-12-22, equal to CKAN's recorded digest.
