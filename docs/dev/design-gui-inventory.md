@@ -3,6 +3,11 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2027-01-01, how often a route runs (owner rulings, 3.6, todo ROUTE-EVERY-COLUMN-REMOVED). The `Every`
+column is gone from the route tables in both modes; the Route column takes its width. The details say it in one line, now in
+Basic too: `Runs every: - [6h] + (fastest: 2h)`, where the time can be typed, or on transfer windows `Runs every: - 2nd window +
+(about 4y 84d)`. No multiple (`2x`) is shown any more. `Priority:` shows in Basic too. No new window or message.
+
 SURFACE CHANGE 2027-01-01, a flight saved as several missions is one row (3.2, todo
 REWATCH-STOPS-BEFORE-THE-LATER-MISSIONS). Fewer rows, no new control: the Missions tab lists such a flight once, on the
 launch's row, with the vessels, docks, end and Log of the whole flight (missions design 7.7). Go to, the Kerbals
@@ -17,8 +22,13 @@ window count is one lower. A route that an older save linked keeps `Unlink` on t
 says the two cannot be linked again, and its note `Round-trip linked to 'X'` in both modes. `LogisticsLinkPicker` left the Basic
 close set, `link-picker` the Esc table, and the seam lost `op=picker`. The shared picker look went with its last user.
 
+SURFACE CHANGE 2027-01-01, a flag that is part of a ship (owner, 2027-01-01 21:58 Romania: "block that action in parsek if you
+can"; 3.14, todo G3-MAGNET-BOOTS-ON-HULLS): one screen message producer joins (3.14, **109** producers, was 108), no window,
+dialog, overlay or control. The stock `Take Down` and `Pick Up` buttons of such a flag do nothing but post `Flag not taken
+down: it is part of <ship>, and KSP would delete the whole ship with it` (`FlagPickUp.RefuseAsPartOfShip`), one per press.
+
 SURFACE CHANGE 2027-01-01, spacing in a route's details (owner, 3.6): a gap of two spaces between each cargo tick box
-and its text, and the line above `Every:` as far from it as `Every:` is from `Priority:`. No new control.
+and its text, and the line above `Runs every:` (then `Every:`) as far from it as that is from `Priority:`. No new control.
 
 SURFACE CHANGE 2027-01-01, `Warp to next...` in a route's details (owner request, 3.6, todo ROUTE-WARP-TO-NEXT-RUN).
 One new button in the details' Interact column, on line 2 under `Rename` / `Delete` (owner), in Basic and Advanced; `Log`, `Trim...`
@@ -143,8 +153,8 @@ control; one screen message producer leaves (3.14, **108**, was 109). What reads
   how many flights replay after it, and that what you bought since then stays on the timeline and arrives on
   its date; the two Warp to time questions that go back end with that last sentence too, and none of them
   warns that "uncommitted progress will be lost". The Re-Fly question starts with today's date, and names a
-  ship without a name `an unnamed ship`, never a slot number. The two refusals read
-  `Leave the flight first, then rewind` / `... then fast-forward`.
+  ship without a name `an unnamed ship`, never a slot number. The refusal reads
+  `Leave the flight first, then rewind`, since 2027-01-01 only during a Re-Fly.
 - The Seal question gives the ending in words and on its date (`Seal "Lander" (landed on Y1, D06, 14:05)?`),
   never a raw UT; it, the merge dialog and the hovers and messages around them say `flight`, never `slot`.
 - A flight saved while you fly on reads `Flight saved to the timeline.`, with ` Revert will no longer remove
@@ -534,6 +544,16 @@ A copy with files gone adds `, but for <file> and <n> more files` after its name
 marker of 1.0.5 or older shows, instead of `Your save was put back ...`, `'<save>' was put back as it was
 before the rewatch. What it held until now is kept as the save '<save> (after rewatch <date time>)', in
 case you had played on.`
+
+SURFACE CHANGE 2027-01-01, leaving a flight for another time (owner ruling 2027-01-01, todo
+LIVE-FLIGHT-AT-A-REWIND): no window, dialog, overlay or control. Three existing questions
+(`ParsekRewindInvoke`, `ParsekRewindConfirm`, `ParsekWarpToTimeConfirm`) end in flight with `The flight
+you are flying now is saved first, as flown so far. If it never left the pad, it is not kept.`, or, on a
+course into the ground, `... It is on course to crash on <body>, so its saved flight ends there.`
+One screen message per refused click, in place of the question or after it: stock's own `Cannot
+re-fly / rewind / warp while flying in atmosphere.` and its four sisters
+(`FlightGlobals.GetNotClearToSaveStatusReason`), `Your flight is busy for a moment. Try again.`, `Your
+flight could not be saved, so nothing was started.`, `The game could not be saved, so nothing was started.`
 
 SURFACE CHANGE 2026-12-22, a rewind while the save file is in use (owner ruling 2026-12-22, todo
 REWIND-FAILURE-LEFTOVERS): one screen message producer joins (3.14, **110** producers, was 109), no
@@ -1857,10 +1877,12 @@ most W + one of FF / R + Go to. The first row after now shows its time as the ho
 
 The rewind gate is five preconditions evaluated in this order, and the failing one's string
 becomes both the hover and the disabled-hover echo: `Rewind already in progress`,
-`No rewind save available`, `Leave the flight first, then rewind`, `Merge or discard your last
-flight first`, `Rewind save file missing` (`RewindLauncher.CanRewind`). Precondition 2 also removes
-the button, so only 1, 3, 4 and 5 are reachable as greyed states. The FF gate is a
-six-condition near-mirror (`RewindLauncher.CanFastForward`).
+`No rewind save available`, `Leave the flight first, then rewind` (only while a Re-Fly records),
+`Merge or discard your last flight first` (only with auto-merge off or during a Re-Fly),
+`Rewind save file missing` (`RewindLauncher.CanRewind`). Precondition 2 also removes
+the button, so only 1, 3, 4 and 5 are reachable as greyed states. The FF gate
+(`RewindLauncher.CanFastForward`) asks neither 3 nor 4: the clock moves on in place and the flight goes on,
+as at a mission's `Warp to...`. It refuses a flight that is not ahead and a kerbal on a ladder.
 
 Warp row: a 186 px `Warp to time` button (twice the filter-cell floor) plus four 36 px
 Year / Day / Hour / Minute fields; the plan comes from `WarpToTimeMath.DecideWarpPlan`, the
@@ -1964,11 +1986,10 @@ state). Every row is two lines tall:
 | 1 | `#` | 30 | yes | yes | display position; not sortable |
 | 2 | Route | expand | yes | yes | line 1 caret + `route.Name`; line 2 grey (`MissionsWindowUI.MissionSummaryTextColor`, same font) `KSC [U+2192] Depot Station Duna I` (the U+2192 arrow, `LogisticsRoutePresentation.FromToArrow`; a multi-stop route `Depot (+2 stops)`; an unresolved endpoint names the place, never coordinates). Hover: origin and destination with coordinates. Sorts by name |
 | 3 | Delivers | 200 | yes | yes | per-run manifest, amount first like every Logistics cargo text (`257.8 LiquidFuel, 315.1 Oxidizer`; wraps), then what the route loads: `200.0 LiquidFuel; picks up 154.4 LiquidFuel at B`, or alone on a pure pickup route `picks up 154.4 LiquidFuel at B` (`LogisticsDeliveryPresentation.FormatRouteCargoCell`); hover the detail block's cargo line |
-| 4 | Every | 150 | read-only `4m 42s` / `2nd window` (game time, every non-zero y d h m s part) | inline `[-] field [+] Nx` stepper | a Send-armed route shows the read-only form in both modes |
-| 5 | Runs | 80 | no | yes | `3` or `3, 1 held` |
-| 6 | Next | 135 | yes | yes | the house countdown: amber `ParsekTimeFormat.FormatCountdown` (`T- 2d 4h`), ` (!)` when the last run was held; grey `-` when no run is scheduled (a Paused route). A Send-armed route counts down to its window, then to the arrival. Hover: the exact date |
-| 7 | Status | 260 | yes | yes | ONE colour-coded word + short reason (`LogisticsRoutePresentation.ClassifyStatus`): `Delivering` green, `Scheduled` white, `Held: ...` yellow (in either table), `Paused` grey, `New` cyan, `Sending one run` / `Pausing after this run` cyan, `Broken: destination lost` / `origin lost` (a stopped route, or a running one whose last run found the end gone) / `flight missing` / `flight changed` red. Hover: one dated sentence, never the raw enum |
-| 8 | Interact | measured | yes | yes | a 2x2 grid, below |
+| 4 | Runs | 80 | no | yes | `3` or `3, 1 held` |
+| 5 | Next | 135 | yes | yes | the house countdown: amber `ParsekTimeFormat.FormatCountdown` (`T- 2d 4h`), ` (!)` when the last run was held; grey `-` when no run is scheduled (a Paused route). A Send-armed route counts down to its window, then to the arrival. Hover: the exact date |
+| 6 | Status | 260 | yes | yes | ONE colour-coded word + short reason (`LogisticsRoutePresentation.ClassifyStatus`): `Delivering` green, `Scheduled` white, `Held: ...` yellow (in either table), `Paused` grey, `New` cyan, `Sending one run` / `Pausing after this run` cyan, `Broken: destination lost` / `origin lost` (a stopped route, or a running one whose last run found the end gone) / `flight missing` / `flight changed` red. Hover: one dated sentence, never the raw enum |
+| 7 | Interact | measured | yes | yes | a 2x2 grid, below |
 
 **Interact grid.** Every cell is the same width: the widest grid label (`Activate`, `Pause`,
 `Cancel`, `Delivering...`, `Pausing...`, `Send`, `Go to`, `Watch`, `Watching`) measured in the skin's
@@ -2001,14 +2022,23 @@ it`, `RouteOrchestrator.ClosedTanks.cs`; a moved station or base says how far of
 of a broken route, `Last delivered on <date>: ... Delivered so far: ...` (from the route's
 RouteCargoDelivered rows in the route event log; routes write no ledger rows since 0.10.6, and
 the cost/run line went with route money), `Built from mission 'X'.` and the round-trip note
-when linked. Advanced adds the `Every:` and `Priority:` steppers, one fixed grid: the same 70 px
-label column, 24 px `-` / `+` buttons in the same button style, and one value cell measured once
-with the block's label style from the widest Every readout (`1x (every window)` up to
-`99x (every 99th window)`, `99x (~99y 425d)`; `LogisticsRoutePresentation.StepperValueCellWidth`),
+when linked, and since 2027-01-01 in both modes (before, Advanced only) the `Runs every:` and `Priority:`
+steppers. `Runs every:` on a fixed time holds a text field with the time between two runs (game time, every
+non-zero y d h m s part, centred; type `30m`, `2h` or `1d 6h`: Enter or a click elsewhere takes it, rounded up to whole runs,
+Escape drops it; it holds only digits, those units, spaces and a dot, a text that is not a time, such as `90`, leaves the
+old one, and the field has the line's hover, which says the form) and after `+` the note `(fastest: 2h)`, the length of one run, by which a press moves the time. On
+transfer windows the value is `window`, `2nd window`, `3rd window`, and the note the usual time between runs,
+`(about 4y 84d)`, `, at times only after ...` when some gaps are much longer. On a list of launch windows the value stays
+`window` and a raised setting reads as the least time between runs, `(about 1d, at least 4h 0m apart)`. The hover says what
+a press does. While a Send makes its one run the line is greyed with its reason. Both steppers are one fixed
+grid: the same 90 px label column, 24 px `-` / `+` buttons in the same button style, and one value cell measured once
+with the block's label style from the widest value (`99th window`, `99y 425d 5h 59m 59s`;
+`LogisticsRoutePresentation.StepperValueCellWidth`),
 so both `-` buttons share a column and both `+` buttons another whatever the values; both rows
 take one height, a slot-button line's (`StepperRowHeight`), whether or not the block's slot
 column reaches them, and the line above them keeps the same distance (`GapAboveSteppers`); a `-` at its
-floor (1x / 0) is greyed with its reason on hover. Then `Flights used:` (the vessels, named as
+floor (the fastest time / -99) is greyed with its reason on hover. Priority reads `+1` / `0` / `-1`,
+the higher number the more important route, and its label's hover says what the number does at a shared depot. Advanced adds `Flights used:` (the vessels, named as
 the Missions tab names them: one number per vessel, `Name`, `Name [2]`, two legs of one vessel
 listed once) and the manual-looping clause after
 `Built from mission 'X'.`. The route's runs are the Route History's, not the block's.
@@ -2113,7 +2143,7 @@ the same `FormatFromTo` arrow: the origin in the route rows' short form, the doc
 live vessel name or its place, never coordinates; hover `From KSC to Depot Mun
 (surface) 1.00,2.00.`, cut with `...` to the strip); `Would deliver` 260 (wraps; the manifest, then `; picks up ... at
 <place>` for a run that loads cargo, or that alone for a pure pickup run; no cost, since
-supply routes carry no money); `Transit` 150 (read-only, the run without the docked time the route leaves out, under the route tables' Every column; hover `How long
+supply routes carry no money); `Transit` 150 (read-only, the run without the docked time the route leaves out; hover `How long
 one run takes, from launch to undock.`); since 2026-12-22 a candidate only a part of which can be a
 route hovers `Only part of this flight can be a route. Create route opens with that part ticked.` on
 `Would deliver` and `How long one run of that part of the flight takes.` on `Transit`; Interact, the route tables' measured column under the
@@ -2746,9 +2776,9 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (120 producers)
+### 3.14 Screen messages (121 producers)
 
-The whole non-window notification budget, grouped by trigger class: 117 producing call sites of
+The whole non-window notification budget, grouped by trigger class: 118 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
 `TestCommands/` (the sink itself and one forwarding wrapper excluded). Full per-site table with
 exact text: research note appendix 2 (its 2026-09-11 reading, 95 producers). Eight have left
@@ -2839,6 +2869,7 @@ One has joined (119, 2026-12-27): a failed Re-Fly that closed a flight with no s
 One has joined (120, 2026-12-27): a failed Re-Fly that put the game back (`RewindInvoker.ReturnToGameBeforeReFly`).
 One has left (118, 2026-12-29): `Tree merged to timeline!` had two wordings; `Flight saved to the timeline.` is one.
 One has left (117, 2026-12-29): the dock line of a looped mission (`ParsekPlaybackPolicy`), with its class.
+One has joined (118, 2027-01-01, owner): the refused take-down of a flag that is part of a ship (`FlagPickUp.RefuseAsPartOfShip`).
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -2850,7 +2881,7 @@ One has left (117, 2026-12-29): the dock line of a looped mission (`ParsekPlayba
 | Mission Rewatch | 5 (`RewatchSession`, four through `ParsekLog.ReplaceScreenMessage`) | `Preparing the rewatch...` on the press (11.19), the end countdown at 1x (the mission's end or a pause-menu exit, 11.17), `Restoring your save...` on every leave, `Warping to <row> (<body>), T+<time>` when a jump starts (13), and `Next: <vessel> in N` before the camera moves to the next mission vessel (14); the rewatch's failure notices (copy failed, save not put back) and the main menu's recovery message predate this count and are not in it |
 | Mission Rewatch, the main menu after a crash | 1 (`RewatchPutBackGate`) | the refused Load (`'<save>' is still being put back after a rewatch: ...`) and the put-back that a later click finishes, with the name of the save the copy became |
 | Warp / fast-forward | 13 (`WarpToTimeController` 7, `ParsekFlight` 3, `ParsekTrackingStation` 2, `TimeJumpManager` 1) | the `TimeJumpManager` one names the ships a clock jump lost (2026-12-22) |
-| Watch mode | 7 (`WatchModeController` 4, `ParsekFlight` 1, `FarWatchController` 1, `WatchWarpCapController` 1) | the 200 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01); the watch-end countdown `Watch ending: back to <ship> in N` (2026-12-01); the watch warp cap message `Cannot warp faster than 100x while ...` (2026-12-13) |
+| Watch mode | 7 (`WatchModeController` 4, `ParsekFlight` 1, `FarWatchController` 1, `WatchWarpCapController` 1) | the 50 km entry refusal (SURFACE CHANGE 2027-01-01: 200 km before; the watch-end line reads `Watch ended at 50 km: <reason>`), `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01); the watch-end countdown `Watch ending: back to <ship> in N` (2026-12-01); the watch warp cap message `Cannot warp faster than 100x while ...` (2026-12-13) |
 | Logistics | 10 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `RouteEndpointPartAdoption`, `UI/LogisticsWindowUI.cs` 2) | `RouteEndpointPartAdoption`: the `Add docked modules` press notice, one per confirmed `Update`, changed or not (owner request 2026-12-12) |
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
 | Route station hold | 2 (`Missions/StationLoopCancel.cs`: `ObserveRouteHold` 2) | `Supply route <route> paused: ...` / `resumed: ...` for a loop route held because its station left the recorded orbit, naming the cause, how far off the station or base is (`57 km off, the ship can follow it up to 13 km; expected orbit Ap 152.1 km, Pe 148.9 km, inclination 0.1 deg`, `2.6 m/s off`, `340 m away`; 2026-12-29, how far the ship can follow it 2026-12-30, the orbit as Ap, Pe and inclination 2027-01-01) and the fix; one per transition, at most one per route every 10 s (a transition inside it is not posted, then or later), none on the first tick after a load or a pause (2026-12-12). A looped mission posts none (2026-12-24) |
@@ -2870,6 +2901,7 @@ One has left (117, 2026-12-29): the dock line of a looped mission (`ParsekPlayba
 | Race progression settings | 1 (`ParsekRaceDifficultyHold`) | set back when the difficulty window closes with one changed; its controls are grey, so it takes another mod or a control that was not found |
 | Ship that earns no points, or no more | 1 (`RaceWorld/UncountedPartsWarning.cs`) | multiplayer design 7.12: parts outside the game's counted sets, or with other values, on the vessel the player flies; what was aboard when a flight goes on from a save is not named |
 | Teleport test mode | 2 (`CheatTeleportTestMode`) | a refused player teleport (one line naming why; in a multiplayer game always `Teleporting is off in multiplayer games. Try it in a single-player sandbox game.`) and the outcome of the teleport replayed after the entry reload |
+| Stock flag refusal | 1 (`Ghost/FlagPickUp.cs`) | Take Down or Pick Up of a flag that is part of a ship, which stock would delete with it (2027-01-01); one message per press |
 | Claimed vessel leave | 1 (`ClaimedPlayerVesselLeave`) | posted at the Space Center after a flight load outside Re-Fly onto a claimed vessel left FLIGHT; names the vessel and the date it becomes flyable |
 | Crew | 1 (`CrewReservationManager`) | posted only when a reserved kerbal is actually swapped out of a seat |
 | Save lifecycle / pre-Parsek backup | 2 (`PreParsekBackup`) | the backup hold's, the load-fault hold's and the backup folder's notices are texts queued through the `ParsekHarmony` settled-scene site, one per load that arms the hold |
@@ -2891,7 +2923,7 @@ appendix 3 lists it with per-site citations at its 2026-09-11 reading; the load-
 | the meaning of one- and two-letter buttons | `W`, `FF`, `R` | every glyph's meaning is hover-only |
 | scope statements on bulk controls | the two Recordings-tab header select-alls IGNORE the active filters | the visible position implies otherwise |
 | filter-vs-write distinctions | the Recordings tab's `Archive` header toggle is a FILTER and archives nothing | it sits where a select-all would |
-| numeric constants | the 200 km watch range, the launch-to-launch period definition and its overlap consequence (Recordings `Period` header), the interval grammar `30m / 2h / 1d` (`Logistics/LogisticsIntervalPresentation.cs`) | no label carries any of them |
+| numeric constants | the 50 km watch range, the launch-to-launch period definition and its overlap consequence (Recordings `Period` header), the interval grammar `30m / 2h / 1d` (`Logistics/LogisticsIntervalPresentation.cs`) | no label carries any of them |
 | status-word definitions | `static` and `stationary` (Recordings tab), the Unfinished Flights group's entire meaning (`UI/UnfinishedFlightsGroup.cs`), a locked loop period's qualifier (`Mun window, varies`) | the word alone is not self-describing |
 | cross-window side effects | the Recordings tab's `Clear` of the time filter also resets the Timeline sliders | the click changes something off-screen |
 | full values a cell shortens | an event cell's dock partner (`Docked with <partner>`), the full crew roster and span dates of a mission, endpoint coordinates in Logistics, the untruncated hold clause | the cell shows a capped form |
@@ -2923,7 +2955,7 @@ frame can never disagree about the control count. Every draw site reads
 | `TabMissions` | `UiComplexityMode.cs` | KEEP | `TimelineWindowUI` (the `Go to` button) | nothing; `Go to` is gated by its TARGET's key, so re-pointing it at a hidden surface would hide it |
 | `MissionsLoopControls` | `UiComplexityMode.cs` | HIDE | `MissionsWindowUI.ShowsLoopAuthoringControls` (read at each draw site) | the loop grid (`Warp to...`, `Loop`, the period cell), the summary's `Next launch` piece, the include checkboxes, the per-vessel interval rows, the foreign partner-journey rows and the loop-selection styling. NOT the `Route` button, `Watch`, `Rewind` / `Forward`, `Log`, the collapse caret, `Fly` / `Seal` or `Go to` |
 | `SettingsSectionLooping` | `:110` | HIDE (`:185`) | `UI/SettingsWindowUI.cs:345`, `:378` | the Looping section |
-| `LogisticsRouteTuning` | `UI/UiComplexityMode.cs` | HIDE | `UI/LogisticsRoutePresentation.cs` (`ShowsRouteTuning`, latched once per pass in `LogisticsWindowUI.DrawWindow`) | the Every stepper (Basic reads the interval), the Runs column, Priority, a linked route's Unlink, Flights used, the manual-looping clause |
+| `LogisticsRouteTuning` | `UI/UiComplexityMode.cs` | HIDE | `UI/LogisticsRoutePresentation.cs` (`ShowsRouteTuning`, latched once per pass in `LogisticsWindowUI.DrawWindow`) | the Runs column, a linked route's Unlink, Flights used, the manual-looping clause |
 | `SettingsSectionDiagnostics` | `:113` | HIDE (`:186`) | `UI/SettingsWindowUI.cs:393` | the Diagnostics section, and with it the only reopen path to `TestRunnerUI` |
 | `SettingsSectionSampleDensity` | `UiComplexityMode.cs` | HIDE | `SettingsWindowUI.DrawSettingsWindow` | the sample-density section |
 
@@ -3046,7 +3078,7 @@ the full rows; the per-subsystem row counts are in the table above.
 | H12 | 20 playback skip reasons; one has a control | `GhostPlaybackEvents.cs:5-56`, counters `:110-133`, log `GhostPlaybackEngine.cs:893-914` |
 | H13 | `historical-not-replayed`: a recording the player only moved forward past is completely inert - no ghost, no map icon, no terminal spawn | `PlaybackScopeTracker.cs:34` |
 | H14 | 15 + 6 spawn refusals, and `TerminalOrbitSpawnSafety` can latch a recording permanently unspawnable | `GhostPlaybackLogic.cs:8031-8215`; `VesselSpawner.cs:1921`+; `TerminalOrbitSpawnSafety.cs:273`, `:296` |
-| H15 | Every watch-mode auto-exit and 4 of 5 entry refusals are silent; only the watch range case (200 km) posts | `WatchModeController.cs:2672`, `:2695`, `:2773`, `:3652`, `:3730`, `:1788`, `:1800`, `:1816`, message `:1839` |
+| H15 | Every watch-mode auto-exit and 4 of 5 entry refusals are silent; only the watch range case (50 km) posts | `WatchModeController.cs:2672`, `:2695`, `:2773`, `:3652`, `:3730`, `:1788`, `:1800`, `:1816`, message `:1839` |
 | D2 | `SpawnWarningUI.ShouldShowWarning` / `FormatWarningText` and `SpawnCollisionDetector.CheckWarningProximity` are dead, so the pre-spawn collision warning does not exist in game | `SpawnWarningUI.cs:23`, `:40`; `SpawnCollisionDetector.cs:973` |
 | D3 | `GhostCommNetRelay` is dead while a live Harmony patch cites it as the justification for destroying each ghost's `CommNetVessel` | `GhostCommNetRelay.cs:35`, `:207`, `:239`, `:389`; `Patches/GhostVesselLoadPatch.cs:446`, `:459` |
 | D10 | `IsOverlapPerInstanceGateOn()` returns a constant; the documented OFF branch cannot execute | `GhostMapPresence.cs:76`, branch `:11416-11433` |
@@ -3581,7 +3613,7 @@ class of defect the Milestones `Rewards` overflow belongs to:
 | Missions tab | 20 / 30 / expand / 120 / 110 / 85 / 120 / 116 (`ColW_*`; Interact = `InteractButtonWidth` 100 + 2 x `InteractCellInset` 8); Interact pair halves 48 + gap 4; loop grid column B 150 (`LoopGridColumnBWidth`, also `LoopCellWidth`), column C 72 (`LoopGridColumnCWidth`); `ColHeaderHeight` 32; `CompositionRowMinHeight` 22 |
 | Timeline | `timeColumnWidth` fits the widest date in the list or the countdown label (since 2026-12-12, dates printed without commas; was measured from `Y999, D999, 00:00`, before that a fixed 160), every row action (`W`, `FF`, `R`, `Fly`, `Seal`, `Go to`) 48 (`MissionsWindowUI.InteractPairButtonWidth`), warp button 186, warp fields 36; the six filter / preset cells are responsive at `Max(93, (width - 50) / 6)` (`ComputeFilterCellWidth`) |
 | Kerbals | Roster 210 / 220 / expand; Flights 130 / expand / 110 (`KerbalsWindowUI.ColW_*`) |
-| Logistics | routes 30 / expand / 200 / 150 / 80 (Advanced only) / 135 / 260 / Interact (measured, at least 116) = 891 fixed in Basic, 971 in Advanced; candidates 30 / expand / 260 / 150 / Interact = 556 fixed (`UI/LogisticsWindowUI.cs`, `ColW_*`) |
+| Logistics | routes 30 / expand / 200 / 80 (Advanced only) / 135 / 260 / Interact (measured, at least 116) = 741 fixed in Basic, 821 in Advanced; candidates 30 / expand / 260 / 150 / Interact = 556 fixed (`UI/LogisticsWindowUI.cs`, `ColW_*`) |
 | Structure | 130 / expand / 185 / 160 (`StructureListWindowUI.ColW_*`; Log and Route History) |
 | Settings | 45 auto-loop field, 40 unit button, 85 audio label, 35 percent label |
 | Real Spawn Control | expand / 60 / 70 / 90 / 110 / 70 / 100 (`SpawnControlUI.SpawnColW_*`); `Close` 132 |

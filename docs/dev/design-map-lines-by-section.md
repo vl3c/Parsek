@@ -366,6 +366,8 @@ As built (2026-12-21, `TakeLinePieces`, pure half `MapLinePieces`):
 - Unchanged: a `SurfaceOrAir` group (a stay on the ground, a drive, a flight in the air) keeps its
   chain run, and a run with no group (loops, re-aim, overlap copies, routes, an EVA recording, 2.8)
   is not extended. It is not limited to a rewatch: any non-looped ghost had the same cut.
+  For a route this leaves the run to the dock out of the line ahead when the docking recording hangs
+  on a branch point (todo MAP-ROUTE-LINE-STOPS-BEFORE-THE-DOCK, waits for a ruling).
 
 Every member of a chain run belongs to the same line, so the run takes its groups from the member
 that holds the head (falling back to the other members' answers in order); a group may cross a
@@ -1064,6 +1066,20 @@ and geometric gates changed; the window, adjacency, clip and intervening-leg rul
   (at most `BridgeMergeSampleCount` = 60). A drawn bridge trims its cached arc to that join index
   (`TrimArcUnderBridge(atLegStart, len, joinIndex, ...)`), so the conic's lead-in is replaced, never
   double-drawn.
+- Samples close enough for the length (todo MAP-BRIDGE-OVER-A-LONG-COAST, 2027-01-01). The samples
+  follow the coast (a third of its duration, of one lap at most, in 60 steps; the 180 of a cached arc),
+  so a coast of two days has one every 1,029 s, and the first one past the seam was 2,278 km away for a
+  wanted 33 km: the bridge was then a straight line through empty space beside the orbit. A join
+  more than 1.25 x the wanted length away (`IsBridgeJoinWithinLength`) is therefore not taken: the
+  conic is sampled again close to the seam, over that span halved until it covers twice the time the
+  length needs at the conic's speed (`ResolveBridgeSpanHalvings`, `ConicSpeedAtRadius`; cached per
+  halving, because the length changes a little every frame), at a conic's start and at its end alike.
+  The span only gets shorter, so a conic of many laps stays inside a third of one. If even that gives no near
+  join, no bridge draws (`Seam bridge skipped (no join near the wanted length)`). Such a join lies between
+  two samples of a cached arc, so the arc's drawn end is moved to the join (`TrimArcToJoinPoint`); a
+  whole-sample trim would leave a hole as long as the wrong bridge was. A coast whose samples were close
+  enough keeps them and its join. The orbit the ship is on is drawn by stock and cannot be trimmed: the
+  bridge lies on it over the join length (within 100 m for the flight of the report).
 - Shape. `TryBuildSeamBridgeCurve`, a cubic Hermite from the leg's drawn end to the join point: it
   leaves along the leg's last drawn direction and enters along the conic's drawn direction at the
   join (the central difference of the neighbouring samples), both tangents scaled to the chord. A
@@ -1073,7 +1089,7 @@ and geometric gates changed; the window, adjacency, clip and intervening-leg rul
   the bridge (`Seam bridge skipped (no smooth curve ...)`). Every bridge draws 61 points from fixed
   buffers.
 - Logs: every skip and draw rate-limit key carries the side. `Seam bridge drawn:` adds
-  `shape=hermite join= gapKm= joinLenKm= seamDt= tangentKm= curveDevKm= anchored=`; the angle, meet
+  `shape=hermite join= gapKm= joinLenKm= joinAtKm= halvings= seamDt= tangentKm= curveDevKm= anchored=`; the angle, meet
   and overshoot skips add `measured=drawn anchored=`.
 - Cells: `SeamBridgeCurveTests` (endpoints, tangent continuity at both ends, no dip into the body,
   length monotonic and bounded, join walk, the Mun 6 measurement and a source gate on where the seam

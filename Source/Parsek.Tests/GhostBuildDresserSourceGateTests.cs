@@ -24,6 +24,7 @@ namespace Parsek.Tests
         {
             "GhostVisualBuilder::BuildFairingVisual",  // the generated cone
             "SpaceObjectGhostVisual::Attach",          // the generated rock
+            "GhostVisualBuilder::DrawSupercavityLayer", // the gas bubble of a supercavitator, generated
             "GhostDecal::Cover",                       // a decal's own material over a dressed hull
             "ProceduralPartCopy::AttachShroud",        // on the hidden part copy; AddPartVisuals copies and dresses it
             "GhostPaintCopy::Mirror",                  // a hidden part copy for a paint mod; GhostPaintStore puts its paint on the dressed ghost
@@ -75,7 +76,7 @@ namespace Parsek.Tests
             Assert.Equal(new[]
             {
                 "GhostVisualBuilder::AddPartVisuals",
-                "GhostVisualBuilder::CloneEvaPack",
+                "GhostVisualBuilder::CloneShownRenderers",
                 "GhostVisualBuilder::CloneSkinnedMeshRenderers",
                 "GhostVisualBuilder::MirrorRealChuteLibraryRenderers",
                 "GhostVisualBuilder::TryBuildParachuteInfo",

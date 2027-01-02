@@ -16,12 +16,17 @@ id = "RFX-1-reentry-glow-on-replayed-descent"
 # THE TIME (from the recording's points; `harness/lib/test_reentry_glow_lane.py`):
 #   UT       height   speed      distance to the pod
 #   22577    38 km    1933 m/s   120 km
-#   22585    37 km    1886 m/s   107 km   <- the jump
 #   22609    31 km    1619 m/s    67 km
+#   22622    27 km    1325 m/s    48 km   <- the jump
 #   22630    25 km    1135 m/s    39 km
-# Stock's own scalar is at full from about UT 22577 to 22619 and above the cell's 0.1 line
-# until about UT 22640, so the cell (a ghost respawn, a watch, 8 s at most) has 50 s. From
-# UT 22577 the ghost is inside the 120 km drawing range and the 200 km watch range.
+#   22640    22 km     877 m/s    30 km
+# Stock's own scalar is at full from about UT 22577 to 22619, 0.82 at 22622, above 0.5 until about
+# 22631 and above the cell's 0.1 line until about UT 22639, so the cell (a ghost respawn, a watch,
+# 8 s at most) has 17 s. From UT 22620.7 the ghost is inside the 50 km near watch.
+#
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): the jump went
+# to 22585, 107 km out (`2026-12-25_1513`), where the cell's watch would now be a far watch started
+# inside a test batch. At 22622 it is a near watch again, on a ghost a little less hot.
 #
 # The batch start ends any watch and rebuilds the ghosts, so the cell enters the watch
 # itself: beyond 10 km only a watched ghost gets effects.
@@ -31,7 +36,7 @@ id = "RFX-1-reentry-glow-on-replayed-descent"
 # by the calibration discipline (green 2026-12-25_1513, 82 s wall).
 # =====================================================================================
 tier = "operator"
-description = "The ghost of a real flown reentry glows: on kerbin-splashdown-recorded the looped B4 flight is jumped to its hottest stretch (37 km, 1.9 km/s, 107 km from the landed pod) and the LiveGhostReentryFx cell watches the ghost and requires its reentry effect lit wherever stock's own numbers say it should be."
+description = "The ghost of a real flown reentry glows: on kerbin-splashdown-recorded the looped B4 flight is jumped to the last hot stretch the near watch reaches (27 km, 1.3 km/s, 48 km from the landed pod) and the LiveGhostReentryFx cell watches the ghost and requires its reentry effect lit wherever stock's own numbers say it should be."
 instanceProfile = "stock-minimal"
 tags = ["RFX-1", "loop-playback", "ghost-fx", "reentry-fx", "watch-mode", "ingame-batch",
         "kerbin", "sandbox", "flown"]
@@ -51,7 +56,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
   { cmd = "MissionConfig", args = { tree = "c05c834cd2754892b4588e7ce9220c3f", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "c05c834cd2754892b4588e7ce9220c3f" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "22585" },                               expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "22622" },                               expect = "OK", budget = 300 },
   { cmd = "ExitMapView",                                                     expect = "OK" },
   { cmd = "RunTests", args = { category = "LiveGhostReentryFx" },            expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },

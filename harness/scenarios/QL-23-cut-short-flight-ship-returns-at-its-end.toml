@@ -95,6 +95,9 @@ spawnedVessels = { min = 1, max = 1 }
 required = [
   # boot 2: the flight takes the ending of its ship in the save, and is committed with it.
   "MISSIONMARK label=ql23-root-([0-9a-f]{32})-end [\\s\\S]*?\\[harness\\] ---- relaunch: boot 2 [\\s\\S]*?\\[FlightCutShort\\] Ending taken from the ship in the save \\(cold-load outside-flight\\): rec=\\1 'Kerbal X' pid=[1-9][0-9]* debris=False terminal=Orbiting situation=ORBITING orbitBody=Kerbin surfaceBody=<none> snapshot=True [\\s\\S]*?Limbo-preserving full-fidelity auto-commit \\(cold-load outside-flight, state=Limbo\\): tree='[^'\\r\\n]*' recordings=1 spawnable=1 snapshotsPreserved=1 snapshotsReleased=0[\\s\\S]*?MISSIONMARK label=ql23-committed-1-a-\\1-end ",
+  # What is aboard, and the end half of the run's own cargo record, come from that ship too
+  # (todo END-FACTS-NOT-SAVED, CUT-SHORT-FLIGHT-RUN-MANIFEST-HAS-NO-END).
+  "\\[harness\\] ---- relaunch: boot 2 [\\s\\S]*?End amounts from the end snapshot: rec=([0-9a-f]{32}) 'Kerbal X' terminal=Orbiting resources=[1-9][0-9]* [\\s\\S]*?RouteRunManifest end from the saved ship: recording=\\1 startRes=[1-9][0-9]* endRes=[1-9][0-9]*",
   "MISSIONMARK label=ql23-committed-[\\s\\S]*?invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
   # After the rewind the ship appears at the end of its flight, once.
   "loadgame player-load: firing [\\s\\S]*?\\[Spawner\\] Orbital vessel spawn for #[0-9]+ \\(Kerbal X\\) pid=([0-9]+) [^\\r\\n]*terminal=Orbiting[\\s\\S]*?MISSIONMARK label=ql23-spawned-1-a-[0-9a-f]{32}-true-\\1-end ",

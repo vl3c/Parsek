@@ -330,6 +330,70 @@ namespace Parsek.Tests
             return head.BodyRelative;
         }
 
+        /// <summary>
+        /// Lane V49M's stop before the burn at Kerbin (todo MAP-BRIDGE-OVER-A-LONG-COAST): on both launches
+        /// the burn's line is drawn ahead there, it begins kilometres past the coast of two days it ends, and
+        /// the bridge between them needs samples closer than the coast's own. The line the game then writes is
+        /// the one the lane asks for.
+        /// </summary>
+        [Fact]
+        public void V49MsStopBeforeTheKerbinBurn_BridgesACoastOfDays()
+        {
+            Load("minmus-duna-recorded");
+            CelestialBody kerbin = stock["Kerbin"];
+            int index = u.TransferMemberIndex, n = GhostTrajectoryPolylineRenderer.BridgeMergeSampleCount;
+            const double burnUT = MoonLaunchLaneSpecTests.V49MKerbinBurnUT;
+            GhostTrajectoryPolylineRenderer.LegPolyline leg = GhostTrajectoryPolylineRenderer
+                .BuildLegsForRecording(rec).Single(l => l.bodyName == "Kerbin" && Math.Abs(l.startUT - burnUT) < 10.0);
+            string spec = MoonLaunchLaneSpecTests.Spec(MoonLaunchLaneSpecTests.V49M);
+            string wanted = MoonLaunchLaneSpecTests.Patterns(spec, "required").Single(p => p.Contains("Seam bridge drawn"));
+            for (long k = 0; k <= 1; k++)
+            {
+                double live = LiveAt(k, burnUT - 300.0);
+                StandAt(live);
+                // The line ahead of the ship reaches past the burn, and no aimed orbit stands for it.
+                List<OrbitSegment> drawn = TrajectoryMath.CoalesceSameOrbitFragments(
+                    GhostMapPresence.ResolveEffectiveMapOrbitSegments(
+                        index, rec.RecordingId, rec.OrbitSegments, live, set, out long window));
+                Assert.Equal(k, window);
+                ForwardRenderWindow.ForwardWindow ahead = ForwardRenderWindow.ComputeForwardWindow(
+                    drawn, burnUT - 300.0, b => stock[b].gravParameter, rec.EndUT, rec.StartUT);
+                Assert.True(ahead.StopUT >= leg.endUT, "the line stops at " + ahead.StopUT.ToString("R", IC));
+                GhostTrajectoryPolylineRenderer.TryResolveReaimedLegFilter(index, rec, live, set, out ReaimedLegFilter filter);
+                Assert.False(filter.Supersedes(rec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT));
+
+                OrbitSegment coast = drawn.Single(s => s.bodyName == "Kerbin" && Math.Abs(s.endUT - burnUT) < 0.01);
+                double span = GhostTrajectoryPolylineRenderer.ComputeBridgeSampleSpanSeconds(coast.startUT, coast.endUT,
+                    ForwardRenderWindow.ComputePeriod(coast.semiMajorAxis, kerbin.gravParameter));
+                Vector3d[] Slice(double seconds) => Enumerable.Range(0, n + 1).Select(i => OnOrbit(kerbin, coast,
+                    GhostTrajectoryPolylineRenderer.BridgeSampleUT(coast.startUT, coast.endUT, seconds, true, n - i))).ToArray();
+                Vector3d[] far = Slice(span);
+                double legUT = leg.recordedUTs[0], seamDt = legUT - coast.endUT;
+                Vector3d legStart = HeadOn(index, rec, leg, kerbin, legUT, LiveAt(k, legUT), out bool anchored, out _);
+                var seam = GhostTrajectoryPolylineRenderer.MeasureDrawnSeam(legStart, far[0],
+                    GhostTrajectoryPolylineRenderer.ResolveSliceOnwardTangent(far, n, 0));
+                Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.Curve, seam.Kind);
+                double gap = (far[0] - legStart).magnitude, speed = GhostTrajectoryPolylineRenderer.ConicSpeedAtRadius(
+                    kerbin.gravParameter, coast.semiMajorAxis, far[0].magnitude);
+                double length = GhostTrajectoryPolylineRenderer.ComputeBridgeJoinLength(gap, far[0].magnitude, seamDt, speed);
+                Assert.False(GhostTrajectoryPolylineRenderer.IsBridgeJoinWithinLength((far[1] - far[0]).magnitude, length));
+                int halvings = GhostTrajectoryPolylineRenderer.ResolveBridgeSpanHalvings(span, length, speed);
+                Vector3d[] near = Slice(GhostTrajectoryPolylineRenderer.HalvedBridgeSpanSeconds(span, halvings));
+                int join = GhostTrajectoryPolylineRenderer.ResolveBridgeJoinIndex(near, n, length);
+                double joinAt = GhostTrajectoryPolylineRenderer.BridgeLengthToIndex(near, join);
+                Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeJoinWithinLength(joinAt, length));
+                Assert.True(GhostTrajectoryPolylineRenderer.IsSeamGapAhead(legStart, near[0],
+                    GhostTrajectoryPolylineRenderer.ResolveSliceOnwardTangent(near, n, 0)));
+                string line = GhostTrajectoryPolylineRenderer.FormatSeamBridgeDrawn(rec.RecordingId, 0, "start",
+                    "sampled-conic", seam.AngleRad * 180.0 / Math.PI, coast.bodyName, join, gap / 1000.0, length / 1000.0,
+                    seamDt, gap / 1000.0, 0.0, anchored, 0.0, joinAt / 1000.0, halvings);
+                output.WriteLine("w" + k + " coast=" + (coast.endUT - coast.startUT).ToString("F0", IC) + "s far="
+                    + ((far[1] - far[0]).magnitude / 1000.0).ToString("F0", IC) + "km stop=" + ahead.StopUT.ToString("F1", IC)
+                    + " leg=" + leg.startUT.ToString("F1", IC) + ".." + leg.endUT.ToString("F1", IC) + " " + line);
+                Assert.Matches(wanted, "[Parsek][VERBOSE][GhostMap] " + line);
+            }
+        }
+
         /// <summary>A landing waits its turn out on the clock, so its unit has no turn to hand its samples;
         /// a window that did not turn keeps the launch side's own clock object.</summary>
         [Fact]

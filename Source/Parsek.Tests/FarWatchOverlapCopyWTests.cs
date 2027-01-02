@@ -116,11 +116,11 @@ namespace Parsek.Tests
         }
 
         // catches: the copy's range read from the drone instead of the ship: the far-watch decision
-        // the step routes through hands back a copy within 200 km of the ship and follows a far one.
+        // the step routes through hands back a copy within 30 km of the ship and follows a far one.
         [Theory]
-        [InlineData(170000.0, true, (int)FarWatchOverlapCopyStep.HandBack)]
-        [InlineData(260000.0, true, (int)FarWatchOverlapCopyStep.Follow)]
-        [InlineData(170000.0, false, (int)FarWatchOverlapCopyStep.Follow)]
+        [InlineData(25000.0, true, (int)FarWatchOverlapCopyStep.HandBack)]
+        [InlineData(45000.0, true, (int)FarWatchOverlapCopyStep.Follow)]
+        [InlineData(25000.0, false, (int)FarWatchOverlapCopyStep.Follow)]
         [InlineData(double.NaN, true, (int)FarWatchOverlapCopyStep.Refused)]
         public void Routed_ThroughTheFarWatchDecision(double distToShip, bool onShipBody, int want)
         {

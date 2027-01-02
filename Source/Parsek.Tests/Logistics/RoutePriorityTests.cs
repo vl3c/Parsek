@@ -6,9 +6,7 @@ using Xunit;
 namespace Parsek.Tests.Logistics
 {
     /// <summary>
-    /// Pins the pure priority-stepper helper <see cref="RoutePriority"/> (M1,
-    /// design D8). The stepper logic mirrors <see cref="RouteCadence"/> so the
-    /// clamp + no-op + Info-log shape is testable without IMGUI. Runs Sequential
+    /// Pins the pure priority-stepper helper <see cref="RoutePriority"/> without IMGUI. Runs Sequential
     /// because <see cref="RoutePriority.Apply"/> logs through the global static
     /// sink.
     /// </summary>
@@ -30,37 +28,36 @@ namespace Parsek.Tests.Logistics
             ParsekLog.SuppressLogging = true;
         }
 
-        // ==================================================================
-        // ClampPriority (the floor invariant)
-        // ==================================================================
-
+        // catches: the sign turned the wrong way, so "+" makes a route less important.
         [Theory]
-        [InlineData(-5, 0)]
-        [InlineData(-1, 0)]
-        [InlineData(0, 0)]
-        [InlineData(1, 1)]
-        [InlineData(7, 7)]
-        public void ClampPriority_FloorsAtZero(int input, int expected)
+        [InlineData(0, "0")]
+        [InlineData(1, "-1")]
+        [InlineData(-1, "+1")]
+        [InlineData(150, "-150")]
+        public void TheWindowShowsTheHigherNumberForTheMoreImportantRoute(int stored, string shown)
         {
-            Assert.Equal(expected, Route.ClampPriority(input));
-        }
-
-        // ==================================================================
-        // Step
-        // ==================================================================
-
-        // catches: the "-" button driving the priority below the 0 floor.
-        [Fact]
-        public void Step_MinusAtFloor_StaysZero()
-        {
-            Assert.Equal(0, RoutePriority.Step(0, -1));
+            Assert.Equal(shown, RoutePriority.Format(RoutePriority.Shown(new Route { DispatchPriority = stored })));
         }
 
         [Fact]
-        public void Step_PlusAndMinus_AdjustByOne()
+        public void Step_PlusMakesMoreImportant_AndStopsAtTheBound()
         {
-            Assert.Equal(3, RoutePriority.Step(2, +1));
-            Assert.Equal(1, RoutePriority.Step(2, -1));
+            var plus = new Route { Id = "a", DispatchPriority = RoutePriority.Step(0, +1) };
+            var zero = new Route { Id = "b" };
+            Assert.True(RouteOrchestrator.CompareRoutesForTick(plus, zero) < 0);
+            Assert.Equal(3, RoutePriority.Step(2, -1));
+            Assert.Equal(-99, RoutePriority.Step(-99, +1));
+            Assert.Equal(99, RoutePriority.Step(99, -1));
+        }
+
+        // catches: a number of an older save beyond the bound stuck there, or thrown back to the bound, which makes two
+        // routes equal that were not.
+        [Fact]
+        public void Step_FromBeyondTheBound_ComesBackOneByOne()
+        {
+            Assert.Equal(149, RoutePriority.Step(150, +1));
+            Assert.Equal(150, RoutePriority.Step(150, -1));
+            Assert.Equal(-int.MaxValue, RoutePriority.Step(-int.MaxValue, +1));
         }
 
         // ==================================================================
@@ -82,19 +79,16 @@ namespace Parsek.Tests.Logistics
                 l.Contains("[Route]") && l.Contains("RoutePriority") && l.Contains("priority 0->2"));
         }
 
-        // catches: the floor clamp being skipped on apply (a negative input
-        // landing a sub-floor priority).
+        // catches: a negative number, the more important side, refused as it was before 1.0.7.
         [Fact]
-        public void Apply_Negative_ClampsToZero()
+        public void Apply_Negative_IsMoreImportant()
         {
             var route = new Route { Id = "priority-test-route", DispatchPriority = 4 };
 
-            bool changed = RoutePriority.Apply(route, -3);
-
-            Assert.True(changed);
-            Assert.Equal(0, route.DispatchPriority);
+            Assert.True(RoutePriority.Apply(route, -3));
+            Assert.Equal(-3, route.DispatchPriority);
             Assert.Contains(logLines, l =>
-                l.Contains("[Route]") && l.Contains("RoutePriority") && l.Contains("priority 4->0"));
+                l.Contains("[Route]") && l.Contains("priority 4->-3") && l.Contains("shown=+3"));
         }
 
         // catches: a no-op edit (same value) being treated as a change and
@@ -110,19 +104,6 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(2, route.DispatchPriority);
             Assert.Contains(logLines, l =>
                 l.Contains("[Route]") && l.Contains("RoutePriority.Apply") && l.Contains("no-op"));
-        }
-
-        // catches: a negative input that clamps to the CURRENT value being
-        // treated as a change (clamp-then-compare must no-op).
-        [Fact]
-        public void Apply_NegativeOntoZero_NoOp_ReturnsFalse()
-        {
-            var route = new Route { Id = "priority-test-route", DispatchPriority = 0 };
-
-            bool changed = RoutePriority.Apply(route, -1);
-
-            Assert.False(changed);
-            Assert.Equal(0, route.DispatchPriority);
         }
 
         [Fact]

@@ -32,13 +32,8 @@ namespace Parsek
                         latitude, longitude, home.PadLatitude, home.PadLongitude, bodyRadius)
                     <= DistanceThresholds.KscGhosts.CullDistanceMeters))
                 return WaitPlaceFar;
-            LaunchSiteZoneHit hit = LaunchSiteExclusionZones.ClassifyOnBody(
-                bodyName, bodyIsHomeWorld: true, latitude, longitude, bodyRadius,
-                SpawnCollisionDetector.DefaultKscExclusionRadiusMeters, siteCircles);
-            return hit.IsHit
-                ? LaunchSiteExclusionZones.DescribeSite(hit.SiteName) + " "
-                    + SpawnCollisionDetector.DescribeKscExclusionZone(hit.Kind)
-                : null;
+            return WaitingShipOnLaunchSite.SiteAt(
+                bodyName, bodyIsHomeWorld: true, latitude, longitude, bodyRadius, siteCircles);
         }
 
         /// <summary>

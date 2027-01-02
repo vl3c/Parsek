@@ -13,7 +13,7 @@ namespace Parsek.Tests
     [Collection("Sequential")]
     public class CrewSeatingTests : IDisposable
     {
-        private const string Jeb = "Jebediah Kerman", Bill = "Bill Kerman", Bob = "Bob Kerman";
+        private const string Jeb = "Jebediah Kerman", Bill = "Bill Kerman", Bob = "Bob Kerman", Tom = "Tomlock Kerman";
         private const uint Pod = 11, Cabin = 13;
 
         private readonly List<string> logLines = new List<string>();
@@ -84,7 +84,7 @@ namespace Parsek.Tests
             Assert.Equal(CrewSeatingChange.Added, CrewSeatingList.Record(ref list, 14, Crew(Seat(Pod, 1, Jeb), Seat(Cabin, 2, Bill))));
         }
 
-        // A stand-in is written under the name of the kerbal they stand in for, and both can be aboard.
+        // A layout from before the stand-ins were named has them under the name of the kerbal they stand in for.
         [Theory]
         [InlineData(Pod, 0, Cabin, 0)]
         [InlineData(Pod, 0, Pod, 1)]
@@ -183,6 +183,116 @@ namespace Parsek.Tests
             var again = new ConfigNode("RECORDING");
             CrewSeatingCodec.Serialize(again, read);
             Assert.Equal(node.ToString(), again.ToString());
+        }
+
+        private static CabinSeat StandIn(uint part, int seat, string kerbal, string standsInFor) =>
+            new CabinSeat { PartPid = part, Seat = seat, Kerbal = kerbal, StandsInFor = standsInFor };
+
+        private static string[] Both(CrewSeating layout) =>
+            layout.Seats.Select(s => s.PartPid + "/" + s.Seat + "/" + s.Kerbal + "/" + (s.StandsInFor ?? "-")).ToArray();
+
+        // catches: a kerbal and the stand-in who holds his place, both aboard, read as one of them twice.
+        [Fact]
+        public void AStandInIsNotedByHisOwnName_BesideTheKerbalHeStandsInFor()
+        {
+            List<CabinSeat> seats = Crew(Seat(Pod, 1, Jeb), Seat(Pod, 0, Tom), Seat(Cabin, 0, Bill));
+            CrewSeatingTracker.NoteStandIns(seats, seats.Select(s => s.Kerbal).ToList(),
+                new Dictionary<string, string> { { Jeb, Tom } });
+            var rec = new Recording { RecordingId = "both" };
+            Assert.Equal(CrewSeatingChange.Added, CrewSeatingTracker.Note(rec, 10, seats));
+            Assert.Equal(new[] { "11/0/" + Tom + "/" + Jeb, "11/1/" + Jeb + "/-", "13/0/" + Bill + "/-" }, Both(rec.CrewSeatings[0]));
+            Assert.Contains(logLines, l => l.Contains(Tom + " part=11 seat=0 for='" + Jeb + "'; " + Jeb + " part=11 seat=1; "));
+            // The two trade seats.
+            Assert.Equal(CrewSeatingChange.Added, CrewSeatingTracker.Note(rec, 11,
+                Crew(Seat(Pod, 0, Jeb), StandIn(Pod, 1, Tom, Jeb), Seat(Cabin, 0, Bill))));
+
+            // The seat lines have the snapshots' names, which is what an older build reads.
+            var node = new ConfigNode("RECORDING");
+            CrewSeatingCodec.Serialize(node, rec.CrewSeatings);
+            ConfigNode first = node.GetNode("CREW_SEATS").GetNodes("LAYOUT")[0];
+            Assert.Equal(new[] { "11,0," + Jeb, "11,1," + Jeb, "13,0," + Bill }, first.GetValues("seat"));
+            Assert.Equal("1", first.GetValue("standIns"));
+            Assert.Equal(new[] { "0," + Tom }, first.GetValues("standIn"));
+            List<CrewSeating> read = CrewSeatingCodec.Deserialize(node, "both");
+            Assert.Equal(rec.CrewSeatings.Select(Both), read.Select(Both));
+            Assert.All(read, layout => Assert.True(layout.NamesStandIns));
+
+            // A cut keeps them for the later piece.
+            CrewSeating opens = CrewSeatingList.SplitAtUT(ref read, 20)[0];
+            Assert.True(opens.NamesStandIns);
+            Assert.Equal(Both(rec.CrewSeatings[1]), Both(opens));
+        }
+
+        [Theory]
+        [InlineData("1")]
+        [InlineData("1", "1," + Tom)]
+        [InlineData("1", "x," + Tom)]
+        [InlineData("1", "0,")]
+        [InlineData("2", "0," + Tom, "0," + Bill)]
+        [InlineData(null, "0," + Tom)]
+        public void StandInsThatDoNotFitTheSeats_AreHeldAsTheyAre(string count, params string[] standIns)
+        {
+            var node = new ConfigNode("RECORDING");
+            ConfigNode layout = node.AddNode("CREW_SEATS").AddNode("LAYOUT");
+            layout.AddValue("ut", "10");
+            layout.AddValue("seat", "11,0," + Jeb);
+            if (count != null) layout.AddValue("standIns", count);
+            foreach (string standIn in standIns) layout.AddValue("standIn", standIn);
+            List<CrewSeating> read = CrewSeatingCodec.Deserialize(node, "rec");
+            Assert.True(read[0].IsRaw);
+            var again = new ConfigNode("RECORDING");
+            CrewSeatingCodec.Serialize(again, read);
+            Assert.Equal(node.ToString(), again.ToString());
+        }
+
+        private static ConfigNode With(ConfigNode ship, params string[] seated)
+        {
+            ConfigNode record = ship.AddNode(KerbalsModule.SeatedStandInNodeName);
+            foreach (string pair in seated) record.AddValue("seat", pair);
+            return ship;
+        }
+
+        // A layout written before 1.0.7 does not say who sat there: the flight's snapshots do, without the seat.
+        [Fact]
+        public void AnOlderLayout_TakesTheStandInsFromTheSnapshots()
+        {
+            var node = new ConfigNode("RECORDING");
+            ConfigNode written = node.AddNode("CREW_SEATS").AddNode("LAYOUT");
+            written.AddValue("ut", "10");
+            written.AddValue("seat", "11,0," + Jeb);
+            written.AddValue("seat", "13,0," + Jeb);
+            List<CrewSeating> old = CrewSeatingCodec.Deserialize(node, "old");
+            Assert.False(old[0].NamesStandIns);
+            var again = new ConfigNode("RECORDING");
+            CrewSeatingCodec.Serialize(again, old);
+            Assert.Equal(node.ToString(), again.ToString());
+
+            string[] tomFirst = { "11/0/" + Tom + "/" + Jeb, "13/0/" + Jeb + "/-" };
+            Assert.Equal(tomFirst, Both(CrewOwnNames.Seatings(old, With(Ship(Jeb), Jeb + "|" + Tom), null)[0]));
+            Assert.Equal(tomFirst, Both(CrewOwnNames.Seatings(old, Ship(Jeb), With(Ship(Jeb), Jeb + "|" + Tom))[0]));
+            Assert.Equal(new[] { "11/0/" + Jeb + "/-", "13/0/" + Jeb + "/-" }, Both(old[0]));
+            Assert.Same(old, CrewOwnNames.Seatings(old, Ship(Jeb), null));
+            // Seats with own names are the word on it.
+            var named = new List<CrewSeating> { new CrewSeating { UT = 10, NamesStandIns = true, Seats = Crew(Seat(Pod, 0, Jeb)) } };
+            Assert.Same(named, CrewOwnNames.Seatings(named, With(Ship(Jeb), Jeb + "|" + Tom), null));
+        }
+
+        // catches: the moment before the first entry falling back to the snapshot's seats because both are
+        // in one part under one name.
+        [Fact]
+        public void TheCabinViewNamesThemApart()
+        {
+            ConfigNode ship = With(Ship(Jeb, Jeb), Jeb + "|" + Tom);
+            var list = new List<CrewSeating>
+            {
+                new CrewSeating { UT = 10, NamesStandIns = true, Seats = Crew(Seat(Pod, 0, Jeb), StandIn(Pod, 2, Tom, Jeb)) }
+            };
+            GhostCabinSpec pod = Assert.Single(Cabins(ship, GhostCabinRules.SeatingAt(list, 9.5, ship)));
+            Assert.Equal(new[] { Jeb, null, Tom }, pod.Crew);
+            Assert.Equal(new[] { "IVA, " + Jeb, "IVA, " + Tom }, GhostCabinRules.ViewsOf(pod).Select(GhostCabinRules.ViewName));
+            // A flight without recorded seats has the snapshot's word alone.
+            Assert.Equal(new[] { Tom, Jeb }, Assert.Single(Cabins(ship, null)).Crew);
+            Assert.Equal(new[] { Jeb, Jeb }, ship.GetNode("PART").GetValues("crew"));
         }
 
         [Fact]

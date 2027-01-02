@@ -772,7 +772,7 @@ namespace Parsek.Logistics
             // A hold or launch-alignment argument moves the dock off the uniform arithmetic
             // (an arrival hold before the dock delays it by the hold): count down to the
             // window's instant on the drawn clock instead, the one the run queue fires at.
-            if (CarriesHoldArgs(unit) || unit.Ships != null)
+            if (CarriesHoldArgs(unit) || unit.Ships != null || unit.ShipOnItsWay != null)
                 return TryComputeSecondsToNextDockInstant(
                     unit, nowUT, recordedDockUT, lastObservedLoopCycleIndex, out seconds);
 
@@ -874,7 +874,8 @@ namespace Parsek.Logistics
         /// <paramref name="recordedDockUT"/> has most recently been reached
         /// (<see cref="ComputeDockCycleIndex"/> over <see cref="TryGetRouteLoopState"/>),
         /// or -1 where the clock does not resolve (before the first launch). On a flight with several ships
-        /// under way it is the newest launch up to which all have docked there. The warp
+        /// under way it is the newest launch up to which all have docked there. A ship drawn as it left
+        /// (<see cref="GhostPlaybackLogic.LoopUnit.ShipOnItsWay"/>) has docked when it is seen to. The warp
         /// catch-up reads every instant off this function, so it is the same clock the
         /// ghost is drawn on and the same index the crossing detector compares with a
         /// cursor. Pure: no logging.
@@ -884,9 +885,32 @@ namespace Parsek.Logistics
         {
             if (unit.Ships != null)
                 return NewestDockedShipLaunch(unit.Ships, recordedDockUT, ut);
+            if (unit.ShipOnItsWay != null && ut < unit.ShipOnItsWay.UntilUT
+                && TryGetNumbersAhead(unit, unit.ShipOnItsWay, out long ahead))
+                return Math.Max(-1L, DockCycleIndexAt(unit.ShipOnItsWay.Unit, recordedDockUT, ut) + ahead);
             if (!TryGetRouteLoopState(unit, ut, out double loopUT, out long cycleIndex, out _))
                 return -1;
             return ComputeDockCycleIndex(loopUT, cycleIndex, recordedDockUT);
+        }
+
+        // How far the unit's number of a launch is ahead of the one the run it is drawn by has for it. Both fly the same launches,
+        // which a pushed station moves by less than half the way to the next one. False for one from before the unit's first.
+        private static bool TryGetNumbersAhead(
+            in GhostPlaybackLogic.LoopUnit unit, GhostPlaybackLogic.EarlierLoopRun run, out long ahead)
+        {
+            ahead = 0L;
+            if (!run.Unit.Launches.TryGetActive(run.UntilUT, out long own))
+                return false;
+            double leftUT = run.Unit.Launches.LaunchUT(own);
+            if (!unit.Launches.TryGetActive(leftUT, out long number))
+                number = -1L;
+            double nextUT = unit.Launches.NextLaunchUT(leftUT);
+            if (nextUT - leftUT < (number < 0L ? 0.5 * (unit.Launches.LaunchUT(1L) - nextUT) : leftUT - unit.Launches.LaunchUT(number)))
+                number++;
+            if (number < 0L)
+                return false;
+            ahead = number - own;
+            return true;
         }
 
         /// <summary>
@@ -900,6 +924,7 @@ namespace Parsek.Logistics
         {
             return !unit.Launches.IsListed
                 && unit.Ships == null
+                && unit.ShipOnItsWay == null
                 && HasNoOrStaticCuts(unit)
                 && !unit.HasDescentTrigger
                 && !CarriesHoldArgs(unit);

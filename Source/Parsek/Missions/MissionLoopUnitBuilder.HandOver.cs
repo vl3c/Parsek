@@ -527,7 +527,7 @@ namespace Parsek
         /// station, or the part of a flight at a moon, turns with that station, so every reading of it would carry a ship
         /// along that has left. Docked, the ship is at the real station and leaves with it: from each dock on this unit's own
         /// path counts (<see cref="TryGetWayUnderWay"/>). The launches keep their times and numbers by themselves
-        /// (<c>MissionRelaunchSchedule</c>), and what is paid and held is read off this unit as before. A reading that moves
+        /// (<c>MissionRelaunchSchedule</c>), what is held is read off this unit as before, and a dock is paid when the ship as it is drawn comes to it. A reading that moves
         /// the path by less than <see cref="SameTurnRadians"/> or <see cref="SameWayRadians"/> is followed. What the ship left
         /// by is saved with it (<see cref="SaveRuns"/>). While the route is held because a station left its orbit, no ship is drawn and none is forgotten.
         /// </summary>
@@ -535,6 +535,8 @@ namespace Parsek
             Mission mission, in GhostPlaybackLogic.LoopUnit unit, IReadOnlyList<Recording> committed, IStationGeometrySource source)
         {
             double nowUT = mission.RouteLadderBuildUT;
+            if (WindowsPerLaunch(unit) > 1 && !double.IsNaN(mission.RouteShipsFromUT))
+                return KeepsShipOfSeveral(mission, unit, committed, nowUT, source);
             if (!TurnsWithStations(unit) && unit.MoonLaunch?.Station != null && nowUT > 0.0 && unit.EarlierRun == null && unit.ShipOnItsWay == null)
                 return KeepsTheWayOut(mission, unit, committed, nowUT, source as StationReadings);
             if (!TurnsWithStations(unit) || !(nowUT > 0.0) || unit.EarlierRun != null)

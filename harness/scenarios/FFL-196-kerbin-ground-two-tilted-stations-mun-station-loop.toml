@@ -21,7 +21,8 @@ tier = "operator"
 #   1. the ship from the pad docks with the live Station K (`dock reached ... ghostToStation=` under 100 m);
 #   2. it leaves K and goes round beside it, moving over to its recorded place, in flight and on the map, with no jump at either end of
 #      those laps (no anomaly of the map tracer is allowed);
-#   3. it docks with the live Station L, waits there for the Mun with no jump at either end, crosses into the Mun's space cleanly and docks with the live Station M.
+#   3. it docks with the live Station L, waits there for the Mun with no jump at either end, crosses into the Mun's space cleanly and docks with the live Station M;
+#   4. in that wait, which begins where one recording ends and the next starts, it is drawn by the later one alone.
 # A RED MEANS: at L, `StationHop.TryWaitForItsPlace` was not taken; at the laps beside K, `LowOrbitWait.TryMakeUpToThePlace` or
 # `LoopInsert.BeginsAside`; at M or the second wait, `StationHop.WaitAtTheSecond`.
 #
@@ -198,6 +199,8 @@ required = [
   "(?s)MISSIONMARK label=ffl196-ends-l1 (?:(?!MISSIONMARK label=ffl196-out-l1 ).)*?circling ends: scene=map rec=a0d60761e57f99c3f06e28ebdda5e7e6",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Mun verdict=clean ",
   "(?s)MISSIONMARK label=ffl196-mun1 (?:(?!MISSIONMARK label=ffl196-docked-m1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=129028\\.[01][0-9] [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  # One ship in the wait: the recording that ends there goes off as the later one comes up (todo LOOPED-SHIP-DRAWN-TWICE-IN-A-WAIT).
+  "circling ends: scene=[f]light rec=8796f12a37d79e1e3413a2040d1a2971[\\s\\S]*?MISSIONMARK label=ffl196-round-l0 [\\s\\S]*?MISSIONMARK label=ffl196-before-l1 [\\s\\S]*?circling ends: scene=flight rec=8796f12a37d79e1e3413a2040d1a2971[\\s\\S]*?MISSIONMARK label=ffl196-round-l1 ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

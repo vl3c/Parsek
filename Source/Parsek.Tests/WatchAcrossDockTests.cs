@@ -365,7 +365,7 @@ namespace Parsek.Tests
 
             internal UnitWatch(
                 List<Recording> committed, List<RecordingTree> trees, int watched, string identity,
-                int[] members = null)
+                int[] members = null, Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows = null)
             {
                 this.committed = committed;
                 Watched = watched;
@@ -377,6 +377,8 @@ namespace Parsek.Tests
                 unit = new GhostPlaybackLogic.LoopUnit(
                     ownerIndex: members[0], memberIndices: members,
                     spanStartUT: 0, spanEndUT: 600, cadenceSeconds: 1000, phaseAnchorUT: 0);
+                if (windows != null)
+                    unit = unit.WithMemberWindows(windows);
                 engine.OnLoopCameraAction += e => Events.Add(e);
                 if (trees != null)
                     engine.ResolveWatchedBranchContinuation = (index, isLive) =>
@@ -402,6 +404,43 @@ namespace Parsek.Tests
             }
 
             public void Dispose() => engine.Dispose();
+        }
+
+        private static Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> EndsInto(List<Recording> committed, int row, int next)
+            => new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>
+            {
+                [row] = new GhostPlaybackLogic.LoopUnit.MemberWindow(committed[row].StartUT, committed[row].EndUT).TakenOverAtItsEnd(new[] { next }),
+            };
+
+        // Fails if: a looped ship that waits for hours at the very end of a recording is watched on the old one, which keeps it
+        // drawn beside the next one (its lamps count twice).
+        [Fact]
+        public void LoopUnit_WaitAtTheVeryEnd_FollowsTheNextRecordingAtOnce()
+        {
+            var trees = DockUndockTree(out var committed, shipAfterGuid: ShipGuid);
+            using (var w = new UnitWatch(committed, trees, watched: 0, identity: ShipGuid, windows: EndsInto(committed, 0, 2)))
+            {
+                Assert.Equal(0, w.Step(committed[0].EndUT - 1.0));
+                Assert.Equal(2, w.Step(committed[0].EndUT));
+                Assert.Equal(2, w.Step(committed[0].EndUT));
+                Assert.Single(w.Events);
+            }
+        }
+
+        // Fails if: the camera has nowhere to go during the wait and then misses the end of the old recording.
+        [Fact]
+        public void LoopUnit_WaitAtTheVeryEnd_WithNoAnswer_StillHandsOverWhenTheWindowIsOver()
+        {
+            DockUndockTree(out var committed, shipAfterGuid: ShipGuid);
+            using (var w = new UnitWatch(committed, null, watched: 0, identity: ShipGuid, windows: EndsInto(committed, 0, 2)))
+            {
+                w.Step(committed[0].EndUT - 1.0);
+                committed[2].RecordedVesselGuid = StationGuid;
+                Assert.Equal(0, w.Step(committed[0].EndUT));
+                Assert.Equal(0, w.Step(committed[0].EndUT));
+                committed[2].RecordedVesselGuid = ShipGuid;
+                Assert.Equal(2, w.Step(committed[0].EndUT + 1.0));
+            }
         }
 
         // Fails if: the loop unit's raw launch-guid comparison decides a dock: the merge kept the

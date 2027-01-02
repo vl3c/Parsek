@@ -1366,6 +1366,33 @@ namespace Parsek.Tests
             Assert.Empty(result.HarvestCaps);
         }
 
+        // SpaceDust's gas scoops: their gas has no limit in the window, and the frame
+        // it can miss is bounded by the rate the scoop was read at. A scoop that
+        // gathers 120 units where its first reading said 0.012 a second (it flew into
+        // thicker air) is offered as a route that delivers all it gathered.
+        [Fact]
+        public void AnalyzeTree_ScoopRun_HarvestOrigin_DeliversAllItGathered()
+        {
+            const double rate = 0.012;
+            double frame = rate * 0.02;
+            double dockOre = 120.0 + frame;
+            RecordingTree tree = BuildDrillRunTree(
+                out Recording root, out _,
+                rootStartOre: 0.0, dockOre: dockOre, undockOre: 0.0,
+                kscOrigin: false);
+            RouteHarvestWindow window = OreHarvestWindow(150.0, 400.0, frame, dockOre);
+            window.PlausibleRates = new Dictionary<string, double> { ["Ore"] = double.PositiveInfinity };
+            window.UncappedRates = new Dictionary<string, double> { ["Ore"] = rate };
+            root.RouteHarvestWindows = new List<RouteHarvestWindow> { window };
+
+            RouteAnalysisResult result = RouteAnalysisEngine.AnalyzeTree(tree);
+
+            Assert.True(result.IsEligible, $"got {result.Status}");
+            Assert.True(result.IsHarvestOrigin);
+            Assert.Equal(120.0, result.ResourceDeliveryManifest["Ore"], 6);
+            Assert.Empty(result.HarvestCaps);
+        }
+
         // catches: the edge slack masking a real unwitnessed gain on the same
         // shape: a full second of production ahead of the start read rejects.
         [Fact]

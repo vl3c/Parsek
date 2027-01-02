@@ -420,8 +420,9 @@ the updates below record how each verb arrived.
 > framing set: index=... distance=... pitchDeg=... headingDeg=...` read back from the camera
 > before stock's own pitch clamp runs. The framing is not stored in the watch controller's
 > per-mode camera state, so a later automatic camera-mode change can restore that mode's
-> remembered distance. In a Mission Rewatch the verb frames the ghost already watched and refuses
-> any other `REJECTED far-watch-active` (EVA-27, 2026-12-28); a plain far watch refuses it outright.
+> remembered distance. In a far watch, a Mission Rewatch included (EVA-27, 2026-12-28; a plain one since
+> 2027-01-01, lane PVS-1), the verb frames the ghost already watched and refuses any other
+> `REJECTED far-watch-active`.
 
 > Update (ships at every window, 2026-12-24): `EnterWatchMode` also takes `rec=<recording id>`,
 > as `FarWatch op=start` / `op=markermenu` / `op=iconmenu` do, and on all of them `rec=` and
@@ -738,6 +739,15 @@ the updates below record how each verb arrived.
 > Since 2026-12-31 `ReFlyRevert choice=retry` takes the same argument (lane RF-48): the restarted Re-Fly fails
 > after its load, and the step ends `ERROR reflyrevert-wrong-destination` at the Space Center. With another
 > `choice` it is `REJECTED msg=refly-fault-arg-invalid`.
+
+> Update (`liveFlight=save`, 2027-01-01): no new verb. `InvokeRewind` and `InvokeRewindToLaunch`
+> gain an OPTIONAL `liveFlight=save`: the step runs while a flight is being recorded, as a player's
+> click does, and the product saves that flight first (`LeaveFlightSettle`, recorder design 14.1).
+> It lifts `recording-active` and nothing else. Where stock refuses a switch the step ends
+> `ERROR rewind-failed`, and KSP.log has the `[LeaveFlight] Leaving the flight refused:` line with
+> stock's status. Absent, nothing changes. Any other value is `REJECTED msg=live-flight-arg-invalid`.
+> Mirrored by `InvokeRewindLiveFlightSourceSyncTests`. A ship whose recording a lane ended with
+> `StopRecording`, `CommitTree` or `DiscardTree` is not asked for stock's word.
 
 > Update (CycleVessel, 2026-10-22): one ADDITIVE verb, taking the table to **54 implemented / 4
 > reserved**, to live-prove GC-4 (PR #2156: inside physics range a ghost map marker is a LOADED
@@ -1258,7 +1268,7 @@ ONLY on its own settled scene; a MAINMENU settle and the budget expiry keep thei
 on all three. The success payload's existing `scene` key now reports the landing scene.
 Budget unchanged (`LoadGameSeconds = 300`).
 
-#### R12/A2 - `ExitToSpaceCenter` (optional `quitWithoutSaving=true`)
+#### R12/A2 - `ExitToSpaceCenter` (optional `quitWithoutSaving=true|altimeter`)
 
 **Contract.** FLIGHT-only (dispatch precondition `RequiresFlight`). Drives the live
 FLIGHT -> SPACECENTER transition through the stock Space Center exit-button path
@@ -1275,7 +1285,10 @@ saving instead (`PauseMenu.drawExitWithoutSaveOptions`): `onSceneConfirmExit`, t
 `HighLogic.LoadScene(SPACECENTER)`, no save. The wedge gate proceeds whenever the LoadScene
 prefix follows the save on that exit (`NoSaveSceneExit.ShouldFollowTheSave`: no rewind, Re-Fly
 or merge journal), since the prefix then shows no dialog; otherwise the saving exit's gate
-decides. Closed arg, one value; any other value is `REJECTED
+decides. `quitWithoutSaving=altimeter` (2027-01-01, lane LVF-4) takes the same exit as the player
+does on a ladder: it presses the altimeter's Space Center button, then the first button (Leave
+Anyway) of the dialog stock opens; no dialog is `ERROR
+msg=exittospacecenter-altimeter-dialog-missing`. Closed arg; any other value is `REJECTED
 msg=exittospacecenter-quitwithoutsaving-arg-invalid` (hlib `VERB_SCOPED_CLOSED_ARGS`,
 `ExitQuitWithoutSavingSourceSyncTests`). Logs `exittospacecenter quit-without-saving
 followsTheSave=<bool> gate=<decision>` and `exittospacecenter driving quit-without-saving
@@ -2838,10 +2851,21 @@ recorder went live. The lane pins `points=0` on the wait's own log line.
 
 #### CaptureScreenshot (additive; one PNG into the harvested directory)
 
-`CaptureScreenshot label=<filename-safe name> [superSize=<1-4>] [distance=<m>] [pitch=<deg>] [heading=<deg>]`.
+`CaptureScreenshot label=<filename-safe name> [superSize=<1-4>] [distance=<m>] [pitch=<deg>] [heading=<deg>] [side=<deg>] [above=<deg>]`.
 `distance` / `pitch` / `heading` (the `EnterWatchMode` parses and reject tokens) set the flight camera, so a real ship
 can be photographed from where its replay is. The camera glides there, so the NEXT picture has the view, not this one;
-outside flight they answer `REJECTED no-flight-camera`. Precondition
+outside flight they answer `REJECTED no-flight-camera`.
+
+`side` makes THIS picture a portrait (EVA-33): of the watched replay, or of the flown ship when nothing is
+watched, from `distance` (5 m) at `side` degrees round its own axes (0 in front, 90 at its right hand) and `above`
+(20) degrees towards its top, with its top up. So a live picture and its replay's lie side by side however the ship
+has turned. The scene's own cameras draw it into a texture, so no window of the game or a mod is in it; a weak fill
+light keeps the night side readable, and the player's camera does not move. Bad values are `REJECTED side-arg-invalid`
+/ `above-arg-invalid` (also `above` without `side`), and `pitch` or `heading` beside it
+`portrait-with-pitch-or-heading`; `superSize` is ignored. Log: `capturescreenshot portrait label= subject=watched|flown
+index= side= above= distance= cameras= ut=`.
+
+Precondition
 `AnyScene`, the `ExportRenderManifest` row: a screenshot is meaningful in every settled
 scene (a census walks KSC and FLIGHT), and the dispatcher's safe-point gate already
 refuses to dispatch during LOADING, a scene transition or the settle window - which is
@@ -3468,7 +3492,9 @@ lane that pressed them would destroy the fixture it is photographing. `op=dismis
 `press=` calls `PopupDialog.DismissPopup`, and a `press=` must name a button the dialog's
 own `UiDialogPressPolicy` allows: `AnyButton` on the two informational popups (whose only
 button is `OK`), `SafeButtonOnly` on every confirm, where the ONE allowed label is the
-row's `Cancel`. Every mutating confirm is therefore refused (`press-not-allowed`) - the
+row's `Cancel`. Every mutating confirm but one is therefore refused (`press-not-allowed`): a lane
+may press `Fast-Forward` (2027-01-01, LVF-2), which only moves the clock, and that raise takes the
+first flight still ahead. The
 refusal is the point rather than a convenience, since a lane must be UNABLE to wipe its own
 host by naming the wrong button. The press itself goes through the button's own
 `OptionSelected` callback (`AnswerMergeDialog`'s entry point) and is selected BY LABEL, not
@@ -6522,6 +6548,11 @@ Refused `cheatteleport-body-arg-missing`, `-at-arg-missing`, `-alt-arg-invalid` 
 position: stock SetVesselPosition ran outside the player scope vessel= body= at= alt= lat= lon= ut=` (Info) and answers OK with the payload `op body at alt vessel lat lon ut`. The ship is
 packed at first and then comes down, so a lane waits before it reads where it stands. Pure half `TestCommandCheatTeleportPosition`, applier `ParsekTestCommandAddon.CheatTeleportPosition.cs`.
 
+**op=escape-direct** (additive, 2027-01-02, todo ESCAPE-END-SHIP-NOT-SHOWN-WHILE-IT-WAITS, lane
+WSH-17). `orbit-direct` onto an open orbit: eccentricity 3, the ship at the low point and on its way
+out. `sma` is the length of the semi-major axis (stock gets it negative), so the low point is twice
+`sma`. Same args, refusals, line (its `sma=` is the negative one) and payload.
+
 #### Alarms (additive; alarms of the stock Alarm Clock added, deleted, read)
 
 **Why.** A Rewind, a Warp back and a Re-Fly keep every alarm (`docs/parsek-flight-recorder-design.md`
@@ -7291,8 +7322,14 @@ is the one the FSM reads that frame. `ToggleJetpack()` is a silent no-op outside
 `st_idle_b_gr`, `st_idle_fl` and `st_weldAcquireHeading`. `SetWaypoint(Vector3)` drives the walk.
 `JetpackIsThrusting` is recomputed every frame.
 
-**Grammar.** `cmd=EvaMove mode=jetpack|walk dir=forward|back|left|right|up|down
+**Grammar.** `cmd=EvaMove mode=jetpack|walk|hull|jump|flag|hold dir=forward|back|left|right|up|down
 seconds=<0.1..30> [stow=true|false] [lamp=on|off] [helmet=on|off]`, issued in FLIGHT. `walk` takes no `up` / `down`.
+The last four are for the mod G3 Magnet Boots: `hull` puts him on that side of the nearest ship, boots on, and proves that they hold him:
+a second on the hull without a break, at no more than 1 m/s against the ship (`evamove held since= puts= refDist= refSpeed=`). Boots that
+hold him elsewhere are switched off and he is moved once he floats; off again, he is put back once (`evamove not held, put back`), then
+`evamove-no-effect`. `hold` is the same proof where he stands, and puts him on side `dir` only when he is off the hull. `jump dir=up` jumps off
+it; `flag dir=forward` plants a flag on it, couples it to the ship and presses the flag's Take Down, with the ship and the flag still there as its proof
+(`evamove flag take down pressed ship= pid= partsBefore= parts= kept=`). `jump` and `flag` refuse `evamove-not-on-hull` off a hull.
 `lamp` switches the helmet lamp as he sets off, by the lights key's own call (`KerbalEVA.ToggleLamp()`),
 unless it already is as asked. `helmet` takes the helmet off or puts it on before he sets off, by the part menu's own call
 (`KerbalEVA.ToggleHelmet(bool)`); where stock refuses (no air to breathe) the step is REJECTED `evamove-helmet-refused`.

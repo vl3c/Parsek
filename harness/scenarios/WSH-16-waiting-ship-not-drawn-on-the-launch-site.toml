@@ -1,0 +1,159 @@
+schema = 1
+id = "WSH-16-waiting-ship-not-drawn-on-the-launch-site"
+# =====================================================================================
+# WSH-16: A SHIP THAT WAITS ON THE RUNWAY OR THE PAD IS NOT DRAWN INTO THE PLAYER'S NEXT LAUNCH.
+#
+# THE STORY. A rover drives off the start of the runway, comes back to it and is recovered days later. A rocket stands
+# on the pad and is flown later still. The player rewinds to the rover's drive, lets its replay end, and launches
+# another ship on the runway while both wait. Before the fix the new ship stood inside the picture of the rover (todo
+# WAITING-SHIP-STANDS-IN-THE-NEXT-LAUNCH; owner ruling 2026-12-31, flight recorder design 14.1). Two kinds wait here:
+#   the rover, whose own replay ended, until it is recovered (`ContinuationCoast`);
+#   the rocket, which the rewind holds for its later flight (the stand-in of `ClaimedVesselHoldGhost`).
+# Neither model is drawn. The rocket's map vessel stays. That a waiting ship IS drawn when a flight comes to it is
+# EVA-14's pin; the camera on it and a place outside the circle are `WaitingShipOnLaunchSiteTests`.
+#
+# HOST `pad-runway-pair`: `rover fuel 0` (pid 95298807) PRELAUNCH at the start of the runway, brakes on, `Logi Cargo Rig`
+# (pid 2200110038) PRELAUNCH on the pad, clock UT 25.3.
+# THE DRIVE must leave the 50 m circle, or the rover's ghost is hidden for another reason (`LaunchSiteOnlyGhost`), and
+# end inside it: the same span at the same speed cap forward and back, about 70 m.
+#   740-790  the drive.   1020 the recovery.   1120-1132 the rocket, recorded on the pad.   870 the launch in the wait.
+# THE BRAKES: the save holds them on until UT 735.7 (stock's pause between two brake switches), so nothing moves before.
+#
+# READ ON THE FIRST FLIGHT: (1) both `drivevessel end` lines, displacement over 55 m each. (2) the two `[FlightWaiting]`
+# lines with their spans. (3) `visitors=` of the rocket (its own later flight counts, and has not begun).
+#
+# FAST-LANE CHECKLIST: (1) WSH-3's road on another host: no lane has a ship waiting on a launch site and a launch there.
+# (2) explicit-UT waits. (3) 1x: the drive, 15 s in the wait, 15 s over the recovery. (4)(5) none. (6) retry none.
+# (7) exact counts. (8) operator until measured. (9) owed. No mouse, no focus.
+# =====================================================================================
+# STATUS: FLOWN 2027-01-02 on adad2cd95f. `2027-01-02_0105` PARSEK-FAIL(expectation) by this file's own pattern alone: it
+# asked for the line from UT 870 on, and it came at 869.9, as the scene began. The pattern was widened and read again over
+# that log: all hold. Before it `2027-01-02_0021` INVALID: it drove at UT 27, with the brakes still held.
+tier = "operator"
+description = "A ship that waits for a later flight or its recovery on the runway or the launchpad is not drawn into the player's next launch: a rover drives off the runway's start and back and is recovered later, a rocket on the pad is flown later, and after a Rewind to Launch a new ship is launched on the runway while both wait; neither model is drawn, and the rocket keeps its map vessel."
+instanceProfile = "stock-minimal"
+tags = ["WSH-16", "waiting-ship", "launch-site", "recover", "rewind-to-launch", "rewind-hold", "hold-ghost", "editor-route", "landed", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "none"
+craft              = []
+# Stock's first Tracking Station visit would hold TIMEWARP (CI-16).
+trackingStationIntroDone = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ---- the rover drives off the start of the runway and back ----
+  # Past the brakes' pause, see the head.
+  { cmd = "WarpToUT", args = { ut = "740", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "DriveVessel", args = { settleBelow = "0.05", seconds = "20" }, expect = "OK" },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "DriveVessel", args = { wheelThrottle = "0.5", seconds = "14", maxSpeed = "6" }, label = "out", expect = "OK" },
+  { cmd = "DriveVessel", args = { settleBelow = "0.05", seconds = "20" }, expect = "OK" },
+  { cmd = "DriveVessel", args = { wheelThrottle = "-0.5", seconds = "14", maxSpeed = "6" }, label = "back", expect = "OK" },
+  { cmd = "DriveVessel", args = { settleBelow = "0.05", seconds = "20" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "ca", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "wsh16-rover-${ca.rec0}-end" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- it is recovered later ----
+  { cmd = "WarpToUT", args = { ut = "1020", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "TrackingStationRecover", args = { pid = "95298807" }, expect = "OK", budget = 120 },
+  # ---- and the rocket on the pad is recorded later still ----
+  { cmd = "WarpToUT", args = { ut = "1115", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "wsh16-later" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "wsh16-later", focusPid = "2200110038" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "1120", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "1132", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- back to the drive: its replay ends, both ships wait, and a new ship starts on the runway ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${ca.rec0tree}" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # LOAD-BEARING: the census writes nothing without it.
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "870", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh16-launch" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "SPH", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "n", expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "wsh16-beside" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "895", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "900", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "wsh16-warp" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "1012", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh16-before-recovery" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "1055", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "wsh16-recovered" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-ksc", "scene-ts", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 2 }
+
+[expectations.recordings.structure]
+committedTrees = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  # ---- the drive leaves the 50 m circle and comes back to it ----
+  "drivevessel end: outcome=moved vessel=rover fuel 0 pid=95298807 [^\\r\\n]*displacementMeters=(?:5[5-9]|[6-9][0-9]|1[0-9][0-9])\\.[0-9]+ [\\s\\S]*?drivevessel end: outcome=moved vessel=rover fuel 0 pid=95298807 [^\\r\\n]*displacementMeters=(?:5[5-9]|[6-9][0-9]|1[0-9][0-9])\\.[0-9]+ [\\s\\S]*?MISSIONMARK label=wsh16-rover-",
+  "Vessel recovered recorded: vessel='rover fuel 0' pid=95298807 recoveryUT=10[2-5][0-9](?:\\.[0-9]+)? ",
+  "Rewind held vessel for its committed future: pid=2200110038 name='Logi Cargo Rig' [^\\r\\n]*firstClaimUT=11[12][0-9]\\.[0-9]",
+  # ---- the new ship starts on the runway while both wait ----
+  "MISSIONMARK label=wsh16-launch [\\s\\S]*?launchfromeditor complete scene=FLIGHT [^\\r\\n]*site=Runway situation=PRELAUNCH ",
+  # ---- the rover stands there, and is not drawn ----
+  "MISSIONMARK label=wsh16-rover-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh16-launch (?:(?!MISSIONMARK label=wsh16-warp )[\\s\\S])*?Ghost stands where it ended until the ship is recovered or gone: #[0-9]+ \"rover fuel 0\" id=\\1 ",
+  "MISSIONMARK label=wsh16-rover-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh16-launch (?:(?!MISSIONMARK label=wsh16-warp )[\\s\\S])*?Waiting ship not drawn, it stands on a launch site: \"rover fuel 0\" id=\\1 site=KSC runway UT=8[6-9][0-9]\\.[0-9] from=(?:7[5-9][0-9]|8[0-5][0-9])\\.[0-9] until=10[2-5][0-9]\\.[0-9] visitors=0",
+  "MISSIONMARK label=wsh16-rover-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh16-before-recovery (?:(?!MISSIONMARK label=wsh16-recovered )[\\s\\S])*?Continuation coast ReleaseShipRemoved: #[0-9]+ \"rover fuel 0\" id=\\1 [^\\r\\n]*ut=10[2-5][0-9]\\.[0-9] ",
+  # ---- the rocket on the pad: its stand-in is built, is not drawn, and keeps its map vessel ----
+  "MISSIONMARK label=wsh16-launch (?:(?!MISSIONMARK label=wsh16-warp )[\\s\\S])*?Claimed vessel hold ghost shown: pid=2200110038 name='Logi Cargo Rig' ",
+  "MISSIONMARK label=wsh16-launch (?:(?!MISSIONMARK label=wsh16-warp )[\\s\\S])*?Waiting ship not drawn, it stands on a launch site: \"Logi Cargo Rig\" id=\\(held\\) site=KSC pad UT=8[6-9][0-9]\\.[0-9] from=-Infinity until=11[12][0-9]\\.[0-9] visitors=[01]",
+  "MISSIONMARK label=wsh16-launch (?:(?!MISSIONMARK label=wsh16-warp )[\\s\\S])*?Held ship listed on the flight map: pid=2200110038 name='Logi Cargo Rig' ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "tsrecover (?:rejected|error|leave forced)",
+  "invokerewindtolaunch (?:refused|failed)",
+  "launchfromeditor refused",
+  "Waiting ship drawn on a launch site ",
+  # The census: no mesh of the waiting rover from the launch to its recovery.
+  "MISSIONMARK label=wsh16-rover-([0-9a-f]{8})[0-9a-f]{24}-end [\\s\\S]*?MISSIONMARK label=wsh16-beside [\\s\\S]*?\\[GhostCensus\\] [^\\r\\n]*(?:rows=|;)[0-9]+:\\1:(?:extra|drawn):",
+  # It was recovered: no real ship comes.
+  "essel spawn for #[0-9]+ \\(rover fuel 0\\)",
+]
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

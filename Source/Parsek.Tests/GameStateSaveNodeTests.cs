@@ -379,14 +379,22 @@ namespace Parsek.Tests
             return tree;
         }
 
-        private static void AddAttemptEvents()
+        // Arms the attempt over the committed history, then adds what the attempt captures: an
+        // event the store held before the arm is history whatever its UT.
+        private static void ArmAttemptWithEvents()
         {
+            AddStoredEvents();
+            CommittedTreeRestoreAttempt.ArmCommittedTreeRestoreAttempt(AttemptTree(), "test");
             var post = new GameStateEvent
             {
                 ut = 250.0, eventType = GameStateEventType.TechResearched, key = "tail-post", detail = "",
                 recordingId = AttemptRecId,
             };
             GameStateStore.AddEvent(ref post);
+        }
+
+        private static void AddStoredEvents()
+        {
             var pre = new GameStateEvent
             {
                 ut = 150.0, eventType = GameStateEventType.TechResearched, key = "tail-pre", detail = "",
@@ -405,12 +413,7 @@ namespace Parsek.Tests
         [Fact]
         public void AttemptEvents_WrittenOnlyForALiveAttempt_ExactlyTheFilteredEvents()
         {
-            AddAttemptEvents();
-            var noAttempt = GameStateStore.BuildEventsNode(RecordingStore.CommittedTreeRestoreAttemptTreeId);
-            Assert.Null(noAttempt.AttemptEvents);
-            Assert.Equal(3, noAttempt.Root.GetNodes("GAME_STATE_EVENT").Length);
-
-            CommittedTreeRestoreAttempt.ArmCommittedTreeRestoreAttempt(AttemptTree(), "test");
+            ArmAttemptWithEvents();
             RecordingPaths.SaveRootOverrideForTesting = NewTempRoot();
             var build = GameStateStore.BuildEventsNode(RecordingStore.CommittedTreeRestoreAttemptTreeId);
 
@@ -425,6 +428,11 @@ namespace Parsek.Tests
             Assert.True(GameStateStore.WriteEventsNode(build));
             string file = RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildGameStateEventsRelativePath());
             Assert.DoesNotContain("tail-post", File.ReadAllText(file));
+
+            RecordingStore.ClearCommittedTreeRestoreAttempt("test");
+            var noAttempt = GameStateStore.BuildEventsNode(RecordingStore.CommittedTreeRestoreAttemptTreeId);
+            Assert.Null(noAttempt.AttemptEvents);
+            Assert.Equal(3, noAttempt.Root.GetNodes("GAME_STATE_EVENT").Length);
         }
 
         [Theory]
@@ -447,8 +455,7 @@ namespace Parsek.Tests
         [Fact]
         public void AttemptEvents_AttemptNotArmedAfterLoad_Dropped()
         {
-            AddAttemptEvents();
-            CommittedTreeRestoreAttempt.ArmCommittedTreeRestoreAttempt(AttemptTree(), "test");
+            ArmAttemptWithEvents();
             RecordingPaths.SaveRootOverrideForTesting = NewTempRoot();
             ConfigNode scenario = SaveScenarioNodeThroughText();
 
@@ -474,8 +481,7 @@ namespace Parsek.Tests
         [Fact]
         public void AttemptEvents_SameAttemptRestored_MemoryOnly()
         {
-            AddAttemptEvents();
-            CommittedTreeRestoreAttempt.ArmCommittedTreeRestoreAttempt(AttemptTree(), "test");
+            ArmAttemptWithEvents();
             RecordingPaths.SaveRootOverrideForTesting = NewTempRoot();
             ConfigNode scenario = SaveScenarioNodeThroughText();
 

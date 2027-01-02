@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using KSP.UI.Screens;
 using ToolbarControl_NS;
 using UnityEngine;
@@ -1494,6 +1495,11 @@ namespace Parsek
                 return;
             }
 
+            // The clock stands at the very end of this member's window and the next recordings draw its ship.
+            if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.Render && unit.TakenOverAtItsEnd(i, spanLoopUT) != null
+                && IsKscMemberTakenOver(i, unit, currentUT, spanLoopUT, committed))
+                decision = GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow;
+
             // Not in THIS member's window, in the inter-cycle tail-wait, or the span clock could not
             // resolve: tear down THIS member's ghost for the frame, directly.
             if (decision != GhostPlaybackLogic.UnitMemberRenderDecision.Render)
@@ -1916,6 +1922,16 @@ namespace Parsek
                 GhostPlaybackLogic.OldestDrawnFallCycle(unitCycle), ends, unit);
             return overlaps.Count > 0;
         }
+
+        // Called only for a member whose window ends where the clock stands: the lambda allocates.
+        private bool IsKscMemberTakenOver(
+            int i, GhostPlaybackLogic.LoopUnit unit, double currentUT, double spanLoopUT, IReadOnlyList<Recording> committed)
+            => GhostPlaybackLogic.IsTakenOverAtItsEnd(unit, i, currentUT, spanLoopUT, committed, GhostPlaybackLogic.SceneStationApproachLiveQuery,
+                IsKscGhostShown(i), isSkipped: s => !ShouldShowInKSC(committed[s]), isDrawn: IsKscGhostShown);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool IsKscGhostShown(int i)
+            => kscGhosts.TryGetValue(i, out GhostPlaybackState state) && state != null && state.ghost != null && state.ghost.activeSelf;
 
         /// <summary>
         /// Destroys a unit member's primary KSC ghost (and any stale overlap ghosts) when it is the

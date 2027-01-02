@@ -224,6 +224,30 @@ namespace Parsek.Tests.Logistics
                 LogisticsHoldPresentation.DescribeHold(OriginLacksCargo, hashToken, 0.0));
         }
 
+        // catches: a load kept for a more important route read as an empty or a reserved depot, in any of its
+        // three places (Status hover, Status cell, a stored part's title), and a malformed token throwing.
+        [Theory]
+        [InlineData("LiquidFuel", false,
+            "Depot_A keeps one load of LiquidFuel for 'Duna supply', the more important route - delivers when it holds more than that",
+            "LiquidFuel kept for 'Duna supply'")]
+        [InlineData("fuelTankSmall", true,
+            "Depot_A keeps one load of 'FL-T200' for 'Duna supply', the more important route - delivers when it holds more than that",
+            "'FL-T200' kept for 'Duna supply'")]
+        public void AKeptLoad_NamesDepotCargoAndRoute(string cargo, bool isPart, string full, string compact)
+        {
+            string token = RouteKeptCargo.BuildToken(40u, "Depot:A", cargo, isPart, "Duna supply");
+            System.Func<string, string> title = part => part == "fuelTankSmall" ? "FL-T200" : null;
+            Assert.Equal(full, LogisticsHoldPresentation.DescribeHold(OriginLacksCargo, token, 20.0, title));
+            Assert.Equal(compact, LogisticsHoldPresentation.CompactHold(OriginLacksCargo, token, 20.0, title));
+            foreach (string broken in new[] { "source-kept:", "source-kept:40:Depot", "source-kept:40:Depot:Ore", "source-kept:x:a:b:c" })
+            {
+                Assert.Equal(LogisticsHoldClauses.PickupSourceMissingCargo,
+                    LogisticsHoldPresentation.DescribeHold(OriginLacksCargo, broken, 0.0));
+                Assert.Equal(LogisticsHoldClauses.CompactPickupSourceShortOfCargo,
+                    LogisticsHoldPresentation.CompactHold(OriginLacksCargo, broken, 0.0));
+            }
+        }
+
         // M6 escrow-hold legibility: an escrow-caused pickup-source short renders
         // the reserving route by name instead of the lying "X is out of Y" text.
         // catches: the "source-reserved:" token falling through to the plain

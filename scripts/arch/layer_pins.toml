@@ -15,7 +15,7 @@
 [[backward]]
 edge = "Recording -> Logistics"
 layers = "model -> features"
-count = 53
+count = 54
 pairs = [
     "BackgroundRecorder -> ResourceAmount",
     "BackgroundRecorder -> RouteSplitStay",
@@ -40,6 +40,7 @@ pairs = [
     "FlightRecorder -> DockSeamHalfIdentity",
     "FlightRecorder -> DockSeamPairAdmission",
     "FlightRecorder -> DockSeamPairCandidate",
+    "FlightRecorder -> FarWatchRunCarry",
     "FlightRecorder -> HarvestActivityTransition",
     "FlightRecorder -> HarvestConverterRate",
     "FlightRecorder -> ResourceAmount",
@@ -505,19 +506,6 @@ pairs = [
 ]
 
 [[backward]]
-edge = "Logistics -> UI"
-layers = "features -> presentation"
-count = 6
-pairs = [
-    "LogisticsIntervalPresentation -> RouteWindowBasisPresentation",
-    "RouteCadence -> ParsekTimeFormat",
-    "RouteCreationFormatters -> ParsekTimeFormat",
-    "RouteSendOncePresentation -> LogisticsDormantPresentation",
-    "RouteSendOncePresentation -> LogisticsHoldPresentation",
-    "RouteStore -> StockFontText",
-]
-
-[[backward]]
 edge = "GameActions -> Missions"
 layers = "model -> features"
 count = 5
@@ -527,6 +515,18 @@ pairs = [
     "CommittedFutureIndexCache -> Mission",
     "CommittedFutureIndexCache -> MissionFlight",
     "LedgerOrchestrator -> RewatchHooks",
+]
+
+[[backward]]
+edge = "Logistics -> UI"
+layers = "features -> presentation"
+count = 5
+pairs = [
+    "RouteCadence -> ParsekTimeFormat",
+    "RouteCreationFormatters -> ParsekTimeFormat",
+    "RouteSendOncePresentation -> LogisticsDormantPresentation",
+    "RouteSendOncePresentation -> LogisticsHoldPresentation",
+    "RouteStore -> StockFontText",
 ]
 
 [[backward]]

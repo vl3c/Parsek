@@ -42,6 +42,7 @@ namespace Parsek.Tests
             { "Parsek.GhostVisualBuilder::CreateSoftCircleTexture new Texture2D x1", "registered by its dust and jetpack callers; the explosion caches one" },
             { "Parsek.GhostVisualBuilder::GenerateFairingConeMesh new Mesh x1", "registered by BuildFairingVisual" },
             { "Parsek.GhostVisualBuilder::GetFairingPanelMaterial new Material x1", "fairingPanelMaterialCache, shared per part and variant" },
+            { "Parsek.GhostVisualBuilder::MakeSupercavityShell new Mesh x1", "owned in the same line" },
             { "Parsek.KasLinkVisual::TubeMaterial new Material x1", "destroyed by KasLinkVisual.Destroy with the link" },
             { "Parsek.KspTethersLook::Plain new Material x2", "one plain look for all cables, destroyed by KspTethersLook.Destroy" },
             { "Parsek.GhostVisualBuilder::GetPaintedPanelMaterial new Material x1", "fairingPanelMaterialCache, shared per look" },

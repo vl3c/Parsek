@@ -77,11 +77,12 @@ namespace Parsek
             ControlTypes.WHEEL_THROTTLE | ControlTypes.WHEEL_STEER |
             ControlTypes.VESSEL_SWITCHING | ControlTypes.EVA_INPUT |
             ControlTypes.CAMERAMODES | ControlTypes.PITCH;
-        // Manual watch entry reaches 200 km (V, 2026-11-30; 300 km before). Exit adds a
-        // 5km hysteresis band so a target that transfers/rebuilds near the cutoff
-        // does not enter and leave watch on the same frame.
-        internal const float WatchEnterCutoffMeters = 200_000f;
-        internal const float WatchExitCutoffMeters = 205_000f;
+        // The near watch reaches 50 km (V, 2027-01-01; 200 km before), where the far watch takes over.
+        // Exit adds a 5km hysteresis band: a target that transfers/rebuilds near the cutoff
+        // does not enter and leave watch on the same frame, and a far watch that is refused for a
+        // moment only (a pending window) is asked again.
+        internal const float WatchEnterCutoffMeters = (float)FarWatchDecisions.NearWatchRangeMeters;
+        internal const float WatchExitCutoffMeters = WatchEnterCutoffMeters + 5_000f;
         // Debounce: require this many consecutive frames over the exit cutoff
         // before actually exiting watch mode. Suppresses single-frame
         // false-positive trips caused by a stale cached distance computed
@@ -1002,6 +1003,25 @@ namespace Parsek
                 : IsWithinWatchEntryRange(s.lastDistance);
         }
 
+        /// <summary>
+        /// W steps to the ships round the watched one (V, 2027-01-01: "cycle through nearby ghosts in a 50km
+        /// radius"). A ghost past the range of the active vessel is not drawn and has no position, so
+        /// <see cref="IsGhostWithinVisualRange"/> comes first. Between two flights the watched ghost may
+        /// have none either: then any drawn ghost counts as near.
+        /// </summary>
+        private bool IsGhostNearWatchedGhost(int index)
+        {
+            GhostPlaybackState watched = FindWatchedGhostState();
+            GhostPlaybackState other;
+            if (watched == null || watched.ghost == null
+                || !host.Engine.ghostStates.TryGetValue(index, out other) || other == null || other.ghost == null)
+                return true;
+            return ReadGhostSeparationCore(watched.ghost.transform, other.ghost.transform) < WatchEnterCutoffMeters;
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static double ReadGhostSeparationCore(Transform a, Transform b) => (a.position - b.position).magnitude;
+
         internal bool IsWatchedGhostState(int recordingIndex, GhostPlaybackState state)
         {
             if (state == null) return false;
@@ -1064,7 +1084,7 @@ namespace Parsek
             string trajectoryBodyName = null;
             string cachedBodyName = hasState ? state.lastInterpolatedBodyName : null;
             RenderingZone zone = hasState ? state.currentZone : RenderingZone.Beyond;
-            bool hiddenByZone = hasState && state.hiddenByZone;
+            bool hiddenByZone = hasState && IsGhostNotPlaced(state);
             string recordingId = null;
 
             var committed = PlaybackRows.All;
@@ -1172,7 +1192,7 @@ namespace Parsek
             if (!ghostStates.TryGetValue(index, out state) || state == null)
                 return false;
             return IsWatchBodyReadingCurrent(
-                state.lastInterpolatedBodyName, state.currentZone, state.hiddenByZone);
+                state.lastInterpolatedBodyName, state.currentZone, IsGhostNotPlaced(state));
         }
 
         // The watch overlay box in scaled-root units (one title line, no far-watch clause, at
@@ -1912,13 +1932,13 @@ namespace Parsek
         /// If watching a different recording, switches to the new one (preserves camera state).
         /// </summary>
         // Set only for the duration of EnterWatchModeForFarWatch: the far watch moves the drone
-        // (the active vessel) to the ghost, so the 200 km entry guard, the same-body term and
+        // (the active vessel) to the ghost, so the 50 km entry guard, the same-body term and
         // the loop-phase reset do not apply (the drone already sits at the ghost's current
         // phase).
         private bool farWatchEntryBypass;
 
         /// <summary>
-        /// Watch entry for the far watch (design-far-watch.md 12.2): today's entry with the 200 km
+        /// Watch entry for the far watch (design-far-watch.md 12.2): today's entry with the 50 km
         /// distance guard skipped and no loop-phase reset (the drone was written at the ghost's
         /// current phase, so a reset to the loop start would leave it far from the ghost). The
         /// ghost-state and session-suppression checks still apply. The same-body term does not
@@ -2348,7 +2368,7 @@ namespace Parsek
             // also succeeds for an observer at an ARRIVAL PARK whose ghost's current phase is
             // alongside them - and for that shape the loop start is another body tens of
             // thousands of km away, so the reset would teleport the camera cross-body and the
-            // 205 km exit debounce would auto-exit within frames. ShouldResetLoopPhaseForWatch
+            // exit debounce would auto-exit within frames. ShouldResetLoopPhaseForWatch
             // skips it when the current phase is itself watchable.
             double currentUT = Planetarium.fetch != null
                 ? Planetarium.GetUniversalTime()
@@ -2857,7 +2877,7 @@ namespace Parsek
                 if (IsGhostCoverageRetired(idx)) return false;
                 if (!IsGhostOnSameBody(idx)) return false;
                 if (!IsGhostWithinVisualRange(idx)) return false;
-                return true;
+                return idx == watchedRecordingIndex || IsGhostNearWatchedGhost(idx);
             };
 
             CycleResolution resolution = ResolveCycleTarget(
@@ -2899,7 +2919,7 @@ namespace Parsek
             // cursor survives the internal switching ExitWatchMode here.
             watchCycleCursorRecordingId = resolution.NextRecordingId;
             // In a far watch W takes the same decision as the W buttons (12.2): a hand-back when
-            // the next ghost is within the 200 km near range of the ship, a follow switch when it is far, a
+            // the next ghost is within 30 km of the ship, a follow switch when it is far, a
             // refusal outside Following.
             if (host != null && host.IsFarWatchRunningForWatch)
             {
@@ -3211,7 +3231,7 @@ namespace Parsek
             {
                 GhostPlaybackState state = FindWatchedGhostState();
                 return state != null && IsWatchBodyReadingCurrent(
-                    state.lastInterpolatedBodyName, state.currentZone, state.hiddenByZone)
+                    state.lastInterpolatedBodyName, state.currentZone, IsGhostNotPlaced(state))
                     ? ResolveBody(state) : null;
             }
         }
@@ -4880,7 +4900,7 @@ namespace Parsek
         /// <summary>
         /// W during a far watch on a self-overlapping mission (item 30, owner ruling 2026-11-28):
         /// the newest copy of the same mission comes first, at any distance. Once there, the far
-        /// follow hands back to the near watch if that copy is within 150 km of the ship.
+        /// follow hands back to the near watch if that copy is within 30 km of the ship.
         /// </summary>
         private bool TryCycleToNewerMissionCopyInFarWatch()
         {

@@ -41,6 +41,8 @@ namespace Parsek
 
         private GhostPlaybackLogic.LoopUnitSet builtLoopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
 
+        private readonly WatchedRunEnd watchedRunEnd = new WatchedRunEnd();
+
         private readonly List<RecordingAnchorCandidate> cachedGhostRecordingAnchorCandidates =
             new List<RecordingAnchorCandidate>();
 
@@ -3073,8 +3075,14 @@ namespace Parsek
                 "Flight", signature, builtLoopUnits, rows, unioned, routeSelectUT);
             // Publish the LIVE view: a unit before its first loop instance is left out, so its
             // members play their first run as ordinary recordings (operator ruling 2026-09-24).
-            host.Lane.cachedLoopUnits = MissionLoopUnitBuilder.ResolveLiveUnits(
-                "Flight", builtLoopUnits, host.Lane.cachedLoopUnits, routeSelectUT, rows, unioned);
+            GhostPlaybackLogic.LoopUnitSet live = MissionLoopUnitBuilder.ResolveLiveUnits(
+                "Flight", builtLoopUnits, watchedRunEnd.Live ?? host.Lane.cachedLoopUnits, routeSelectUT, rows, unioned);
+            // The watch has its end of the run also when the next launch is held and the unit is no longer live.
+            int watchedRow = host.watchMode?.WatchedRecordingIndex ?? -1;
+            host.Lane.cachedLoopUnits = watchedRunEnd.Publish(builtLoopUnits, live, host.Lane.cachedLoopUnits,
+                watchedRow < 0 ? null : MissionLoopUnitBuilder.WaitingOwners(builtLoopUnits, unioned, routeSelectUT),
+                watchedRow < 0 ? -1 : host.engine.LoopClockOwnerOf(watchedRow, rows),
+                watchedRow < 0 ? -1L : host.watchMode.WatchedLaunch, routeSelectUT);
             LoopTails.Show(host.Lane.cachedLoopUnits);
             host.engine.SetLoopUnits(host.Lane.cachedLoopUnits);
 
@@ -3725,7 +3733,8 @@ namespace Parsek
                     List<ChainClaimedVessel> held = chain.HeldBackVessels();
                     for (int h = 0; h < held.Count; h++)
                     {
-                        ChainClaimedVessel claim = LookPastHiddenFlights(WithFirstUseOfTheHold(held[h]), currentUT, held[h].FirstClaimUT);
+                        ChainClaimedVessel claim = LookPastHiddenFlights(WithFirstUseOfTheHold(held[h]), currentUT,
+                            held[h].FirstClaimUT, held[h].RecordingId);
                         if (claim.Pid == 0 || claimedVesselHoldDesiredScratch.ContainsKey(claim.Pid))
                             continue;
                         var info = host.vesselGhoster.GetGhostedInfo(claim.Pid);
@@ -3776,6 +3785,7 @@ namespace Parsek
                     claimedVesselHoldGhosts[kv.Key] = s;
                 }
                 s.mapHold.Entry.FirstClaimUT = kv.Value.Value.FirstClaimUT;
+                s.mapHold.Entry.RecordingId = kv.Value.Value.RecordingId;
                 PositionClaimedVesselHoldGhost(s, currentUT);
             }
             claimedVesselHoldDesiredScratch.Clear();
@@ -3794,11 +3804,11 @@ namespace Parsek
                 return claim;
             claim = PastTheClaimsBeforeTheHold(claim);
             if (host.reFlyInvokeHolds.TryGetValue(claim.Pid, out ChainClaimedVessel invoke))
-                claim.FirstClaimUT = EarlierUse(claim, invoke);
+                claim = WithEarlierUse(claim, invoke);
             IReadOnlyList<RewindVesselHold.Hold> holds = RewindVesselHold.Holds;
             for (int i = 0; i < holds.Count; i++)
                 if (holds[i]?.Entry != null && holds[i].Entry.Pid == claim.Pid)
-                    claim.FirstClaimUT = EarlierUse(claim, holds[i].Entry.ToClaim());
+                    claim = WithEarlierUse(claim, holds[i].Entry.ToClaim());
             return claim;
         }
 
@@ -3818,6 +3828,7 @@ namespace Parsek
                     && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(entry.LaunchGuid, claim.LaunchGuid))
                 {
                     claim.FirstClaimUT = entry.FirstClaimUT;
+                    claim.RecordingId = entry.RecordingId;
                     return claim;
                 }
             }
@@ -3830,7 +3841,7 @@ namespace Parsek
         /// <paramref name="ownUseUT"/>, the later use (a docking) the claim itself is for.
         /// </summary>
         internal static ChainClaimedVessel LookPastHiddenFlights(
-            ChainClaimedVessel claim, double currentUT, double ownUseUT = double.NaN)
+            ChainClaimedVessel claim, double currentUT, double ownUseUT = double.NaN, string ownUseRecordingId = null)
         {
             if (claim.Pid == 0 || !(currentUT >= claim.FirstClaimUT))
                 return claim;
@@ -3841,19 +3852,25 @@ namespace Parsek
                 if (entry == null || entry.Pid != claim.Pid || entry.FirstClaimUT != claim.FirstClaimUT
                     || VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(entry.LaunchGuid, claim.LaunchGuid))
                     continue;
-                double until = HiddenFlightLookPast.HeldShipStandsUntil(entry, currentUT);
-                claim.FirstClaimUT = ownUseUT > claim.FirstClaimUT && ownUseUT < until ? ownUseUT : until;
+                double until = HiddenFlightLookPast.HeldShipStandsUntil(entry, currentUT, out string useRecordingId);
+                bool ownUse = ownUseUT > claim.FirstClaimUT && ownUseUT < until;
+                claim.FirstClaimUT = ownUse ? ownUseUT : until;
+                claim.RecordingId = ownUse ? ownUseRecordingId : useRecordingId;
                 return claim;
             }
             return claim;
         }
 
-        /// <summary>Pure: the earlier first use of two claims on one ship; the first claim's own when the other is another launch's.</summary>
-        internal static double EarlierUse(ChainClaimedVessel claim, ChainClaimedVessel other)
+        /// <summary>Pure: the claim at the earlier first use of two claims on one ship; unchanged when the other is another launch's.</summary>
+        internal static ChainClaimedVessel WithEarlierUse(ChainClaimedVessel claim, ChainClaimedVessel other)
         {
-            return other.Pid == claim.Pid && other.FirstClaimUT < claim.FirstClaimUT
-                && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(other.LaunchGuid, claim.LaunchGuid)
-                ? other.FirstClaimUT : claim.FirstClaimUT;
+            if (other.Pid == claim.Pid && other.FirstClaimUT < claim.FirstClaimUT
+                && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(other.LaunchGuid, claim.LaunchGuid))
+            {
+                claim.FirstClaimUT = other.FirstClaimUT;
+                claim.RecordingId = other.RecordingId;
+            }
+            return claim;
         }
 
         private readonly List<RewindVesselHold.Hold> heldShipsOnMapScratch = new List<RewindVesselHold.Hold>();
@@ -4070,6 +4087,7 @@ namespace Parsek
                 Entry = new ReFlyHoldEntry
                 {
                     Pid = claim.Pid, LaunchGuid = claim.LaunchGuid, FirstClaimUT = claim.FirstClaimUT,
+                    RecordingId = claim.RecordingId,
                     Evidence = chain != null ? RewindVesselHold.EvidenceChain : "hold",
                 },
                 VesselName = vesselName,
@@ -4165,9 +4183,13 @@ namespace Parsek
             Vessel active = BorrowedFocus.FlownVessel();
             bool inRange = active == null
                 || Vector3d.Distance(active.GetWorldPos3D(), pos) <= DistanceThresholds.GhostVisualRangeMeters;
-            if (inRange != s.inRange || s.ghost.activeSelf != inRange)
+            ReFlyHoldEntry held = s.mapHold?.Entry;
+            bool drawn = inRange && (!s.pose.Landed || held == null || s.onLaunchSite.LeftOutOn(
+                s.body, lat, lon, s.vesselName, s.pid, held.LaunchGuid, held.RecordingId,
+                held.FirstClaimUT, currentUT) == null);
+            if (inRange != s.inRange || s.ghost.activeSelf != drawn)
             {
-                s.ghost.SetActive(inRange);
+                s.ghost.SetActive(drawn);
                 if (inRange != s.inRange)
                     ParsekLog.Verbose(ClaimedVesselHoldGhost.Tag, string.Format(
                         System.Globalization.CultureInfo.InvariantCulture,
@@ -4175,7 +4197,7 @@ namespace Parsek
                         inRange ? "in visual range" : "out of visual range", s.pid, currentUT));
                 s.inRange = inRange;
             }
-            if (!inRange)
+            if (!drawn)
                 return;
 
             s.ghost.transform.position = pos;
@@ -4243,7 +4265,7 @@ namespace Parsek
                     GhostPlaybackState state;
                     bool visuals = host.engine.TryGetGhostState(index, out state) && state != null
                         && GhostPlaybackEngine.HasLoadedGhostVisuals(state);
-                    string skip = ParsekPlaybackPolicy.DecideHeldGhostEndOrbit(rec.TerminalStateValue,
+                    string skip = ParsekPlaybackPolicy.DecideHeldGhostEndOrbit(EscapingEnding.HoldEnding(rec),
                         IsChainTipHeldGhost(id), visuals);
                     if (skip != null)
                         continue;
@@ -4503,7 +4525,7 @@ namespace Parsek
                 && UnfinishedClearOrbitFor(rec);
             WatchedHoldPlacement placement = ParsekPlaybackPolicy.DecideWatchedHoldPlacement(
                 true, pastEnd, coasting, GhostPlaybackEngine.HasLoadedGhostVisuals(state),
-                placedThisFrame, rec.TerminalStateValue, out reason, unfinishedOnClearOrbit);
+                placedThisFrame, EscapingEnding.HoldEnding(rec), out reason, unfinishedOnClearOrbit);
             if (placement == WatchedHoldPlacement.None)
             {
                 // A frame something else placed the ghost: its Unity position is current, so

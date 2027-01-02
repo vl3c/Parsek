@@ -238,7 +238,7 @@ namespace Parsek
             if (parentUI.InFlightMode)
             {
                 GUILayout.Label(new GUIContent("Watch",
-                    "Follow a ghost with the camera, in flight. Beyond 200 km or at another body, your own craft must be safe to leave."),
+                    "Follow a ghost with the camera, in flight. Beyond 50 km or at another body, your own craft must be safe to leave."),
                     colHdr, GUILayout.Width(ColW_Watch), GUILayout.Height(ColHeaderHeight));
                 if (alignmentDebugArmed && !alignmentDebugHeaderCaptured) AlignDebugLogLastRect(alignmentDebugHeaderLog, "hdrWatch");
             }
@@ -1122,7 +1122,7 @@ namespace Parsek
             {
                 var forwardRec = committed[forwardIdx];
                 string ffReason;
-                bool canFF = RewindLauncher.CanFastForward(forwardRec, out ffReason, isRecording: isRecording);
+                bool canFF = RewindLauncher.CanFastForward(forwardRec, out ffReason);
                 GUI.enabled = canFF;
                 string tooltip = canFF ? "Fast-forward to this launch" : ffReason;
                 if (DrawRewindColumnButton(new GUIContent(FastForwardActionLabel, tooltip)))
@@ -1167,6 +1167,7 @@ namespace Parsek
         private sealed class ManifestSummaryCacheEntry
         {
             internal object StartResources, EndResources, StartInventory, EndInventory, StartCrew, EndCrew;
+            internal int StoreVersion;
             internal string Text;
         }
 
@@ -1176,7 +1177,10 @@ namespace Parsek
         private string GetOrComputeManifestSummary(Recording rec)
         {
             if (rec == null) return null;
+            // The start amounts of a flight cut into pieces are on another row, so an answer
+            // holds for one state of the committed list.
             if (manifestSummaryCache.TryGetValue(rec, out var cached)
+                && cached.StoreVersion == RecordingStore.StateVersion
                 && ReferenceEquals(cached.StartResources, rec.StartResources)
                 && ReferenceEquals(cached.EndResources, rec.EndResources)
                 && ReferenceEquals(cached.StartInventory, rec.StartInventory)
@@ -1187,10 +1191,11 @@ namespace Parsek
 
             if (manifestSummaryCache.Count > 4096)
                 manifestSummaryCache.Clear();
+            Recording start = EndFacts.StartOf(rec, RecordingChainQueries.GetChainPredecessor);
             string text = RecordingsTableFormatters.FormatManifestChangeSummary(
-                rec.StartResources, rec.EndResources,
-                rec.StartInventory, rec.EndInventory,
-                rec.StartCrew, rec.EndCrew,
+                start?.StartResources, rec.EndResources,
+                start?.StartInventory, rec.EndInventory,
+                start?.StartCrew, rec.EndCrew,
                 ResolveResourceDisplayName, ResolvePartDisplayName);
             manifestSummaryCache[rec] = new ManifestSummaryCacheEntry
             {
@@ -1200,6 +1205,7 @@ namespace Parsek
                 EndInventory = rec.EndInventory,
                 StartCrew = rec.StartCrew,
                 EndCrew = rec.EndCrew,
+                StoreVersion = RecordingStore.StateVersion,
                 Text = text,
             };
             ParsekLog.VerboseRateLimited("UI", "recordings-manifest-summary",

@@ -89,6 +89,30 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("Flag pick-up") || l.Contains("picked up"));
         }
 
+        [Fact]
+        public void PickUpOfAFlagThatIsPartOfAShip_IsRefusedWithAMessage()
+        {
+            var messages = new List<string>();
+            ParsekLog.ScreenMessageSinkForTesting = (m, d) => messages.Add(m);
+            try
+            {
+                // A flag in the ground is a vessel of its own, of one part.
+                Assert.False(FlagPickUp.RefuseAsPartOfShip(1, "Flag One", 9));
+                Assert.Empty(messages);
+                Assert.DoesNotContain(logLines, l => l.Contains("Flag pick-up refused"));
+
+                Assert.True(FlagPickUp.RefuseAsPartOfShip(2, "Kerbal X", 7));
+                Assert.Equal("Flag not taken down: it is part of Kerbal X, and KSP would delete the whole ship with it",
+                    Assert.Single(messages));
+                Assert.Contains(logLines, l => l.Contains("[INFO][FlagReplay]")
+                    && l.Contains("Flag pick-up refused: the flag is part of 'Kerbal X' pid=7 parts=2"));
+            }
+            finally
+            {
+                ParsekLog.ScreenMessageSinkForTesting = null;
+            }
+        }
+
         [UnityEntryFact]
         public void FlagPlanted_NoSite_DoesNothing()
         {

@@ -307,15 +307,15 @@ namespace Parsek
             return IsRecording;
         }
 
-        /// <summary>The save of a Re-Fly start (<see cref="RewindInvoker.SettleWaitingFlight"/>).
+        /// <summary>The save before a Re-Fly or a Rewind (<see cref="RewindInvoker.SettleWaitingFlight"/>).
         /// False outside flight.</summary>
-        internal static bool SaveWaitingFlightForReFly()
+        internal static bool SaveWaitingFlightToLeave(string trigger)
         {
             ParsekFlight flight = Instance;
             if (flight == null)
                 return false;
             return flight.MergeFlow.TrySaveWaitingFlight(
-                "Re-Fly start", leavesFlightScene: true, playerChoseMerge: false);
+                trigger, leavesFlightScene: true, playerChoseMerge: false);
         }
 
         internal bool TrySaveWaitingFlight(string trigger, bool leavesFlightScene, bool playerChoseMerge) =>
@@ -518,6 +518,7 @@ namespace Parsek
             var sceneExitLifetimeExtendedIds = isSceneExit
                 ? new HashSet<string>(StringComparer.Ordinal)
                 : null;
+            Dictionary<Recording, ConfigNode> snapshotsBefore = EndFacts.SnapshotsBeforeFinalize(tree.Recordings.Values);
 
             // 3. Process each recording in the tree
             RecordingFinalizationCache activeFinalizationCache = null;
@@ -592,6 +593,13 @@ namespace Parsek
                     rec => IsLiveVesselOnSurfaceForSceneLeave(rec, finder, access));
             }
             RefreshActiveEffectiveLeafSnapshot(tree, isSceneExit, sceneExitLifetimeExtendedIds);
+
+            // 3d. This stop captured no vessel, so the end biome and amounts come from the endings
+            // and snapshots above.
+            EndFacts.TakeForFinalizedTree(
+                tree.Recordings.Values, tree.ActiveRecordingId, tree.TreeName,
+                snapshotsBefore, RecordingStore.IsCommittedRecordingId,
+                LiveVesselSnapshot.TryResolveBiome, ship => VesselSpawner.ExtractCrewManifest(ship));
 
             // 4. Prune zero-point debris leaves (#173) — removes recordings with no
             // trajectory data that were created from same-frame destruction debris.

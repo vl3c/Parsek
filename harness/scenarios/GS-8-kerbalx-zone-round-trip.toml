@@ -4,7 +4,8 @@ id = "GS-8-kerbalx-zone-round-trip"
 # THE RENDER LADDER, DRIVEN BOTH WAYS: a replayed Kerbal X flies away from a watcher
 # parked on the pad through every tier the flight scene has - full fidelity to 10 km,
 # mesh HIDDEN and torn down past the 50 km distance LOD, the Beyond zone past
-# `DistanceThresholds.GhostVisualRangeMeters` = 120 km - and is then WATCHED, which
+# `DistanceThresholds.GhostVisualRangeMeters` = 120 km - and a ghost out there is then WATCHED
+# (the far watch on the dropped core since 2027-01-01, ROUND 7), which
 # re-centres the render-distance reference on the ghost and REBUILDS the mesh; so
 # mesh unload AND reload are asserted from the log for the first time, with the
 # ghost-lifecycle balance holding across the round trip. (The first cut of this header
@@ -46,9 +47,9 @@ id = "GS-8-kerbalx-zone-round-trip"
 #     `EnsureGhostVisualsLoaded`, which on a torn-down state writes `Ghost #<i> "<name>"
 #     visuals rebuilt (<build>, <reason>)` (GhostPlaybackEngine.cs:7667). The watch
 #     controller's own `HasActiveGhost` (WatchModeController.cs:867) is `state != null`,
-#     not "mesh loaded", so a Beyond ghost IS a watch candidate; the entry cutoff is the
-#     300 km `IsWithinWatchEntryRange` predicate (W1's measured boundary), which is why
-#     the watch must be asked for BETWEEN the 120 km crossing and 300 km.
+#     not "mesh loaded", so a Beyond ghost IS a watch candidate; the near watch's entry cutoff
+#     is the 50 km `IsWithinWatchEntryRange` predicate (300 km when this was written), so a
+#     ghost past the 120 km crossing is reached by the far watch only (ROUND 7).
 # (4) WHY WATCHING BRINGS THE GHOST BACK TO PHYSICS. The engine's render distance is
 #     `ParsekFlight.ResolvePlaybackDistanceForEngine` (ParsekFlight.cs:23247): the LOD
 #     radius is centred on the CAMERA ANCHOR, which is the watched ghost while in watch
@@ -186,8 +187,25 @@ id = "GS-8-kerbalx-zone-round-trip"
 # live-at-quit token missed. `_0840`'s log ends before that teardown. The three pins now
 # accept the quit teardown, and only it; RE-FLOWN PASS `2026-11-23_1954`.
 # =====================================================================================
+# ROUND 7, RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02).
+# The mission's watch ask at +175 s met the pod at 135.5 km and the far watch took over at 190 km,
+# UT 260.2 (`2026-12-26_0538`). No near watch reaches 135 km now, and the mission asks for no
+# other, so the watched half moved behind the mission:
+#   - the ask at +175 s stays as the proof that the ghost past 120 km is out of the near watch:
+#     it is refused `no-watchable-ghost` with the pod's row `ghost=T body=T range=F`, about
+#     eight times, and the playback wait goes on unwatched (`watchEntryRetryFrames` 700 -> 450);
+#   - the pod flies out and ends unwatched, so its second row ends `stale past-end`, not by the
+#     watch hold;
+#   - after the mission (UT ~330) `FarWatch op=start` takes the one ghost still in flight, the
+#     dropped core's tail (born 81 km out at UT 162.5 with its mesh torn down at once, 225 km out
+#     at UT 303, its impact at UT ~614). That entry is the round trip's way back: the mesh
+#     rebuilt, `Beyond->Physics`, and the predicted fall drawn while it is followed to UT 355.
+# The rebuild, `Beyond->Physics` and predicted-fall tokens name the probe for that reason. The
+# lifecycle windows are unchanged: a hidden or rebuilt mesh writes no lifecycle line, and the
+# core's tail is still live at the quit, hidden again after the hand-back.
+# =====================================================================================
 tier = "nightly"
-description = "Zone round trip: staged Kerbal X ascent with a longer core burn, committed, Rewound-to-Launch, replayed UNWATCHED past the 120 km visual range from a pad watcher (Visual->Beyond transition, mesh torn down), then WATCHED late so the render reference re-centres on the ghost (visuals rebuilt, Beyond->Physics), with the ghost-lifecycle balance holding across the round trip (only the dropped core's predicted fall outlives the quit)."
+description = "Zone round trip: staged Kerbal X ascent with a longer core burn, committed, Rewound-to-Launch, replayed UNWATCHED past the 120 km visual range from a pad watcher (Visual->Beyond transition, mesh torn down), then the dropped core's ghost WATCHED by the far watch so the render reference re-centres on it (visuals rebuilt, Beyond->Physics), with the ghost-lifecycle balance holding across the round trip (only the dropped core's predicted fall outlives the quit)."
 instanceProfile = "stock-minimal"
 tags = ["GS8", "rewind-to-launch", "watch-mode", "ghost-render", "zone-transitions", "ghost-lifecycle"]
 
@@ -210,6 +228,14 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },       expect = "OK" },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" },   expect = "OK" },
   { phase = "mission",                                                            expect = "MISSION-OK", budget = 1700 },
+  # THE WATCHED HALF (ROUND 7). The mission ends at UT ~330 with one ghost in flight, the dropped
+  # core's tail about 230 km out. 1x to UT 355: the zone and tail lines print once in 5 s.
+  # No recording of the pad ship after the hand-back's switch: the recordings count is exact.
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "start", tree = "latest", mode = "follow" },  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "355", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" },                                   expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" },                                     expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                         expect = "OK" },
 ]
 
@@ -226,13 +252,14 @@ coreDiscardMaxFlightSeconds = 300.0
 # The unpowered coast after the discard: more downrange distance, and the recorded
 # span the playback wait spends again in real time.
 coastSeconds = 150.0
-# THE LATE WATCH. Seconds past the launch click before the first EnterWatchMode goes
-# out: after the Beyond crossing (MEASURED +162.5 s on run 1), before the 300 km
-# entry cutoff and before the recording ends (~+268 s with the coast above).
+# THE LATE WATCH ASK, refused since 2027-01-01 (ROUND 7). Seconds past the launch click before
+# the first EnterWatchMode goes out: after the Beyond crossing (MEASURED +162.5 s on run 1), so
+# the pod is at 135 km, past the 50 km near watch, and before the recording ends (~+268 s).
 watchEntryLeadSeconds = 175.0
 # The whole WATCH phase budget (hold + retries) at the 0.5 s poll: the phase is
-# entered around launchUT - 10 s, so the hold alone is ~240 s = 480 frames.
-watchEntryRetryFrames = 700
+# entered around launchUT - 10 s, so the hold is ~185 s = 370 frames and the refused
+# ask repeats every 10 frames for the last 80 (to about +215 s, well before the pod ends).
+watchEntryRetryFrames = 450
 
 [dimensionsCovered]
 # CLAIM-IS-NOT-GATE. Every value below is backed by a REQUIRED token in this spec's
@@ -248,8 +275,8 @@ D5 = ["controlled-decoupled-child"]
 #   1, so it is required after all), `Mesh torn down ... renderDist=5xxxxm ...
 #   reason=hidden by distance LOD` (the 50 km mesh hide), `Visual->Beyond
 #   dist=120008m` (the 120 km zone step, outward), `visuals rebuilt (..., watch
-#   mode requested)` (the reload on watch entry) and `Beyond->Physics` (the step
-#   back in, from the re-centred reference).
+#   mode requested)` (the reload on watch entry, the dropped core's since ROUND 7) and
+#   `Beyond->Physics` (the step back in, from the re-centred reference).
 # `basic-playback` / `mesh-lifecycle-derender` <- the lifecycle pair + the balance.
 D6 = ["basic-playback", "mesh-lifecycle-derender", "zone-transitions"]
 # `rewind-to-launch` <- `Rewind-to-Launch initiated to UT` + `invokerewindtolaunch
@@ -296,16 +323,18 @@ count = { min = 10, max = 10 }
 #   "Mesh torn down: ghost #<i> \"Kerbal X\" primary ... renderDist=<n>m ... reason=hidden by distance LOD at <n>m"
 #       [MEASURED run 1: 55014m - the 50 km mesh hide, NOT the 120 km zone step]
 #   "Zone transition: ghost=#<i> \"Kerbal X\" Visual->Beyond dist=<n>m"  [MEASURED run 1: 120008m]
-#   "enterwatchmode complete: index="  (GS-4's token, here LATE by construction)
-#   "Ghost #<i> \"Kerbal X\" visuals rebuilt (<build>, watch mode requested)"
+#   "enterwatchmode rejected reason=no-watchable-ghost ... [<i> ghost=T body=T range=F]"  (ROUND 7:
+#       the late ask finds a live ghost past the near watch)
+#   "farwatch start complete state=Following"
+#   "Ghost #<i> \"Kerbal X Probe\" visuals rebuilt (<build>, watch mode requested)"
 #       The WATCH rebuild's own reason (GhostPlaybackEngine.EnsureGhostVisualsLoadedForWatch);
 #       the bare `visuals rebuilt (` form matched run 1's 57 km PREWARM rebuild.
-#   "Zone transition: ghost=#<i> \"Kerbal X\" Beyond->Physics dist=<n>m"
+#   "Zone transition: ghost=#<i> \"Kerbal X Probe\" Beyond->Physics dist=<n>m"
 #       The re-centred distance is metres, not kilometres: the reference is the
 #       watched ghost itself.
-#   "phase=MeshDestroyed ... vessel=Kerbal X reason=watch hold expired" - the WATCHED
-#       ending only; run 1's unwatched `stale past-end` reading is exactly what the
-#       alternation GS-4 uses would have let through here.
+#   "phase=MeshDestroyed ... vessel=Kerbal X reason=stale past-end ghost" - the unwatched
+#       ending, as run 1 read it (the watched `watch hold expired` until ROUND 7). Both of the
+#       pod's rows end so; the lifecycle window counts the two.
 #   "phase=MeshSpawned rec=<R> ... Kerbal X Probe" with no later "MeshDestroyed rec=<R> "
 #       before the quit - the probe's SECOND recording
 #       (the piece past its atmosphere exit, which carries the predicted fall) is live at
@@ -346,10 +375,11 @@ required  = ["Auto-record started \\((?:PRELAUNCH|LANDED|first staging on pad)",
              "Zone transition: ghost=#[0-9]+ \"Kerbal X\" Physics->Visual dist=1[0-9]{4}m",
              "Mesh torn down: ghost #[0-9]+ \"Kerbal X\" primary cycle=-1 anchorDist=[0-9]+m renderDist=[5-9][0-9]{4}m [^\\r\\n]*reason=hidden by distance LOD at [5-9][0-9]{4}m",
              "Zone transition: ghost=#[0-9]+ \"Kerbal X\" Visual->Beyond dist=1[2-9][0-9]{4}m",
-             "enterwatchmode complete: index=",
-             "Ghost #[0-9]+ \"Kerbal X\" visuals rebuilt \\([^)]*watch mode requested\\)",
-             "Zone transition: ghost=#[0-9]+ \"Kerbal X\" Beyond->Physics dist=[0-9]+m",
-             "phase=MeshDestroyed [^\\r\\n]*vessel=Kerbal X reason=watch hold expired",
+             "enterwatchmode rejected reason=no-watchable-ghost [^\\r\\n]*\\[[0-9]+ ghost=T body=T range=F\\]",
+             "farwatch start complete state=Following ",
+             "Ghost #[0-9]+ \"Kerbal X Probe\" visuals rebuilt \\([^)]*watch mode requested\\)",
+             "Zone transition: ghost=#[0-9]+ \"Kerbal X Probe\" Beyond->Physics dist=[0-9]+m",
+             "phase=MeshDestroyed [^\\r\\n]*vessel=Kerbal X reason=stale past-end ghost",
              "phase=MeshDestroyed [^\\r\\n]*vessel=Kerbal X Probe reason=(?!engine teardown)",
              "phase=MeshSpawned rec=([0-9a-f]+) [^\\r\\n]*vessel=Kerbal X Probe reason=ghost-created(?![\\s\\S]*phase=MeshDestroyed rec=\\1 (?![^\\r\\n]*reason=engine teardown))(?![\\s\\S]*phase=MeshDestroyed rec=\\1 [\\s\\S]*flushandquit: Application\\.Quit)(?=[\\s\\S]*flushandquit: Application\\.Quit)",
              "phase=MeshDestroyed [^\\r\\n]*vessel=Kerbal X Debris",

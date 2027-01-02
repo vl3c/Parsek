@@ -1,0 +1,94 @@
+schema = 1
+id = "PP-191-part-parity-sunkworks-states"
+tier = "operator"
+# SUNK WORKS MARITIME 1.4.4, AT WORK (todo SUNK-WORKS-MARITIME).
+# Every transforming part deployed, open or lit beside its Parsek ghosts in LKO on modded-sunkworks (PP-160's
+# shape), then the four SunkWorksParts cells beside a REAL spawned part: the boat hull in every colour, the
+# supercavitator's bubble against the mod's own mesh, every engine reversed and every ballast vent, and the
+# large thruster's screw.
+#
+# The bubble, the screw and the vent need fast water in the game; in orbit the cells set the module's state and
+# compare what the recorder reads and the ghost draws. PP-193 records the vent and the reversed engine at sea.
+#
+# GATES. The instrument gates gate, and so do the cells. The part verdicts are REPORT-ONLY.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-160's host and steps. (2) The one
+# game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is the measurement. (4)/(5) No
+# burns, no coasts. (6) No retry. (7) Recording count pinned
+# at 0. (8) Tier: operator. (9) flight_efficiency.py after the first green flight.
+#
+# Authored 2027-01-01. Green run 2027-01-01_2248, 122 s, commit d0903a8b.
+description = "GREEN 2027-01-01_2248 (todo SUNK-WORKS-MARITIME): part ghost parity of Sunk Works Maritime on modded-sunkworks: every transforming part in its end state beside its Parsek ghosts in LKO (report-only), then the four SunkWorksParts cells beside real parts: hull colours, the supercavitation bubble, reverse thrust and ballast vents, the thruster's screw."
+instanceProfile = "modded-sunkworks"
+tags = ["ingame-batch", "part-parity", "ghost-visual", "wild-blue", "modded-sunkworks", "pending-flight", "PP-191"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  # Through the Space Center first, so the mods' scenario modules join a save made without them: Wild Blue's
+  # tank module reads WBIOmniScenario when a ship is saved, and without it no snapshot of the part is made.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp191", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp191", op = "run", source = "WildBlueIndustries", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp191", op = "run", source = "WildBlueIndustries", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "RunTests",   args = { category = "SunkWorksParts" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # The run-step summary line (every control ok, no case crashed) and the seam's OK line.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp191 op=run ok=true label=pp191 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp191 elapsed=[0-9.]+s label=pp191 done=(true|false) ",
+  # The step planned an orbit state run (PartParityStateRules.FormatCounts).
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
+  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=SunkWorksParts scene=FLIGHT",
+  # A cell skips when no part carries its module; this install carries them all.
+  "PASSED: SunkWorksGhostTests\\.EveryHullColourLooksLikeTheRealOne ",
+  "PASSED: SunkWorksGhostTests\\.TheBubbleHasTheModsOwnShape ",
+  "PASSED: SunkWorksGhostTests\\.EnginesReverseAndTanksVent ",
+  "PASSED: SunkWorksGhostTests\\.TheScrewTurnsWithItsThruster ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # A member Parsek reads that the installed mod lacks (SupportedMods).
+  "\\[Parsek\\]\\[WARN\\]\\[Mods\\]",
+]
+
+[runtime]
+# The step budgets, plus the slower boot of the modded install.
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

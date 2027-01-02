@@ -591,6 +591,9 @@ namespace Parsek
         // The clock stands a rounding step before the instant of a wait.
         private const double AtTheStandSeconds = 2e-3;
 
+        // The recording ends where the ship waits, so what is flown after the wait is in the next one: here it never has waited.
+        private bool EndsAtTheStand => ask.Ship.EndUT <= ask.StandsAtUT + AtTheStandSeconds;
+
         // ------------------------------------------------------------------ the samples
 
         protected override void Place(
@@ -696,9 +699,6 @@ namespace Parsek
             Vector3d own = turn.Inverse().Rotate(Lift(p, ask.Body));
             return turn.Rotate(ask.StandsAtUT > 0.0 ? Moved(ask, slidesUntilUT, beforeWait, EndsAtTheStand ? beforeWait : afterWait, own, p.ut) : Moved(ask, slidesUntilUT, wayRound, own, p.ut));
         }
-
-        // A recording that ends where the clock stands is still on the way there; the next one begins with the way on.
-        private bool EndsAtTheStand => ask.Ship.EndUT <= ask.StandsAtUT + AtTheStandSeconds;
 
         private bool HasStood(double ut) => ask.StandsAtUT > 0.0 && ut >= ask.StandsAtUT - AtTheStandSeconds && !EndsAtTheStand;
 

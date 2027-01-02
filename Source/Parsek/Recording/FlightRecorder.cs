@@ -344,6 +344,9 @@ namespace Parsek
         public uint RecordingVesselId { get; private set; }
         public bool RecordingStartedAsEva { get; private set; }
         public bool VesselDestroyedDuringRecording { get; set; }
+        /// <summary>Stopped by <see cref="StopRecording"/>, which only the command seam calls: no
+        /// control of the player ends a recording and leaves its tree live.</summary>
+        internal bool StoppedByCommand { get; private set; }
         public bool ChainToVesselPending { get; internal set; }
 
         // Tree mode: set by ParsekFlight when a recording tree is active
@@ -814,6 +817,10 @@ namespace Parsek
         // staged-away drill closes the window. Per-frame cost: N IsActivated
         // bool reads + one int part-count compare, zero allocations.
         private List<BaseConverter> cachedConverters;
+        // SpaceDust's gas scoops, which are no BaseConverter (GasScoops); rebuilt with the list above.
+        private List<PartModule> cachedScoops;
+        // Which of them were on at the open window's last rate sample (GasScoops.SwitchedOn).
+        private ulong harvestWindowScoopsOn;
         private int cachedConverterPartCount = -1;
         // Windows live RECORDER-SIDE until stop forwarding (plan D3 rule 2);
         // at most one window is open at a time. lastStopClosedHarvestWindow
@@ -824,10 +831,13 @@ namespace Parsek
         private RouteHarvestWindow openHarvestWindow;
         private RouteHarvestWindow lastStopClosedHarvestWindow;
 
-        /// <summary>Whether a far watch started now would cost the recorded supply run its proof
-        /// (<see cref="RouteProofCapture.FarWatchVoidsForMining"/>).</summary>
-        internal bool FarWatchWouldLoseMinedRun() => RouteProofCapture.FarWatchVoidsForMining(
-            ActiveTree, ActiveTree?.ActiveRecordingId, recorderHarvestWindows.Count, openHarvestWindow != null);
+        /// <summary>What was taken of the supply run at a far-watch hand-over, for the flight
+        /// controller to hold (<see cref="FarWatchRunCarry"/>); null otherwise.</summary>
+        internal FarWatchRunCarry RunCarryForFarWatch { get; private set; }
+        /// <summary>The harvest window this recorder goes on with after a far watch, set before it starts.</summary>
+        internal RouteHarvestWindow HarvestWindowToGoOnWith;
+        /// <summary>After a far watch with no window open: where a window opened at the start begins.</summary>
+        internal FarWatchRunCarry HarvestStartAfterFarWatch;
         // Rails-exit funnel (plan D4 / round-2 nit 8): isOnRails flips false at
         // ~5 sites, so rails-ENTRY arms this flag and the FIRST poll after the
         // recorder is off rails again consumes it (poll runs only off-rails),
@@ -1089,11 +1099,13 @@ namespace Parsek
         private void RebuildHarvestConverterCache(Vessel v, string reason)
         {
             cachedConverters = null;
+            cachedScoops = null;
             cachedConverterPartCount = -1;
             if (v == null || v.parts == null)
                 return;
 
             var converters = new List<BaseConverter>();
+            var scoops = new List<PartModule>();
             for (int i = 0; i < v.parts.Count; i++)
             {
                 Part p = v.parts[i];
@@ -1107,14 +1119,17 @@ namespace Parsek
                     // name list to maintain (M-MIS-11 cross-note).
                     if (p.Modules[m] is BaseConverter converter)
                         converters.Add(converter);
+                    else if (GasScoops.IsScoop(p.Modules[m]))
+                        scoops.Add(p.Modules[m]);
                 }
             }
 
             cachedConverters = converters;
+            cachedScoops = scoops;
             cachedConverterPartCount = v.parts.Count;
             ParsekLog.Verbose("Recorder",
                 $"Harvest converter cache: vessel='{v.vesselName}' converters={converters.Count} " +
-                $"(rebuild reason={reason})");
+                $"scoops={scoops.Count} (rebuild reason={reason})");
         }
 
         /// <summary>
@@ -1134,6 +1149,9 @@ namespace Parsek
                 if (c.IsActivated)
                     return true;
             }
+            for (int i = 0; cachedScoops != null && i < cachedScoops.Count; i++)
+                if (GasScoops.IsOnAndAlive(cachedScoops[i]))
+                    return true;
             return false;
         }
 
@@ -1195,8 +1213,7 @@ namespace Parsek
                 // would cap the new drill's output to zero.
                 if (openHarvestWindow != null)
                 {
-                    openHarvestWindow.PlausibleRates = RouteHarvestCapture.MergePlausibleRates(
-                        openHarvestWindow.PlausibleRates, BuildPlausibleHarvestRates(v));
+                    MergeHarvestRates(openHarvestWindow, v);
                     openHarvestWindow.ConverterInputs = RouteHarvestCapture.MergeConverterInputs(
                         openHarvestWindow.ConverterInputs, BuildConverterInputNames());
                     ParsekLog.Verbose("Recorder",
@@ -1206,6 +1223,18 @@ namespace Parsek
                         $"converterInputs={FormatConverterInputs(openHarvestWindow.ConverterInputs)}");
                 }
             }
+
+            // A scoop switched on in a window a drill keeps open lifts the limit of its gases from here on.
+            ulong scoopsOn = GasScoops.SwitchedOn(cachedScoops);
+            if (openHarvestWindow != null && (scoopsOn & ~harvestWindowScoopsOn) != 0)
+            {
+                MergeHarvestRates(openHarvestWindow, v);
+                ParsekLog.Verbose("Recorder",
+                    $"Harvest window rates resampled on a scoop switched on: window={openHarvestWindow.WindowId} " +
+                    $"plausibleRates={FormatPlausibleRates(openHarvestWindow.PlausibleRates)}" +
+                    FormatUncappedRates(openHarvestWindow.UncappedRates));
+            }
+            harvestWindowScoopsOn = scoopsOn;
 
             bool anyActive = IsAnyCachedConverterActive();
             HarvestActivityTransition transition = RouteHarvestCapture.EvaluateTransition(
@@ -1254,13 +1283,32 @@ namespace Parsek
         /// </summary>
         private void InitializeHarvestWindowAtStart(Vessel v)
         {
+            FarWatchRunCarry afterFarWatch = HarvestStartAfterFarWatch;
+            HarvestStartAfterFarWatch = null;
             if (v == null)
                 return;
+            if (HarvestWindowToGoOnWith != null)
+            {
+                // Open whether or not a drill still runs: one that stopped during the watch is
+                // closed by the first poll, on the tanks it filled.
+                openHarvestWindow = HarvestWindowToGoOnWith;
+                HarvestWindowToGoOnWith = null;
+                recorderHarvestWindows.Add(openHarvestWindow);
+                MarkOpenHarvestWindowIfFreeInputsCheat("after-far-watch");
+                ParsekLog.Info("Recorder",
+                    $"Harvest window goes on after the far watch: window={openHarvestWindow.WindowId} " +
+                    $"ut={Planetarium.GetUniversalTime().ToString("F2", CultureInfo.InvariantCulture)} " +
+                    $"anyActive={(IsAnyCachedConverterActive() ? "1" : "0")}");
+                return;
+            }
             if (!IsAnyCachedConverterActive())
                 return;
 
             OpenHarvestWindow(v, Planetarium.GetUniversalTime(), atRecordingStart: true,
                 trigger: "recording-start");
+            if (afterFarWatch != null && afterFarWatch.StartAtTheReturn(openHarvestWindow))
+                ParsekLog.Info("Recorder",
+                    $"Harvest window starts at the return from the far watch: window={openHarvestWindow.WindowId}");
         }
 
         /// <summary>
@@ -1309,7 +1357,10 @@ namespace Parsek
             Dictionary<string, ResourceAmount> startManifest =
                 LiveVesselSnapshot.ExtractLiveResourceManifest(v);
             List<string> converterIds = BuildActiveConverterIds();
-            Dictionary<string, double> plausibleRates = BuildPlausibleHarvestRates(v);
+            Dictionary<string, double> plausibleRates = BuildPlausibleHarvestRates(
+                v, out Dictionary<string, double> uncappedRates);
+            uncappedRates = GasScoops.KeepUnlimited(plausibleRates, uncappedRates);
+            harvestWindowScoopsOn = GasScoops.SwitchedOn(cachedScoops);
             List<string> converterInputs = BuildConverterInputNames();
 
             openHarvestWindow = RouteHarvestCapture.OpenWindow(
@@ -1323,6 +1374,7 @@ namespace Parsek
                 converterIds,
                 atRecordingStart);
             openHarvestWindow.PlausibleRates = plausibleRates;
+            openHarvestWindow.UncappedRates = uncappedRates;
             openHarvestWindow.ConverterInputs = converterInputs;
             recorderHarvestWindows.Add(openHarvestWindow);
             MarkOpenHarvestWindowIfFreeInputsCheat("open");
@@ -1333,7 +1385,7 @@ namespace Parsek
                 $"converters=[{string.Join(",", converterIds)}] " +
                 $"res={startManifest?.Count ?? 0} atStart={(atRecordingStart ? "1" : "0")} " +
                 $"trigger={trigger} plausibleRates={FormatPlausibleRates(plausibleRates)} " +
-                $"converterInputs={FormatConverterInputs(converterInputs)}");
+                $"converterInputs={FormatConverterInputs(converterInputs)}{FormatUncappedRates(uncappedRates)}");
         }
 
         private void CloseHarvestWindow(Vessel v, double ut, string trigger)
@@ -1349,8 +1401,7 @@ namespace Parsek
             // Second rate sample: a crew bonus that rose inside the window (an
             // engineer boarded) still counts. The close-at-stop path keeps the open
             // sample - at a dock stop the live vessel is the merged stack.
-            window.PlausibleRates = RouteHarvestCapture.MergePlausibleRates(
-                window.PlausibleRates, BuildPlausibleHarvestRates(v));
+            MergeHarvestRates(window, v);
             window.ConverterInputs = RouteHarvestCapture.MergeConverterInputs(
                 window.ConverterInputs, BuildConverterInputNames());
             openHarvestWindow = null;
@@ -1360,8 +1411,22 @@ namespace Parsek
                 $"ut={ut.ToString("F2", CultureInfo.InvariantCulture)} " +
                 $"res={endManifest?.Count ?? 0} atStop=0 trigger={trigger} " +
                 $"plausibleRates={FormatPlausibleRates(window.PlausibleRates)} " +
-                $"converterInputs={FormatConverterInputs(window.ConverterInputs)}");
+                $"converterInputs={FormatConverterInputs(window.ConverterInputs)}" +
+                FormatUncappedRates(window.UncappedRates));
         }
+
+        // A second sample of the ship's rates in an open window: the larger of each is kept.
+        private void MergeHarvestRates(RouteHarvestWindow window, Vessel v)
+        {
+            Dictionary<string, double> plausible = BuildPlausibleHarvestRates(
+                v, out Dictionary<string, double> uncapped);
+            window.PlausibleRates = RouteHarvestCapture.MergePlausibleRates(window.PlausibleRates, plausible);
+            window.UncappedRates = GasScoops.KeepUnlimited(window.PlausibleRates,
+                RouteHarvestCapture.MergeUncappedRates(window.UncappedRates, uncapped));
+        }
+
+        private static string FormatUncappedRates(Dictionary<string, double> rates)
+            => rates == null ? "" : " uncappedRates=" + FormatPlausibleRates(rates);
 
         /// <summary>
         /// The input resource names of the cached converters that make a routable
@@ -1445,10 +1510,14 @@ namespace Parsek
         /// science lab (no resource), an asteroid / comet drill (the abundances of the
         /// rocks of its kind aboard, ROCK-DRILL-HARVEST-UNCAPPED; no resource with none).
         /// Any other converter - atmospheric or exospheric harvesters, modded subclasses -
-        /// makes the window unbounded (null), as does any exception.
+        /// makes the window unbounded (null), as does any exception. SpaceDust's gas scoops
+        /// (<see cref="GasScoops"/>) lift the limit for the resources they gather only, while
+        /// switched on; <paramref name="uncapped"/> is what they can gather now, null without a scoop.
         /// </summary>
-        private Dictionary<string, double> BuildPlausibleHarvestRates(Vessel v)
+        private Dictionary<string, double> BuildPlausibleHarvestRates(
+            Vessel v, out Dictionary<string, double> uncapped)
         {
+            uncapped = null;
             if (cachedConverters == null || v == null)
                 return null;
             try
@@ -1465,7 +1534,17 @@ namespace Parsek
                         c, c.GetCrewEfficiencyBonus(), v.mainBody, v.latitude, v.longitude, v.altitude,
                         asteroidAbundances, cometAbundances));
                 }
-                return RouteHarvestCapture.ComputePlausibleRates(inputs);
+                Dictionary<string, double> plausible = RouteHarvestCapture.ComputePlausibleRates(inputs);
+                for (int i = 0; cachedScoops != null && i < cachedScoops.Count; i++)
+                {
+                    PartModule scoop = cachedScoops[i];
+                    if (scoop == null)
+                        continue; // Unity-null: destroyed/staged-away module
+                    if (uncapped == null)
+                        uncapped = new Dictionary<string, double>(System.StringComparer.Ordinal);
+                    GasScoops.AddRates(GasScoops.ReadRates(scoop, v), GasScoops.IsOn(scoop), plausible, uncapped);
+                }
+                return plausible;
             }
             catch (System.Exception ex)
             {
@@ -1805,6 +1884,14 @@ namespace Parsek
                     continue;
                 uint partPid = c.part != null ? c.part.persistentId : 0u;
                 ids.Add(partPid.ToString(ic) + ":" + c.GetType().Name + ":" + (c.ConverterName ?? ""));
+            }
+            for (int i = 0; cachedScoops != null && i < cachedScoops.Count; i++)
+            {
+                PartModule scoop = cachedScoops[i];
+                if (!GasScoops.IsOnAndAlive(scoop))
+                    continue;
+                uint partPid = scoop.part != null ? scoop.part.persistentId : 0u;
+                ids.Add(partPid.ToString(ic) + ":" + scoop.GetType().Name + ":");
             }
             return ids;
         }
@@ -2471,10 +2558,12 @@ namespace Parsek
             // write-once START half when no harvest window is held (the decision
             // states why); the hand-back's promotion adopts it from the tree
             // recording, so the pending copy is dropped either way.
+            bool shipWaitsForFarWatch = farWatchHandover && CameraDroneIdentity.ShipPid == RecordingVesselId;
+            RunCarryForFarWatch = shipWaitsForFarWatch ? TakeRunCarryForFarWatch(v) : null;
             RouteProofCapture.ApplyRunManifestOnBackgroundTransition(
                 ActiveTree,
                 ActiveTree?.ActiveRecordingId,
-                farWatchHandover && CameraDroneIdentity.ShipPid == RecordingVesselId,
+                shipWaitsForFarWatch,
                 recorderHarvestWindows.Count,
                 openHarvestWindow != null);
             pendingRouteRunManifest = null;
@@ -2499,6 +2588,35 @@ namespace Parsek
             // won't fire.
             ParsekLog.Info("Recorder", $"Transitioned to background (pid={RecordingVesselId}, " +
                 $"points={Recording.Count}, orbitSegments={OrbitSegments.Count})");
+        }
+
+        /// <summary>What the far watch's hand-over takes along of this supply run, or null. An unloaded
+        /// ship has an open window nobody can measure, so it carries none.</summary>
+        private FarWatchRunCarry TakeRunCarryForFarWatch(Vessel v)
+        {
+            if (v == null || !v.loaded)
+                return null;
+            return FarWatchRunCarry.Take(
+                ResolveActiveTreeRecording(), RecordingVesselId, ReadPartPersistentIds(v), openHarvestWindow,
+                voids: RouteProofCapture.FarWatchVoidsForMining(
+                    ActiveTree, ActiveTree?.ActiveRecordingId, recorderHarvestWindows.Count, openHarvestWindow != null));
+        }
+
+        /// <summary>The live vessel's part persistentIds (zero skipped), or an empty list when the
+        /// vessel or its part list is unavailable.</summary>
+        internal static List<uint> ReadPartPersistentIds(Vessel v)
+        {
+            var ids = new List<uint>();
+            for (int i = 0; v != null && v.parts != null && i < v.parts.Count; i++)
+                if (v.parts[i] != null && v.parts[i].persistentId != 0)
+                    ids.Add(v.parts[i].persistentId);
+            return ids;
+        }
+
+        internal static bool IsFreeInputsCheatOn()
+        {
+            ReadFreeInputsCheats(out bool propellant, out bool electricity);
+            return propellant || electricity;
         }
 
         internal static string FormatTransitionToBackgroundMissingVesselWarning(

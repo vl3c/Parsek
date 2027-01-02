@@ -487,8 +487,7 @@ namespace Parsek.Tests
                 && l.Contains("reason=background-transition"));
         }
 
-        // catches: a near watch over low ground starting a far watch by itself and so voiding the
-        // proof of a supply run that has mined, which the near watch keeps.
+        // catches: the hand-over taking along a proof that is lost for another reason than the mining.
         [Fact]
         public void FarWatchVoidsForMining_OnlyWhenMiningIsWhatCostsTheProof()
         {

@@ -59,6 +59,7 @@ CommittedMilestoneReach                 core
 CommittedTreeRestoreAttempt             core
 ConstructionGhostShape                  cut 1
 Contents                                cut 4
+ContinuationCoast                       core
 ContractEarlyFailPatch                  core
 ContractGoalKeyReader                   core
 ContractOfferExpiredCapturePatch        core
@@ -105,6 +106,7 @@ EarningsWindowCheck                     core
 EffectiveState                          core
 EligibilityInputs                       with AimedMoonExit
 EmptyCatalog                            core
+EndedRunLaunches                        cut 1
 EndpointOwner                           core
 EndpointPartScope                       core
 EndpointScopedCache                     core
@@ -119,6 +121,7 @@ FacilityStatePatcher                    core
 FacilityUpgradeCapture                  core
 FailClosedClassifier                    core
 FarWatchController                      cut 1
+FarWatchRunCarry                        core
 FiledRecordingCommit                    core
 FinalizationLiveVesselAccess            cut 1
 FirstLegLaunches                        cut 4
@@ -212,6 +215,8 @@ InertRecordingTrees                     core
 InheritedEngineState                    core
 InventoryPayloadItem                    with InventoryPayloadItem
 JoinedFlight                            core
+KeptDepot                               core
+KeptReadings                            core
 KerbalDeathRepPenalty                   core
 KerbalDismissalPatch                    with FacilityMenuUpgradeBlockPatch
 KerbalRosterFacade                      core
@@ -266,7 +271,6 @@ LogisticsDormantPresentation            core
 LogisticsEndpointRescan                 core
 LogisticsFlowPresentation               core
 LogisticsHoldPresentation               core
-LogisticsIntervalPresentation           core
 LogisticsNearMissPresentation           core
 LogisticsRejectPresentation             core
 LogisticsRoutePresentation              core
@@ -347,6 +351,7 @@ MoonTripPieces                          core
 MoonTurn                                cut 4
 MoonWay                                 core
 MoonsArrivalAim                         cut 4
+NextShip                                core
 NoSaveSceneExit                         cut 3
 NoTurn                                  cut 4
 OneLaunch                               cut 4
@@ -593,6 +598,7 @@ RouteHarvestWindow                      with InventoryPayloadItem
 RouteHistoryBuilder                     core
 RouteIds                                core
 RouteIntervalSwitch                     core
+RouteKeptCargo                          core
 RouteLadderChain                        core
 RouteLastUndock                         core
 RouteLaunchGate                         core
@@ -631,7 +637,6 @@ RouteTrimSection                        core
 RouteTrimSectionSet                     core
 RouteTrimService                        core
 RouteTrimWindowUI                       core
-RouteWindowBasisPresentation            core
 RowContext                              core
 RowDeriveContext                        core
 SameStationLaunch                       core
@@ -676,6 +681,7 @@ SpaceRaceWindowUI                       core
 SpawnCollisionDetector                  core
 SpawnControlPresentation                cut 1
 SpawnControlUI                          cut 1
+SpawnRoomCheck                          core
 SpawnWarpOutcomeWatch                   core
 SplitMutationLedger                     core
 SplitParentLinks                        core
@@ -833,11 +839,13 @@ VesselNameSpawn                         core
 VesselNameStore                         core
 VesselRenameWriter                      core
 VesselSpawner                           core
+WaitingShipOnLaunchSite                 core
 WalkOrder                               core
 WarpToTimeConsumer                      core
 WarpToTimeController                    core
 WatchModeController                     cut 1
 WatchWarpCapController                  cut 1
+WatchedRunEnd                           cut 1
 WayAround                               with ShipFacts
 WayDown                                 with LandingWait
 WayDownCoast                            with LandingWait

@@ -2405,7 +2405,7 @@ namespace Parsek
         }
 
         // No sample of any kind yet, but for the boundary sample a switch segment is made with.
-        private static bool IsAtBirth(Recording rec, double recorderStartUT)
+        internal static bool IsAtBirth(Recording rec, double recorderStartUT)
         {
             bool hasPoints = rec.Points != null && rec.Points.Count > 0;
             bool hasOrbitSegments = rec.OrbitSegments != null && rec.OrbitSegments.Count > 0;
@@ -2561,6 +2561,39 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The END half for a flight the end of the game cut short: no recorder is left to take it,
+        /// so it comes from <paramref name="ship"/>, the recording's vessel as the save holds it
+        /// (the end of the recording; todo CUT-SHORT-FLIGHT-RUN-MANIFEST-HAS-NO-END), scoped to the
+        /// START pid set. False, untouched, with no start half or a voided manifest.
+        /// </summary>
+        internal static bool CompleteRunCargoManifestFromSavedShip(Recording rec, ConfigNode ship)
+        {
+            string skip = rec?.RouteRunManifest == null || !rec.RouteRunManifest.HasStartHalf ? "no-start-half"
+                : rec.RunManifestVoided ? "manifest-voided"
+                : ship == null ? "no-ship"
+                : null;
+            if (skip != null)
+            {
+                ParsekLog.Verbose("Recorder",
+                    $"RouteRunManifest end from the saved ship skipped: {skip} " +
+                    $"recording={rec?.RecordingId ?? "<none>"}");
+                return false;
+            }
+            RouteRunCargoManifest manifest = rec.RouteRunManifest;
+            Dictionary<string, ResourceAmount> endRes = VesselSnapshotOps.ExtractResourceManifest(
+                ship, manifest.TransportPartPersistentIds);
+            // Empty as null: the codec drops empty manifests, the hash must agree.
+            manifest.EndTransportResources = endRes != null && endRes.Count > 0 ? endRes : null;
+            manifest.EndCaptured = true;
+            rec.MarkFilesDirty();
+            ParsekLog.Info("Recorder",
+                $"RouteRunManifest end from the saved ship: recording={rec.RecordingId ?? "<none>"} " +
+                $"startRes={manifest.StartTransportResources?.Count ?? 0} " +
+                $"endRes={manifest.EndTransportResources?.Count ?? 0}");
+            return true;
+        }
+
+        /// <summary>
         /// Voids the active tree recording's run manifest on a background
         /// transition (M2 / plan D3 rule 3): the END half of a BG-transiting leg
         /// can never be captured trustworthily, and a voided manifest makes the
@@ -2584,12 +2617,12 @@ namespace Parsek
         /// (design-far-watch.md 7.4). Only the far-watch hand-over to the camera drone keeps it,
         /// and only when the leg's START half is already on the tree recording (write-once, so
         /// the hand-back adopts it and never re-baselines) and the recorder holds no harvest
-        /// window (closed or open): those windows live on the recorder and die with the
-        /// backgrounded leg, so a kept manifest would read the witnessed harvest as an
-        /// unaccounted gain. During the watch the ship is packed under the unpack hold and
-        /// the player flies the drone, so the ship gains nothing a later active stop could
-        /// misread as harvested: any gain is unwitnessed and the gain check rejects it, and a
-        /// dock, undock or part loss of the ship voids through
+        /// window (closed or open): what a drill mines from here on is not measured while
+        /// the ship waits, so a kept manifest would read it as an unaccounted gain. A run that has
+        /// mined is voided here and gets its proof back at the return (<see cref="FarWatchRunCarry"/>).
+        /// During the watch the ship is packed under the unpack hold and the player flies the drone, so
+        /// the ship gains nothing a later active stop could misread as harvested: any gain is unwitnessed
+        /// and the gain check rejects it, and a dock, undock or part loss of the ship voids through
         /// <see cref="VoidRunManifestForFarWatchShipChange"/>. Every other transition voids
         /// exactly as before. Pure; the reason names the branch for the log.
         /// </summary>
@@ -2630,8 +2663,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Whether a far watch started now would void the run manifest of the recorded ship only because
-        /// it has mined (<see cref="ShouldKeepRunManifestOnBackgroundTransition"/>, harvest-windows).
+        /// Whether the hand-over to a far watch voids the run manifest of the recorded ship only because
+        /// it has mined, so <see cref="FarWatchRunCarry"/> takes it along
+        /// (<see cref="ShouldKeepRunManifestOnBackgroundTransition"/>, harvest-windows).
         /// </summary>
         internal static bool FarWatchVoidsForMining(
             RecordingTree tree, string activeRecordingId, int harvestWindowCount, bool harvestWindowOpen)

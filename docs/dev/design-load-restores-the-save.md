@@ -328,6 +328,11 @@ invariant is unchanged: the events become durable only through the attempt's mer
 also carries the contract snapshots of the held-back contract accepts. Unit cells pin both
 branches.
 
+An event the stores already held when the attempt was armed is not one of the attempt's, even
+when its UT lies past the end of the recording it is tagged to (a flight cut into pieces after a
+save bundled its events leaves such tags). `CommittedTreeRestoreAttempt.IsStoredBeforeAttempt`
+names those: the writer keeps them in the file, and a discard leaves them alone.
+
 VERIFY V8 outcome (Phase 2, open question 3 closed): the cold active-tree restore re-arms the
 attempt. In `TryRestoreActiveTreeNode`, on a Cold load whose save names an attempt for the
 restored tree id, `TryRearmSaveAttemptForRestoredTree` arms it from the save's committed copy of
@@ -624,8 +629,10 @@ with no ending (`CollectRecordingsWithoutEnding`, debris included) takes what th
 Center stamps, from the ship of the same launch (pid and launch guid): exit situation, terminal
 state, terminal orbit or place with the ground height under it, end snapshot with the crew's
 inventories and logs and the kerbals' own names, and the endpoint decision; a wreck that lost every
-recorded controller ends Destroyed. Start and end resources are not written, as the exit does not
-write them either. Refused, with the reason logged: the ship is not in the save, or the recording
+recorded controller ends Destroyed. What is aboard (resources, stored parts, crew), the biome of a
+landed or splashed ship and the end half of the supply run's own cargo record (`RouteRunManifest`,
+over the parts it started with) come from the same ship, as the exit writes them (`EndFacts`; todo
+END-FACTS-NOT-SAVED, CUT-SHORT-FLIGHT-RUN-MANIFEST-HAS-NO-END). Refused, with the reason logged: the ship is not in the save, or the recording
 ends more than 60 s before the save (a background one on rails moves its end every 30 s; a ship that
 spins through time warp under PersistentRotation has no data past the warp's start, so the end of its
 last, empty rails section is read instead) or more than 1 s after it. A recording that ends a little before the save is carried to it. No committed

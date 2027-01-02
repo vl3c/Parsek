@@ -19,13 +19,13 @@ namespace Parsek.Tests
     /// itself the watchable thing.</para>
     ///
     /// <para>Distances and body names are V7M-minmus-player-loop's measured values: a 98,463.595 m
-    /// Minmus park, an observer 144,356 m away, and a ghost seeded <c>Kerbin</c> at spawn.</para>
+    /// Minmus park, an observer 144,356 m away (44,356 m here, inside the 50 km range of today), and a ghost seeded <c>Kerbin</c> at spawn.</para>
     /// </summary>
     [Collection("Sequential")]
     public class WatchEntryAcceptanceTests : IDisposable
     {
-        /// <summary>V7Mc run `_1607`'s cycle-1 park reading - the refusal this change fixes.</summary>
-        private const double V7mParkSeparationMeters = 144356.0;
+        /// <summary>V7Mc run `_1607`'s cycle-1 park reading less 100 km.</summary>
+        private const double V7mParkSeparationMeters = 44356.0;
 
         private readonly List<string> logLines = new List<string>();
 
@@ -230,6 +230,20 @@ namespace Parsek.Tests
             Assert.Equal(expectedOnSameBody, decision.OnSameBody);
             Assert.Equal(WatchModeController.WatchBodyEvidence.TrajectoryResolved, decision.Evidence);
             Assert.Equal(trajectoryBody, decision.GhostBodyName);
+        }
+
+        /// <summary>
+        /// WATCH-REFUSED-WHILE-THE-SHIP-IS-BUILT, lanes V7M and V17M: a ghost near enough to be drawn whose mesh
+        /// is still being built was not placed yet, so the body it had far away does not decide.
+        /// </summary>
+        [Fact]
+        public void GhostNearButNotBuiltYet_IsNotPlaced()
+        {
+            var state = new GhostPlaybackState { currentZone = RenderingZone.Visual, hiddenByZone = false };
+            state.SetInterpolated(new InterpolationResult { bodyName = "Jool" });
+            Assert.True(WatchModeController.IsGhostNotPlaced(state));
+            Assert.False(WatchModeController.IsWatchBodyReadingCurrent(
+                state.lastInterpolatedBodyName, state.currentZone, WatchModeController.IsGhostNotPlaced(state)));
         }
 
         /// <summary>

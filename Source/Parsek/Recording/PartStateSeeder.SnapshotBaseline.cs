@@ -283,6 +283,7 @@ namespace Parsek
                             baseline.wheelDamaged = true;
                         continue;
                     case "ModuleParachute":
+                    case ParachuteProtoModuleRead.ParafoilModuleName:
                         if (string.IsNullOrEmpty(baseline.parachutePersistentState))
                         {
                             string chuteState = module.GetValue("persistentState");

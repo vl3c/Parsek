@@ -225,6 +225,8 @@ namespace Parsek
             {
                 return DescribeReservedPickupSource(token);
             }
+            if (RouteKeptCargo.IsToken(token))
+                return DescribeKeptLoad(token, partTitle, compact: false);
             if (token != null
                 && token.StartsWith("source:", System.StringComparison.Ordinal))
             {
@@ -378,6 +380,19 @@ namespace Parsek
             return compact
                 ? Fmt(LogisticsHoldClauses.CompactNamedSourceTankClosed, name, resource)
                 : Fmt(LogisticsHoldClauses.NamedSourceResourceInClosedTank, name, resource, tank);
+        }
+
+        // A depot that keeps a load for a more important route (RouteKeptCargo.BuildToken). A stored part is quoted
+        // like a route, a resource is not.
+        private static string DescribeKeptLoad(string token, System.Func<string, string> partTitle, bool compact)
+        {
+            if (!RouteKeptCargo.TryReadToken(token, out RouteKeptCargo.KeptToken told))
+                return compact ? LogisticsHoldClauses.CompactPickupSourceShortOfCargo : LogisticsHoldClauses.PickupSourceMissingCargo;
+            string cargo = !told.IsPart ? told.Cargo
+                : IsOpaqueInventoryTail(told.Cargo) ? "a stored part" : "'" + PartLabel(told.Cargo, partTitle) + "'";
+            return compact
+                ? Fmt(LogisticsHoldClauses.CompactLoadKeptForRoute, cargo, told.Route)
+                : Fmt(LogisticsHoldClauses.DepotKeepsLoadForRoute, told.Depot, cargo, told.Route);
         }
 
         // M6 escrow-hold legibility: parse
@@ -568,6 +583,8 @@ namespace Parsek
                     ? Fmt(LogisticsHoldClauses.CompactCargoReservedByNamedRoute, routeName)
                     : Fmt(LogisticsHoldClauses.CompactResourceReservedByNamedRoute, resource, routeName);
             }
+            if (RouteKeptCargo.IsToken(token))
+                return DescribeKeptLoad(token, partTitle, compact: true);
             if (token != null
                 && token.StartsWith("source:", System.StringComparison.Ordinal))
             {

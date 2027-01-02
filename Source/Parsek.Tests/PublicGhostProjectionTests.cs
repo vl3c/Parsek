@@ -477,21 +477,22 @@ namespace Parsek.Tests
             + "FootTransformName ID IDENTIFIER InnerNode LensTransform LightOffset LightRotation MetalBlend Metalness "
             + "MovePulseVFX PARAMETERS PLUMEFX PULSEFX PulseAnimation PulseDuration PulseInterval PulseSpeed PulseVFXDistance "
             + "PulseVFXTransformName ResourceName SUBTYPE SafeFuel ScalarModuleID ScienceData SmoothBlend Smoothness SpotAngle "
-            + "TEXTURE TRANSFORM WALL WALL_BASE WHEEL activeColor allowFlip allowInvert alphaCurve alphaOnly animRate "
+            + "TEXTURE TRANSFORM WALL WALL_BASE WHEEL activeColor allowFlip allowInvert alphaCurve alphaOnly anchorTransform animRate "
             + "animationExponent animationLayer animationName animationSpeed animatorIDs axis baseHeight baseModuleIndex baseTransform "
-            + "blueColor blueCurve blurredRotorName blurredRotorRPM bottomCapHeight bottomTransform brakeDeployInvert "
+            + "blueColor blueCurve blurredRotorName blurredRotorRPM bodyLocation bottomCapHeight bottomTransform brakeDeployInvert "
             + "cableCenterDrop colorOff colorOn colorPanelName colorScale controllerName count crew criticalColor "
             + "criticalThreshold crossfeedOffSource crossfeedOnSource ctrlSurfaceRange dataColor deployAltitude deployEnd "
             + "deployStart deploymentAlt diameter disabledColor displaceVelocity displayName dockUId duplicatedBlades emission "
             + "emissiveColorAnimatorID emissiveName emptyColor enableEmissiveLight enabled enabledColor energy engineID "
-            + "engineerColor evenDiameterGrowth excludedRenderer experimentID fixedMesh fuelModuleID greenColor greenCurve "
-            + "guideDropDistance heightSegmentLength highColor highThreshold hookRetractionDegrees idleState idleThreshold "
+            + "engineerColor evaChuteModel evenDiameterGrowth excludedRenderer experimentID fixedMesh fuelModuleID greenColor greenCurve "
+            + "guideDropDistance heightSegmentLength hideStockPacksWhenWorn hideTransformsWhenWorn highColor "
+            + "highThreshold hookRetractionDegrees idleState idleThreshold "
             + "inactiveColor includedRenderer includedTransformList indexInDuplicates intakeClosedState intensity "
             + "invertAnimation isEnabled isLocal layer lightBlue lightDuration lightGreen lightIntensityCurve "
             + "lightMatPropertyName lightMeshRendererName lightMultiplier lightRange lightRed lightTransforms localScale "
             + "lowColor lowThreshold lowValueColor machCurve machCurvePrimary machCurveSecondary mainAxis mainBodyHeight "
             + "mainStrutRetractedAngle maskTransform matchPosition matchRotation materialsNames maxExtension maxHeightSegments "
-            + "maxPulseTime maxRotationSpeed maxSegments maxSpeed maxSteeringAngle maximumRatio mediumColor minPulseTime "
+            + "maxPulseTime maxRotationSpeed maxSegments maxSpeed maxSteeringAngle maximumRatio mediumColor meshTransform minPulseTime "
             + "minRotationSpeed minThrustRotorBlur minimumAperture mirrorBladesName modelHeightSegments moduleActive "
             + "moduleIndex mover moversName movingMesh normalColor numSlices offColor onColor originFraction otherColor "
             + "particleLife pilotColor pilotOnlyColor positionOffset primaryModeRange problemColor propellerName redColor redCurve renderType "
@@ -724,6 +725,8 @@ namespace Parsek.Tests
             + "textureName = LogoHawk7;turdRecolor = False;shroudFlagURL = Squad/Flags/default;segments = 3;collPerSegment = 4;"
             + "jettisoned = False;invisibleShroud = False")]
         [InlineData((int)ProceduralPartKind.DecouplerShroud, ProceduralPartShape.DecouplerSizeModuleName, "diameter = 3.75")]
+        [InlineData((int)ProceduralPartKind.BoatHull, ProceduralPartShape.HullModuleName,
+            "hullLength = 10;beam = 4;hullDepth = 2;bowRake = 1;sideFlare = 45;roundedBow = True;railingHeight = 0.3")]
         public void AProceduralPart_KeepsItsShape(int kind, string module, string fields)
         {
             string main = ((ProceduralPartKind)kind) == ProceduralPartKind.ProceduralPart && module != "ProceduralPart"
@@ -740,6 +743,19 @@ namespace Parsek.Tests
             Assert.Equal(Key(own), Key(shared));
             Assert.True(RacePayloadLimits.IsProceduralShapeModule(module));
             Assert.DoesNotContain("selectedBellName", Project(own.Replace("name = " + module, "name = ModuleOther"), out reason));
+        }
+
+        /// <summary>Sunk Works Maritime's gas bubble: what its two modules save of its look.</summary>
+        [Fact]
+        public void ASupercavitatorsBubble_KeepsItsLook()
+        {
+            string reason;
+            string shared = Project(Snapshot("PART\n{\nname = nose\nMODULE\n{\nname = " + ModPartModuleTable.SupercavitatorModuleName
+                + "\nmaximumCavityRadius = 1.5\nnote = my secret\n}\nMODULE\n{\nname = " + SupercavityModule.DrawerModuleName
+                + "\nshowFoamAnimation = False\ncavityOpacity = 0.3\nnote = my secret\n}\n}"), out reason);
+            Assert.Null(reason);
+            Assert.Equal(new[] { "1.5", "False 0.3" }, Craft(shared).GetNodes("PART")[0].GetNodes("MODULE")
+                .Select(m => string.Join(" ", m.values.Cast<ConfigNode.Value>().Skip(1).Select(v => v.value))));
         }
 
         /// <summary>Procedural Tiled Heatshield and Conformal Decals: the mod itself draws the tiles or the picture

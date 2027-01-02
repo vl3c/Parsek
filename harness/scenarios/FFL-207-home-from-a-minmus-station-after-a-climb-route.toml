@@ -1,0 +1,155 @@
+schema = 1
+id = "FFL-207-home-from-a-minmus-station-after-a-climb-route"
+tier = "operator"
+# =====================================================================================
+# A SUPPLY ROUTE HOME FROM A MINMUS STATION MEETS ITS STATIONS, WHATEVER FELL OFF ON THE CLIMB 27 DAYS BEFORE.
+# AUTHORED 2027-01-01, green on its first flight (`2027-01-01_2323`). Also flown dry by `RouteTimelineLaneTests` (todo ROUTE-STAGE-OF-THE-CLIMB-HOLDS-THE-LAUNCHES).
+#
+# In gameplay terms: a tanker undocks from a depot round Minmus, drifts out of its space on a high orbit, burns for home an
+# hour later and docks with a lab 150 km over Kerbin. The same recording holds three stages dropped on the climb from Kerbin,
+# which the route leaves out. Until 1.0.7 they kept every launch rule from it: a ship left every 12 days, jumped at the edge
+# of Minmus' space and docked up to 1,500 km beside the lab.
+#
+# RULES (docs/dev/route-and-loop-rules.md sections 6 and 16): the path turns with Minmus, the big burn stays at its recorded
+# instant and only the coast after it is aimed, and that coast lasts up to 5 percent longer, until the lab is where it crosses
+# its orbit. A stage no launch draws has no say.
+#
+# THE FLIGHT IS MADE UP: `HomeFromMinmus` of the test project, by the orbits of a flight a player made. The preset stands both
+# stations in the save, pids 2710512000 (Depot, Minmus) and 2710512001 (Lab, Kerbin), each a tank of 660 of 720 LiquidFuel.
+#
+# THE NUMBERS come from flying these steps with no game: launches 292627309.5 and 292888533.8, coasts 1294.3 and 1356.2 s
+# longer, docks 292886610.8 and 293147897.0; the drawn ship is at the port, 0 m off.
+#
+# WHAT IT PROVES: 1. the route is timed by its moon and both stations, with the three stages in the save; 2. on the map the
+# ship goes over the edge of Minmus' space and through the burn with no step (`allowedAnomalies` is empty); 3. it reaches the
+# live lab on two launches, 10 LiquidFuel each time.
+# A RED MEANS: no `meets its station round Minmus` line, a stage is read again (`CollectLoopRiders`) or the early burn is not
+# kept (`TurnBothWays`); an anomaly at the edge or the burn, the two pieces are drawn by two turns; no `dock reached`, the
+# ship is drawn off the live lab; a wrong tank, the route's books.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FFL-64 goes home from the Mun and has no burn and no stage. 2 explicit-UT waits only.
+#   3 dwells: 20 s and 35 s at 1x at the edge and the burn, 97 s to each dock.
+#   4 the long stretches at 10000x from the space center; 3,800 s at 100x beside the lab (38 s wall).
+#   5 no burn, no coast.                       6 fail fast: retry "none".
+#   7 windows: recordings, counters and tank reads exact.
+#   8 tier operator; expected wall about 700 s. 9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "A made-up flight (preset forged-home-from-minmus) from a station round Minmus to one round Kerbin with a big burn soon after Minmus, run as a supply route, with three stages of the climb from Kerbin in the same recording: the ship crosses the edge of Minmus' space and burns with no step on the map, and docks at the live Kerbin station on two launches running, 10 LiquidFuel each time (todo ROUTE-STAGE-OF-THE-CLIMB-HOLDS-THE-LAUNCHES)."
+instanceProfile = "stock-minimal"
+tags = ["FFL-207", "forged-flight", "logistics", "route", "station", "docking", "return", "kerbin", "minmus", "map-render"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-home-from-minmus"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512001", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "create", tree = "54f71e99cb353f97b25d630d6fcbc5c0", name = "FFL207 Home Run" }, expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "292600000", maxRate = "10000" }, expect = "OK", budget = 300 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "FFL207 Home Run" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl207-active" }, expect = "OK" },
+  # The first launch, 292627309.5: out of Minmus' space (292690775.3) and into the big burn (292694562.8) at 1x on the map.
+  { cmd = "WarpToUT", args = { ut = "292690475", maxRate = "10000" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "ffl207-under-way" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl207-under-way", focusPid = "2710512001" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl207-way1" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "292690765", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "292690785", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "292694553", maxRate = "100" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "292694588", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Its dock, 292886610.8.
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "292886408", maxRate = "10000" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "ffl207-due1" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl207-due1", focusPid = "2710512001" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "292886519", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "292886616", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl207-docked1" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512001", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1b", expect = "OK" },
+  # The second: launch 292888533.8, dock 293147897.0.
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "293147694", maxRate = "10000" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "ffl207-due2" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl207-due2", focusPid = "2710512001" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl207-way2" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "293147805", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "293147902", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl207-docked2" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:640", tolerance = "0.01" }, label = "r2a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512001", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "r2b", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D14 = ["kerbin", "minmus", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight, three of them the stages; this lane records nothing.
+count = { min = 11, max = 11 }
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=create tree=54f71e99cb353f97b25d630d6fcbc5c0 route=[^ \\r\\n]+ name='FFL207 Home Run' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='FFL207 Home Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  "MissionLoopUnit: mission='[^']*' tree=54f71e99cb353f97b25d630d6fcbc5c0 meets its station round Minmus: [^\\r\\n]* home=\\[station on the path turned with the moon [^\\r\\n]*no low orbit, ",
+  "MissionLoopUnit: mission='[^']*' tree=54f71e99cb353f97b25d630d6fcbc5c0 meets its station round Minmus: [^\\r\\n]* keepsBurnUT=291720390\\.0 of=",
+  "MissionLoopUnit: mission='[^']*' tree=54f71e99cb353f97b25d630d6fcbc5c0 station approach plan: mode=LiveApproach station=2710512001 [^\\r\\n]* dock=291911133\\.[0-9]+ ",
+  "(?s)MISSIONMARK label=ffl207-way1 (?:(?!MISSIONMARK label=ffl207-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=29288661[0-4](?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ffl207-way1 (?:(?!MISSIONMARK label=ffl207-docked1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station Lab pid=2710512001 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 ",
+  "(?s)MISSIONMARK label=ffl207-way1 (?:(?!MISSIONMARK label=ffl207-docked1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=291911133\\.[0-9]+ [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=ffl207-docked1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL207 Home Run' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=1 pickedUp=0 delivered=1 ",
+  "(?s)MISSIONMARK label=ffl207-docked1 (?:(?!MISSIONMARK label=ffl207-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=2931478(?:9[6-9]|900)(?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ffl207-docked1 (?:(?!MISSIONMARK label=ffl207-docked2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station Lab pid=2710512001 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 ",
+  "(?s)MISSIONMARK label=ffl207-docked1 (?:(?!MISSIONMARK label=ffl207-docked2 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=291911133\\.[0-9]+ [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=ffl207-docked2 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL207 Home Run' status=Active completed=2 skipped=0 [^\\r\\n]* dispatched=2 debited=2 pickedUp=0 delivered=2 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "is not timed to a station round a moon",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "(?s)cycle=cycle-0 FIRED full cycle.*cycle=cycle-0 FIRED full cycle",
+  "(?s)cycle=cycle-1 FIRED full cycle.*cycle=cycle-1 FIRED full cycle",
+  "cycle=cycle-2 FIRED",
+  "StationApproach\\] station lost mid-cycle",
+  "ghostToStation=[0-9]{3,}\\.",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -8,7 +8,8 @@ system, with Outer Planets Mod, or among larger planets (stock 2.5 times larger,
 
 The tabs: "Whole routes" (build a route, with its animation under it), "Examples" (the numbered ones), "All trips" (a small graph of the launches of
 every trip from one ground or station to another, Ideal and Today's game; a click opens its animation), "Pushed station" (how far a route or a loop follows a station that was
-pushed or raised since the flight was recorded, and what the ship does then) and "Two stations in detail".
+pushed or raised since the flight was recorded, and what the ship does then), "Shared depot" (several routes that load from one depot: who leaves today, and
+with priority) and "Two stations in detail".
 
 It is a planning tool: all numbers are calculated, none are flown in KSP. Timing rules of routes and loops are decided here
 first and kept, situation by situation, in `docs/dev/route-and-loop-rules.md`, then written in the design docs, then built. A PR that changes them in the game updates this page: it writes `src/game.json` again (below).
@@ -89,6 +90,8 @@ for routes and loops (`rare`, `sinceRare`).
 | `src/push.js` | The sums of "Pushed station": the last coast of the ship, aimed at where the station is now as the game's `StationApproachCoast` does it, and the limits of the rule, which today's game follows as well |
 | `src/push-pictures.js` | The two pictures of "Pushed station": where each of them draws the station, the ship and the recorded place at a second. Both stand still and turn counterclockwise |
 | `src/push-view.js` | The tab "Pushed station". Its address: `#pushed&at=Kerbin,100&raise=20&coast=300` (`push` in m/s, `raise` or `sink` in km; `coast` in seconds, `half` for half a lap, 0 for none), with `&loop` and `&today` |
+| `src/depot.js` | The sums of "Shared depot": which ships leave from a depot that several routes load from, in today's game and with one load kept for the more important route, and its examples |
+| `src/depot-view.js` | The tab "Shared depot". Its address: `#depot&ex=2&tank=4000,0&in=500,3&r0=0,300,1,0.2&r1=1,2000,400,300`: the number of the example, then what differs from it: the tanks and what is in them at the start; what a tanker brings and every how many days; and for each route its priority, its cargo, the days between two launches and until it docks |
 | `src/today.js` | "Today's game" of any other route, an estimate: its launches, the words about them, and the routes it is not worked out for |
 | `src/methods.js` | How each trip is timed in the ideal view, under the names of `docs/dev/route-and-loop-rules.md` |
 | `src/examples.js` | The numbered examples of the page |
@@ -109,6 +112,7 @@ for routes and loops (`rare`, `sinceRare`).
 | `check/game.js` | Every way in `src/game.json` and `src/trips.json`: each part begins where the one before ends, docks are at their places, and what the game does wrong is told on the page |
 | `check/kinds.js` | What the ship does in every flight of the examples and of "All trips", both rows: no gaps, the engine on only for climbs and landings, circling only for whole laps |
 | `check/push.js` | The pushed station: seven costs that `SimulatorPushTests` holds the game's own coast to (change both), a push within the limit never stops a route, an aimed ship ends at the station, and both pictures show the same flight: every mark in the same direction from the planet, counterclockwise, the dock at the top |
+| `check/depot.js` | The shared depot: the examples of `docs/dev/plans/plan-route-priority.md`, equal numbers give today's game, and 2,500 made-up depots of two kinds: no ship leaves less than is promised or kept, and the shares of flights that the page names |
 | `check/pictures.js` | The animation of "Whole routes", read off the page: all numbered examples (`1/4` to `4/4`), or trips of "All trips" (`trips 1/60`, also `opm` and `jnsq`; `trips 1/3` to `3/3` for all of them, some minutes each), Ideal and Today's game, as a route and as a loop. The ship and the bodies are where they are flown, at one scale and the right way round, in every picture of a moment; the ship comes into a body's space from the side it flew to it, but for the corner that is told; Play shows every part and never stands still |
 | `check/two-stations.js` | The same for "Two stations in detail": its examples and every body to every other. The ship leaves from A and docks at B, in the large picture and in the small ones |
 | `check/page.js` | Runs the page without a browser for those two: what its elements show, an address, a button, Play picture by picture |

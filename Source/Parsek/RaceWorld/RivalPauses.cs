@@ -72,8 +72,9 @@ namespace Parsek
                 return NotPlaced;
             bool isOnTheGround = SeamCarry.EndsOnTheGround(flight);
             bool fliesOn = !end.HasValue || end == TerminalState.Docked || end == TerminalState.Boarded;
-            if (!isOnTheGround && (fliesOn || end == TerminalState.Orbiting)
-                && RecordedEndOrbit.TryBuild(flight, out orbit, out _, out _, bodies) && IsFlown(orbit, flight.EndUT, untilUT, fliesOn, bodies, out double coastsUntilUT))
+            if (!isOnTheGround && (fliesOn || end == TerminalState.Orbiting || end == TerminalState.SubOrbital)
+                && RecordedEndOrbit.TryBuild(flight, out orbit, out _, out _, bodies)
+                && (end != TerminalState.SubOrbital || LeavesTheSun(flight, orbit, bodies)) && IsFlown(orbit, flight.EndUT, untilUT, fliesOn, bodies, out double coastsUntilUT))
             {
                 drawnUntilUT = coastsUntilUT;
                 return Coasts;
@@ -85,6 +86,19 @@ namespace Parsek
                 return NotPlaced;
             drawnUntilUT = untilUT;
             return Stands;
+        }
+
+        // Such a ship stays on its open orbit, as the own one does (EscapingEnding.HoldEnding). One that leaves a
+        // planet goes on around the next body, which that orbit does not say.
+        private static bool LeavesTheSun(IPlaybackTrajectory flight, OrbitSegment orbit, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+        {
+            UnrecordedCoastBridge.BridgeBody? body = bodies(orbit.bodyName);
+            return body.HasValue && double.IsPositiveInfinity(body.Value.SphereOfInfluence)
+                && EscapingEnding.Is(flight.TerminalStateValue, orbit, flight.EndUT, new RecordingOptimizer.BodyFacts
+                {
+                    Known = true, Radius = body.Value.Rotation.Radius, AtmosphereDepth = body.Value.AtmosphereTop,
+                    SoiRadius = body.Value.SphereOfInfluence, GravParameter = body.Value.Rotation.GravParameter,
+                });
         }
 
         // An orbit that comes down is no coast, unless the flight is known to have ended on it.

@@ -428,7 +428,7 @@ def pass_steps(mission, base, short, tag, launch=None, style=WARPED, tree=""):
 # the supply route the lane makes of the flight instead of looping it. live: more lines of [fixture], such as a tank to empty.
 # now: the save's time, for the wait to a route's first launch. head: comment lines of a committed lane. plan: one of PLANS.
 # resumes: the ship in focus goes on being recorded after a load, as the end of a recorded flight does, and that is thrown away.
-# away: the ship in focus is put on an orbit round the Sun first. Near the path a watch ends by itself (150 km, GhostNearShip), and a ship on
+# away: the ship in focus is put on an orbit round the Sun first. Near the path a watch ends by itself (30 km, GhostNearShip), and a ship on
 # the ground is put down anew after each watch, which can throw it up (second flights of CLG-2 and CLG-3).
 # others: more lanes flown in the same boot, each from the save as it was; only their mission, tree and passes are read.
 Lane = collections.namedtuple("Lane", "id short mission tree save profile focus launches rewatch route live now head plan others resumes away", defaults=(None, "", 0.0, (), "warp", (), False, False))
@@ -520,7 +520,7 @@ def log_contracts(lane):
     forbidden = [r"\[Parsek\]\[ERROR\]", r"\[GhostSamples\] stopped: ", "timejump refused reason=",
                  # A rewatch lane may press the button of the ship that is watched already (okWhenWatched).
                  "farwatch rejected reason=" + (r"(?!button-entry-refused:already-watching )" if lane.rewatch else ""), "Auto-record started",
-                 # The watch ended by itself: a ghost came within 150 km of the ship in focus.
+                 # The watch ended by itself: a ghost came within 30 km of the ship in focus.
                  r"\[FarWatch\] FarWatch transition [^\n]*reason=GhostNearShip"]
     if lane.rewatch:
         required += [r"\[Rewatch\] Adopted drone=[0-9]+ member=[0-9a-z_]+", r"\[Rewatch\] Leave reason=MissionEnded",

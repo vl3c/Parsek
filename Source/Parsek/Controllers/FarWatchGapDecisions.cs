@@ -152,19 +152,18 @@ namespace Parsek
         /// <summary>
         /// After the end hold of a mission loop whose next copy is not drawn (the through-line
         /// root not spawned near the camera), in a far watch (ruling 2026-11-28 14:39Z): a copy
-        /// flying within 150 km of the ship on its body hands back to the near watch on it, a
-        /// farther one, or one low over the ground away from the ship (<paramref name="needsGround"/>,
-        /// <see cref="FarWatchGroundView.Needs"/>), is followed by the far watch, and with no copy flying the watch hands
+        /// flying within 30 km of the ship on its body hands back to the near watch on it, a
+        /// farther one is followed by the far watch, and with no copy flying the watch hands
         /// back as the near watch does when no copy appears (its 3-frame no-target exit).
         /// </summary>
         internal static FarWatchMissionCopyStep DecideMissionCopyAfterHold(bool farWatchFollowing, bool copyFlying,
-            bool positionResolved, bool onShipBody, double distanceToShip, bool needsGround = false)
+            bool positionResolved, bool onShipBody, double distanceToShip)
         {
             if (!farWatchFollowing)
                 return FarWatchMissionCopyStep.NotFarWatch;
             if (!copyFlying || !positionResolved || double.IsNaN(distanceToShip) || double.IsInfinity(distanceToShip))
                 return FarWatchMissionCopyStep.NoCopyFlying;
-            if (!needsGround && FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, onShipBody, distanceToShip))
+            if (FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, onShipBody, distanceToShip))
                 return FarWatchMissionCopyStep.HandBackNear;
             return FarWatchMissionCopyStep.FollowFar;
         }
@@ -213,7 +212,7 @@ namespace Parsek
         /// <summary>
         /// W during a far watch on a self-overlapping mission (item 30, owner ruling 2026-11-28):
         /// a copy of the same mission newer than the watched one is next, at any distance. The
-        /// far follow then hands back to the near watch when that copy is within 150 km of the ship.
+        /// far follow then hands back to the near watch when that copy is within 30 km of the ship.
         /// </summary>
         internal static bool IsNewerMissionCopyForW(bool farWatchFollowing, bool newestResolved,
             long newestCycle, long watchedCycle)
@@ -272,6 +271,21 @@ namespace Parsek
         {
             return !double.IsNaN(playbackUT) && !double.IsNaN(endUT) && endUT > startUT
                 && playbackUT > endUT;
+        }
+
+        /// <summary>
+        /// The loop has launched again since the last frame and the clock has gone back with it: the
+        /// replay UT <paramref name="playbackUT"/> is the next ship's, while the watch is still on the
+        /// one of launch <paramref name="followedLaunch"/>, whose run is over. Read at that time the
+        /// followed recording gives another ship's place, or, before its start, its own first point
+        /// (11.7 km off). <paramref name="lastFollowedUT"/>: the replay UT of the last tick that
+        /// followed it. Neither alone tells: a clock runs back inside a launch that flies its last
+        /// orbit once more, and newer ships are under way beside one of overlapping copies.
+        /// </summary>
+        internal static bool IsClockOnTheNextLaunch(
+            double playbackUT, double lastFollowedUT, long followedLaunch, long newestLaunch)
+        {
+            return followedLaunch >= 0 && newestLaunch > followedLaunch && playbackUT < lastFollowedUT;
         }
 
         /// <summary>A drone coasting over a seam is held only when it would meet the ground this soon: the

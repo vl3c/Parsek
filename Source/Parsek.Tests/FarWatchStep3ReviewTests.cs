@@ -153,7 +153,7 @@ namespace Parsek.Tests
                 FarWatchDecisions.StartRefusalHover("active-is-eva", FarWatchRefusal.None, null));
             Assert.Null(g.TakeSnapBackMessage("other"));
             string msg = g.TakeSnapBackMessage("rec");
-            Assert.Equal("Watch ended at 200 km: " + FarWatchDecisions.EvaHoverText, msg);
+            Assert.Equal("Watch ended at 50 km: " + FarWatchDecisions.EvaHoverText, msg);
             Assert.DoesNotContain(FarWatchShipSafety.SafetyHoverText, msg);
             Assert.Null(g.TakeSnapBackMessage("rec"));
             Assert.True(g.ShouldAttempt("rec", 1.01));
@@ -207,8 +207,6 @@ namespace Parsek.Tests
                 FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlight.GhostPositioner.cs")));
             string flight = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlight.cs"));
             Assert.Contains("farWatch.ForgetGroundRefusal();", FarWatchSource.Body(flight, "internal void EnterWatchMode(int index)"));
-            Assert.Contains("recorder.FarWatchWouldLoseMinedRun()",
-                FarWatchSource.Body(flight, "internal bool GhostNeedsGroundView(int index, double distanceToShip)"));
         }
 
         [Fact]

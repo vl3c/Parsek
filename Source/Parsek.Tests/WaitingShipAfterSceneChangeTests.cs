@@ -231,7 +231,7 @@ namespace Parsek.Tests
             world.Distance = 150000;
             Frame(engine, policy, first, Flags(first), 1001);
             Assert.Equal(150000.0, state.lastDistance);
-            Assert.True(WatchModeController.IsWithinWatchEntryRange(state.lastDistance));
+            Assert.False(FarWatchDecisions.IsUnknownDistance(state.lastDistance));
             Assert.Empty(built);
         }
 

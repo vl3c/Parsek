@@ -1,0 +1,95 @@
+# =====================================================================================
+# HCL-2: THE OWNER'S LARGE CAREER COMES UP IN FLIGHT AS THE FIRST LOAD OF A FRESH GAME, SIX TIMES (todo
+# FREEZE-ON-LOAD-ONCE). Authored 2027-01-02, not flown yet.
+#
+# WHY BESIDE HCL-1. RSC-19 `2027-01-01_0347` stood still on the FIRST load after the game's start. HCL-1 loaded the same
+# career 33 times in three flights, but 30 of those were later loads of a running game, and those are another thing: the
+# first replayed ship is built 9 to 16 s after the scene change instead of 23 to 34, the ground textures come in within
+# 0.1 to 0.5 s instead of 2 to 6, and the log has 3,500 lines instead of 16,000 to 21,000, because parts, textures and
+# shaders are read once per game. So here every load has a game of its own.
+#
+# THE HOST is RSC-19's: the operator-local fixture `warp-to-real-station` (its spec says how it is staged), on the
+# copy of the owner's modded game. It never leaves his PC.
+#
+# ONE START: boot, load into flight, go on for ten seconds, end the process. It is killed and not quit, so nothing is
+# saved and every start reads the very save RSC-19 read (nothing is staged between boots).
+#
+# WHAT RED MEANS. A load that stands still runs out its LoadGame wait, and run.py takes the stacks of every thread
+# before it ends the game (`[Hang]` lines; harness/README.md "A game that stands still"). KILLED with a
+# `driver.hangEvidence` folder is the result this lane is flown for: read its report.txt. Green says only that six
+# more first loads were fine. One in nine of them froze so far on this save, so it takes about four flights (24
+# starts) before green says much.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 no lane starts the game more than once for this.
+# 2 UTs from marks. 3 dwell: the freeze came within a second of the first frames, ten seconds cover it. 4 no warp.
+# 6 no retry: a second attempt would hide the one that stood still. 7 counts open: the host is a career in use, and a
+# killed boot's KSP.log lacks its last lines, so only the last start's mark is required; the harness needs an OK from
+# each of the others to go on. 8 operator (local fixture). Takes no mouse and no focus.
+# =====================================================================================
+schema = 1
+id = "HCL-2-heavy-career-first-load-of-a-fresh-game"
+tier = "operator"
+description = "The owner's large modded career (operator-local fixture warp-to-real-station, steam-mirror) is loaded into flight as the first load of a freshly started game, six times over, and goes on for ten seconds each time; a load that stands still leaves the stacks of every thread behind."
+instanceProfile = "steam-mirror"
+tags = ["HCL-2", "load", "career", "steam-mirror", "operator-local-fixture", "multi-boot"]
+
+[fixture]
+saveTemplate       = "fixtures/local-saves/warp-to-real-station"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+# A start with its load takes about 150 s.
+steps = [
+  { cmd = "LoadGame",      args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",   args = { label = "hcl2-start1" }, label = "s1", expect = "OK" },
+  { cmd = "WarpToUT",      args = { ut = "${s1.ut+10}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark",   args = { label = "hcl2-start1-runs" }, expect = "OK", relaunchAfter = "kill" },
+  { cmd = "LoadGame",      args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",   args = { label = "hcl2-start2" }, label = "s2", expect = "OK" },
+  { cmd = "WarpToUT",      args = { ut = "${s2.ut+10}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark",   args = { label = "hcl2-start2-runs" }, expect = "OK", relaunchAfter = "kill" },
+  { cmd = "LoadGame",      args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",   args = { label = "hcl2-start3" }, label = "s3", expect = "OK" },
+  { cmd = "WarpToUT",      args = { ut = "${s3.ut+10}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark",   args = { label = "hcl2-start3-runs" }, expect = "OK", relaunchAfter = "kill" },
+  { cmd = "LoadGame",      args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",   args = { label = "hcl2-start4" }, label = "s4", expect = "OK" },
+  { cmd = "WarpToUT",      args = { ut = "${s4.ut+10}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark",   args = { label = "hcl2-start4-runs" }, expect = "OK", relaunchAfter = "kill" },
+  { cmd = "LoadGame",      args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",   args = { label = "hcl2-start5" }, label = "s5", expect = "OK" },
+  { cmd = "WarpToUT",      args = { ut = "${s5.ut+10}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark",   args = { label = "hcl2-start5-runs" }, expect = "OK", relaunchAfter = "kill" },
+  { cmd = "LoadGame",      args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",   args = { label = "hcl2-start6" }, label = "s6", expect = "OK" },
+  { cmd = "WarpToUT",      args = { ut = "${s6.ut+10}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark",   args = { label = "hcl2-start6-runs" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree",   expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.analyzer]
+gating = false
+
+[expectations.logContracts]
+required = [
+  "MISSIONMARK label=hcl2-start6-runs ",
+]
+forbidden = []
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

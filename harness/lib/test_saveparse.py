@@ -890,6 +890,9 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # (byte-gated by `test_psub_splashed.py`) with the mallard-splashed strip.
         "psub-pad": True,
         "psub-splashed": True,
+        # `psub-splashed` with two Sunk Works Maritime parts on the hull (harness/tools/build_psub_sunkworks.py,
+        # byte-gated by `test_psub_sunkworks.py`, the PP-193 host). Inherits the node.
+        "psub-sunkworks": True,
         "eva2-lko-crewed": True,
         # `eva2-lko-crewed` retitled plus one ledger sidecar (a contract completed on
         # time; harness/tools/build_eva2_lko_contract_done.py, the L15 host). Inherits
@@ -941,6 +944,13 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # `miner-rover-depot` with the miner PRELAUNCH and 20 Ore in each of its tanks
         # (harness/tools/build_miner_rover_pad.py, the MINE-17 host). Inherits the node.
         "miner-rover-pad": True,
+        # `miner-rover-depot` with SpaceDust's atmosphere processor in place of the miner's drills
+        # and room for two gases in every ore tank (harness/tools/build_scoop_rover_depot.py, the
+        # MINE-25 host). Inherits the node.
+        "scoop-rover-depot": True,
+        # `miner-rover-depot` with the small drills of Stockalike Mining Extension in the place of the
+        # stock ones (harness/tools/build_miner_rover_mining_extension.py, the MINE-24 host).
+        "miner-rover-mining-extension": True,
         # `rover-crash-watched` without its miner, which comes from a craft file in the save, the
         # depot on the pad and the watcher on the runway
         # (harness/tools/build_miner_pad_neighbour.py, the MINE-20 host). Inherits the node.
@@ -5381,8 +5391,8 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     # FW-25's host, the same builder: the capsule on FW-4's arc re-timed for the snap-back.
     RECORDED_FIXTURES["kerbin-splashdown-pod-snapback"] = RECORDED_FIXTURES["kerbin-splashdown-recorded"]
     # FW-30's host, built by harness/tools/build_kerbin_splashdown_overlap_loop.py: the source with
-    # W1's Kerbal X loopPlayback / loopIntervalSeconds values set to a 600 s overlap loop; every
-    # other byte and every recording sidecar stay the source's (gated by
+    # W1's Kerbal X set to an overlap loop and the capsule put on an 82 km orbit as the active
+    # ship; every other byte and every recording sidecar stay the source's (gated by
     # lib/test_kerbin_splashdown_overlap_loop.py), so it pins its source's payload.
     RECORDED_FIXTURES["kerbin-splashdown-overlap-loop"] = RECORDED_FIXTURES["kerbin-splashdown-recorded"]
     # FW-15's host, built by harness/tools/build_refly_a_recorded_replay_scope.py: the source

@@ -22,13 +22,15 @@ namespace Parsek
         /// <summary>Decoupler Shroud: a decoupler with a shroud around the engine above it, and the mod's
         /// own decoupler, which the player sizes.</summary>
         DecouplerShroud,
+        /// <summary>Sunk Works Maritime: a boat hull.</summary>
+        BoatHull,
     }
 
     /// <summary>
     /// What a saved PART node says about a procedural part. Pure: the mods' module and field names live
     /// here, their methods in <see cref="ProceduralPartCopy"/>. Read from Procedural Parts 2.8.0,
-    /// Procedural Fairings 6.8.1.0, B9-PWings-Modified 0.46.1 and Decoupler Shroud 0.9.2
-    /// (docs/dev/mod-compatibility-notes.md, "Procedural Parts" and "Decoupler Shroud"). Every shape is a function of the fields those modules save on the part, so a
+    /// Procedural Fairings 6.8.1.0, B9-PWings-Modified 0.46.1, Decoupler Shroud 0.9.2 and Sunk Works Maritime 1.4.4
+    /// (docs/dev/mod-compatibility-notes.md, "Procedural Parts", "Decoupler Shroud" and "Sunk Works Maritime"). Every shape is a function of the fields those modules save on the part, so a
     /// recording made before this support carries all of it.
     /// </summary>
     internal static class ProceduralPartShape
@@ -42,6 +44,7 @@ namespace Parsek
         internal const string WingModuleName = "WingProcedural";
         internal const string ShroudModuleName = "ModuleDecouplerShroud";
         internal const string DecouplerSizeModuleName = "ModuleDecouplerScaler";
+        internal const string HullModuleName = "WBIModuleProceduralHull";
 
         /// <summary>The module of Textures Unlimited that holds a part's skin and colours.</summary>
         internal const string PaintModuleName = "KSPTextureSwitch";
@@ -56,14 +59,15 @@ namespace Parsek
         internal const string MirroredKey = "isClone";
         internal const string LegacyTexturesKey = "forceLegacyTextures";
 
-        // Saved beside the shape and not part of it: the wing's shadow copies of its own fields, and the
-        // cost, mass and staging numbers.
+        // Saved beside the shape and not part of it: the wing's shadow copies of its own fields, the
+        // cost, mass and staging numbers, and the hull's buoyancy and measured sizes.
         private const string WingShadowSuffix = "Cached";
         private static readonly string[] NotShapeKeys =
         {
             "name", "isEnabled", "persistentId", "stagingEnabled", "stagingToggleEnabledEditor",
             "stagingToggleEnabledFlight", "moduleCost", "moduleMass", "upgradesApplied", "mass", "aeroUIMass",
             "stockLiftCoefficient", "aeroIsLiftingSurface", "fuelSelectedTankSetup",
+            "adjustedBuoyancy", "showWireframe", "generatedVolume", "generatedArea",
         };
 
         internal static ProceduralPartKind KindOfModule(string moduleName)
@@ -77,6 +81,7 @@ namespace Parsek
                 case KspWheelModule.SidedModelModuleName: return ProceduralPartKind.SidedModel;
                 case ShroudModuleName:
                 case DecouplerSizeModuleName: return ProceduralPartKind.DecouplerShroud;
+                case HullModuleName: return ProceduralPartKind.BoatHull;
                 default: return ProceduralPartKind.None;
             }
         }
@@ -227,8 +232,27 @@ namespace Parsek
                     // The shroud itself touches nothing: the mod gives it no colliders.
                     reach = DecouplerDiameter(partNode) / 2f;
                     break;
+                case ProceduralPartKind.BoatHull:
+                    if (TryReadHullHalfSize(partNode, out float halfWidth, out float halfLength, out float depth))
+                        reach = Math.Max(halfLength, Math.Max(halfWidth, depth));
+                    break;
             }
             return reach > 0f && !float.IsInfinity(reach);
+        }
+
+        /// <summary>
+        /// How far a boat hull reaches from its own origin, the middle of its deck: to each side, to the bow
+        /// (which leans out past the hull's length) and down to the keel. False for any other part.
+        /// </summary>
+        internal static bool TryReadHullHalfSize(ConfigNode partNode, out float halfWidth, out float halfLength, out float depth)
+        {
+            ConfigNode hull = GhostPartScale.FindModule(partNode, HullModuleName);
+            depth = Number(hull, "hullDepth");
+            halfLength = Number(hull, "hullLength") / 2f + Number(hull, "bowRake");
+            halfWidth = Number(hull, "beam") / 2f
+                + (float)Math.Tan(Number(hull, "sideFlare") * Math.PI / 180.0) * depth;
+            return depth > 0f && Number(hull, "hullLength") > 0f && Number(hull, "beam") > 0f
+                && !float.IsInfinity(depth + halfLength + halfWidth);
         }
 
         // The chosen shape is the one module of ProceduralPart.InitializeShapes that stays enabled; the
