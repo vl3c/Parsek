@@ -54,6 +54,33 @@ STANDING
 			vtype = Probe
 		}
 	}
+	STATS
+	{
+		S
+		{
+			id = anomalies
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = flags
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = launches
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = routes
+			r = 1
+			v = 0
+		}
+	}
 	NAMES
 	{
 		VESSEL
@@ -68,4 +95,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 925 bf408e86bd34f7650884381f4e6fa7e7f42ba3032e1fc1c45f48422d9b76314d
+// parsek-proof 1122 3043b577a8beb89cb3366c33011b140f312f6f2a919e390b0dd4650e987cedd5

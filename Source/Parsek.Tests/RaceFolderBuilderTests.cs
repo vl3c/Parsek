@@ -445,6 +445,7 @@ namespace Parsek.Tests
             RivalFlightLoader.ReasonUnsafeId, // the standing's reader refuses it before a flight is asked for
             StandingCodec.ReasonLoopRowsFull, StandingCodec.ReasonLoopOverlaps, StandingCodec.UnknownLoopKindPrefix,
             StandingCodec.NotSharedPrefix, // a loop row alone is left out, the file is read (StandingLoopsTests)
+            StandingCodec.ReasonStatRowsFull, // so is a number (StandingStatsTests)
         };
 
         [Fact]

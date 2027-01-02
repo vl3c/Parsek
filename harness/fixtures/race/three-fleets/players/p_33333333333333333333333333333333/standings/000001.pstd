@@ -102,6 +102,33 @@ STANDING
 			vtype = Lander
 		}
 	}
+	STATS
+	{
+		S
+		{
+			id = anomalies
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = flags
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = launches
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = routes
+			r = 1
+			v = 0
+		}
+	}
 	NAMES
 	{
 		VESSEL
@@ -136,4 +163,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 1980 c4481cb9bfcf9debb831312e95d488c84f089714b7eac2df4a9e4324dd4b59a4
+// parsek-proof 2177 6e2f490f20a1a29d6491bd0a505fbc9ae51deee0686c1c30e7f5cfd1a0932aec

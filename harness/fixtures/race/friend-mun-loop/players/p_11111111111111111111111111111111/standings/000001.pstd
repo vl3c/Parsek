@@ -179,6 +179,33 @@ STANDING
 			}
 		}
 	}
+	STATS
+	{
+		S
+		{
+			id = anomalies
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = flags
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = launches
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = routes
+			r = 1
+			v = 0
+		}
+	}
 	NAMES
 	{
 		VESSEL
@@ -193,4 +220,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 3003 a5482376539c83cc16a7b1853e022d36cbf040dfb80e540fed5ee7294bd8f4a1
+// parsek-proof 3200 292fe701fd7c4925b50079526988bf3a0b3803b05f09e6a240ec3b6315a4389d
