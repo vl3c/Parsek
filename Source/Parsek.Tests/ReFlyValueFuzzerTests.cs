@@ -48,7 +48,7 @@ namespace Parsek.Tests
     /// <c>PARSEK_FUZZ_ITERATIONS</c> raises the iteration count for a deeper local sweep.
     /// </summary>
     [Collection("Sequential")]
-    public class ReFlyValueFuzzerTests : IDisposable
+    public partial class ReFlyValueFuzzerTests : IDisposable
     {
         private const int BaseSeed = 0x5EF1A7;
         private const int DefaultIterations = 120;
@@ -129,8 +129,9 @@ namespace Parsek.Tests
         public void RandomCareers_ReFlyNeverLosesValue()
         {
             int iterations = ResolveIterations();
+            int offset = ResolveSeedOffset();
             for (int it = 0; it < iterations; it++)
-                RunIteration(it);
+                RunIteration(offset + it);
 
             // The run must actually reach every branch, or a green run proves nothing.
             Assert.True(stats.Sealed > 0, "no Re-Fly was ever sealed. " + stats);
@@ -241,6 +242,8 @@ namespace Parsek.Tests
             internal readonly Random Rng;
             internal readonly int Iteration;
             internal readonly ParsekScenario Scenario;
+            /// <summary>Records a time travel (loaded UT, load kind); null where the run has none.</summary>
+            internal Action<double, string> NoteTimeTravel;
             internal int Op;
             internal double Clock;
             internal int NextId;
@@ -556,6 +559,7 @@ namespace Parsek.Tests
                 return;
             }
             stats.Open++;
+            c.NoteTimeTravel?.Invoke(r, LoadKind.ReFlyStart.ToString());
 
             // SEAL oracle: an open slot gives back only losses.
             var retireIds = new HashSet<string>(retire.Select(x => x.ActionId), StringComparer.Ordinal);
@@ -626,6 +630,7 @@ namespace Parsek.Tests
             if (removed != filed.Count)
                 Fail(c, where, $"discard removed {removed} rows, the session filed {filed.Count}");
             c.Scenario.ActiveReFlySessionMarker = null;
+            c.NoteTimeTravel?.Invoke(r, LoadKind.DiscardReFly.ToString());
             stats.Discarded++;
             AssertSameLedger(c, l, Els().ToList(), where + " discard");
             AssertSameBalances(c, walkL, Walk(Els(), clock), where + " discard");
@@ -814,6 +819,8 @@ namespace Parsek.Tests
                 return null;
             var spec = open[c.Rng.Next(open.Count)];
             bool fail = c.Rng.Next(100) < (isAttempt ? 30 : 15);
+            // With time travel modelled, ContractEarlyFailPatch is too: no fail over a committed outcome.
+            if (fail && c.NoteTimeTravel != null && HasCommittedOutcome(spec.Id)) return null;
             if (fail && (allowContractFail && (isAttempt || !HasOutcome(Els(), spec.Id))))
             {
                 return new GameAction
@@ -1251,13 +1258,13 @@ namespace Parsek.Tests
 
         private static string R(double v) => v.ToString("0.###", IC);
 
-        private static int ResolveIterations()
+        private static int ResolveIterations(int defaultIterations = DefaultIterations)
         {
             string raw = Environment.GetEnvironmentVariable(IterationEnvVar);
             int n;
             if (!string.IsNullOrEmpty(raw) && int.TryParse(raw, NumberStyles.Integer, IC, out n) && n > 0)
                 return n;
-            return DefaultIterations;
+            return defaultIterations;
         }
 
         private sealed class Stats
