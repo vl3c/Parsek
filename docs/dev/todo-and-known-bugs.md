@@ -22,6 +22,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~REFLY-MERGE-HIDES-A-LOST-CONTRACT: a Re-Fly that fails a contract a later flight is paid for can be merged when it earns more than it loses~~ [FOUND 2027-01-02 by `ReFlyValueFuzzerTests` run 20,000 careers deep (career 14433); career, medium; FIXED 2027-01-02 (1.0.7), unit tests, not flown]
+
+- Should: rewind design 2.12 Rules 4 and 5: a Re-Fly moves a contract's credit earlier, never away, and the merge that would is refused.
+- Was: `ReFlyMergeDominance.Evaluate` compared only the balances. An attempt that failed contract A (or the contract of a parameter a later flight was paid for) and earned more elsewhere dropped no balance, so it merged and the later reward paid nothing.
+- Reach: a contract with a committed outcome cannot fail in flight (`ContractEarlyFailPatch`), so that half is the second net. One with only a committed parameter ahead can: stock fails it and nothing refused.
+- Fix: every contract completion and parameter the replay counts before the merge must be counted after it, by any row (`FindLostContractCredit`). The merge dialog says why; Discard stays.
+- No saved data changes. Tests: `ReFlyMergeDominanceTests`; 20,000 fuzzer careers green, 12 merges refused by the new clause.
+
 ## ~~WAITING-SHIP-STANDS-IN-THE-NEXT-LAUNCH: after a rewind a new rocket on the pad stands inside the picture of a ship that waits there~~ [FOUND 2027-01-02 while checking the multiplayer record for the nearest landing to one's own pad; ghosts in flight, low, looks only; FIXED 2027-01-02, unit tests, lanes WSH-16 `2027-01-02_0105` (red by its own pattern, log checked again) and EVA-14 `2027-01-02_0024`]
 
 - Should: a waiting ship on the launchpad or at the start of a runway "does not interfere visually with other launches and flights" (owner, 2026-12-31). Built that day for the Space Center view only.

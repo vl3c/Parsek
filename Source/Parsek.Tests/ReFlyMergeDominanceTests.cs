@@ -175,6 +175,92 @@ namespace Parsek.Tests
             Assert.Equal(9000.0, v.After, 3);
         }
 
+        private static GameAction ContractRow(string id, GameActionType type, double ut, string rec,
+            string contract, float funds = 0f, string parameter = null)
+        {
+            return new GameAction
+            {
+                ActionId = id, Type = type, UT = ut, RecordingId = rec, ContractId = contract,
+                FundsReward = funds, ContractParameterId = parameter, DeadlineUT = double.NaN,
+            };
+        }
+
+        /// <summary>The attempt completes contract big for 20000 and fails c1, which a later
+        /// flight completes for 5000: no balance ever drops, but c1's completion would pay
+        /// nothing any more (found by ReFlyValueFuzzerTests, career 14433).</summary>
+        [Fact]
+        public void Evaluate_AttemptFailsAContractALaterFlightCompletes_ALargerGainDoesNotHideIt()
+        {
+            var els = Seeds();
+            els.Add(ContractRow("accept_big", GameActionType.ContractAccept, 40.0, null, "big"));
+            els.Add(ContractRow("accept_c1", GameActionType.ContractAccept, 50.0, null, "c1"));
+            els.Add(ContractRow("complete_c1", GameActionType.ContractComplete, 800.0, LaterRec, "c1", 5000f));
+            var attempt = new List<GameAction>
+            {
+                ContractRow("complete_big", GameActionType.ContractComplete, 200.0, NewRec, "big", 20000f),
+                ContractRow("fail_c1", GameActionType.ContractFail, 300.0, NewRec, "c1"),
+            };
+
+            var v = ReFlyMergeDominance.Evaluate(Inputs(els, attempt, null));
+
+            Assert.False(v.Pass);
+            Assert.Equal(ReFlyMergeDominance.ContractCreditPool, v.Pool);
+            Assert.Equal("ContractComplete:complete_c1", v.LostCreditRow);
+            Assert.Equal(800.0, v.UT);
+            Assert.Contains("contract", ReFlyMergeDominance.DescribeRefusal(v));
+
+            ReFlyMergeDominance.LogVerdict(v, "merge-click", 1);
+            Assert.Contains(logLines, l => l.Contains("[INFO][LedgerSwap] Merge dominance check sess=sess_dom " +
+                "result=refuse credit=ContractComplete:complete_c1 ut=800 "));
+        }
+
+        /// <summary>The same through a contract parameter a later flight was paid for. Stock's
+        /// fail is not refused here (ContractEarlyFailPatch needs a committed outcome), so this
+        /// is the shape ordinary play reaches.</summary>
+        [Fact]
+        public void Evaluate_AttemptFailsAContractALaterFlightWasPaidAParameterOf_ALargerGainDoesNotHideIt()
+        {
+            var els = Seeds();
+            els.Add(ContractRow("accept_c1", GameActionType.ContractAccept, 50.0, null, "c1"));
+            els.Add(ContractRow("param_c1", GameActionType.ContractParameterComplete, 800.0, LaterRec, "c1", 1500f, "p0"));
+            var attempt = new List<GameAction>
+            {
+                new GameAction
+                {
+                    ActionId = "recovery", Type = GameActionType.FundsEarning, UT = 200.0,
+                    RecordingId = NewRec, FundsAwarded = 20000f,
+                },
+                ContractRow("fail_c1", GameActionType.ContractFail, 300.0, NewRec, "c1"),
+            };
+
+            var v = ReFlyMergeDominance.Evaluate(Inputs(els, attempt, null));
+
+            Assert.False(v.Pass);
+            Assert.Equal(ReFlyMergeDominance.ContractCreditPool, v.Pool);
+            Assert.Equal("ContractParameterComplete:param_c1", v.LostCreditRow);
+        }
+
+        /// <summary>Moving a contract's credit earlier is allowed (Rule 4): the attempt's own
+        /// completion and parameter hold the credit, and the later rows are its repeats.</summary>
+        [Fact]
+        public void Evaluate_AttemptCompletesAContractEarlier_TheCreditMoves_Passes()
+        {
+            var els = Seeds();
+            els.Add(ContractRow("accept_c1", GameActionType.ContractAccept, 50.0, null, "c1"));
+            els.Add(ContractRow("param_c1", GameActionType.ContractParameterComplete, 700.0, LaterRec, "c1", 1500f, "p0"));
+            els.Add(ContractRow("complete_c1", GameActionType.ContractComplete, 800.0, LaterRec, "c1", 5000f));
+            var attempt = new List<GameAction>
+            {
+                ContractRow("param_new", GameActionType.ContractParameterComplete, 200.0, NewRec, "c1", 1500f, "p0"),
+                ContractRow("complete_new", GameActionType.ContractComplete, 210.0, NewRec, "c1", 5000f),
+            };
+
+            var v = ReFlyMergeDominance.Evaluate(Inputs(els, attempt, null));
+
+            Assert.True(v.Pass);
+            Assert.Null(v.LostCreditRow);
+        }
+
         /// <summary>An active contract with deadline 400 accepted at 50, L's last row at
         /// 300 (before the deadline), and the attempt's row at 500 (after it).</summary>
         private static List<GameAction> DeadlineContractL(out List<GameAction> attemptRows)

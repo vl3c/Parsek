@@ -40,6 +40,10 @@ namespace Parsek
         /// <summary>A failing spending row (<c>Type:ActionId</c>), when the refusal is an
         /// affordability one.</summary>
         internal string SpendingRow;
+        /// <summary>The first contract completion or parameter (<c>Type:ActionId</c>) the
+        /// timeline credits and the merge would leave uncredited, when the refusal is for
+        /// that (pool <see cref="ReFlyMergeDominance.ContractCreditPool"/>, Rule 4).</summary>
+        internal string LostCreditRow;
         /// <summary><c>kerbal</c> or <c>facility</c> for the world-object clause.</summary>
         internal string WorldKind;
         internal string WorldId;
@@ -70,13 +74,17 @@ namespace Parsek
     /// yet; Variant B leaves out the attempt's own ReputationPenalty loss rows). Both are
     /// walked on cloned resource modules. The merge passes when, at every UT, funds,
     /// science and reputation over <c>L'</c> are at least their value over <c>L</c>, every
-    /// spending row affordable in <c>L</c> stays affordable in <c>L'</c>, and no committed
+    /// spending row affordable in <c>L</c> stays affordable in <c>L'</c>, every contract
+    /// completion and parameter credited in <c>L</c> stays credited, and no committed
     /// row after the rewind UT uses a kerbal or facility that <c>L'</c> leaves dead or
     /// destroyed at that UT where <c>L</c> did not.
     /// </summary>
     internal static class ReFlyMergeDominance
     {
         private const string Tag = "LedgerSwap";
+
+        /// <summary>The pool name of a refusal because a contract credit would be lost.</summary>
+        internal const string ContractCreditPool = "contractCredit";
 
         /// <summary>Tolerance for the balance comparison (float rewards and rounding in
         /// the module walks).</summary>
@@ -314,6 +322,20 @@ namespace Parsek
                 return v;
             }
 
+            // Rule 4: a contract credit of L may move earlier, never away. The balances alone
+            // cannot tell: a larger gain of the attempt hides the lost reward.
+            GameAction lostCredit = FindLostContractCredit(baseline, walkBefore, after, walkAfter);
+            if (lostCredit != null)
+            {
+                v.Pass = false;
+                v.Pool = ContractCreditPool;
+                v.UT = lostCredit.UT;
+                v.Before = 0;
+                v.After = 0;
+                v.LostCreditRow = SupersedeCommit.FormatRetireSetRowSummary(lostCredit);
+                return v;
+            }
+
             // Invariant LS: the world-object clause.
             string worldKind, worldId;
             double worldUT;
@@ -420,6 +442,53 @@ namespace Parsek
                 after.Add(a);
             }
             return after;
+        }
+
+        /// <summary>
+        /// The first row (in walk order) of <paramref name="before"/> whose contract
+        /// completion or contract parameter its walk credits while no row of
+        /// <paramref name="after"/> holds that credit, or null. The credit is the contract's
+        /// (with its parameter), not the row's, so one the attempt earns earlier is kept. A
+        /// row with no contract id or no action id names no credit and is left out. Pure.
+        /// </summary>
+        internal static GameAction FindLostContractCredit(
+            IReadOnlyList<GameAction> before, RecalculationEngine.IsolatedBalanceWalk walkBefore,
+            IReadOnlyList<GameAction> after, RecalculationEngine.IsolatedBalanceWalk walkAfter)
+        {
+            if (before == null || after == null || walkBefore == null || walkAfter == null)
+                return null;
+            var kept = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < after.Count; i++)
+            {
+                string key = CreditedContractKey(after[i], walkAfter);
+                if (key != null) kept.Add(key);
+            }
+            GameAction lost = null;
+            for (int i = 0; i < before.Count; i++)
+            {
+                string key = CreditedContractKey(before[i], walkBefore);
+                if (key == null || kept.Contains(key)) continue;
+                if (lost == null || RecalculationEngine.CompareWalkOrder(before[i], lost) < 0)
+                    lost = before[i];
+            }
+            return lost;
+        }
+
+        /// <summary>The credit <paramref name="row"/> holds in <paramref name="walk"/>: its
+        /// contract (and parameter), or null when it is no such row or is not counted.</summary>
+        private static string CreditedContractKey(GameAction row, RecalculationEngine.IsolatedBalanceWalk walk)
+        {
+            if (row == null || string.IsNullOrEmpty(row.ActionId) || string.IsNullOrEmpty(row.ContractId))
+                return null;
+            bool parameter = row.Type == GameActionType.ContractParameterComplete;
+            if (!parameter && row.Type != GameActionType.ContractComplete)
+                return null;
+            bool counted;
+            if (!walk.EffectiveByActionId.TryGetValue(row.ActionId, out counted) || !counted)
+                return null;
+            return parameter
+                ? "parameter|" + ContractsModule.ContractParameterCreditKey(row.ContractId, row.ContractParameterId)
+                : "contract|" + row.ContractId;
         }
 
         private static string SpendingPool(GameActionType type)
@@ -941,7 +1010,8 @@ namespace Parsek
         /// Writes the two grep-stable lines (design sections 2.12 and 12.6). The pool
         /// fields are <c>pool=&lt;Funds|Science|Reputation|-&gt; ut= before= after=</c>; a
         /// world-object refusal replaces them with <c>world=&lt;kerbal|facility&gt;:&lt;id&gt;
-        /// ut=</c>, a sealing row in the retire set with
+        /// ut=</c>, a lost contract credit with <c>credit=&lt;Type&gt;:&lt;ActionId&gt; ut=</c>,
+        /// a sealing row in the retire set with
         /// <c>reason=recordingAction:&lt;Type&gt;:&lt;ActionId&gt;</c>.
         /// </summary>
         internal static void LogVerdict(ReFlyMergeDominanceVerdict v, string context, int closureCount)
@@ -954,6 +1024,8 @@ namespace Parsek
                 fields = "world=" + v.WorldKind + ":" + (v.WorldId ?? "<none>") + " ut=" + F(v.UT);
             else if (!v.Pass && v.Pool == "sealing")
                 fields = "reason=recordingAction:" + (v.SealingRow ?? "<none>") + " ut=" + F(v.UT);
+            else if (!v.Pass && v.LostCreditRow != null)
+                fields = "credit=" + v.LostCreditRow + " ut=" + F(v.UT);
             else if (!v.Pass && v.Pool == "error")
                 fields = "reason=error";
             else if (!v.Pass && v.Pool == InteractionSealPool)
@@ -992,6 +1064,9 @@ namespace Parsek
             {
                 case "sealing":
                     return "The flight this attempt replaces earned something that cannot be given back.";
+                case ContractCreditPool:
+                    return "This attempt ends a contract that a flight already on the timeline " +
+                        "is paid for later.";
                 case "error":
                     return "Parsek could not check what this merge would change in your career.";
                 case InteractionSealPool:
