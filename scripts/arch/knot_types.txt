@@ -656,8 +656,11 @@ SettingsRaceSection                     core
 SettingsWindowPresentation              cut 1
 SettingsWindowUI                        core
 ShadowRenderDriver                      core
+ShipArrival                             with ShipArrival
 ShipDamage                              core
 ShipDepartureFinder                     core
+ShipFacts                               with ShipFacts
+ShipFlight                              with ShipArrival
 ShipInTheAir                            core
 ShipLaunches                            core
 ShipPlan                                core
@@ -810,6 +813,8 @@ TreeDiscardPurge                        core
 TreeDiscardService                      core
 TrimOfferCache                          core
 TrimOfferSearch                         core
+TripEdge                                with TripEdge
+TripNode                                with TripEdge
 TripTiming                              core
 TurnedAfterDock                         core
 TurnedStationsLaunch                    core
@@ -831,6 +836,7 @@ WarpToTimeConsumer                      core
 WarpToTimeController                    core
 WatchModeController                     cut 1
 WatchWarpCapController                  cut 1
+WayAround                               with ShipFacts
 WayDown                                 with LandingWait
 WayDownCoast                            with LandingWait
 WayWithTheGround                        core
