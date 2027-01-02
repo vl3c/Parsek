@@ -499,10 +499,13 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
 - Not it: Parallax's textures of the Mun's ground coming in after Scatterer's effects, which the good run `_0439` did not show. HCL-1's first load of `2027-01-02_0212` had the same order and went on. Not the PC's memory either: 6.2 GB were free, and good runs went down to 0.5.
 - Parsek starts no thread and waits for none (grep of the source), so a wait between threads would be another mod's, Unity's or the graphics driver's. Not proven while there are no stacks.
 - What sets it apart: it was the first load after the game's start. Such a load reads parts, textures and shaders for the first time: the first replayed ship is built 23 to 34 s after the scene change (9 to 16 s in a later load of the same game), the ground textures take 2 to 6 s (0.1 to 0.5).
-- How often: one of nine first loads of this save (six by RSC-19, three by HCL-1), and one of about 130 runs on that copy. None of 30 later loads in a running game. Never seen on a stock copy in flight (the ten boot hangs of `stock-minimal` stand in KSP's own loading, before any save).
+- How often: one of 33 first loads of this save (six by RSC-19, three by HCL-1, 24 by HCL-2), none of 30 later loads in a running game, and one of some 160 starts of that copy in all. Never seen on a stock copy in flight (the ten boot hangs of `stock-minimal` stand in KSP's own loading, before any save).
 - Built 2027-01-01: `run.py` takes the stacks of every thread, with the mods' functions named, before it ends a game that has gone silent (`harness/README.md`, "A game that stands still"; tried on a running game 2027-01-02). A second taker on the PC runs beside every lane on the modded copy.
-- Flown 2027-01-02: HCL-1 three times (`_0158`, `_0212`, `_0415`), 33 loads (18 into flight, 15 at the Space Center), no freeze, so no stacks. That does not show it is gone: only three of them were first loads.
-- Next: HCL-2, the same career as the first load of a fresh game, six starts a flight. At one in nine, four flights (24 starts) would show it with about 94%. After that this stays open until there are stacks.
+- Flown 2027-01-02, all without a freeze, so there are no stacks: HCL-1 three times (`_0158`, `_0212`, `_0415`; 33 loads, of which three were first loads) and HCL-2 four times (`_0453`, `_0514`, `_0532`, `_0601`; 24 starts of the game, each with its first load). Not proof that it is gone: it is rarer than the first runs made it look.
+- No more flights for it. Every lane on the modded copy keeps both takers on watch, and this stays open until there are stacks.
+- **If it happens in play:** leave the frozen game open and do not end it; the cause is only in the running process, the log does not have it. Tell Claude, or run this from the umbrella folder in PowerShell, with no other KSP running (about a minute, changes nothing in the game or the save):
+  `$k = Get-Process KSP_x64; python Parsek\harness\tools\hang_dump.py --instance (Split-Path $k.Path) --pid $k.Id --label frozen-in-play`
+  Then end the game and keep `Player.log` (`%USERPROFILE%\AppData\LocalLow\Squad\Kerbal Space Program\`): the next start renames it to `Player-prev.log` and the one after that overwrites it. The result is `logs\dumps\<date>\frozen-in-play\report.txt`; it stays on the PC.
 
 ---
 
