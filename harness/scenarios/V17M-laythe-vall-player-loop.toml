@@ -13,6 +13,9 @@ id = "V17M-laythe-vall-player-loop"
 #                          alone, with the same-body line this lane is for
 #   s0 + 79460   11.9 km   the near watch, 12 s at 1x
 #   s0 + 79576  110.5 km   the old stop
+# 2027-01-02: the 11.9 km step was refused (`2027-01-02_0320`, `_0323`): it comes 0.1 s after the jump, while the
+# ghost's mesh is still being built, and the Jool it was last placed at answered. A fault of the mod, fixed
+# (todo WATCH-REFUSED-WHILE-THE-SHIP-IS-BUILT); the steps are unchanged.
 # So the stale-body rule is read at a refused entry now (body=T, range=F), and the entry that follows is
 # a ghost drawn near. Cycle 2 is as it was: a takeover at 2513 km, ended, then 229 km, refused on range.
 # The 300 km and 200 km further down are the near watch of their own dates, and history.

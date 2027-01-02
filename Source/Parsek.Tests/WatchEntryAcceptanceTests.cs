@@ -233,6 +233,20 @@ namespace Parsek.Tests
         }
 
         /// <summary>
+        /// WATCH-REFUSED-WHILE-THE-SHIP-IS-BUILT, lanes V7M and V17M: a ghost near enough to be drawn whose mesh
+        /// is still being built was not placed yet, so the body it had far away does not decide.
+        /// </summary>
+        [Fact]
+        public void GhostNearButNotBuiltYet_IsNotPlaced()
+        {
+            var state = new GhostPlaybackState { currentZone = RenderingZone.Visual, hiddenByZone = false };
+            state.SetInterpolated(new InterpolationResult { bodyName = "Jool" });
+            Assert.True(WatchModeController.IsGhostNotPlaced(state));
+            Assert.False(WatchModeController.IsWatchBodyReadingCurrent(
+                state.lastInterpolatedBodyName, state.currentZone, WatchModeController.IsGhostNotPlaced(state)));
+        }
+
+        /// <summary>
         /// No ghost state is not a body answer, and a null active body cannot match anything -
         /// both were false before this change and stay false.
         /// </summary>

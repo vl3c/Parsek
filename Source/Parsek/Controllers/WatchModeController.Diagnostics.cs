@@ -370,6 +370,14 @@ namespace Parsek
             return !string.IsNullOrEmpty(bodyName) && zone != RenderingZone.Beyond && !hiddenByZone;
         }
 
+        /// <summary>
+        /// Hidden by the zone pass, or its mesh is not built: a ghost that comes near is built over several
+        /// frames and placed only after the last one, so until then its body is the one it had far away
+        /// (todo WATCH-REFUSED-WHILE-THE-SHIP-IS-BUILT).
+        /// </summary>
+        internal static bool IsGhostNotPlaced(GhostPlaybackState state) =>
+            state.hiddenByZone || !GhostPlaybackEngine.HasLoadedGhostVisuals(state);
+
         /// <summary>Which reading actually decided the watch-entry body term.</summary>
         internal enum WatchBodyEvidence
         {

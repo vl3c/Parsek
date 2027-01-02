@@ -194,6 +194,8 @@ Not released yet.
   end it stays with the station and counts down the end. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
 - **Watching from your own ship reaches 50 km, no longer 200 km:** past that the camera flies with
   the ship you watch, or the watch ends and says why. (NEAR-CAMERA-50KM)
+- **Watch works at once on a replayed ship that has just come near,** also right after a time jump.
+  (WATCH-REFUSED-WHILE-THE-SHIP-IS-BUILT)
 - **Watching a far ship no longer stops your own ship's drills,** and what they make meanwhile
   counts as mined for your supply run. (MINED-RUN-PROOF-THROUGH-FAR-WATCH)
 - **Watching a low or landed ship far from yours shows real ground under a level horizon:** the view

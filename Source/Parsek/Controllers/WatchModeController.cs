@@ -1084,7 +1084,7 @@ namespace Parsek
             string trajectoryBodyName = null;
             string cachedBodyName = hasState ? state.lastInterpolatedBodyName : null;
             RenderingZone zone = hasState ? state.currentZone : RenderingZone.Beyond;
-            bool hiddenByZone = hasState && state.hiddenByZone;
+            bool hiddenByZone = hasState && IsGhostNotPlaced(state);
             string recordingId = null;
 
             var committed = PlaybackRows.All;
@@ -1192,7 +1192,7 @@ namespace Parsek
             if (!ghostStates.TryGetValue(index, out state) || state == null)
                 return false;
             return IsWatchBodyReadingCurrent(
-                state.lastInterpolatedBodyName, state.currentZone, state.hiddenByZone);
+                state.lastInterpolatedBodyName, state.currentZone, IsGhostNotPlaced(state));
         }
 
         // The watch overlay box in scaled-root units (one title line, no far-watch clause, at
@@ -3231,7 +3231,7 @@ namespace Parsek
             {
                 GhostPlaybackState state = FindWatchedGhostState();
                 return state != null && IsWatchBodyReadingCurrent(
-                    state.lastInterpolatedBodyName, state.currentZone, state.hiddenByZone)
+                    state.lastInterpolatedBodyName, state.currentZone, IsGhostNotPlaced(state))
                     ? ResolveBody(state) : null;
             }
         }

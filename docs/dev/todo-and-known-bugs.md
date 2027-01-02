@@ -204,6 +204,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Left: a ship whose recording does not go on after the watch (nothing on it changes) stays unproven until it does. A drill started and stopped again within the 5 seconds after the return, before the recording goes on, is not counted.
 - Tests: `FarWatchRunCarryTests`, `RouteRunManifestCaptureTests`; lane MINE-26, which ends with a route from the mining site.
 
+## ~~WATCH-REFUSED-WHILE-THE-SHIP-IS-BUILT: Watch on a ship that has just come near took it to be at the planet or moon it came from~~ [FOUND 2027-01-02, lanes V7M (`2027-01-02_0328`, `_0331`) and V17M (`_0320`, `_0323`) INVALID(driver-gate); watch, low; older than PR #4279; FIXED 2027-01-02 (1.0.7), unit tests; flights of both lanes owed]
+
+- What happened: a replayed ship nearer than 50 km is drawn, and its parts are built over several frames when it comes near, so for a part of a second after a time jump, a warp or the crossing of 50 km it is near but not there yet. For that moment Watch read the body the ship had when it was last placed, far away: the log has `sameBody=F evidence=cache-current ghostBody=Jool activeBody=Vall ... hidden=F` at 11.9 km. A player who pressed Watch then got the far watch for a ship next to him, or a greyed button where his own ship cannot be left alone. The lanes press it 0.02 to 0.1 s after the jump and were refused.
+- Cause: the cached body counted as current for every ship the distance does not hide; it is so only once the ship is built and placed.
+- Fix: `WatchModeController.IsGhostNotPlaced`: a ship that is hidden by distance or has no mesh yet answers from its own path, as one hidden by distance does since WATCH-REFUSED-ON-STALE-BODY-50-120-KM. The far watch's horizon reads the same rule.
+- Older than the 50 km limit: on main the same press after a jump to less than 50 km was refused too. The lanes never showed it, because they watched from 110 to 180 km, where the ship is hidden by distance. V7M's third press was "already watching" on 2026-12-26 because the near watch of its second launch ran on; since the limit its first two launches are far watches that the lane itself ends, so the third is a new watch.
+
+---
+
 ## ~~FAR-WATCH-STOPS-THE-DRILLS: after a far watch the drills of the player's own ship stand still~~ [FOUND 2027-01-02 in the first flight of MINE-26 (`2027-01-01_2318`); watch, medium; FIXED 2027-01-02, unit tests; proven in game by MINE-26 `2027-01-02_0013`]
 
 - Should: the ship is as the player left it when a far watch ends. Running drills run on.

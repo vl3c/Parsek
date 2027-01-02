@@ -15,8 +15,10 @@
 # now, where `EnterWatchMode` finds no ghost to watch, so each is a far watch: `FarWatch op=start`, then
 # `op=stop`, because a running far watch refuses the next StartLoopPlayback. Cycle 3 stays the near
 # watch. Its 21.6 km is set by the ship's own coast to the third launch, which no step here changes.
-# What this lane no longer shows: a NEAR watch entry on a ghost whose cached body is stale (cycles 1 and
-# 2 were the only ones). `WatchEntryAcceptanceTests` keeps the rule and V17M flies it. Every range of
+# 2027-01-02: that step was refused (`2027-01-02_0328`, `_0331`): it comes 0.04 s after the jump, while the
+# ghost's mesh is still being built, and the body it had at Kerbin answered. A fault of the mod, fixed (todo
+# WATCH-REFUSED-WHILE-THE-SHIP-IS-BUILT); the steps are unchanged. So cycle 3 is the near watch entry on
+# a ghost whose cached body is stale, which cycles 1 and 2 were before. Every range of
 # 120, 200, 300 and 305 km further down is the near watch of its own date, and history.
 #
 schema = 1
