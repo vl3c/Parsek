@@ -22,6 +22,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~WAITING-SHIP-STANDS-IN-THE-NEXT-LAUNCH: after a rewind a new rocket on the pad stands inside the picture of a ship that waits there~~ [FOUND 2027-01-02 while checking the multiplayer record for the nearest landing to one's own pad; ghosts in flight, low, looks only; FIXED 2027-01-02, unit tests, lanes WSH-16 `2027-01-02_0105` (red by its own pattern, log checked again) and EVA-14 `2027-01-02_0024`]
+
+- Should: a waiting ship on the launchpad or at the start of a runway "does not interfere visually with other launches and flights" (owner, 2026-12-31). Built that day for the Space Center view only.
+- Was: a ship left on the pad and recovered, terminated or flown later stood there as a ghost in flight until then. It has no colliders, so nothing broke; the new ship stood in it.
+- Fix: `WaitingShipOnLaunchSite` leaves its model out of the flight view, for the ghost whose replay ended (`ContinuationCoast`) and for the stand-in of a held ship (`ClaimedVesselHoldGhost`). The rule case by case: recorder design 14.1.
+- Not covered: a ship further than 50 m from the spot is drawn, also when the new one is wide enough to reach it.
+
 ## ~~ROUTE-PRIORITY-AT-A-SHARED-DEPOT: a busy supply route empties the depot, and a rare, important one never gets to run~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; flown green in H60 `2027-01-01_2254`]
 
 - Asked: "if we have a high cadence route which takes all the fuel from a depot.. and a low cadence but important route that never gets to run.. i think priority is needed". Ruled on a card: "Always".

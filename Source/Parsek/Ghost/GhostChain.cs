@@ -38,6 +38,8 @@ namespace Parsek
         // UT of the first claim on that pid (the folded chain's GhostStartUT): before it the
         // held-back vessel sits on rails in its pre-claim form.
         public double FirstClaimUT;
+        // The recording of that first claim; null = unknown.
+        public string RecordingId;
     }
 
     internal class GhostChain
@@ -116,14 +118,27 @@ namespace Parsek
                 {
                     Pid = OriginalVesselPid,
                     LaunchGuid = LaunchGuid,
-                    FirstClaimUT = GhostStartUT
+                    FirstClaimUT = GhostStartUT,
+                    RecordingId = RecordingOfClaimAt(GhostStartUT)
                 });
             for (int i = 0; i < ClaimedVessels.Count; i++)
             {
                 if (ClaimedVessels[i].Pid != 0 && ClaimedVessels[i].Pid != OriginalVesselPid)
-                    held.Add(ClaimedVessels[i]);
+                {
+                    ChainClaimedVessel claimed = ClaimedVessels[i];
+                    claimed.RecordingId = RecordingOfClaimAt(claimed.FirstClaimUT);
+                    held.Add(claimed);
+                }
             }
             return held;
+        }
+
+        private string RecordingOfClaimAt(double ut)
+        {
+            for (int i = 0; Links != null && i < Links.Count; i++)
+                if (Links[i].ut == ut)
+                    return Links[i].recordingId;
+            return null;
         }
 
         public override string ToString()

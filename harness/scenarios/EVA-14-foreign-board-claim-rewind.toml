@@ -220,6 +220,9 @@ required = [
   "invokerewindtolaunch complete [\\s\\S]*loadgame focus pid=1871615455 ",
   "invokerewindtolaunch complete [\\s\\S]*\\[ClaimedHoldGhost\\] Rewind vessel holds restored on flight load: saved=1 restored=1 ",
   "invokerewindtolaunch complete [\\s\\S]*\\[Ghoster\\] Held vessel tracked without a live vessel: pid=3620499050 [\\s\\S]*\\[ClaimedHoldGhost\\] Claimed vessel hold ghost shown: pid=3620499050 name='Kerbal X' chain=3620499050 source=snapshot-surface body=Kerbin parts=86 firstClaimUT=[0-9.]+ UT=[0-9.]+ from=rewind-save",
+  # It stands on the pad, and is drawn there all the same while the kerbal who boards it is about
+  # (WAITING-SHIP-STANDS-IN-THE-NEXT-LAUNCH; WSH-16 is the ship nobody comes to).
+  "Waiting ship drawn on a launch site \\(visited\\): \"Kerbal X\" id=\\(held\\) site=KSC pad UT=[0-9.]+ from=-Infinity until=[0-9.]+ visitors=[1-9]",
   "Claimed vessel hold ghost shown: pid=3620499050 [\\s\\S]*Claimed vessel hold ghost released: pid=3620499050 name='Kerbal X' reason=(claimed|covered-by-recording) ",
   # The reloaded chain, and THE FIX (3): it closes once, by the KSC retirement of its tip.
   "Tree merge created: type=Board, [^\\r\\n]*child=([0-9a-f]+) \\(pid=3620499050\\)[\\s\\S]*invokerewindtolaunch complete [\\s\\S]*listhandles chain index=[0-9]+ pid=3620499050 links=1 trees=1 treeIds=[0-9a-f]{32} tip=\\1",

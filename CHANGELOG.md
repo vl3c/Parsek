@@ -50,6 +50,8 @@ Not released yet.
   Routes you linked before keep taking turns until you press Unlink. (ROUTE-LINK-REMOVED)
 - **Parts a kerbal attaches or takes off your own ship show on replays when it happened,** not only
   when he boards, and no longer fly in from far away. (OWN-SHIP-CONSTRUCTION-SHOWS-LATE)
+- **A ship that waits on the pad or runway no longer stands inside your next rocket:** after a
+  rewind it is left out of the view until its time comes. (WAITING-SHIP-STANDS-IN-THE-NEXT-LAUNCH)
 - **A ship no longer goes missing after a rewind because you launched the same craft again later:**
   it stands where it was, also in a Mission Rewatch. (REWIND-STRIPS-AN-EARLIER-LAUNCH)
 - **A rewind in a long career starts without a freeze:** it could stand still for five seconds with

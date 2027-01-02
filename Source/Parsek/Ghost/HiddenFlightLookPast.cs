@@ -101,7 +101,12 @@ namespace Parsek
         /// first use, and once no drawn flight is ahead, nothing is resolved.
         /// </summary>
         internal static double HeldShipStandsUntil(ReFlyHoldEntry entry, double currentUT)
+            => HeldShipStandsUntil(entry, currentUT, out _);
+
+        /// <summary>The same; <paramref name="useRecordingId"/> is the flight that ends the wait.</summary>
+        internal static double HeldShipStandsUntil(ReFlyHoldEntry entry, double currentUT, out string useRecordingId)
         {
+            useRecordingId = entry?.RecordingId;
             if (entry == null)
                 return double.NaN;
             double firstUse = entry.FirstClaimUT;
@@ -144,6 +149,7 @@ namespace Parsek
                     "Held ship looks past a hidden flight: pid={0} \"{1}\" firstUseUT={2:F1} hidden id={3} " +
                     "next drawn id={4} startUT={5:F1}",
                     entry.Pid, hidden.VesselName, firstUse, hidden.RecordingId, next.RecordingId, drawn.TakeoverUT), 30.0);
+            useRecordingId = next.RecordingId;
             return drawn.TakeoverUT;
         }
 

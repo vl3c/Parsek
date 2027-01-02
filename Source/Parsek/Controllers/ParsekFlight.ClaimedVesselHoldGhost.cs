@@ -32,6 +32,7 @@ namespace Parsek
             // The ship's first use. The ghost may stand on past it (a hidden flight), its relay does not.
             public double relaysUntilUT;
             public bool inRange;
+            public readonly WaitingShipOnLaunchSite onLaunchSite = new WaitingShipOnLaunchSite();
         }
 
         // Design section 2.12 Rule 3: survivors of a Re-Fly load that a committed recording
