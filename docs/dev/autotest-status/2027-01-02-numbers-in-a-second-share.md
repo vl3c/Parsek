@@ -9,5 +9,7 @@
   after this player's last share. Both halves pin that share before the barrier `out` (`own numbers: ... notAsked=none`, copied out, named by `sync`).
 - The lane log tests (`RaceLaneRig`, `RaceLaneStage`) count flights with KSP's planets now, as the game does. They showed one more pattern that
   did not allow for it (RACE-6: both shares made before the first is copied out), mended before a flight.
+- RACE-61 pinned share 1, 2 and 3 of a save with seven flights, whose numbers make a share more: it holds the stop against the date of the last
+  share before it now, whatever its number (`Race61LaneLogTests` counts the save's flights).
 
-Owed: the pair RACE-13a / RACE-13b again.
+Owed: the pair RACE-13a / RACE-13b again, RACE-6 and RACE-61.

@@ -41,7 +41,7 @@ namespace Parsek.Tests
             return trees;
         }
 
-        private static void LoadFiles(string folder, Recording rec)
+        internal static void LoadFiles(string folder, Recording rec)
         {
             string path = Path.Combine(folder, rec.RecordingId + ".prec"), text = File.Exists(path + ".txt") ? path + ".txt" : path;
             TrajectorySidecarProbe probe;

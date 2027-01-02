@@ -183,6 +183,14 @@ namespace Parsek.Tests.Race
                 TestCommandNewGame.BuildCompletePayload(NewGameMode.Career, NewGamePreset.Normal, saveName, "SPACECENTER", 1, 25000, 0, 0)), 11.0));
         }
 
+        private bool readsFlights;
+
+        /// <summary>The flights of a save come with their samples, so that their numbers are those of the game. Without it none of them can be read.</summary>
+        protected void CountsFlights()
+        {
+            readsFlights = true;
+        }
+
         private void LeaveSave()
         {
             if (save == null)
@@ -282,7 +290,11 @@ namespace Parsek.Tests.Race
                 RecordingTree tree = RecordingTree.Load(node);
                 RecordingStore.AddCommittedTreeInternal(tree);
                 foreach (Recording rec in tree.Recordings.Values)
+                {
+                    if (readsFlights)
+                        FlightFactsCorpus.LoadFiles(Path.Combine(SaveDirectory, "Parsek", "Recordings"), rec);
                     Commit(rec);
+                }
             }
             string ledger = Path.Combine(career, "Parsek", "GameState", "ledger.pgld");
             if (File.Exists(ledger))
