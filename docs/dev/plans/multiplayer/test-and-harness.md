@@ -2353,7 +2353,7 @@ T-12, T-19) and of every log literal a race lane pins as present or absent,
 | RaceExchange | SPACECENTER | RACE-9; RACE-8 (over a flight) | R3E-24 |
 | RaceFacts | FLIGHT | RACE-10; RACE-20 (single-player save) | R3E-08, R3E-13, R3E-09 |
 | RaceFactsTrackingStation | TRACKSTATION | RACE-11; RACE-20 (single-player save) | R3E-13 |
-| RaceStats | FLIGHT | none yet; R9-06 (any save with a ship on its pad or in an orbit) | R9-03 |
+| RaceStats | FLIGHT | RACE-54, since R9-06 not flown yet (any save with a ship on its pad or in an orbit) | R9-03 |
 | RaceRivalLane | FLIGHT | RACE-10 | R3W |
 | RaceRivalIsolation | FLIGHT | RACE-10 | R3W-30 |
 | RaceRivalLaneTrackingStation | TRACKSTATION | RACE-11 | R3W-20 |
@@ -2438,7 +2438,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-50-rivals-long-stay | R7-12 | operator | no (launch) | 501 s, green 2026-12-27 | A rival's route between three tilted stations, my ship flying along: hers leaves the first, docks with the second, stays 34 minutes in one place with it and leaves |
 | RACE-51-rivals-base-route | R7-12 | operator | no (launch) | 351 s, green 2026-12-28 | A rival's route from a station to a base beside my launch pad and back: the ship lands, docks, stays and goes up; the base stays |
 | RACE-53-rivals-tour-route | R7-12 | operator | no (launch) | 236 s, green 2026-12-28_1700 | A rival's route past Eve to a station at Duna: every orbit of the launch by size and node, the dock, and the ship gone when its run is over |
-| RACE-54-extra-entries | R7-15 | operator | no (teleport) | 145 to 175 s expected; green 2026-12-28 | The extra entries: the green monolith in one place in two saves, no anomaly beside a pad, one anomaly and the landings at a moved space center on both boards |
+| RACE-54-extra-entries | R7-15 | operator | no (teleport) | 145 to 175 s expected; green 2026-12-28 | The extra entries: the green monolith in one place in two saves, no anomaly beside a pad, one anomaly and the landings at a moved space center on both boards; since R9-06 the watch over the flown ship, its cost a tick, and the flight counted (not flown with these yet) |
 | RACE-56-far-loop-twelve-ahead | R7-12 | operator | no | 170 s, green 2026-12-28_2331 | My own looped tour of Jool's moons tells its next twelve launches for each of its three ships, worked out at the Space Center |
 | RACE-57-two-stages | R7-16 | operator | no (launch) | green 2026-12-29_0709 | A game that is over goes on: Bob won stage 1, Bob has chosen another, Ana sets its end from the dialog, leads it, stops, and finds both results on coming back |
 | RACE-58-rivals-hurrying-ship | R7-12 | operator | no (launch) | 367 s, green 2026-12-29_0346 | A rival's looped ship makes up 7.8 s on its way to its station: near mine before and after it is handed over to the station, and it docks without a jump |
@@ -2449,6 +2449,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-63-rivals-ship-circles-from-beside | R7-12 | operator | no (launch) | about 260 s expected; green 2026-12-31 | The ship of a rival's route circles right after its undock: near mine behind the station it left, not 327 m to the side, and on its own orbit when its laps end |
 | RACE-64-rivals-ship-circles-aside | R7-12 | operator | no (launch) | 289 s; green 2026-12-31 | The ship of a rival's loop leaves a pushed station far from its own path: near mine while it circles beside its planned orbit, no jump as it starts back, and on its own path afterwards |
 | RACE-65-rivals-filter-buttons | R7-18 | operator | no (launch) | about 150 s; green 2027-01-01 | One filter button per rival behind the CommNet button, in map view and in the Tracking Station, three rivals with six ships in orbit: each click, the type filters, two window sizes, eight pictures |
+| RACE-66a/b-numbers-counted | R9-06 | operator (two slots) | no (kRPC, one hop) | 8 to 10 min expected, not flown yet | Two careers in one game: the numbers of Statistics and Records counted in the game, shared, and worked out again by the harness from the flights; both boards name the same holders; a synced folder each |
 | SITES-1 to SITES-3 | R2-12 to R2-14 | operator (SITES-2 on stock-minimal) | mixed | unestimated | The four sites (r2) |
 
 Every race lane carries the tag `race`. The estimates are from the reference p50s of section 3

@@ -65,6 +65,10 @@ namespace Parsek
         private bool sharedPending;
         /// <summary>A flight's files were not saved yet then.</summary>
         private bool sharedUnsaved;
+        /// <summary>The player's numbers are being counted, or were counted since the last run.</summary>
+        private bool numbersWait;
+        /// <summary>They are not counted to the end yet.</summary>
+        private bool counting;
         /// <summary>What the last run could not share for want of files; null when it wanted none.</summary>
         private ulong? derivedToken;
         /// <summary>The shared folder is being asked, and local.cfg does not say so yet.</summary>
@@ -221,6 +225,9 @@ namespace Parsek
 
         private bool HasWork => preparing || derive != null || HasFolderWork;
 
+        /// <summary>The player's numbers are not all in a share yet. No work: nothing of the game waits for them, only a test that wants the last share.</summary>
+        internal bool HasNumbersToShare => numbersWait;
+
         /// <summary>A frame's worth of the work. False when there is none now; a later call may find some.</summary>
         internal bool Step()
         {
@@ -271,16 +278,16 @@ namespace Parsek
 
         /// <summary>
         /// The player's numbers, while nothing that is shared is being made. It is no <see cref="HasWork"/>: a share never waits for them, and
-        /// they go out with the next poll that finds them changed.
+        /// when they are there the next look shares them.
         /// </summary>
         private void CountSome()
         {
             if (frozen || inputs.Leaving)
                 return;
             frame.Restart();
-            while (ports.Own.CountStats() && frame.Elapsed.TotalMilliseconds < StepMs)
-            {
-            }
+            while ((counting = ports.Own.CountStats()) && frame.Elapsed.TotalMilliseconds < StepMs)
+                numbersWait = true;
+            numbersWait |= counting;
         }
 
         /// <summary>
@@ -334,6 +341,9 @@ namespace Parsek
             string loops = ports.Own.LoopsToken(inputs.Mirror.Latest?.Loops);
             if (ports.Own.ChangeToken() != sharedToken || loops != null && loops != inputs.Memory.SharedLoops || sharedPending && !ports.Own.HasPendingFlight()
                 || sharedUnsaved && !ports.Own.HasUnsavedFlight())
+                BeginRun();
+            // In a flight they stay with the source, and the next scene begins with a run.
+            else if (numbersWait && !counting && !inputs.InFlight && !HasWork)
                 BeginRun();
             else if (!inputs.InFlight && !HasWork && IsPast(lastPoll, PollEvery))
                 Poll();
@@ -566,6 +576,7 @@ namespace Parsek
 
         private void Run()
         {
+            numbersWait = false;
             sharedToken = ports.Own.ChangeToken();
             inputs.Memory.SharedLoops = ports.Own.LoopsToken(inputs.Mirror.Latest?.Loops) ?? inputs.Memory.SharedLoops;
             sharedPending = ports.Own.HasPendingFlight();

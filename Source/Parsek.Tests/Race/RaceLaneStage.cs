@@ -23,7 +23,7 @@ namespace Parsek.Tests.Race
         private const string Seam = "TestCommands";
         // Short, as in RaceLaneRig.
         private readonly string root = Path.Combine(Path.GetTempPath(), "prs-" + Guid.NewGuid().ToString("N").Substring(0, 12));
-        private readonly ParsekRaceBoot boot = new ParsekRaceBoot();
+        private readonly ParsekRaceBoot boot = new ParsekRaceBoot { BodyForTesting = FlightFactsBodies.Of };
         private readonly List<string> log = new List<string>();
         private RaceLink link;
         private string save;
@@ -183,7 +183,16 @@ namespace Parsek.Tests.Race
                 TestCommandNewGame.BuildCompletePayload(NewGameMode.Career, NewGamePreset.Normal, saveName, "SPACECENTER", 1, 25000, 0, 0)), 11.0));
         }
 
-        private void LeaveSave()
+        private bool readsFlights;
+
+        /// <summary>The flights of a save come with their samples, so that their numbers are those of the game. Without it none of them can be read.</summary>
+        protected void CountsFlights()
+        {
+            readsFlights = true;
+        }
+
+        /// <summary>The next save is staged for a second game on the same folder.</summary>
+        protected void LeaveSave()
         {
             if (save == null)
                 return;
@@ -243,6 +252,8 @@ namespace Parsek.Tests.Race
         protected void Overlay(string overlay, string fixture)
         {
             save = fixture;
+            flown = new List<Recording>();
+            rows = new List<GameAction>();
             career = Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture);
             string from = Race1LaneLogTests.Repo(("harness/fixtures/race-overlay/" + overlay).Split('/'));
             Copy(Path.Combine(career, "Parsek", "Recordings"), Path.Combine(SaveDirectory, "Parsek", "Recordings"));
@@ -282,7 +293,11 @@ namespace Parsek.Tests.Race
                 RecordingTree tree = RecordingTree.Load(node);
                 RecordingStore.AddCommittedTreeInternal(tree);
                 foreach (Recording rec in tree.Recordings.Values)
+                {
+                    if (readsFlights)
+                        FlightFactsCorpus.LoadFiles(Path.Combine(SaveDirectory, "Parsek", "Recordings"), rec);
                     Commit(rec);
+                }
             }
             string ledger = Path.Combine(career, "Parsek", "GameState", "ledger.pgld");
             if (File.Exists(ledger))
@@ -318,6 +333,9 @@ namespace Parsek.Tests.Race
             rec.PrecHash = SidecarContentHash.ComputeFile(file + ".prec");
             if (rec.VesselSnapshotHash == null && File.Exists(file + "_ghost.craft"))
                 rec.GhostSnapshotHash = SidecarContentHash.ComputeFile(file + "_ghost.craft");
+            // The last flight of a ship is drawn as the ship itself, which is saved once.
+            else if (rec.VesselSnapshotHash == null && File.Exists(file + "_vessel.craft"))
+                rec.VesselSnapshotHash = SidecarContentHash.ComputeFile(file + "_vessel.craft");
             RecordingStore.AddCommittedInternal(rec);
         }
 
@@ -340,7 +358,6 @@ namespace Parsek.Tests.Race
         protected void CommitHop(double startUT, bool letGoOnThePad = false, bool sameMission = false, int seconds = 5, bool teleported = false)
         {
             string id = "rec_" + flown.Count.ToString("x32");
-            string file = Path.Combine(SaveDirectory, "Parsek", "Recordings", id);
             var rec = new Recording
             {
                 RecordingId = id, TreeId = sameMission ? flown[flown.Count - 1].TreeId : "tree_" + flown.Count.ToString("x32"), VesselName = "Jumping Flea", ExplicitStartUT = startUT,
@@ -358,8 +375,15 @@ namespace Parsek.Tests.Race
             }
             for (int i = 0; i <= seconds; i++)
                 rec.Points.Add(new TrajectoryPoint { ut = startUT + i, altitude = 70, bodyName = "Kerbin" });
+            CommitFlight(rec);
+        }
+
+        /// <summary>The same with a flight that was made with its samples; its mission is new or one of this save.</summary>
+        internal void CommitFlight(Recording rec)
+        {
+            string file = Path.Combine(SaveDirectory, "Parsek", "Recordings", rec.RecordingId);
             TrajectorySidecarV2.Write(file + ".prec", rec, 1);
-            SnapshotSidecarCodec.Write(file + "_ghost.craft", VesselSnapshotBuilder.FleaRocket("Jumping Flea", "Jebediah Kerman", 7).Build());
+            SnapshotSidecarCodec.Write(file + "_ghost.craft", VesselSnapshotBuilder.FleaRocket(rec.VesselName, "Jebediah Kerman", 7).Build());
             flown.Add(rec);
             CommitFlown(rec);
         }
@@ -461,7 +485,7 @@ namespace Parsek.Tests.Race
                 Assert.True((DateTime.UtcNow - began).TotalSeconds < 20, "the exchange does not end:\n" + string.Join("\n", log));
             }
             while (!TestCommandRaceCommand.IsSyncDone(session.Local.LastSyncRealTime, lastSync,
-                (DateTime.UtcNow - began).TotalSeconds + TestCommandRaceCommand.SyncMinSeconds, session.Sync.Step()));
+                (DateTime.UtcNow - began).TotalSeconds + TestCommandRaceCommand.SyncMinSeconds, session.Sync.Step() || session.Sync.HasNumbersToShare));
             ParsekRaceStageEnd.Tick(session);
             ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildSyncPayload(lastSync,
                 session.Runtime.ReadOwnStanding(), session.Runtime.ReadRivals())));
@@ -573,7 +597,7 @@ namespace Parsek.Tests.Race
             do
             {
                 Thread.Sleep(5);
-                works = session.Sync.Step();
+                works = session.Sync.Step() || session.Sync.HasNumbersToShare;
                 Assert.True((DateTime.UtcNow - began).TotalSeconds < 20, "the exchange does not end:\n" + string.Join("\n", log));
             }
             while (!TestCommandRaceCommand.IsRequestedSyncDone(session.Sync.IsSyncRequested, (DateTime.UtcNow - began).TotalSeconds + 0.5, works));

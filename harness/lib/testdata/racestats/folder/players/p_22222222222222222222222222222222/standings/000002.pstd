@@ -1,0 +1,618 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 2
+	playerId = p_22222222222222222222222222222222
+	exportedRealTime = 2027-01-02T04:00:36Z
+	prevSeq = 1
+	prevHash = 29aa06e7acfe5a699825d7c359ebbb31f69a65aea7cb886420ac6b28ba6e2b9b
+	frontierUT = 17623.328634215453
+	LOOK
+	{
+		displayName = Bob
+		look = 1
+		siteSlot = 2
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = 0254e32d38344f81a55aa548e46fc3f8
+			tree = af5628b43854443d861b312d77d4629b
+			startUT = 320.0803405761875
+			endUT = 366.02626342775807
+			prec = 2765aa9f9f8f2f92
+			ghost = fcc8d5fbb6ee41cd
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = 0c8ec58d618246e38eafedc116a262c8
+			tree = c9ef80ee91b34de2b3717a4fb8bd1226
+			startUT = 17265.722696710152
+			endUT = 17478.268634212287
+			prec = c1699a37fcf89dd4
+			ghost = 7652330cf2663fe9
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = 0d81230e06274d40a051ad865fea45f7
+			tree = c9ef80ee91b34de2b3717a4fb8bd1226
+			startUT = 1450.6812770263418
+			endUT = 1496.7452003661458
+			prec = 6e9b052e20b098d9
+			ghost = 1675d81acee44f58
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = 1e447d2a207c4a6faca53929c799b112
+			tree = c9ef80ee91b34de2b3717a4fb8bd1226
+			startUT = 1468.6452003661714
+			endUT = 1506.7252003661367
+			prec = 0ce12e3a79ae0eba
+			ghost = d5c7bc8b6efed7ed
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = 271fcf13cf324aab99dedf022a0b8701
+			tree = af5628b43854443d861b312d77d4629b
+			startUT = 303.08000000001431
+			endUT = 331.87167724610839
+			prec = 1e87c4d6a1512d9c
+			ghost = b09971d3ec45510c
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = 3a881d7e090d420bb83d86324a1e358d
+			tree = af5628b43854443d861b312d77d4629b
+			startUT = 1303.2867384522553
+			endUT = 1594.7017744632597
+			prec = f62211a6b5b9ab45
+			ghost = 792b94ba324e2f0f
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = 44129e52aec64f08b25cdd3ca22ea34d
+			tree = c9ef80ee91b34de2b3717a4fb8bd1226
+			startUT = 1420.246738452149
+			endUT = 1734.5198414792137
+			prec = 47f16557e9dce9fa
+			ghost = 29e034dc43abe0e8
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+			launchSite = Launch Pad
+		}
+		REC
+		{
+			id = 56298d8360d14db68d488f6d2aee7f72
+			tree = af5628b43854443d861b312d77d4629b
+			startUT = 289.40000000002675
+			endUT = 575.80730590817518
+			prec = e0e9e519f85fca5e
+			ghost = 286936ea082de76e
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+			launchSite = Launch Pad
+		}
+		REC
+		{
+			id = 6996cdece5f946558130f27e9fd94f9a
+			tree = af5628b43854443d861b312d77d4629b
+			startUT = 343.80382080079539
+			endUT = 382.86575317383733
+			prec = 9c376d4dafe33c30
+			ghost = bd7842d57c9b1b17
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = 70667ab4a1d34ef0bc05ce9911bfcd30
+			tree = c9ef80ee91b34de2b3717a4fb8bd1226
+			startUT = 17478.248634212287
+			endUT = 17594.508634214824
+			prec = f207f56ccb1fea05
+			ghost = ce7933981c087821
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = 8b036c83624b44e6b531f03990d31b5e
+			tree = c9ef80ee91b34de2b3717a4fb8bd1226
+			startUT = 2554.2070300253936
+			endUT = 2889.8156530721844
+			prec = 95df7159ad53d820
+			ghost = f2cfdeb272d542f0
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = 8b76aa505ea1490282a77127eca60e42
+			tree = af5628b43854443d861b312d77d4629b
+			startUT = 303.08000000001431
+			endUT = 333.37167724610845
+			prec = 6ff36d6ddc9ad09b
+			ghost = dddca21292c2fde1
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = 9290180cd1034abcb977e12c5e16ec4b
+			tree = c9ef80ee91b34de2b3717a4fb8bd1226
+			startUT = 1434.0867384521364
+			endUT = 1462.7759572021132
+			prec = acfb5c7eed1ea525
+			ghost = 88872f91fd9540d7
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = 997efb42ed894fbd8e7f92ed628d69f4
+			tree = c9ef80ee91b34de2b3717a4fb8bd1226
+			startUT = 1468.6452003661714
+			endUT = 1508.0452003661355
+			prec = 5dcb111738c0d102
+			ghost = e5efa41d1e0322b9
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = a85a7ae00da043c28e13fe221630ce85
+			tree = c9ef80ee91b34de2b3717a4fb8bd1226
+			startUT = 1734.5198414792137
+			endUT = 17478.248634212287
+			prec = d21f35045ad2aee9
+			ghost = 29e034dc43abe0e8
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = bc856135add54204b51fe6479fcc3947
+			tree = af5628b43854443d861b312d77d4629b
+			startUT = 343.80382080079539
+			endUT = 383.16575317383706
+			prec = 228ec839b4e3d81d
+			ghost = e8bfb8ec4bed88aa
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = d44fdc4cc1284b839c0cbd52718727d9
+			tree = af5628b43854443d861b312d77d4629b
+			startUT = 320.0803405761875
+			endUT = 366.13229248049248
+			prec = 6c2660c02692a035
+			ghost = b5f515a63cd3e8cd
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = e269b79b5540422898bec716523b16e0
+			tree = c9ef80ee91b34de2b3717a4fb8bd1226
+			startUT = 1450.6812770263418
+			endUT = 1496.6252003661459
+			prec = f7fd09ea3cf7349f
+			ghost = a466c48379c32691
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = ed43b6fbd97b438895d9cfbaf3bf1c9b
+			tree = af5628b43854443d861b312d77d4629b
+			startUT = 575.80730590817518
+			endUT = 1361.8067384522021
+			prec = b5a23e52cce0d6a1
+			ghost = 286936ea082de76e
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = ee42e0e523a84732a5a96b25ccedb58d
+			tree = c9ef80ee91b34de2b3717a4fb8bd1226
+			startUT = 1434.0867384521364
+			endUT = 1462.7159572021133
+			prec = 0c55c170a762ddcb
+			ghost = b9fc103e7454c256
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = ef23bb0df71645f4833607864ea2c627
+			tree = c9ef80ee91b34de2b3717a4fb8bd1226
+			startUT = 17594.508634214824
+			endUT = 17623.328634215453
+			prec = bb6b189a3fa216c8
+			ghost = a798ead3d110a35a
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = efb9be7191284013983a9f3662604bc4
+			tree = c9ef80ee91b34de2b3717a4fb8bd1226
+			startUT = 17594.508634214824
+			endUT = 17623.328634215453
+			prec = ed51125bd035876f
+			ghost = 24c92d46243af4a5
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = af5628b43854443d861b312d77d4629b
+			hash = 4161890ae9ed3f63
+			proof = 20e540547776fc64957fef407ba270a68dff32fc8df54b3e602b945e211021bd
+		}
+		TREE
+		{
+			id = c9ef80ee91b34de2b3717a4fb8bd1226
+			hash = 013a21818ce5bc22
+			proof = f791fe1dca94fdac6e3c1fed689aa9a2113122bd3113bd9f8fbac4e37fb19d10
+		}
+	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = ed43b6fbd97b438895d9cfbaf3bf1c9b
+			fromUT = 1361.8067384522021
+			untilUT = 17265.722696710152
+			vtype = Ship
+		}
+		L
+		{
+			recordingId = ef23bb0df71645f4833607864ea2c627
+			fromUT = 17623.328634215453
+			untilUT = 
+			vtype = Ship
+		}
+		L
+		{
+			recordingId = efb9be7191284013983a9f3662604bc4
+			fromUT = 17623.328634215453
+			untilUT = 
+			vtype = Ship
+		}
+	}
+	STATS
+	{
+		S
+		{
+			id = anomalies
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = closest-to-sun
+			r = 1
+			v = 13600000000
+			ut = 289.40000000002675
+			recordingId = 56298d8360d14db68d488f6d2aee7f72
+		}
+		S
+		{
+			id = debris-in-orbit
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = distance-driven
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = dockings
+			r = 1
+			v = 1
+		}
+		S
+		{
+			id = farthest-from-sun
+			r = 1
+			v = 13600000000
+			ut = 289.40000000002675
+			recordingId = 56298d8360d14db68d488f6d2aee7f72
+		}
+		S
+		{
+			id = fastest-docking
+			r = 1
+			v = 16080
+			ut = 17478.248634212287
+			recordingId = 70667ab4a1d34ef0bc05ce9911bfcd30
+		}
+		S
+		{
+			id = fastest-ship
+			r = 1
+			v = 2513
+			ut = 431.03791137692059
+			recordingId = 56298d8360d14db68d488f6d2aee7f72
+		}
+		S
+		{
+			id = fastest-to-orbit
+			r = 1
+			v = 1006
+			ut = 1295.8067384522622
+			recordingId = ed43b6fbd97b438895d9cfbaf3bf1c9b
+		}
+		S
+		{
+			id = flags
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = fleet-ground
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = fleet-space
+			r = 1
+			v = 2
+		}
+		S
+		{
+			id = kerbals-outside
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = landings
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = launches
+			r = 1
+			v = 2
+		}
+		S
+		{
+			id = most-stops
+			r = 1
+			v = 1
+			ut = 17594.508634214824
+			recordingId = 70667ab4a1d34ef0bc05ce9911bfcd30
+		}
+		S
+		{
+			id = rival-flags
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = routes
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = ships-crashed
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = ships-recovered
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = supply-flight
+			r = 1
+			v = 17594
+			ut = 17594.508634214824
+			recordingId = 70667ab4a1d34ef0bc05ce9911bfcd30
+		}
+		S
+		{
+			id = supply-flights
+			r = 1
+			v = 1
+		}
+		S
+		{
+			id = supply/LiquidFuel
+			r = 1
+			v = 80
+			ut = 17594.508634214824
+			recordingId = 70667ab4a1d34ef0bc05ce9911bfcd30
+		}
+		S
+		{
+			id = supply/Oxidizer
+			r = 1
+			v = 98
+			ut = 17594.508634214824
+			recordingId = 70667ab4a1d34ef0bc05ce9911bfcd30
+		}
+		S
+		{
+			id = time-in-flight
+			r = 1
+			v = 32400
+		}
+		S
+		{
+			id = worlds-landed
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = worlds-visited
+			r = 1
+			v = 0
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = 0254e32d38344f81a55aa548e46fc3f8
+			name = Kerbal X Debris
+		}
+		VESSEL
+		{
+			id = 0c8ec58d618246e38eafedc116a262c8
+			name = Depot
+		}
+		VESSEL
+		{
+			id = 0d81230e06274d40a051ad865fea45f7
+			name = Kerbal X Debris
+		}
+		VESSEL
+		{
+			id = 1e447d2a207c4a6faca53929c799b112
+			name = Kerbal X Debris
+		}
+		VESSEL
+		{
+			id = 271fcf13cf324aab99dedf022a0b8701
+			name = Kerbal X Debris
+		}
+		VESSEL
+		{
+			id = 3a881d7e090d420bb83d86324a1e358d
+			name = Depot Probe
+		}
+		VESSEL
+		{
+			id = 44129e52aec64f08b25cdd3ca22ea34d
+			name = Kerbal X
+		}
+		VESSEL
+		{
+			id = 56298d8360d14db68d488f6d2aee7f72
+			name = Kerbal X
+		}
+		VESSEL
+		{
+			id = 6996cdece5f946558130f27e9fd94f9a
+			name = Kerbal X Debris
+		}
+		VESSEL
+		{
+			id = 70667ab4a1d34ef0bc05ce9911bfcd30
+			name = Depot
+		}
+		VESSEL
+		{
+			id = 8b036c83624b44e6b531f03990d31b5e
+			name = Kerbal X Probe
+		}
+		VESSEL
+		{
+			id = 8b76aa505ea1490282a77127eca60e42
+			name = Kerbal X Debris
+		}
+		VESSEL
+		{
+			id = 9290180cd1034abcb977e12c5e16ec4b
+			name = Kerbal X Debris
+		}
+		VESSEL
+		{
+			id = 997efb42ed894fbd8e7f92ed628d69f4
+			name = Kerbal X Debris
+		}
+		VESSEL
+		{
+			id = a85a7ae00da043c28e13fe221630ce85
+			name = Kerbal X
+		}
+		VESSEL
+		{
+			id = bc856135add54204b51fe6479fcc3947
+			name = Kerbal X Debris
+		}
+		VESSEL
+		{
+			id = d44fdc4cc1284b839c0cbd52718727d9
+			name = Kerbal X Debris
+		}
+		VESSEL
+		{
+			id = e269b79b5540422898bec716523b16e0
+			name = Kerbal X Debris
+		}
+		VESSEL
+		{
+			id = ed43b6fbd97b438895d9cfbaf3bf1c9b
+			name = Kerbal X
+		}
+		VESSEL
+		{
+			id = ee42e0e523a84732a5a96b25ccedb58d
+			name = Kerbal X Debris
+		}
+		VESSEL
+		{
+			id = ef23bb0df71645f4833607864ea2c627
+			name = Depot
+		}
+		VESSEL
+		{
+			id = efb9be7191284013983a9f3662604bc4
+			name = Transporter
+		}
+		MISSION
+		{
+			id = af5628b43854443d861b312d77d4629b
+			name = Kerbal X
+		}
+		MISSION
+		{
+			id = c9ef80ee91b34de2b3717a4fb8bd1226
+			name = Kerbal X #2
+		}
+	}
+	SEEN
+	{
+		RIVAL
+		{
+			playerId = p_11111111111111111111111111111111
+			seq = 1
+			hash = a51c6a1353502929d1f4f2182647113ab46984367da186941fc3b35b072b676f
+		}
+	}
+}
+// parsek-proof 11477 98fa99812f0ce7de2b6e42f9c68e771b4ce2aaaf1f4121b92eb2f809900f3a44

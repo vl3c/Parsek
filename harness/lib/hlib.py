@@ -12905,6 +12905,10 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(raceboard.validate(
                 race_block[raceboard.BOARD_BLOCK], "expectations.%s.%s"
                 % (raceparse.RACE_BLOCK, raceboard.BOARD_BLOCK), steps))
+        if isinstance(race_block, dict) and racestats.STATS_BLOCK in race_block:
+            errors.extend(racestats.validate(
+                race_block[racestats.STATS_BLOCK], "expectations.%s.%s"
+                % (raceparse.RACE_BLOCK, racestats.STATS_BLOCK)))
         if not race_declared:
             errors.append("expectations.%s needs [fixture.%s]: the raceParse row reads the "
                           "lane's race shared folder" % (raceparse.RACE_BLOCK,
@@ -13212,6 +13216,8 @@ RACE_FOLDER_LEAK_SUBKIND = "race-folder-leak"
 RACE_STRUCTURE_SUBKIND = "race-structure"
 # The board oracle's red (raceboard.py, T-51).
 RACE_BOARD_SUBKIND = "race-board"
+# The numbers of the Statistics and Records tabs against the flights they are of (racestats.py, R9-06).
+RACE_STATS_SUBKIND = "race-stats"
 RACE_PARSE_INVALID_SUBKIND = "race-parse"
 RACE_LISTING_SUFFIX = "_race.listing.txt"
 RACE_LISTING_HEADER = "# parsek race shared-folder listing v1"
@@ -14187,6 +14193,7 @@ import endingsq  # noqa: E402  (the recording-ending pure sibling; the [expectat
 import raceparse  # noqa: E402  (the race evaluator, multiplayer T-05 / T-38; same reason - the [expectations.race] surface is validated by the module that evaluates it)
 import foldersync  # noqa: E402  (the sync client of a pair-synced half; its states are the step's words)
 import raceboard  # noqa: E402  (the race board oracle, multiplayer T-51; same reason, [expectations.race.board])
+import racestats  # noqa: E402  (the numbers counted again, R9-06; same reason, [expectations.race.stats])
 
 
 def build_expected_admission(
@@ -19293,6 +19300,10 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
                 # cause of a board that is wrong.
                 base = V(VERDICT_PARSEK_FAIL, RACE_BOARD_SUBKIND,
                          "the race board differs from what stock awarded")
+            elif verifiers.get(racestats.FLAG_STATS, False):
+                base = V(VERDICT_PARSEK_FAIL, RACE_STATS_SUBKIND,
+                         "a number or a holder of the Records tab differs from what the "
+                         "shared flights say")
             elif verifiers.get("render_composition_mismatch", False):
                 # Only reachable for a scenario that DECLARED
                 # [expectations.renderComposition] with gating = true; the M-A7

@@ -1,8 +1,36 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
 
 namespace Parsek
 {
+    /// <summary>
+    /// What the watch takes of the game's physics ticks, for the log: plan R9 allows it 0.05 ms a tick. The longest tick stands by itself, as
+    /// it has the time of compiling in it.
+    /// </summary>
+    internal struct FlightNoteCost
+    {
+        private int ticks;
+        private long all, longest;
+
+        /// <param name="took">In ticks of <see cref="Stopwatch"/>.</param>
+        internal void Add(long took)
+        {
+            ticks++;
+            all += took;
+            if (took > longest)
+                longest = took;
+        }
+
+        internal string Line(string recordingId)
+        {
+            double ms = 1000.0 / Stopwatch.Frequency;
+            return string.Format(CultureInfo.InvariantCulture, "Watch cost: rec={0} ticks={1} ms={2:F2} longestMs={3:F3} usEach={4:F1}",
+                recordingId, ticks, all * ms, longest * ms, ticks > 1 ? (all - longest) * ms * 1000 / (ticks - 1) : 0);
+        }
+    }
+
     /// <summary>The flown ship as the watch asks it. A number that it cannot give now is NaN.</summary>
     internal interface INotedShip
     {

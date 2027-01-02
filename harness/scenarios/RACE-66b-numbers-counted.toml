@@ -1,0 +1,137 @@
+schema = 1
+id = "RACE-66b-numbers-counted"
+tier = "operator"
+# =====================================================================================
+# THE NUMBERS OF THE STATISTICS AND RECORDS TABS, COUNTED IN THE GAME AND CHECKED: BOB'S HALF. NOT FLOWN YET.
+# RACE-66a's header says what the pair proves, how it is started and how to read a red one. Bob flies nothing:
+# his career has a depot and a tanker that docked, gave fuel and undocked. His KSP counts them, shares the
+# numbers, and ends with the same record holders as Ana's.
+# =====================================================================================
+description = "The numbers of the Statistics and Records tabs counted in the game and worked out again by the harness, Bob's half (group RACE-66): his career has two launches, a docking and a supply flight, and his board must name the same record holders as Ana's."
+instanceProfile = "stock-tree"
+tags = ["race", "pair", "RACE-66", "career", "dock", "supply", "board", "statistics", "records"]
+
+[fixture]
+saveTemplate = "fixtures/saves/depot-route-recorded-career"
+injectedRecordings = "none"
+craft = []
+
+[fixture.race]
+sharedFolder = "pair-synced"
+start = "fixtures/race/campaign-start"
+
+[fixture.raceOverlay]
+from = "fixtures/race-overlay/cs-career"
+slot = 2
+
+[pair]
+group = "RACE-66"
+role = "B"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { harness = "folderSync", args = { op = "start" } },
+  { cmd = "RaceCommand", args = { action = "sync" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "race66-in" }, label = "in", expect = "OK" },
+  { harness = "barrier", args = { name = "in", timeout = 900 } },
+
+  # ---- the game counts while it has nothing else to do, and the next look takes the numbers out ----
+  { cmd = "WarpToUT", args = { ut = "${in.ut+15}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "RaceCommand", args = { action = "sync", now = "true" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "race66-counted" }, expect = "OK" },
+  { harness = "barrier", args = { name = "counted", timeout = 1800 } },
+
+  # ---- both have both players' numbers ----
+  { harness = "folderSync", args = { op = "wait", timeout = 120 } },
+  { cmd = "RaceCommand", args = { action = "sync", now = "true" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "race66-met" }, expect = "OK" },
+  { harness = "barrier", args = { name = "met", timeout = 600 } },
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc"]
+D19 = ["statistics", "paired-copies", "synced-folders"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 22, max = 22 }
+
+[expectations.race]
+gating = true
+
+# Report-only until its reading runs (T-21).
+[expectations.race.structure]
+gating = false
+players = 2
+[[expectations.race.structure.player]]
+slot = 0
+latestSeq = { min = 2 }
+latestComplete = { min = 2 }
+behind = 0
+brokenLinks = 0
+gaps = 0
+unusable = 0
+missingFiles = 0
+changedFiles = 0
+[[expectations.race.structure.player]]
+slot = 2
+latestSeq = { min = 2 }
+latestComplete = { min = 2 }
+behind = 0
+brokenLinks = 0
+gaps = 0
+unusable = 0
+missingFiles = 0
+changedFiles = 0
+mirrorDiffs = 0
+
+# Every number below is worked out again from the samples in the shared folder (harness/lib/racestats.py), for
+# both players, and the holders that this half's own board named are held against both players' rows.
+[expectations.race.stats]
+gating = true
+players = 2
+counted = ["launches", "landings", "dockings", "ships-recovered", "splashdown", "peak", "lowest", "fastest-ship", "fastest-to-orbit", "fastest-docking", "longest-mission", "closest-to-pad"]
+sane = { "hardest-landing" = [0.5, 30.0], "hardest-g-force" = [1.5, 30.0], "supply/LiquidFuel" = [80.0, 80.0], "supply/Oxidizer" = [98.0, 98.0], "most-stops" = [1, 1] }
+
+[expectations.logContracts]
+required = [
+  "\\[Race\\] Gate: race save raceId=\\S+ playerId=p_2{32} slot=2 [\\s\\S]*?MISSIONMARK label=race66-in ut=",
+
+  # ---- all his flights are counted, every entry answered, and the numbers are out ----
+  "\\[RaceStats\\] flights counted: flights=22 ships=16 rows=2\\d [\\s\\S]*?\\[RaceStats\\] own numbers: seq=(\\d+) rows=2\\d repeated=0 notAsked=none\\s[\\s\\S]*?MISSIONMARK label=race66-counted ut=",
+
+  # ---- Ana's numbers, with every file of her flights, and both players' records side by side ----
+  "MISSIONMARK label=race66-counted ut=[\\s\\S]*?racecommand sync: lastSync=\\S+ [^\\n]*rivals=1 rival1=p_1{32},[3-9],1[5-7],([1-9]\\d*)/\\1\\s[\\s\\S]*?MISSIONMARK label=race66-met ut=",
+  # The last ones of the log: a board is told when it changed, so perhaps before race66-counted.
+  "\\[RaceStats\\] Records compared: players=2 lines=\\d+ numbers=\\d+ notCounting=0 olderRule=0 held (?=[^\\n]*\\bsplashdown/Kerbin=p_1{32}@59958\\s)(?=[^\\n]*\\bsupply-flight=p_2{32}@17594\\s)(?=[^\\n]*\\bpeak/Kerbin=p_1{32}@875\\s)(?=[^\\n]*\\bfastest-ship=p_1{32}@3196\\s)(?=[^\\n]*\\bfastest-to-orbit=p_1{32}@260\\s)(?=[^\\n]*\\bfastest-docking=p_2{32}@16080\\s)(?=[^\\n]*\\blongest-mission=p_1{32}@57600\\s)(?=[^\\n]*\\bsupply/LiquidFuel=p_2{32}@80\\s)[^\\n]*\\n(?:(?!\\[RaceStats\\] Records compared: )[\\s\\S])*?MISSIONMARK label=race66-met ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "left the game\\s",
+  "\\[RaceSync\\] own mirror: [^\\n]*(?:chain=(?!ok )|gaps=[1-9]|refused=[1-9])",
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",
+  # A file that is half there for some seconds is said to be wrong; it is never held for changed.
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+  "\\[RaceSync\\] (?:not copied out|standing passed over): ",
+  "\\[RaceSync\\] (?:put back into the shared folder|own standings renumbered|sharing stopped, two computers )",
+  # Every flight of both saves reads, every row of both players is understood, and every number counts.
+  "\\[RaceStats\\] flight not read: ",
+  "\\[RaceStats\\] numbers passed over: ",
+  "\\[RaceStats\\] Records compared: [^\\n]* (?:notCounting|olderRule)=[1-9]",
+]
+
+[runtime]
+budgetSeconds = 5400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

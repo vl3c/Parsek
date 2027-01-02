@@ -290,6 +290,9 @@ craft = []
 # "The raceParse row (the gated leak scan)". [expectations.race.board] (multiplayer
 # T-51) gets the raceBoardOracle row: the board against stock's own awards, report-only
 # until gating = true (RACE_BOARD_ARMED_SPECS), then PARSEK-FAIL(race-board).
+# [expectations.race.stats] (multiplayer R9-06) gets the raceStats row: the numbers of
+# the Statistics and Records tabs against the flights in the shared folder, armed
+# PARSEK-FAIL(race-stats) (RACE_STATS_ARMED_SPECS).
 
 [driver]
 kind = "seam"                        # v1 ONLY. "autopilot" is RESERVED (M-B1) -> spec-validation reject.
@@ -2642,7 +2645,8 @@ retry_policy)` maps to the taxonomy:
   armed window over what the players shared does not hold (race-structure, same row,
   multiplayer T-21, design 6.3, checked after save-structure), or the armed raceBoardOracle
   row found another holder than stock's awards give (race-board, multiplayer T-51, right
-  after it). NOT retried (a defect is a
+  after it), or the armed raceStats row found a number or a holder of the Records tab that
+  the shared flights do not give (race-stats, multiplayer R9-06, right after that). NOT retried (a defect is a
   defect). Wording note on `mission-outcome`: it is the one subkind that is not
   strictly "a Parsek defect" - a kerbal killed by stock physics is a FLIGHT failure -
   but it is classified here rather than as a driver-INVALID because a driver-stage

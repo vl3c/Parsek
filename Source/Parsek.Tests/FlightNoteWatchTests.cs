@@ -250,6 +250,19 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void TheCostOfAWatch_LeavesItsLongestTickOutOfTheMean()
+        {
+            long second = System.Diagnostics.Stopwatch.Frequency;
+            var cost = new FlightNoteCost();
+            Assert.Equal("Watch cost: rec=r ticks=0 ms=0.00 longestMs=0.000 usEach=0.0", cost.Line("r"));
+            cost.Add(second / 50);
+            Assert.Equal("Watch cost: rec=r ticks=1 ms=20.00 longestMs=20.000 usEach=0.0", cost.Line("r"));
+            for (int i = 0; i < 100; i++)
+                cost.Add(second / 50000);
+            Assert.Equal("Watch cost: rec=r ticks=101 ms=22.00 longestMs=20.000 usEach=20.0", cost.Line("r"));
+        }
+
+        [Fact]
         public void TheColdestIsTheLeast_AndWhatCannotBeReadIsNone()
         {
             Begin();

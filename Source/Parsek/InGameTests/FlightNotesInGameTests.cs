@@ -54,8 +54,7 @@ namespace Parsek.InGameTests
                 RecordingTree tree = flight.ActiveTreeForSerialization;
                 Recording rec = tree.Recordings[tree.ActiveRecordingId];
                 List<FlightNote> notes = rec.FlightNotes ?? new List<FlightNote>();
-                ParsekLog.Info("TestRunner", string.Format(IC, "{0}: stock weight={1:F3} value={2:F0} parts={3} notes={4}", Tag, weight, value, parts,
-                    string.Join(", ", notes.Select(FlightNotesCodec.Write).ToArray())));
+                ParsekLog.Info("TestRunner", Line(weight, value, parts, notes));
                 IsNoted(notes, isOnPad ? FlightNoteKind.LaunchWeight : FlightNoteKind.OrbitWeight, weight, 0.001);
                 IsNoted(notes, isOnPad ? FlightNoteKind.LaunchValue : FlightNoteKind.OrbitValue, value, 0.001);
                 double noted, worth;
@@ -73,6 +72,12 @@ namespace Parsek.InGameTests
                 FlightRecorder.NotesOnForTesting = false;
                 RuntimeTests.DiscardActiveTreeForRuntimeTest(flight, "RaceStats test cleanup");
             }
+        }
+
+        internal static string Line(double weight, double value, int parts, List<FlightNote> notes)
+        {
+            return string.Format(IC, "{0}: stock weight={1:F3} value={2:F0} parts={3} notes={4}", Tag, weight, value, parts,
+                string.Join(", ", notes.Select(FlightNotesCodec.Write).ToArray()));
         }
 
         /// <summary>As stock's recovery prices the ship and its engineer weighs it, part by part, without the clamps that stay on the ground.</summary>

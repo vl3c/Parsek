@@ -178,7 +178,7 @@ namespace Parsek.Tests.Race
         public void EveryPattern_ReadsWhatTheTwoGamesWrite()
         {
             AssertGreen(Played);
-            Assert.All(new[] { 0, 1 }, half => Assert.Equal(7, Patterns(half, "required").Length));
+            Assert.All(new[] { 0, 1 }, half => Assert.Equal(8, Patterns(half, "required").Length));
             Assert.All(Played, text => Assert.DoesNotContain(SharedPath, text));
         }
 
@@ -204,19 +204,21 @@ namespace Parsek.Tests.Race
 
         /// <summary>What each kind of defect would write instead; every one turns its half red.</summary>
         [Theory]
-        [InlineData("a file of the flight stays behind", "copied out seq=2 files=3 of=3", "copied out seq=2 files=2 of=3")]
+        [InlineData("a file of the flight stays behind", "copied out seq=(\\d+) files=3 of=3", "copied out seq=$1 files=2 of=3")]
         [InlineData("the flight is not shared", "flights=1 trees=1", "flights=0 trees=0")]
         [InlineData("the date has no flight", "withoutFlight=0", "withoutFlight=1")]
-        [InlineData("a file of the other's flight is missing", "(ownSeq=2 ownFlights=1 rivals=1 rival1=[^,]*,2,1),3/3", "$1,2/3")]
-        [InlineData("the other's flight never comes", "(ownSeq=2 ownFlights=1 rivals=1 rival1=[^,]*),2,1,3/3", "$1,1,0,0/0")]
-        [InlineData("the board has an older share of the other", "(listhandles board player index=\\d id=\\S+ name='(?:Ana|Bob)' seq=)2", "${1}1")]
+        [InlineData("a file of the other's flight is missing", "(ownSeq=3 ownFlights=1 rivals=1 rival1=[^,]*,3,1),3/3", "$1,2/3")]
+        [InlineData("the other's flight never comes", "(ownSeq=3 ownFlights=1 rivals=1 rival1=[^,]*),3,1,3/3", "$1,1,0,0/0")]
+        [InlineData("the board has an older share of the other", "(listhandles board player index=\\d id=\\S+ name='(?:Ana|Bob)' seq=)3", "${1}2")]
         [InlineData("the board has one player", " players=2 ", " players=1 ")]
         [InlineData("the row lacks a date", "(id=Kerbin/Orbit [^\n]*marks='p_\\S+) p_\\S+'", "$1'")]
         [InlineData("the row has one player's date twice", "(id=Kerbin/Orbit [^\n]*marks=')(p_\\S+) p_\\S+'", "$1$2 $2'")]
         [InlineData("a cheated date holds the first", "Kerbin/Orbit holders=none names=''", "Kerbin/Orbit holders=x names='Ana'")]
         [InlineData("the other's flight is in the own list", "kind=committed count=1 ", "kind=committed count=2 ")]
-        [InlineData("the last poll shares again", "(MISSIONMARK label=race13-met [\\s\\S]*ownSeq=)2", "${1}3")]
+        [InlineData("the last poll shares again", "(MISSIONMARK label=race13-met [\\s\\S]*ownSeq=)3", "${1}4")]
         [InlineData("the last poll loses the other", "(MISSIONMARK label=race13-met [\\s\\S]* rivals=1 rival1=\\S+),3/3", "$1,2/3")]
+        [InlineData("the numbers of the flight are not counted", "notAsked=none", "notAsked=44 (x)")]
+        [InlineData("the numbers are not out yet at the barrier", "(MISSIONMARK label=race13-on-pad [\\s\\S]*?racecommand sync: [^\n]*ownSeq=)3", "${1}2")]
         [InlineData("the same seat twice", " slot=[01] ", " slot=2 ")]
         public void ADefect_TurnsTheHalfRed(string defect, string line, string instead)
         {
