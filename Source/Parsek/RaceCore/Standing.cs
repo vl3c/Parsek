@@ -79,6 +79,10 @@ namespace Parsek
         /// drawn costs its launches, never the standing.
         /// </summary>
         internal readonly List<string> LoopsPassedOver = new List<string>();
+        /// <summary>The player's own numbers, by id; also those that this build does not know, which it does not read.</summary>
+        internal readonly List<StandingStat> Stats = new List<StandingStat>();
+        /// <summary>Why each row of them that is not in <see cref="Stats"/> was passed over.</summary>
+        internal readonly List<string> StatsPassedOver = new List<string>();
         /// <summary>The name a vessel is shown with, by recording id.</summary>
         internal readonly Dictionary<string, string> VesselNames = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>A mission's name, by tree id.</summary>

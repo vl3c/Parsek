@@ -169,7 +169,7 @@ namespace Parsek.Tests.Race.Sim
 
         private static PublicState WithHeld(PublicState of, List<PublicTreeNotReady> held)
         {
-            return new PublicState(of.Recordings.ToList(), of.Trees.ToList(), held, of.Milestones.ToList(), null, null, of.SaveMarks, of.DebugCompletions, of.Loops);
+            return new PublicState(of.Recordings.ToList(), of.Trees.ToList(), held, of.Milestones.ToList(), null, null, of.SaveMarks, of.DebugCompletions, of.Loops).With(of.Stats);
         }
 
         private static PublicTreeNotReady GivenUp(PublicTreeNotReady held)

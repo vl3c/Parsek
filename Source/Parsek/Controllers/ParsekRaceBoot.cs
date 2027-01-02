@@ -269,6 +269,7 @@ namespace Parsek
                 syncKey = key;
             }
             exportSource.InFlight = inFlight;
+            exportSource.ReadRace(session.Manifest);
             session.Sync.TakesResult = ParsekRaceStageEnd.TakesResult;
             // It knows which files their sync program was asked to bring, so it lasts as long as its folder.
             key += "|" + session.Local?.SharedFolderPath;

@@ -46,6 +46,8 @@ namespace Parsek
         /// As the last run worked it out, in this scene or an earlier one. Null before the first run, and when the race's rules are not known.
         /// </summary>
         internal RaceBoard Board;
+        /// <summary>Who holds which record, as the last run worked it out; null before the first run, and when the race's rules are not known.</summary>
+        internal StatBoard Stats;
         /// <summary>The board at the last end, as the last run worked it out; null while a stage runs.</summary>
         internal RaceFinal Final;
         /// <summary>One for every end that has passed, the first one first (<see cref="RaceFinal.ComputeAll"/>); null before the first run.</summary>
@@ -240,6 +242,8 @@ namespace Parsek
         internal string NewSlotMessage;
         /// <summary>Null when the race's file did not read or names a ladder of a newer build.</summary>
         internal RaceBoard Board;
+        /// <summary>The Statistics and Records tabs over the same standings; null when the race's file did not read.</summary>
+        internal StatBoard Stats;
         /// <summary>The board at the last end; null while a stage runs.</summary>
         internal RaceFinal Final;
         /// <summary><see cref="SyncMemory.Finals"/>; null with <see cref="Board"/>.</summary>

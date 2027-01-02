@@ -1162,6 +1162,22 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               recording that is not shared, overlaps one before it or
                               has a kind this build does not know is left out alone
                               and counted, never the file
+  STATS { S id r v ut recordingId ... }
+                            - the player's own numbers for the tabs Statistics and
+                              Records (7.13, R9), a row for each entry that has a
+                              value: id = the entry, of an entry of a world with "/"
+                              and the world behind it (peak/Mun); r = the number of
+                              its rule; v = the value in metres, seconds, tonnes and
+                              so on, rounded to what the tab shows. A record has the
+                              date and the flight that shows it too, a total neither.
+                              At most 1,000 rows. A row that does not read, or comes
+                              second under one id, is left out alone; an id that a
+                              build does not know is passed over. Optional: a
+                              standing without it has no numbers yet. They are part
+                              of what makes a standing new, but for those that a
+                              rival's doing changes, and never of when a flight was
+                              shared (7.5). While a mission cannot be read, what was
+                              last shared of it stays
   NAMES { }                                  - mission and vessel names
   DISCLOSURE { MOD_LIST { MOD id version ... }, DIFFICULTY { }, testTooling,
                DEBUG_COMPLETION ..., SAVE_MARK ..., contentDiffers }
@@ -2424,7 +2440,7 @@ game only as names on ghost labels, so equal names never collide.
 A player's public state is exported as a new standing whenever it changed. At each sync tick
 (below) the exporter computes a digest of the public state: the effective committed recording
 set with content hashes, the milestone table, the leftovers, the flags, names, the player's own
-name, look and site, disclosure facts. If it differs from `lastStandingDigest` in the local race
+name, look and site, disclosure facts, the player's own numbers (`STATS`, 6.1). If it differs from `lastStandingDigest` in the local race
 file, it writes any new payload, then the standing (to the local `own/` folder first, from where it
 is copied to the shared folder), and stores the new digest. While the newest own standing reads, it
 says for itself what was shared last, and the stored digest is not asked. One whose file was
@@ -4251,7 +4267,7 @@ Per the standing convention (`[Parsek][LEVEL][Subsystem] message`), with batch c
 per-item loops. One plain tag per subsystem, never a nested form: `Race` (mark, setup,
 gate), `RaceSites` (move, patches, scenery), `RaceLaunchGuard` (refused launches),
 `RaceExport`, `RaceSync` (every sync, import and poll line), `RivalStore`, `RivalLane` (the
-rival ghost lane), `RaceBoard`, `RaceLooks`. A race file that logs under a tag not on this
+rival ghost lane), `RaceBoard`, `RaceStats` (the numbers of the Statistics and Records tabs), `RaceLooks`. A race file that logs under a tag not on this
 list fails a source gate. The race sync messages are posted from one place, the sync
 driver, which logs each as `[RaceSync] Message posted:`.
 

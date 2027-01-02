@@ -21,6 +21,7 @@ namespace Parsek
         /// <summary>What is read from the own model, by whoever reads it.</summary>
         internal const string ExportTag = "RaceExport";
         internal const string BoardTag = "RaceBoard";
+        internal const string StatsTag = "RaceStats";
 
         /// <summary>File names listed in one log line.</summary>
         private const int MaxListed = 5;
@@ -75,6 +76,8 @@ namespace Parsek
 
         /// <summary><see cref="SyncMemory.Board"/>.</summary>
         internal RaceBoard Board => inputs?.Memory.Board;
+        /// <summary><see cref="SyncMemory.Stats"/>.</summary>
+        internal StatBoard Stats => inputs?.Memory.Stats;
         /// <summary><see cref="SyncMemory.Finals"/>.</summary>
         internal IReadOnlyList<RaceFinal> Finals => inputs?.Memory.Finals;
         /// <summary>The end that counts now (<see cref="RaceStages.CurrentEnd"/>); null when there is none.</summary>
@@ -773,6 +776,8 @@ namespace Parsek
         private void KeepBoard(SyncResult result)
         {
             inputs.Memory.Board = result.Board;
+            LogStats(result.Stats);
+            inputs.Memory.Stats = result.Stats;
             inputs.Memory.Final = result.Final;
             inputs.Memory.Finals = result.Finals;
             inputs.Memory.WaitsFor = result.WaitsFor;
@@ -814,6 +819,20 @@ namespace Parsek
                 if (IsNews("stage", line))
                     ParsekLog.Info(BoardTag, line);
             }
+        }
+
+        /// <summary>Once for each new set of standings: with the same ones it is the same board.</summary>
+        private void LogStats(StatBoard stats)
+        {
+            if (stats == null || stats == inputs.Memory.Stats)
+                return;
+            string line = stats.Describe();
+            if (IsNews("stats", line))
+                ParsekLog.Info(StatsTag, line);
+            else
+                ParsekLog.Verbose(StatsTag, line);
+            foreach (string passedOver in stats.PassedOver())
+                ParsekLog.Verbose(StatsTag, passedOver);
         }
 
         private void LogPartsAndSaveMarks(bool isNew)

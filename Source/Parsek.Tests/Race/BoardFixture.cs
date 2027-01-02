@@ -126,12 +126,35 @@ namespace Parsek.Tests.Race
             return this;
         }
 
+        /// <summary>A row of the player's own numbers; without a flight a total.</summary>
+        internal BoardFixture Has(string player, string id, double value, double ut = double.NaN, string recording = null, int rule = 1)
+        {
+            Of(player).Stats.Add(new StandingStat { Id = id, RuleNumber = rule, Value = value, UT = ut, RecordingId = recording });
+            return this;
+        }
+
         internal RaceBoard Board(string local = Ana)
+        {
+            return RaceBoard.Compute(Race(), Records(local), Bodies);
+        }
+
+        /// <param name="table">Null for the entries of this build.</param>
+        internal StatBoard Stats(string local = Ana, IReadOnlyList<StatEntry> table = null)
+        {
+            return StatBoard.Compute(Race(), Records(local), table);
+        }
+
+        internal RaceManifest Race()
+        {
+            return new RaceManifest { LadderId = Ladder, TestGame = TestGame, NoRetakes = NoRetakes };
+        }
+
+        /// <summary>The players as the PC of this one reads them.</summary>
+        internal List<RacePlayerRecord> Records(string local = Ana)
         {
             IEnumerable<RivalStandingVerdict> rivals = standings.Where(s => s.Key != local)
                 .Select(s => new RivalStandingVerdict { PlayerId = s.Key, Shared = WithSeen(s.Key, s.Value), Kept = seq => Kept(s.Key, seq) });
-            return RaceBoard.Compute(new RaceManifest { LadderId = Ladder, TestGame = TestGame, NoRetakes = NoRetakes },
-                RacePlayerRecords.Build(rivals, local, Of(local).Look, WithSeen(local, Of(local)), null, seq => Kept(local, seq)), Bodies);
+            return RacePlayerRecords.Build(rivals, local, Of(local).Look, WithSeen(local, Of(local)), null, seq => Kept(local, seq));
         }
 
         /// <summary>The held rows: <c>Mun/Landing: Ana @32400 3.00</c>, the points being each holder's.</summary>

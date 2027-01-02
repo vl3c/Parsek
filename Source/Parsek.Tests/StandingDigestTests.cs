@@ -147,7 +147,10 @@ namespace Parsek.Tests
         {
             Func<Type, string> fields = type => string.Join(" ", type
                 .GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Select(f => f.Name));
-            Assert.Equal("Recordings Trees NotReadyTrees Milestones Leftovers Flags SaveMarks DebugCompletions Loops FrontierUT", fields(typeof(PublicState)));
+            Assert.Equal("Recordings Trees NotReadyTrees Milestones Leftovers Flags SaveMarks DebugCompletions Loops Stats FrontierUT", fields(typeof(PublicState)));
+            // Results and never what they were made of: a number, its date and the flight that shows it.
+            Assert.Equal("Rows NotAsked", fields(typeof(OwnStats)));
+            Assert.Equal("Id RuleNumber Value UT RecordingId", fields(typeof(StandingStat)));
             Assert.Equal("Id TreeId StartUT EndUT VesselName ParentAnchored PrecHash PrecName GhostHash GhostFromVessel GhostName Format Generation Tools Uncounted LaunchSite", fields(typeof(PublicRecording)));
             Assert.Equal("MilestoneId UT RecordingId NeverShown InOrbit Coast", fields(typeof(PublicMilestone)));
             Assert.Equal("Id Name Bytes Name64 Proof", fields(typeof(PublicTree)));
