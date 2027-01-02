@@ -22,7 +22,7 @@ id = "LDL-1-looped-debris-no-rewind"
 # 32.94 launch, the last piece ends 85.8 s after it), with the tracer on BEFORE the loop
 # is armed so every mesh line is counted. Two loop launches, each reached through
 # StartLoopPlayback (the Missions window's "Warp to" production path) and played at 1x
-# from 15 s before the relaunch to 95 s after it, so every debris piece is born and
+# from 15 s before the relaunch to 90 s after it, so every debris piece is born and
 # retired inside the window. The first launch is watched (EnterWatchMode), the second is
 # not (a second EnterWatchMode on a live watch is not part of this lane's question).
 #
@@ -33,6 +33,11 @@ id = "LDL-1-looped-debris-no-rewind"
 # parent: N` line, and the debris' skip state moving to `skip=False reason=none`.
 # REPORT-ONLY until a reading run: the ghostLifecycle windows (6 debris recordings, 12
 # debris spawn and destroy lines over the two launches).
+#
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): the ascent
+# crosses 50 km at relaunchUt+94.3 (recorded UT 127.2, from the points of 32ca5546) and a far watch
+# there would refuse the second StartLoopPlayback, so each leg ends at +90 (45 km), 4 s after the
+# last piece's end at +85.8; the legs ended at +95 until `2026-12-23_1248`.
 #
 # LIVE-PROVEN 2026-11-27 on its first flight: `2026-11-27_1708` PASS attempt 1 (automation DLL
 # 9a283490, built from 414a2d37a). Measured: 0 debris MeshSpawned before the first launch, 6
@@ -63,9 +68,10 @@ steps = [
   { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp1", expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${slp1.relaunchUt+5}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "EnterWatchMode", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${slp1.relaunchUt+95}", maxRate = "1" }, expect = "OK", budget = 240 },
+  # +90: 45 km from the pad, before the near watch ends at 50 km (relaunchUt+94.3).
+  { cmd = "WarpToUT", args = { ut = "${slp1.relaunchUt+90}", maxRate = "1" }, expect = "OK", budget = 240 },
   { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp2", expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${slp2.relaunchUt+95}", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "${slp2.relaunchUt+90}", maxRate = "1" }, expect = "OK", budget = 240 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 

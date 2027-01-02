@@ -20,7 +20,7 @@
 # anomaly offset), each one point at save + 1 s plus one orbit segment to save + 100,001 s:
 #   cn2-limb-relay     "CN Limb Relay"     RC-L01 + RA-100, 90 deg ahead (1,467 km): at the
 #                                           limb, sees the probe and Kerbin;
-#   cn2-shadow-relay   "CN Shadow Relay"   RC-L01 + RA-100, 3 deg ahead (54 km): links the
+#   cn2-shadow-relay   "CN Shadow Relay"   RC-L01 + RA-100, 2 deg ahead (36 km): links the
 #                                           probe, behind Duna itself;
 #   cn2-control-point  "CN Control Point"  RC-L01 + Mk1 pod seating Valentina Kerman (a Pilot,
 #                                           Available in this roster), NO relay antenna, 5 deg
@@ -84,7 +84,7 @@
 # recordings and fake ghost state, so any FLIGHT host serves them) plus its third cell,
 # MapViewWhileWatching_FocusesWatchedGhostMapVessel, which needs what only this host has: a
 # live orbiting ghost on the active vessel's body inside the watch range that holds a ghost
-# map vessel (the shadow relay 54 km and the control point 90 km from DD1). It enters watch
+# map vessel (the shadow relay, 36 km from DD1). It enters watch
 # mode on the closest one, opens the map, and requires PlanetariumCamera.target to be that
 # ghost's map object, with the `Restored map focus to watched ghost` line, and still there 15
 # frames later. With the pre-fix lookup (FlightRecorder.FindVesselByPid, which refuses every
@@ -94,6 +94,11 @@
 # stays pinned whole; the Watch line and the aggregate are pinned whole off the first flight
 # here, 2026-11-29_1344 (PASS attempt 1, Watch 3 of 3, multi:2 6 of 6). A skip of the new
 # cell cannot read green: its two cell tokens below print only after its assertions pass.
+#
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): the shadow relay
+# flew 3 deg ahead, 54.3 km from DD1 (2026-12-31_2030), past the near watch's new range. The preset puts
+# it 2 deg ahead: 2 x 1,038.2 km x sin(1 deg) = 36.2 km. The warp target stays: nearer the probe, the
+# relay is behind Duna whenever it was before (GhostCommNetLaneGeometryTests).
 #
 # 2026-12-31: THE TARGET MARKER CONSTITUENT (todo TARGET-MARKER-BESIDE-THE-HULL). One cell, category
 # `TargetMarker`: it commits a made-up 23 m station 300 m ahead of DD1 (the preset's ghosts are too far off to be

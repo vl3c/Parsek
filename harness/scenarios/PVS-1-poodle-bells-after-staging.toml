@@ -16,9 +16,9 @@ id = "PVS-1-poodle-bells-after-staging"
 # keeps the pad camera's distance, which leaves the ghost a few pixels wide): one picture
 # with the shroud on before staging, three after it from three angles at 15 m. Recording #8
 # (8da7c2c2...) is the upper stage after the separation.
-# The three stand between recording #8's first frame (+158.1) and +165: there the ghost is
-# 190 km from the pad ship, far watch takes over and refuses the camera framing
-# (`far-watch-active`, runs 2026-12-22_0459 / _0501, INVALID).
+# All of them stand under the far watch since 2027-01-01 (owner: the near camera ends at 50 km,
+# crossed at +94.3), which takes the framing of the ghost it follows; flown before with the near
+# camera, flight owed.
 #
 # GATES (logContracts). The Poodle resolves 'TwoBell' to DoubleBell through
 # snapshot-unknown-first, the carried shroud leaves with the decoupled part, the framing is
@@ -58,8 +58,12 @@ steps = [
   { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "EnterWatchMode", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41", distance = "15", pitch = "-10" }, expect = "OK", budget = 120 },
-  # The climb to 5 s before the first picture, warped; the staging (about +156) plays at 1x.
+  # The climb, warped, with the 50 km takeover (+94.3) inside a 1x leg; the staging (about +156)
+  # plays at 1x under the far watch. The framing is asked again there: the takeover carries the view.
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+88}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+105}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+140}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { index = "0", distance = "15", pitch = "-10" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+145}", maxRate = "1" }, expect = "OK", budget = 300 },
   { cmd = "CaptureScreenshot", args = { label = "pvs-before-t145" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+160}", maxRate = "1" }, expect = "OK", budget = 120 },
@@ -83,6 +87,7 @@ allowedAnomalies = []
 required = [
   "missionconfig applied:",
   "enterwatchmode initiated:",
+  "\\[FarWatch\\] takeover requested rec=#[0-9]+ id=32ca55469ac1400da66fcebb3c791d65 distToShipKm=5[0-9]\\.[0-9]",
   "enterwatchmode camera framing set: index=8 distance=",
   "Part 'liquidEngine2-2\\.v2': snapshot variant 'TwoBell' \\(PART moduleVariantName\\) names no VARIANT of this install; using 'DoubleBell' via snapshot-unknown-first",
   "Carried shroud hidden: part 'liquidEngine2-2\\.v2' pid=[0-9]+ shroud 'Shroud1' left with carrier",

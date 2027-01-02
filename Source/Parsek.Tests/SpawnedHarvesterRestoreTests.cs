@@ -319,6 +319,48 @@ namespace Parsek.Tests
             Assert.Equal("True", parts[1][0].Values.GetValue("IsActivated"));
         }
 
+        // Far watch (todo FAR-WATCH-STOPS-THE-DRILLS): the player's own ship is put away and loaded again.
+
+        [Theory]
+        [InlineData(true, true, false, false, false, true)]    // stock: no ground contact, the reload's fault
+        [InlineData(true, true, false, true, false, true)]     // the same while the ship is still being put away
+        [InlineData(true, false, false, false, false, false)]  // stock: too hot, no power, no ore
+        [InlineData(true, false, false, true, true, false)]
+        [InlineData(false, false, false, true, false, true)]   // a mod's own step: nobody else was there
+        [InlineData(false, false, false, false, true, true)]   // off since then
+        [InlineData(false, false, false, false, false, false)] // the player stopped it after the watch
+        [InlineData(true, false, true, true, false, true)]    // no ore at the planet the focus is at already
+        public void StartsAgainAfterFarWatch_OnlyWhatTheWatchStopped(bool itself, bool noGround, bool elsewhere,
+            bool away, bool offAlready, bool expected)
+        {
+            Assert.Equal(expected, SpawnedHarvesterRestore.StartsAgainAfterFarWatch(itself, noGround, elsewhere, away, offAlready));
+        }
+
+        [Theory]
+        [InlineData(true, true, true, false, true)]
+        [InlineData(true, false, false, false, true)]
+        [InlineData(true, false, true, true, true)]    // the ground hold after the watch
+        [InlineData(true, false, true, false, false)]
+        [InlineData(false, false, false, false, false)] // a spawn keeps its own limit
+        public void FarWatchWaits_UntilTheShipIsOffRailsAgain(bool farWatch, bool away, bool loaded, bool packed, bool expected)
+        {
+            Assert.Equal(expected, SpawnedHarvesterRestore.FarWatchWaits(farWatch, away, loaded, packed));
+        }
+
+        [Fact]
+        public void FarWatch_NotesTheDrillsBeforeTheFocusLeavesTheShip_AndLetsGoAtEveryEnd()
+        {
+            string code = SourceScanText.ReadCode(System.IO.Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers", "FarWatchController.cs"));
+            int arm = code.IndexOf("SpawnedHarvesterRestore.ArmForFarWatch(ship);", StringComparison.Ordinal);
+            int leave = code.IndexOf("ForceSwitch(drone, \"drone\")", StringComparison.Ordinal);
+            Assert.True(arm > 0 && leave > arm, $"arm={arm} leave={leave}");
+            int clear = code.IndexOf("private void ClearRefs()", StringComparison.Ordinal);
+            int over = code.IndexOf("SpawnedHarvesterRestore.FarWatchOver();", StringComparison.Ordinal);
+            int drop = code.IndexOf("ship = null;", clear, StringComparison.Ordinal);
+            Assert.True(over > clear && over < drop, $"clear={clear} over={over} drop={drop}");
+        }
+
         [Fact]
         public void CarryIntoSavedFlightState_NothingPending_IsANoOp()
         {

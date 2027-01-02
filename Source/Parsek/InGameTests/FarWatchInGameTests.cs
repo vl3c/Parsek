@@ -16,7 +16,7 @@ namespace Parsek.InGameTests
     /// through <see cref="FarWatchController.RequestEnd"/> (the finally block ends a watch a
     /// failed assert left, and the runner's between-run reset is the last net). A hold watch
     /// (the drone beside the ship) needs any live ghost; a follow watch needs a ghost past the
-    /// 150 km hand-back distance or at another body, or it hands straight back.
+    /// 30 km hand-back distance or at another body, or it hands straight back.
     /// </summary>
     public class FarWatchInGameTests
     {
@@ -450,7 +450,7 @@ namespace Parsek.InGameTests
             FarWatchInGameFixture fx = FarWatchInGameFixture.RequireScene();
             int idx = fx.FindFarGhost(null);
             if (idx < 0)
-                InGameAssert.Skip("needs a non-debris ghost past 200 km from the ship or at another body (a follow watch on a nearer one hands straight back)");
+                InGameAssert.Skip("needs a non-debris ghost past 60 km from the ship or at another body (a follow watch on a nearer one hands straight back)");
             var exceptions = new List<string>();
             Application.LogCallback onLog = (msg, stack, type) =>
             {
@@ -557,7 +557,7 @@ namespace Parsek.InGameTests
             FarWatchInGameFixture fx = FarWatchInGameFixture.RequireScene();
             int idx = fx.FindFarGhost(null);
             if (idx < 0)
-                InGameAssert.Skip("needs a non-debris ghost past 200 km from the ship or at another body");
+                InGameAssert.Skip("needs a non-debris ghost past 60 km from the ship or at another body");
             var lines = new List<string>();
             Action<string> prior = ParsekLog.TestObserverForTesting;
             ParsekLog.TestObserverForTesting = line => { lines.Add(line); prior?.Invoke(line); };
@@ -616,7 +616,7 @@ namespace Parsek.InGameTests
             FarWatchInGameFixture fx = FarWatchInGameFixture.RequireScene();
             int idx = fx.FindFarGhost(null);
             if (idx < 0)
-                InGameAssert.Skip("needs a non-debris ghost past 200 km from the ship or at another body");
+                InGameAssert.Skip("needs a non-debris ghost past 60 km from the ship or at another body");
             try
             {
                 yield return fx.Start(idx, follow: true);
@@ -716,7 +716,7 @@ namespace Parsek.InGameTests
             FarWatchInGameFixture fx = FarWatchInGameFixture.RequireScene();
             int idx = fx.FindFarGhost(i => IsGhostNearGround(fx, i));
             if (idx < 0)
-                InGameAssert.Skip("needs a non-debris landed ghost past 200 km from the ship or at another body");
+                InGameAssert.Skip("needs a non-debris landed ghost past 60 km from the ship or at another body");
             try
             {
                 yield return fx.Start(idx, follow: true);
@@ -760,7 +760,7 @@ namespace Parsek.InGameTests
             FarWatchInGameFixture fx = FarWatchInGameFixture.RequireScene();
             int idx = fx.FindFarGhost(null);
             if (idx < 0)
-                InGameAssert.Skip("needs a non-debris ghost past 200 km from the ship or at another body");
+                InGameAssert.Skip("needs a non-debris ghost past 60 km from the ship or at another body");
             bool mapWasOn = MapView.MapIsEnabled;
             MapViewFiltering.VesselTypeFilter filterBefore = MapViewFiltering.vesselTypeFilter;
             CommNetUI.DisplayMode flightBefore = CommNetUI.ModeFlightMap, stationBefore = CommNetUI.ModeTrackingStation;

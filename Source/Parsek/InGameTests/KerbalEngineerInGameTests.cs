@@ -245,7 +245,7 @@ namespace Parsek.InGameTests
             FarWatchInGameFixture fx = FarWatchInGameFixture.RequireScene();
             yield return fx.WaitForFarGhost();
             int ghost = fx.GhostIndex;
-            if (ghost < 0) InGameAssert.Skip("needs a non-debris ghost past 200 km from the ship or at another body");
+            if (ghost < 0) InGameAssert.Skip("needs a non-debris ghost past 60 km from the ship or at another body");
 
             var harmony = new Harmony(CaptureId);
             Panels panels = null;

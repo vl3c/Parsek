@@ -15,13 +15,13 @@ namespace Parsek.Tests
     /// </summary>
     public class FarWatchStep4DecisionTests
     {
-        // catches: a ghost at another body inside 200 km read as a near watch (today's near
+        // catches: a ghost at another body inside 50 km read as a near watch (today's near
         // watch refuses another body, so W would do nothing).
         [Fact]
-        public void NearWatch_IsTheShipsBodyInside200KmOnly()
+        public void NearWatch_IsTheShipsBodyInside50KmOnly()
         {
-            Assert.True(FarWatchDecisions.IsWithinNearWatch(true, 199999.0));
-            Assert.False(FarWatchDecisions.IsWithinNearWatch(true, 200000.0));
+            Assert.True(FarWatchDecisions.IsWithinNearWatch(true, 49999.0));
+            Assert.False(FarWatchDecisions.IsWithinNearWatch(true, 50000.0));
             Assert.False(FarWatchDecisions.IsWithinNearWatch(false, 100.0));
             Assert.False(FarWatchDecisions.IsWithinNearWatch(true, double.NaN));
             Assert.False(FarWatchDecisions.IsWithinNearWatch(true, double.PositiveInfinity));

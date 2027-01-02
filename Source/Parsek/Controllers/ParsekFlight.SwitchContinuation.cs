@@ -90,6 +90,7 @@ namespace Parsek
         {
             SplitBrancher.EmitPendingSplitBeforeFocusLeaves(reason);
             recorder.TransitionToBackground(farWatchHandover: farWatchHandover);
+            HoldFarWatchRunCarry();
             FlushRecorderToTreeRecording(recorder, activeTree);
             CopyRewindSaveToRoot(activeTree, recorder, logTag: reason);
 
@@ -146,6 +147,15 @@ namespace Parsek
             {
                 watchMode.OnVesselSwitchComplete();
                 return;
+            }
+
+            if (farWatchRunCarry != null && !newVesselIsDrone)
+            {
+                if (newVessel == null || newVessel.persistentId != farWatchRunCarry.ShipPid)
+                    DropFarWatchRunCarry("another-ship");
+                else if (newVessel.loaded)
+                    farWatchRunCarry.NoteReturn(
+                        Planetarium.GetUniversalTime(), LiveVesselSnapshot.ExtractLiveResourceManifest(newVessel));
             }
 
             // #267: skip if restore coroutine is mid-yield — it owns activeTree/recorder
@@ -273,6 +283,7 @@ namespace Parsek
             else if (activeTree != null
                 && recorder != null && recorder.IsBackgrounded && recorder.TransitionToBackgroundPending)
             {
+                HoldFarWatchRunCarry();
                 SplitBrancher.EmitPendingSplitBeforeFocusLeaves("OnVesselSwitchComplete(bg)");
                 FlushRecorderToTreeRecording(recorder, activeTree);
                 CopyRewindSaveToRoot(activeTree, recorder,

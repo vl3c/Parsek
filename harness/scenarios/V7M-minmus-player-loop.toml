@@ -10,6 +10,17 @@
 # three changes of sphere now meet (`clean`), where the old launches missed Minmus's
 # recorded place by up to 480 s.
 #
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02). The three parks
+# are 164.0, 180.0 and 21.6 km from the ship (measured 2026-12-26_1147). Cycles 1 and 2 are past 50 km
+# now, where `EnterWatchMode` finds no ghost to watch, so each is a far watch: `FarWatch op=start`, then
+# `op=stop`, because a running far watch refuses the next StartLoopPlayback. Cycle 3 stays the near
+# watch. Its 21.6 km is set by the ship's own coast to the third launch, which no step here changes.
+# 2027-01-02: that step was refused (`2027-01-02_0328`, `_0331`): it comes 0.04 s after the jump, while the
+# ghost's mesh is still being built, and the body it had at Kerbin answered. A fault of the mod, fixed (todo
+# WATCH-REFUSED-WHILE-THE-SHIP-IS-BUILT); the steps are unchanged. So cycle 3 is the near watch entry on
+# a ghost whose cached body is stale, which cycles 1 and 2 were before. Every range of
+# 120, 200, 300 and 305 km further down is the near watch of its own date, and history.
+#
 schema = 1
 id = "V7M-minmus-player-loop"
 # =====================================================================================
@@ -530,7 +541,7 @@ id = "V7M-minmus-player-loop"
 #   inversion (flown on V6M) stays its save-structure control.
 #
 tier = "operator"
-description = "RE-TIMED FOR THE AIMED MOON TURN, GREEN 2026-12-24_0751 (see the top of this file); what follows is the older clock's. THE MINMUS PLAYER-LOOP LANE, the spec that BRACKETED the watch-entry boundary and then became the suite's FIRST watch-mode entry. Observer and ghost share a 98,463.595 m Minmus park, so their separation is constant within a cycle and moves only when the phase anchor does; cycles 1 and 2 measured 144,356 m and 191,499 m on the archived V7Mc calibration run `_1607` (144,349 m / 191,497 m on run `_1600`'s own archived log, 198,711 m on `_1601`) - all INSIDE the 300 km cutoff the production range term really uses (`WatchEnterCutoffMeters`, ParsekFlight.cs:19580 -> WatchModeController.cs:698), all REFUSED under the pre-2026-08-28 product - while cycle 3 at 51,503 m ENTERED, so the entry boundary was bracketed in (51.5 km, 144.3 km) and the range term was NOT what refused. THE REFUSING TERM WAS ESTABLISHED (`IsGhostOnSameBody`, answering from a stale spawn seed) AND THEN FIXED: the coordinated decision was TAKEN 2026-08-28, the term now resolves the ghost's body from its own trajectory, and THE CYCLE-1 AND CYCLE-2 PINS ARE NOW **MEASURED OK** on reading run `2026-08-28_1930` (PASS attempt 1, 53 s, mismatches=0) - which caught the fix firing at the exact shape this lane bracketed: `sameBody=T evidence=trajectory-resolved ghostBody=Minmus cached=Kerbin`, the 2026-08-08 spawn seed still present, still stale, no longer deciding. See the header's WATCH-ENTRY MIGRATION banner and docs/dev/todo-and-known-bugs.md -> WATCH-ENTRY-REFUSED-INSIDE-QUOTED-RANGE, the single authority. Minmus is the one park whose separations land inside the quoted range and outside the old boundary, which is what made the measurement possible at all. At least one real entry is gated by the product's own `enterwatchmode complete:` line - and on `2026-08-28_1930` ALL THREE cycles bought it as fresh entries, because the product exits watch mode by itself between cycles on the 305 km debounce (the migration write-up predicted already-watching short-circuits; refuted, and the refutation is why the desync instruments are unperturbed). Same-parent routing pinned positively (no re-aim, phase-lock + zero-drift, factory chain reaimed=False); three cycles feed the arrival-desync hunt."
+description = "RE-TIMED 2027-01-01 for the 50 km near camera, flown green 2027-01-02: cycles 1 and 2 (164 and 180 km away) are far watches, cycle 3 (21.6 km) is the near one. RE-TIMED FOR THE AIMED MOON TURN, GREEN 2026-12-24_0751 (see the top of this file); what follows is the older clock's. THE MINMUS PLAYER-LOOP LANE, the spec that BRACKETED the watch-entry boundary and then became the suite's FIRST watch-mode entry. Observer and ghost share a 98,463.595 m Minmus park, so their separation is constant within a cycle and moves only when the phase anchor does; cycles 1 and 2 measured 144,356 m and 191,499 m on the archived V7Mc calibration run `_1607` (144,349 m / 191,497 m on run `_1600`'s own archived log, 198,711 m on `_1601`) - all INSIDE the 300 km cutoff the production range term really uses (`WatchEnterCutoffMeters`, ParsekFlight.cs:19580 -> WatchModeController.cs:698), all REFUSED under the pre-2026-08-28 product - while cycle 3 at 51,503 m ENTERED, so the entry boundary was bracketed in (51.5 km, 144.3 km) and the range term was NOT what refused. THE REFUSING TERM WAS ESTABLISHED (`IsGhostOnSameBody`, answering from a stale spawn seed) AND THEN FIXED: the coordinated decision was TAKEN 2026-08-28, the term now resolves the ghost's body from its own trajectory, and THE CYCLE-1 AND CYCLE-2 PINS ARE NOW **MEASURED OK** on reading run `2026-08-28_1930` (PASS attempt 1, 53 s, mismatches=0) - which caught the fix firing at the exact shape this lane bracketed: `sameBody=T evidence=trajectory-resolved ghostBody=Minmus cached=Kerbin`, the 2026-08-08 spawn seed still present, still stale, no longer deciding. See the header's WATCH-ENTRY MIGRATION banner and docs/dev/todo-and-known-bugs.md -> WATCH-ENTRY-REFUSED-INSIDE-QUOTED-RANGE, the single authority. Minmus is the one park whose separations land inside the quoted range and outside the old boundary, which is what made the measurement possible at all. At least one real entry is gated by the product's own `enterwatchmode complete:` line - and on `2026-08-28_1930` ALL THREE cycles bought it as fresh entries, because the product exits watch mode by itself between cycles on the 305 km debounce (the migration write-up predicted already-watching short-circuits; refuted, and the refutation is why the desync instruments are unperturbed). Same-parent routing pinned positively (no re-aim, phase-lock + zero-drift, factory chain reaimed=False); three cycles feed the arrival-desync hunt."
 instanceProfile = "stock-minimal"
 tags = ["V7", "player-loop", "watch-mode", "loop-playback", "phase-lock", "zero-drift", "minmus", "moon", "flown"]
 
@@ -575,6 +586,8 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+267850}" }, expect = "OK", budget = 300 },
   # CYCLE-1 PARK EPOCH: phaseAnchor + 276,900, deep inside the recorded Minmus park.
   { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+276901}" }, expect = "OK", budget = 300 },
+  # "Watch", 164.0 km away: a far watch since 2027-01-01 (top of this file), ended at once so the
+  # next StartLoopPlayback is not refused. What follows is the near watch this step was before.
   # "Watch". **MEASURED OK on reading run `2026-08-28_1930` (PASS attempt 1, wall 53 s).**
   # This pin was `REJECTED` and MEASURED REJECTED four times; the PRODUCT changed under
   # it (WATCH-ENTRY-REFUSED-INSIDE-QUOTED-RANGE, coordinated decision TAKEN 2026-08-28)
@@ -616,7 +629,8 @@ steps = [
   #       trajectory-resolved / cache-fallback outright. `evidence=cache-fallback` means
   #       the recording's trajectory could not resolve at the loop-mapped UT at all,
   #       which is a recording-shape finding rather than a term one.
-  { cmd = "EnterWatchMode",                                                  expect = "OK" },
+  { cmd = "FarWatch", args = { op = "start", tree = "aa435745816e46b381cadb4fdcef7038", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "stop" },                                expect = "OK", budget = 120 },
   # "Warp to..." AGAIN -> CYCLE 2 (predicted k=100, 2,154,976.940). The desync hunt's
   # second half.
   { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, label = "slp2", expect = "OK", budget = 300 },
@@ -626,6 +640,7 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${slp2.relaunchUt+267850}" }, expect = "OK", budget = 300 },
   # CYCLE-2 PARK EPOCH: the same +276,900 offset off the cycle-2 anchor.
   { cmd = "TimeJump", args = { ut = "${slp2.relaunchUt+276901}" }, expect = "OK", budget = 300 },
+  # 180.0 km away: a far watch since 2027-01-01, as at cycle 1. The near watch it was before:
   # "Watch" again, an INDEPENDENT separation (the anchor moved, so the constant-within-
   # a-cycle phase difference changes). **MEASURED OK on `2026-08-28_1930`**, same
   # three-term argument as the cycle-1 step, at `phaseDist=191.5km` - reproducing the
@@ -658,7 +673,8 @@ steps = [
   # - they run exactly the shape the archived flights ran. `seam-endpoint summary
   # evaluated=1 outsideSoi=0`, `faithful-parity summary sampled=1 overTolerance=0` and
   # 24 Minmus-framed proto surfaces all landed, `expectations mismatches=0`.
-  { cmd = "EnterWatchMode",                                                  expect = "OK" },
+  { cmd = "FarWatch", args = { op = "start", tree = "aa435745816e46b381cadb4fdcef7038", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "stop" },                                expect = "OK", budget = 120 },
   # CYCLE 3 - THE ONE THAT ENTERS WATCH MODE, and the reason this lane keeps a third
   # cycle. The calibration run 2026-08-08_1607 walked cycles 3/4/5 and measured the
   # cycle-3 park at 51,503 m (`FX suppressed: ... anchorDist=51503m`) - `zone=Visual`,
@@ -676,6 +692,8 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${slp3.relaunchUt+267850}" }, expect = "OK", budget = 300 },
   # CYCLE-3 PARK EPOCH: same +276,900 offset off the cycle-3 anchor.
   { cmd = "TimeJump", args = { ut = "${slp3.relaunchUt+276901}" }, expect = "OK", budget = 300 },
+  # The near watch, 21.6 km away on today's launches (2026-12-26_1147), and the only one since
+  # 2027-01-01; the 51.5 km below is the older clock's.
   # "Watch" - PINNED OK ON A MEASUREMENT, not a hope, and the only one of the three
   # that is still a measurement. This was the suite's first watch-mode entry on a
   # looped ghost at 51,503 m (`zone=Visual`).
@@ -683,7 +701,7 @@ steps = [
   # NOTHING ABOUT THIS STEP, as it turned out. The migration write-up expected cycles 1
   # and 2 to enter and hold the camera, leaving this call to take the idempotent
   # already-watching short-circuit; the reading run `2026-08-28_1930` shows the product
-  # exiting watch mode on its own between cycles (the 305 km debounce, after each
+  # exiting watch mode on its own between cycles (the 305 km debounce of that day, after each
   # StartLoopPlayback throws the ghost 2,000+ km away), so this is a FRESH entry exactly
   # as it always was. MEASURED: `evidence=cache-current ghostBody=Minmus cached=Minmus
   # zone=Visual`, `phaseDist=51.6km` - reproducing the archived 51,503 / 51,603 m. Note
@@ -937,6 +955,8 @@ required  = [
   # The phase-locked arrival, measured at the Minmus sphere on all three loops. Taken over from
   # GS-13's allowance pin 2026-12-23; the same line in `2026-12-22_2322`, `_0524` and `_0654`.
   "seam-crossing census crossings=3 measured=3 jumps=0 phaseLocked=0 clean=3 unmeasured=0",
+  # 2027-01-01: cycles 1 and 2 by the far watch, each ended in full, then the near watch of cycle 3.
+  "farwatch start complete state=Following [\\s\\S]*?farwatch stop complete state=Idle [\\s\\S]*?farwatch start complete state=Following [\\s\\S]*?farwatch stop complete state=Idle [\\s\\S]*?enterwatchmode complete: index=",
   "enterwatchmode complete: index=",
   "faithful-parity summary sampled=\\d+ overTolerance=\\d+",
   "seam-endpoint summary evaluated=\\d+ outsideSoi=\\d+",

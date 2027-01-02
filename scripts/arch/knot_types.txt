@@ -117,6 +117,7 @@ FacilityStatePatcher                    core
 FacilityUpgradeCapture                  core
 FailClosedClassifier                    core
 FarWatchController                      cut 1
+FarWatchRunCarry                        core
 FiledRecordingCommit                    core
 FinalizationLiveVesselAccess            cut 1
 FirstLegLaunches                        cut 4

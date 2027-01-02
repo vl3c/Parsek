@@ -204,6 +204,12 @@ Not released yet.
   path; it raced up to 60 km sideways. (LOOP-SLIDES-HOME-FROM-A-TILTED-STATION-IN-SECONDS)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
   end it stays with the station and counts down the end. (ROUTE-WATCH-PASS-AND-DOCK-CAMERA)
+- **Watching from your own ship reaches 50 km, no longer 200 km:** past that the camera flies with
+  the ship you watch, or the watch ends and says why. (NEAR-CAMERA-50KM)
+- **Watch works at once on a replayed ship that has just come near,** also right after a time jump.
+  (WATCH-REFUSED-WHILE-THE-SHIP-IS-BUILT)
+- **Watching a far ship no longer stops your own ship's drills,** and what they make meanwhile
+  counts as mined for your supply run. (MINED-RUN-PROOF-THROUGH-FAR-WATCH)
 - **Watching a low or landed ship far from yours shows real ground under a level horizon:** the view
   leaned and turned, over a flat picture of the ground. (WATCH-LANDED-GHOST-FAR-FROM-SHIP)
 - **The Logistics window's watch button reads Watching** while you watch that route, no longer W*.
