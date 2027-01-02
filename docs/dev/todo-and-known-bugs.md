@@ -201,7 +201,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Known small case: a Send on a route with a flat schedule may still offer the warp while its one ship is on its way; the warp then ends by itself with `the route has no next run any more`.
 - Tests: `RouteRunWarpTests`. Seam `RouteCommand action=warp-next`. Lane RVR-37.
 
-## ~~NEAR-CAMERA-50KM: the near camera followed a replayed ship up to 200 km from the player's own~~ [OWNER RULING 2027-01-01: "i think we can be conservative with always 50km and if i need a greater limit i will say so"; watch; BUILT 2027-01-01, unit tests; its re-timed lanes flown green 2027-01-02, GS-8 red only on SECOND-PIECE-STARTS-BEFORE-ITS-SECTION]
+## ~~NEAR-CAMERA-50KM: the near camera followed a replayed ship up to 200 km from the player's own~~ [OWNER RULING 2027-01-01: "i think we can be conservative with always 50km and if i need a greater limit i will say so"; watch; BUILT 2027-01-01, unit tests; its re-timed lanes flown green 2027-01-02]
 
 - Should: up to 50 km from your ship the near camera, past it the far watch. When your ship cannot be left alone the watch ends there and says why. W steps through the ships within 50 km of the one you watch.
 - Was: near to 190 km, and to 200 km when the far watch was refused. The far watch handed back at 150 km. W looked within 200 km of the active vessel. In the near camera the ground, the light and the precision are those of the player's own ship, which is what leaned the picture in WATCH-LANDED-GHOST-FAR-FROM-SHIP.
@@ -867,12 +867,16 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## SECOND-PIECE-STARTS-BEFORE-ITS-SECTION: a probe or lander's flight cut where it leaves the air has a second piece that starts a moment before anything in it can be drawn [FOUND 2027-01-02, lane GS-8 red (`2027-01-02_0230`), not from PR #4279 which flew it; OPEN; recordings and replay, low]
+## ~~SECOND-PIECE-STARTS-BEFORE-ITS-SECTION: a probe or stage stands still for a moment on replays where its recording is cut as it leaves the air, then jumps on~~ [FOUND 2027-01-02, lane GS-8 red (`2027-01-02_0230`), not from PR #4279 which flew it; FIXED 2027-01-02 (1.0.7), unit tests; green in SGH-3 `2027-01-02_0530` and GS-8 `2027-01-02_0518`; OPEN, tiny: a ship of its own in a saved flight; recordings and replay, low]
 
-- What happens: for up to one sampling gap (here 0.14 s, at most about 0.5 s) the second piece counts as under way and is hidden as `coverage-retired` (`no-covering-section`). The first piece still runs for that moment, so nothing should be missing on screen; not checked close up, in GS-8 both pieces are 81 km away and hidden by distance.
-- Cause: when a probe recorded in the background leaves the air, its new section opens at the moment of the change (UT 162.76) but takes the sample before it along (`Boundary point seeded: ... ut=162.62`). The cut is at 162.76 and the optimizer puts an interpolated sample there, then rebuilds the flat list from the sections, which brings the 162.62 sample back, and `StampExplicitBoundsFromPayload` takes it as the second piece's start. A piece of a ship that came off another is only drawn inside its sections.
-- Older than this find: the green GS-8 `2026-12-26_0538` has the same hole (starts 162.46, section from 162.52, the same `recorded-relative-retired` line). It lasted one or two frames there and the census did not look in them. Whether the lane is red hangs on where the last sample falls before the edge of the air.
-- To do, in a PR of its own: the second piece of a cut starts at the cut. Flights already recorded keep their bounds, so the replay should also not count such a piece before its first section. GS-8's list of allowed reasons stays as it is.
+- What happened: for up to one sampling gap (here 0.14 s, at most about 0.5 s) the first piece stood still at its last sample, since a ghost in the air is not drawn on past its samples, and then the second piece was drawn further on: 210 m at 1.5 km/s. Meanwhile the second piece counted as under way and was hidden as `coverage-retired` (`no-covering-section`), the line GS-8 is red on.
+- Cause: when a probe recorded in the background leaves the air, its new section opens at the moment of the change (UT 162.76) but takes the sample before it along (`Boundary point seeded: ... ut=162.62`). The optimizer cut at 162.76 and put an interpolated sample there, but then rebuilt the flat list from the sections, which brought the 162.62 sample back, and `StampExplicitBoundsFromPayload` took it as the second piece's start. A piece of a ship that came off another is only drawn inside its sections.
+- Older than this find: the green GS-8 `2026-12-26_0538` has the same hole of one or two frames (starts 162.46, section from 162.52).
+- Fix, new cuts: both pieces get the sample on the cut in their sections, on the path between the samples around it (`RecordingOptimizer.MeetAtCut`). Where a flight is cut does not change, so no new split rule version.
+- Fix, flights already saved, which are not changed: such a piece starts at its first section (`PlaybackTrajectoryBoundsResolver.TryGetGhostPlayablePayloadBounds`), and until then the first piece is moved on by its motion (`SeamCarry.StandsStillBeforeItsEnd`).
+- Two of the 104 chain pairs in the committed fixtures have the hole: a dropped stage by 0.06 s and a ship of its own by 0.08 s.
+- Left: a ship of its own (not one that came off another) in a flight saved before this is drawn twice for that moment, on one path, the second piece being right. New flights do not have it.
+- Tests: `CutBeforeFirstSampleTests`, `CutInTheAirInGameTest` (category `SectionTailHole`).
 
 ---
 

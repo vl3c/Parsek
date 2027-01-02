@@ -12,7 +12,7 @@ id = "SGH-3-section-tail-hole"
 #
 # HOST: `mun-landing-recorded-v4`, as SGH-1: it boots into FLIGHT on a landed ship. The probe is made up.
 #
-# WHAT THE BATCH PROVES (`SectionTailHole`, 6 declarations, FLIGHT, batch-allowed): the real ghost
+# WHAT THE BATCH PROVES (`SectionTailHole`, 7 declarations, FLIGHT, batch-allowed): the real ghost
 # engine with the real flight positioner plays a probe through two sections recorded beside its ship
 # that end after their last sample, by 0.04 s with samples next and by 1 s on a coast sampled every
 # 3 s with an orbit next. The ghost is drawn in every frame, within 1 m of the probe's straight path.
@@ -32,15 +32,18 @@ id = "SGH-3-section-tail-hole"
 # another one that no recording holds, 4 s and 1.3 s past its last samples there: its ghost is drawn and its map icon is on it.
 # The sixth (todo SHIP-GONE-IN-A-CHAIN-PAUSE) puts two pieces of one flight into the scene's own list, 6 s before the second
 # begins and 20 s after the first ended on the ground: the ship stands there until the second is drawn.
+# WIDENED 2027-01-02, LIVE-PROVEN 2027-01-02_0530, 7 of 7 (todo SECOND-PIECE-STARTS-BEFORE-ITS-SECTION): the seventh plays a probe whose recording is
+# cut where it leaves the air, 0.14 s after its last sample there, as the optimizer cuts it now and as an older save holds
+# it: drawn once in every frame, within 1 m of its path. Before the fix it stood still for the 0.14 s, up to 24 m behind.
 #
 # NOT COVERED: the rewatch itself, which MissionRewatchNextShipTests reads.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"): 1 host reused, a made-up
-# recording; 2 to 5 no waits, dwells, burns or coasts; 6 retry "none"; 7 the tally is pinned whole (6 of 6);
+# recording; 2 to 5 no waits, dwells, burns or coasts; 6 retry "none"; 7 the tally is pinned whole (7 of 7);
 # 8 operator; 9 the whole run takes 61 s, KSP's start and quit included.
 # =====================================================================================
 tier = "operator"
-description = "The SectionTailHole in-game category on mun-landing-recorded-v4: a made-up probe's ghost stays drawn, on its path, where a section recorded beside its ship ends 0.04 s and 1 s after its last sample, a ship that undocks or breaks up is drawn until the ships after it are, a probe is drawn from the moment it comes off its ship, a ship of a chain flies on along its orbit over 0.2 s left out before it, a ship beside another one and its map icon stay up to 4 s past its last sample there, and a landed ship stands in a scene that begins between two pieces of its flight."
+description = "The SectionTailHole in-game category on mun-landing-recorded-v4: a made-up probe's ghost stays drawn, on its path, where a section recorded beside its ship ends 0.04 s and 1 s after its last sample, a ship that undocks or breaks up is drawn until the ships after it are, a probe is drawn from the moment it comes off its ship, a ship of a chain flies on along its orbit over 0.2 s left out before it, a ship beside another one and its map icon stay up to 4 s past its last sample there, a landed ship stands in a scene that begins between two pieces of its flight, and a probe flies on where its recording is cut as it leaves the air."
 instanceProfile = "stock-minimal"
 tags = ["SGH-3", "ghost-visual", "ingame-batch", "recorded-fixture", "flown"]
 
@@ -68,7 +71,7 @@ allowedAnomalies = []
 
 [expectations.logContracts]
 required = [
-  "BATCH_COMPLETE v1 total=6 passed=6 failed=0 skipped=0 category=SectionTailHole scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=7 passed=7 failed=0 skipped=0 category=SectionTailHole scene=FLIGHT",
   "\\[TestRunner\\] SectionTailHole: frames=[0-9]+ inHoles=[1-9][0-9]+ hidden=0 firstHiddenUT=none worstOffPathM=0\\.[0-9]+",
   "\\[TestRunner\\] SeamCarry: loop=F frames=[0-9]+ inGap=[3-9] noShip=0 firstNoShipUT=none twice=0 firstTwiceUT=none worstOffPathM=0\\.[0-9]+ worstUT=[0-9.]+ oldShown=F",
   "\\[TestRunner\\] SeamCarry: loop=T frames=[0-9]+ inGap=[3-9] noShip=0 firstNoShipUT=none twice=0 firstTwiceUT=none worstOffPathM=0\\.[0-9]+ worstUT=[0-9.]+ oldShown=F",
@@ -82,6 +85,8 @@ required = [
   "\\[Policy\\] Ghost stands where it ended for the later recording: #[0-9]+ \"ingame-pause-first-[^\\n]* orbit=none:chain-pause ",
   "\\[SeamCarry\\] Ending ghost carried across the seam: #0 .* successors=2 ",
   "RELATIVE section edge drawn across the seam: recordingId=ingame-t",
+  "\\[TestRunner\\] CutInTheAir: saved=F frames=[0-9]+ inHole=[5-8] noShip=0 firstNoShipUT=none twice=0 worstOffPathM=0\\.[0-9]+",
+  "\\[TestRunner\\] CutInTheAir: saved=T frames=[0-9]+ inHole=[5-8] noShip=0 firstNoShipUT=none twice=0 worstOffPathM=0\\.[0-9]+",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]\\[Engine\\]",
