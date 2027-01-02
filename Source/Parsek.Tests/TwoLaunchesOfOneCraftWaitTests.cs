@@ -245,6 +245,7 @@ namespace Parsek.Tests
             {
                 Assert.Same(ghost, Assert.Single(Shown(ut)));
                 Assert.Equal(900, ghost.mapHold.Entry.FirstClaimUT);
+                Assert.Equal("next", ghost.mapHold.Entry.RecordingId);
                 Assert.Equal(0, Relays(ut));
             }
             Assert.Empty(Shown(900));
@@ -263,6 +264,8 @@ namespace Parsek.Tests
             SceneHolding(null, Hold(LaunchA, 500));
             var claim = new ChainClaimedVessel { Pid = Craft, LaunchGuid = LaunchA, FirstClaimUT = 500 };
             Assert.Equal(until, ParsekFlightPlaybackHost.LookPastHiddenFlights(claim, 550, ownUse).FirstClaimUT);
+            Assert.Equal(until == 900 ? "next" : "dock",
+                ParsekFlightPlaybackHost.LookPastHiddenFlights(claim, 550, ownUse, "dock").RecordingId);
             Assert.Equal(500, ParsekFlightPlaybackHost.LookPastHiddenFlights(claim, 499, ownUse).FirstClaimUT);
             claim.LaunchGuid = LaunchB;
             Assert.Equal(500, ParsekFlightPlaybackHost.LookPastHiddenFlights(claim, 550, ownUse).FirstClaimUT);
