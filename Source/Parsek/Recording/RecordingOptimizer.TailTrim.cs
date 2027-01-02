@@ -763,7 +763,7 @@ namespace Parsek
         /// <c>too-short</c>, <c>no-track-sections</c>, <c>last-section-not-boring</c>,
         /// <c>all-boring-too-few-points</c>, <c>buffer-not-met</c>, <c>resource-changing-tail</c>,
         /// <c>recorded-beside</c> (<paramref name="besideUntil"/>, the last moment another recording of the
-        /// flight is beside this ship, <see cref="RecordedBeside"/>, asked only for a tail that would be cut,
+        /// flight is beside this ship, <see cref="RecordedBeside"/>, asked only for a tail that would be cut, with the ordinary cut,
         /// reaches its end),
         /// <c>terminal-mismatch</c>, <c>loop-settings</c>,
         /// <c>unstable-terminal</c>, <c>no-points-past-trim-ut</c>, <c>keep-count-too-low</c>.
@@ -771,7 +771,7 @@ namespace Parsek
         internal static bool TrimBoringTailInternal(
             Recording rec, IReadOnlyList<Recording> allRecordings,
             double bufferSeconds, bool logSkipReason, out string skipCategory,
-            Func<double> besideUntil = null)
+            Func<double, double> besideUntil = null)
         {
             skipCategory = null;
             if (rec == null || rec.Points.Count < 2)
@@ -949,7 +949,7 @@ namespace Parsek
             }
             // Somebody is still beside this ship: it goes when they do, no sample sooner. Asked last, when the
             // tail has passed every check at the ordinary cut, so that a row those checks refuse stays whole.
-            double besideUntilUT = besideUntil != null ? besideUntil() : double.NaN;
+            double besideUntilUT = besideUntil != null ? besideUntil(trimUT) : double.NaN;
             if (besideUntilUT > trimUT)
             {
                 trimUT = CutUTAfterCompany(rec, besideUntilUT);

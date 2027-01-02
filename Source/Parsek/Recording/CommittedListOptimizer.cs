@@ -956,7 +956,7 @@ namespace Parsek
                 }
                 else
                 {
-                    double besideUntilUT = double.NaN;
+                    double besideUntilUT = double.NaN, ordinaryCutUT = double.NaN;
                     Recording companion = null;
                     Recording ship = recordings[i];
                     trimmed = RecordingOptimizer.TrimBoringTailInternal(
@@ -965,13 +965,18 @@ namespace Parsek
                         RecordingOptimizer.DefaultTailBufferSeconds,
                         logSkipReason: false,
                         skipCategory: out skipCategory,
-                        besideUntil: () => besideUntilUT = beside.LastUT(ship, out companion));
-                    if (skipCategory == "recorded-beside")
+                        besideUntil: cutUT =>
+                        {
+                            ordinaryCutUT = cutUT;
+                            return besideUntilUT = beside.LastUT(ship, out companion);
+                        });
+                    if (skipCategory == "recorded-beside" || (trimmed && besideUntilUT > ordinaryCutUT))
                         ParsekLog.Info("RecordingStore",
                             $"Optimization pass: quiet end of '{recordings[i].VesselName}' ({recordings[i].RecordingId}) " +
-                            $"kept: '{companion?.VesselName}' ({companion?.RecordingId}) is recorded beside it until " +
+                            (trimmed ? "cut later" : "kept") + $": '{companion?.VesselName}' ({companion?.RecordingId}) is recorded beside it until " +
                             $"ut={besideUntilUT.ToString("F1", CultureInfo.InvariantCulture)}, its end is " +
-                            $"ut={endBeforeTrim.ToString("F1", CultureInfo.InvariantCulture)}");
+                            $"ut={ship.EndUT.ToString("F1", CultureInfo.InvariantCulture)} " +
+                            $"instead of {ordinaryCutUT.ToString("F1", CultureInfo.InvariantCulture)}");
                 }
                 if (trimmed)
                 {

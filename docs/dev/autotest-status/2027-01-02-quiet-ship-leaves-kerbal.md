@@ -6,8 +6,11 @@ look at who was still beside it. EVA-34 is that case without a mod.
 First flights with the fix, both on b7847bc4, both PARSEK-FAIL on the line `quiet end of 'Kerbal X' ... kept`, with the ship in
 every picture: EVA-34 `2027-01-02_0110` and EVA-33 `2027-01-02_0116`. No cut was due in either (`terminal-mismatch`): a ship is cut
 only when it ends on a recorded orbit, which it has only from time on rails. EVA-34 now commits while time warp runs, so the cut is
-always due; EVA-33 passes on either end.
+always due; EVA-33 passes on each end.
+
+EVA-34 `2027-01-02_0156` on e8d7b3a5 reached the rule: the ship was cut at UT 461.3, the end of the kerbal's recording, and not at
+about 434. PARSEK-FAIL on the lane's patterns, which asked for an uncut ship; both lanes now take `cut later` at her own end too.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| EVA-34-ship-stays-under-kerbal-outside | operator by the calibration discipline (stock-minimal) | NOT GREEN YET in this shape. Valentina climbs out of the orbiting Kerbal X, lets go, floats beside it for 32 s, fires her jetpack once, and the flight ends in time warp. The commit keeps the ship's quiet end to hers, and 25 s on a Mission Rewatch still has the ship: no ghost of Kerbal X ends between the two marks, and portraits from behind her show it, live and replayed | D5 eva-branch, D14 kerbin, sandbox, scene-flight |
+| EVA-34-ship-stays-under-kerbal-outside | operator by the calibration discipline (stock-minimal) | NOT GREEN YET in this shape. Valentina climbs out of the orbiting Kerbal X, lets go, floats beside it for 32 s, fires her jetpack once, and the flight ends in time warp. The commit keeps the ship's quiet end until hers, and 25 s on a Mission Rewatch still has the ship: no ghost of Kerbal X ends between the two marks, and portraits from behind her show it, live and replayed | D5 eva-branch, D14 kerbin, sandbox, scene-flight |

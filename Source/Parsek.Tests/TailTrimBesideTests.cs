@@ -119,6 +119,8 @@ namespace Parsek.Tests
             Recording ship = Ship();
             // Beside it until 201, between the ship's samples at 200 and 202.
             Assert.Equal(202.0, EndAfterTrim(ship, Kerbal("ship", 201.0, 300.0)));
+            Assert.Contains(logLines, l => l.Contains("quiet end of 'ship' (ship) cut later: 'Valentina Kerman' (kerbal)"
+                + " is recorded beside it until ut=201.0, its end is ut=202.0 instead of 130.0"));
             Assert.Equal(202.0, EndAfterTrim(ship, Kerbal("ship", 201.0, 300.0)));
         }
 
@@ -126,6 +128,7 @@ namespace Parsek.Tests
         public void BesideItOnlyWhileItWasBusy_TheUsualTenSecondsStay()
         {
             Assert.Equal(130.0, EndAfterTrim(Ship(), Kerbal("ship", 125.0, 300.0)));
+            Assert.DoesNotContain(logLines, l => l.Contains("quiet end of"));
         }
 
         [Fact]

@@ -19,8 +19,8 @@
 # THE JETPACK BURST is hers alone and comes less than 10 s before the end, so that her own recording is not
 # cut: 30 frames and a step or two at 5x are about 3 to 6 s of game time.
 #
-# THE PROOF is the required line `quiet end of 'Kerbal X' ... kept`: it is only written for a ship that would
-# have been cut without her. Against the fault: `TrimBoringTail: trimmed 'Kerbal X'`, and a ghost of Kerbal X
+# THE PROOF is the required line `quiet end of 'Kerbal X' ... kept` or `cut later`, then at her own end: it is
+# only written for a ship that would have been cut sooner without her. Against the fault: a ghost of Kerbal X
 # that ends between the two replay marks, 2 s and 25 s after she climbed out.
 #
 # THE PICTURES are portraits from behind her (`side=`, in her own axes): early and late, live and replayed.
@@ -30,7 +30,8 @@
 # (30 s shortest recording, 10 s kept); (4)(5) no coasts; (6) every verb refuses at once; (7) count
 # exact; (8) operator until a p50 exists; (9) owed. No mouse, no focus.
 #
-# STATUS: NEVER FLOWN in this shape (2027-01-02).
+# STATUS: NOT GREEN YET. `2027-01-02_0156` on e8d7b3a5: the ship was cut at UT 461.3, her own end, and not at
+# about 434, and is there in every picture; PARSEK-FAIL because this lane asked for an uncut ship.
 # =============================================================================
 # Budget: load 300, warps and EVA 590, commit and exit 240, rewatch 420 + 420, its waits 360.
 schema = 1
@@ -104,7 +105,8 @@ count = { min = 3, max = 3 }
 [expectations.logContracts]
 required = [
   "warptout detached start id=[0-9]+ ",
-  "quiet end of 'Kerbal X' \\([0-9a-z_]+\\) kept: 'Valentina Kerman' \\([0-9a-z_]+\\) is recorded beside it until ut=",
+  # Kept whole, or cut at the very end of her recording: the ship's runs on to the commit, a moment longer.
+  "quiet end of 'Kerbal X' \\([0-9a-z_]+\\) (?:kept: 'Valentina Kerman' |cut later: 'Valentina Kerman' \\([0-9a-z_]+\\) is recorded beside it until ut=([0-9.]+), its end is ut=\\1 )",
   "\\[Rewatch\\] Adopted drone=",
   "capturescreenshot portrait label=eva34-live-late subject=flown ",
   "capturescreenshot portrait label=eva34-replay-late subject=watched ",
@@ -112,7 +114,6 @@ required = [
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  "TrimBoringTail: trimmed 'Kerbal X'",
   "MISSIONMARK label=eva34-replay [\\s\\S]*Ghost #[0-9]+ \"Kerbal X\" destroyed[\\s\\S]*MISSIONMARK label=eva34-replay-late",
   "\\[Rewatch\\] Entry refused",
   "\\[Rewatch\\] Aborted phase=",
