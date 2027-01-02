@@ -230,7 +230,7 @@ namespace Parsek.Tests
             int iterations = ResolveIterations();
             int cutoffWalks = 0;
 
-            for (int iteration = 0; iteration < iterations; iteration++)
+            foreach (int iteration in SeedRange(iterations))
             {
                 var ledger = BuildLedger(iteration);
                 foreach (double? cutoff in CutoffsFor(ledger))
@@ -297,7 +297,7 @@ namespace Parsek.Tests
             int iterations = ResolveIterations();
             int collisionGroups = 0;
 
-            for (int iteration = 0; iteration < iterations; iteration++)
+            foreach (int iteration in SeedRange(iterations))
             {
                 var ledger = BuildLedger(iteration);
                 collisionGroups += ledger.EqualUtCollisionGroups;
@@ -334,7 +334,7 @@ namespace Parsek.Tests
         {
             int iterations = ResolveIterations();
 
-            for (int iteration = 0; iteration < iterations; iteration++)
+            foreach (int iteration in SeedRange(iterations))
             {
                 var ledger = BuildLedger(iteration);
                 foreach (double? cutoff in CutoffsFor(ledger))
@@ -365,7 +365,7 @@ namespace Parsek.Tests
         {
             int iterations = ResolveIterations();
 
-            for (int iteration = 0; iteration < iterations; iteration++)
+            foreach (int iteration in SeedRange(iterations))
             {
                 var ledger = BuildLedger(iteration);
                 foreach (double? cutoff in CutoffsFor(ledger))
@@ -407,7 +407,7 @@ namespace Parsek.Tests
             int iterations = ResolveIterations();
             int tombstonedRowsSeen = 0;
 
-            for (int iteration = 0; iteration < iterations; iteration++)
+            foreach (int iteration in SeedRange(iterations))
             {
                 Ledger.ResetForTesting();
                 EffectiveState.ResetCachesForTesting();
@@ -1185,6 +1185,9 @@ namespace Parsek.Tests
 
             return permuted;
         }
+
+        /// <summary>The seeds of one run: 0 upward, or from PARSEK_FUZZ_SEED upward.</summary>
+        private static IEnumerable<int> SeedRange(int iterations) => Enumerable.Range(FuzzSettings.SeedOffset, iterations);
 
         private static int ResolveIterations()
         {

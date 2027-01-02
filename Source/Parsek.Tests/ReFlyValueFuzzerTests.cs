@@ -48,7 +48,7 @@ namespace Parsek.Tests
     /// <c>PARSEK_FUZZ_ITERATIONS</c> raises the iteration count for a deeper local sweep.
     /// </summary>
     [Collection("Sequential")]
-    public class ReFlyValueFuzzerTests : IDisposable
+    public partial class ReFlyValueFuzzerTests : IDisposable
     {
         private const int BaseSeed = 0x5EF1A7;
         private const int DefaultIterations = 120;
@@ -129,8 +129,9 @@ namespace Parsek.Tests
         public void RandomCareers_ReFlyNeverLosesValue()
         {
             int iterations = ResolveIterations();
+            int offset = ResolveSeedOffset();
             for (int it = 0; it < iterations; it++)
-                RunIteration(it);
+                RunIteration(offset + it);
 
             // The run must actually reach every branch, or a green run proves nothing.
             Assert.True(stats.Sealed > 0, "no Re-Fly was ever sealed. " + stats);
@@ -241,6 +242,11 @@ namespace Parsek.Tests
             internal readonly Random Rng;
             internal readonly int Iteration;
             internal readonly ParsekScenario Scenario;
+            /// <summary>Records a time travel (loaded UT, load kind); null where the run has none.</summary>
+            internal Action<double, string> NoteTimeTravel;
+            /// <summary>Science rows the replay pays 0 (their subject is full): the walk leaves them
+            /// Effective, and design 2.12 says they seal no slot.</summary>
+            internal HashSet<string> PaidNothing = new HashSet<string>();
             internal int Op;
             internal double Clock;
             internal int NextId;
@@ -538,12 +544,14 @@ namespace Parsek.Tests
                     string.Join(",", liveSealing.Select(x => x.ActionId)) + $"], the pure parts retireSet={retire.Count} " +
                     "sealing=[" + string.Join(",", sealing.Select(x => x.ActionId)) + "]");
 
+            c.PaidNothing = c.NoteTimeTravel != null ? ScienceRowsPaidNothing(l, clock) : new HashSet<string>();
+
             // SEAL oracle: any counted row off the design's loss list seals the slot.
             foreach (var row in retire)
             {
                 bool counted;
                 gateWalk.EffectiveByActionId.TryGetValue(row.ActionId, out counted);
-                if (!DesignLossRow(row) && counted && !sealing.Contains(row))
+                if (!DesignLossRow(row) && counted && !c.PaidNothing.Contains(row.ActionId) && !sealing.Contains(row))
                     Fail(c, where, $"open slot retires a counted non-loss row {Describe(row)}");
                 if (DesignLossRow(row) && sealing.Contains(row))
                     Fail(c, where, $"a loss row seals the slot {Describe(row)}");
@@ -556,6 +564,7 @@ namespace Parsek.Tests
                 return;
             }
             stats.Open++;
+            c.NoteTimeTravel?.Invoke(r, LoadKind.ReFlyStart.ToString());
 
             // SEAL oracle: an open slot gives back only losses.
             var retireIds = new HashSet<string>(retire.Select(x => x.ActionId), StringComparer.Ordinal);
@@ -626,6 +635,7 @@ namespace Parsek.Tests
             if (removed != filed.Count)
                 Fail(c, where, $"discard removed {removed} rows, the session filed {filed.Count}");
             c.Scenario.ActiveReFlySessionMarker = null;
+            c.NoteTimeTravel?.Invoke(r, LoadKind.DiscardReFly.ToString());
             stats.Discarded++;
             AssertSameLedger(c, l, Els().ToList(), where + " discard");
             AssertSameBalances(c, walkL, Walk(Els(), clock), where + " discard");
@@ -677,7 +687,7 @@ namespace Parsek.Tests
                 if (afterIds.Contains(x.ActionId)) continue;
                 bool counted;
                 gateWalk.EffectiveByActionId.TryGetValue(x.ActionId, out counted);
-                if (!DesignLossRow(x) && counted)
+                if (!DesignLossRow(x) && counted && !c.PaidNothing.Contains(x.ActionId))
                     Fail(c, where, $"merge retired a counted non-loss row {Describe(x)}");
             }
 
@@ -782,10 +792,18 @@ namespace Parsek.Tests
             {
                 string subject = SubjectIds[c.Rng.Next(SubjectIds.Length)];
                 float cap = c.SubjectCap[subject];
+                float most = cap;
+                if (c.NoteTimeTravel != null)
+                {
+                    // With time travel modelled, stock pays only what the subject has left.
+                    most -= Els().Where(a => a.UT <= ut).Concat(flight)
+                        .Where(a => a.Type == GameActionType.ScienceEarning && a.SubjectId == subject).Sum(a => a.ScienceAwarded);
+                    if (most < 1.1f) return null;
+                }
                 return new GameAction
                 {
                     ActionId = c.Id("sci"), Type = GameActionType.ScienceEarning, UT = ut, RecordingId = rec,
-                    SubjectId = subject, SubjectMaxValue = cap, ScienceAwarded = Amount(c.Rng, 1f, cap),
+                    SubjectId = subject, SubjectMaxValue = cap, ScienceAwarded = Amount(c.Rng, 1f, most),
                     Method = ScienceMethod.Recovered,
                 };
             }
@@ -814,6 +832,8 @@ namespace Parsek.Tests
                 return null;
             var spec = open[c.Rng.Next(open.Count)];
             bool fail = c.Rng.Next(100) < (isAttempt ? 30 : 15);
+            // With time travel modelled, ContractEarlyFailPatch is too: no fail over a committed outcome.
+            if (fail && c.NoteTimeTravel != null && HasCommittedOutcome(spec.Id)) return null;
             if (fail && (allowContractFail && (isAttempt || !HasOutcome(Els(), spec.Id))))
             {
                 return new GameAction
@@ -1251,13 +1271,13 @@ namespace Parsek.Tests
 
         private static string R(double v) => v.ToString("0.###", IC);
 
-        private static int ResolveIterations()
+        private static int ResolveIterations(int defaultIterations = DefaultIterations)
         {
             string raw = Environment.GetEnvironmentVariable(IterationEnvVar);
             int n;
             if (!string.IsNullOrEmpty(raw) && int.TryParse(raw, NumberStyles.Integer, IC, out n) && n > 0)
                 return n;
-            return DefaultIterations;
+            return defaultIterations;
         }
 
         private sealed class Stats

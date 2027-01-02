@@ -140,6 +140,19 @@ namespace Parsek.Tests
             Assert.Equal(ValidSeeds.Length, graphs);
         }
 
+        /// <summary>More random graphs of both kinds: a few by default, a deep sweep with
+        /// PARSEK_FUZZ_ITERATIONS, other ones with PARSEK_FUZZ_SEED.</summary>
+        [Fact]
+        public void Fuzz_MoreGraphs_AllWalkerInvariantsHold()
+        {
+            int count = FuzzSettings.Iterations > 0 ? FuzzSettings.Iterations : 20;
+            for (int i = 0; i < count; i++)
+            {
+                int seed = 3_000_000 + FuzzSettings.SeedOffset + i;
+                RunGraphWithinBudget(seed, 4 + seed % 60, corrupt: i % 2 == 0);
+            }
+        }
+
         /// <summary>
         /// Anti-vacuity instrument. The invariants above are only worth anything if
         /// the generated corpus actually carries the shapes they are supposed to
