@@ -304,7 +304,7 @@ says how long the processor worked and how often memory was tidied.
 2. **R9-02** the table, the block `STATS`, the comparison, with the entries that need no new reading (S); the walk, the join and the simple entries (F). Measure.
 3. **R9-03** the watch and its notes, with their entries (N), and the ore seed of new games. Built.
 4. **R9-04** trips, rounds of a world, formation (T and the pairs). Built.
-5. **R9-05** the two tabs, the changed header and Ranking, KSC heights, the gallery's states. Built; the pictures come with the next flight of GUI-4.
+5. **R9-05** the two tabs, the changed header and Ranking, KSC heights, the gallery's states. Built; the pictures of the game are looked through (GUI-4, 2027-01-02).
 6. **R9-06** lanes. Built; RACE-54 and RACE-66 green. In RACE-54: the watch in the game against what stock reads (`RaceStats`), its notes, its cost, and the flight
    counted. **RACE-66a/b**: two players with flown careers (Ana's has landings, a splashdown after a fly-by of the Mun and dropped stages, Bob's a dock with fuel handed over),
    each in a KSP of its own, and one short hop flown live for the notes. The harness works 15 entries out again from the shared samples and ends, by rules of its own

@@ -1934,16 +1934,16 @@ Tests: `RaceExportStandsTests.WhatOtherShipsBrokeOffIt_...`, `StandingCodecTests
 
 ---
 
-## MP-STATISTICS-AND-RECORDS: two more tabs in the Space Race window, how many times and the best single one [owner request 2027-01-02, branch `multiplayer`; built (R9-02 what flights save, R9-03 what the running game notes, R9-04 trips, R9-05 the tabs), not seen in the game yet; the lane is owed]
+## MP-STATISTICS-AND-RECORDS: two more tabs in the Space Race window, how many times and the best single one [owner request 2027-01-02, branch `multiplayer`; built (R9-02 what flights save, R9-03 what the running game notes, R9-04 trips, R9-05 the tabs, R9-06 the lanes) and merged 2027-01-02, PRs #4301, #4304, #4311; open: the gaps below]
 
 - Should: design 7.13 "Statistics and Records" and the rulings of 2027-01-02 in its section 0. Every entry and its rule: `docs/dev/plans/multiplayer/r9-statistics-and-records.md`.
 - Order: the counting first (R9-02 to R9-04), measured on a large save, then the tabs (R9-05), then a lane with two players (R9-06).
 - Built in R9-02: the table of entries (`RaceCore/Stats/StatTable.cs`), the shared block `STATS`, the comparison, and the reading of the flights in small steps beside the sharing (`OwnStatsPass`).
 - Built in R9-04: trips through docks, stages and kerbals (`RaceCore/Stats/ShipTrips.cs`), and with them the fastest landing, around by land, Mun and back, Mun and Minmus, Jool-5, worlds and anomalies in one trip; formation and launches at once.
-- Built in R9-03: the watch over the flown ship (`FlightNoteWatch`, in a multiplayer game only), its notes in the save (`FLIGHT_NOTES`), 17 entries from them, and one ore map for all players of a new game (`RaceOreMap`). Its in-game test (category `RaceStats`), its notes and its cost a tick are in RACE-54 (R9-06). Owed: that lane flown, and a flight with every instrument.
-- Built in R9-05: the tabs (`UI/SpaceRaceTable.cs`, `UI/SpaceRaceText.Stats.cs`, `UI/SpaceRaceWindowUI.Table.cs`), one look for all five, and `Final score` / `Current score` on Ranking alone. Owed: pictures from the game (GUI-4) and the window test in RACE-9 and RACE-10 with five tabs and 37 sample boards.
+- Built in R9-03: the watch over the flown ship (`FlightNoteWatch`, in a multiplayer game only), its notes in the save (`FLIGHT_NOTES`), 17 entries from them, and one ore map for all players of a new game (`RaceOreMap`). Its in-game test (category `RaceStats`), its notes and its cost a tick are in RACE-54 (R9-06, green `2027-01-02_0619`). Open: a flight with every instrument aboard.
+- Built in R9-05: the tabs (`UI/SpaceRaceTable.cs`, `UI/SpaceRaceText.Stats.cs`, `UI/SpaceRaceWindowUI.Table.cs`), one look for all five, and `Final score` / `Current score` on Ranking alone. The 37 sample boards were looked through in the game's own pictures (GUI-4 `2027-01-02_0734`), and the window tests of RACE-9 and RACE-10 are green.
 - ~~The numbers of a flight could reach the rivals up to a minute after it (RACE-13b red, `2027-01-02_0325`).~~ They go out within a second of being counted, and `RaceCommand action=sync` waits for them.
-- Built in R9-06: the pair RACE-66a/b, two players with flown careers on two KSP copies. The harness works 15 entries out again from the shared flights (`harness/lib/racestats.py`) and holds both players' numbers and both boards against them. Its first flight was red by the lane itself (`autotest-status/2027-01-02-statistics-counting.md`). Owed: the pair flown again.
+- Built in R9-06: the pair RACE-66a/b, two players with flown careers on two KSP copies. The harness works 15 entries out again from the shared flights (`harness/lib/racestats.py`) and holds both players' numbers and both boards against them. Its first flight was red by the lane itself, the second is green (`autotest-status/2027-01-02-statistics-counting.md`).
 - Known gaps, each with its reason in the plan, section 4a:
   - A hop shorter than 0.5 s in air, or 3 s below 100 m on a world without air, is not seen: two landings or drives around it are one.
   - A dropped stage that the player flies again with a Re-Fly and crashes is not counted as a crashed ship.
