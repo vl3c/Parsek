@@ -218,15 +218,16 @@ namespace Parsek.Reaim
         }
 
         // Newton on the logarithm of the flight time from the z given, which a neighbour's root is close to. False leaves
-        // z at 0, for a second try from there.
-        private static bool TryRoot(ref double z, double r1, double r2, double A, double wanted)
+        // z at 0, for a second try from there. A short step alone is no root: on an arc under half a lap the time comes to
+        // nothing at a lowest z, and beside it so does the step.
+        internal static bool TryRoot(ref double z, double r1, double r2, double A, double wanted)
         {
             for (int i = 0; i < 12; i++)
             {
                 double time = UvLambert.TimeAndSlope(z, r1, r2, A, out double slope);
-                double step = time > 0.0 ? time * Math.Log(time / wanted) / slope : double.NaN;
+                double off = Math.Log(time / wanted), step = time > 0.0 ? time * off / slope : double.NaN;
                 z -= step;
-                if (Math.Abs(step) < 1e-5)
+                if (Math.Abs(step) < 1e-5 && Math.Abs(off) < 1e-3)
                     return true; // what is left is about its square
                 if (!(Math.Abs(step) < 100.0) || !(z < UvLambert.Fallback.BracketUpperZ))
                     break;

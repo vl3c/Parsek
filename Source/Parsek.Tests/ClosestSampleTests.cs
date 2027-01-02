@@ -215,6 +215,45 @@ namespace Parsek.Tests
 
         private static bool Same(Vector3d a, Vector3d b) => a.x.Equals(b.x) && a.y.Equals(b.y) && a.z.Equals(b.z);
 
+        // catches: a start beside the lowest z an arc under half a lap has, where the flight time goes to nothing and Newton's
+        // step with it, taken for the root: the direction is then ruled out, or judged by a path nobody flies.
+        [Fact]
+        public void ARoot_IsOnlyWhereTheFlightTakesItsTime()
+        {
+            int found = 0, besideTheEnd = 0;
+            foreach (double A in new[] { 0.3, 1.0, 1.3, -0.5, -1.2 })
+                foreach (double wanted in new[] { 0.5, 1.0, 3.0, 10.0 })
+                {
+                    var starts = new System.Collections.Generic.List<double> { -50.0, -5.0, -1.0, 0.0, 1.0, 10.0, 30.0 };
+                    // Where the time begins: nothing below, and next to nothing just above.
+                    double lo = -400.0, hi = 30.0;
+                    if (UvLambert.TimeAndSlope(lo, 1.0, 1.0, A, out _) == 0.0)
+                    {
+                        for (int i = 0; i < 100; i++)
+                        {
+                            double mid = 0.5 * (lo + hi);
+                            if (UvLambert.TimeAndSlope(mid, 1.0, 1.0, A, out _) > 0.0) hi = mid;
+                            else lo = mid;
+                        }
+                        starts.AddRange(new[] { hi, hi + 1e-12, hi + 1e-10, hi + 1e-8 });
+                        besideTheEnd++;
+                    }
+                    foreach (double start in starts)
+                    {
+                        double z = start;
+                        if (!BrokenPlaneTransfer.TryRoot(ref z, 1.0, 1.0, A, wanted))
+                        {
+                            Assert.Equal(0.0, z);
+                            continue;
+                        }
+                        found++;
+                        double off = UvLambert.TimeAndSlope(z, 1.0, 1.0, A, out _) / wanted - 1.0;
+                        Assert.True(Math.Abs(off) < 1e-6, "A=" + A + " wanted=" + wanted + " from " + start.ToString("R") + ": z=" + z.ToString("R") + " off " + off.ToString("R"));
+                    }
+                }
+            Assert.True(found > 60 && besideTheEnd > 5, found + " " + besideTheEnd);
+        }
+
         private sealed class AnotherSolver : ITransferSolver
         {
             public bool Solve(double mu, Vector3d r1, Vector3d r2, double tof, bool prograde, Vector3d planeNormal, out Vector3d v1, out Vector3d v2)
