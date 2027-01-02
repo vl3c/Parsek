@@ -511,7 +511,7 @@ Not released yet.
 - **A looped ship that goes up to a tilted station lifts off from its own pad,** not up to 750 m
   beside it. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **A looped or supply ship to another planet no longer stands or jumps at its planet's edge** after
-  stops near home, or for a dropped stage that still flies. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
+  stops near home or a pass of the Mun, or for a dropped stage. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **Supply routes fly like loops here too: they meet Ike at Duna and make a big burn far from any
   planet.** A ship under way at the update keeps its path. (ROUTES-KEEP-RULES-OF-1-0-6)
 - **A looped ship is no longer drawn beside the real ship you left in orbit** after the same flight.

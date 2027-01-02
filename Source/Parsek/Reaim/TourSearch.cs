@@ -157,7 +157,7 @@ namespace Parsek.Reaim
                 if (aim != null && best != null && !bestIsAtTheStart && Fits(best) && betweenWindows > 0.0
                     && aim.AnchorUT[0] - best.AnchorUT[0] > 0.5 * betweenWindows)
                     aim = null;
-                if (aim != null && (best == null || (Fits(aim) || share == bestShare ? Score(aim) < Score(best) : share < bestShare)))
+                if (aim != null && (best == null || (Fits(aim) || share == bestShare || plan.KeepsItsMoonsInReach && best.StepsAtAMoon != aim.StepsAtAMoon ? Score(aim) < Score(best) : share < bestShare)))
                 {
                     best = aim;
                     bestShare = share;
@@ -359,6 +359,10 @@ namespace Parsek.Reaim
                         if ((aim = part) == null)
                             yield return null;
                 }
+            if (aim != null && ComesInFromAnotherSide(aim))
+                foreach (TourAim part in FromTheNearestSide(aim))
+                    if ((aim = part) == null)
+                        yield return null;
             if (aim != null && plan.LowOrbit != null && plan.LowOrbit.WholeLaps)
                 foreach (TourAim part in OntoTheSite(aim))
                     if ((aim = part) == null)
@@ -368,10 +372,67 @@ namespace Parsek.Reaim
                 yield break;
             for (int i = 0; i < n; i++)
                 aim.CornerDeg = Math.Max(aim.CornerDeg, aimer.WorstMoonMissDeg(i, aim.AnchorUT[i], aim.TurnDeg[i]));
+            aim.StepsAtAMoon = aimer.StepsAtAMoon(aim);
             if (!aimer.ReachesItsMoons(aim))
                 aim.CornerDeg = Math.Max(aim.CornerDeg, OutOfReachDeg);
             yield return aim;
         }
+
+        private const double SideStepDeg = 5.0;
+        // The days looked at to either side: in so many laps of the moon every place of it comes by on some day of its ground.
+        private const double LapsSought = 1.5;
+
+        // The end of a flight past a moon of its home, at a moon that does not stand alike all round (Gilly), where the way in does not lead to it.
+        private bool ComesInFromAnotherSide(TourAim aim)
+        {
+            int end = plan.Pieces.Count - 1;
+            return plan.KeepsItsMoonsInReach && plan.PassesAMoonAtHome && plan.IsDirect && plan.AimsAtItsLastMoon && !aimer.ReachesItsMoon(end, aim.AnchorUT[end], aim.TurnDeg[end]);
+        }
+
+        // Ends with the launch that comes in turned by as little more as it takes to have the moon in reach, or with null. The corner is at the planet's
+        // edge, as on a flight that passes no moon at home (ReaimPlaybackResolver.MoonArrival).
+        private IEnumerable<TourAim> FromTheNearestSide(TourAim aim)
+        {
+            int end = plan.Pieces.Count - 1;
+            TourPiece piece = plan.Pieces[end];
+            int exact = piece.Ties.FindIndex(tie => tie.IsExact);
+            TourTie comes = piece.Ties[Math.Max(exact, 0)];
+            double lap = aimer.Bodies.Find(piece.Ties.Find(tie => !tie.IsExact).Body).LapSeconds;
+            double day = exact >= 0 ? comes.ComesBackSeconds(aimer.Bodies.Find(comes.Body)) : lap;
+            int days = Math.Max(1, (int)(LapsSought * lap / Math.Abs(day)));
+            for (double off = SideStepDeg; off <= 180.0; off += SideStepDeg)
+            {
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    double turn = TourAimer.Wrap180(aim.TurnDeg[end] + side * off), was = aim.AnchorUT[end];
+                    double lag = exact >= 0 ? aimer.ExactLagDeg(end, comes, was, turn) : aimer.MoonLagDeg(end, comes, was, turn);
+                    for (int k = 0; k <= 2 * days; k++)
+                    {
+                        // The nearest day first, then the ones before and after it in turn.
+                        double at = was + (lag / 360.0 + ((k & 1) != 0 ? -(k + 1) / 2 : k / 2)) * day;
+                        if (!LeadsToItsMoon(end, at, turn))
+                            continue;
+                        var times = (double[])aim.AnchorUT.Clone();
+                        times[end] = at;
+                        TourAim found = null;
+                        foreach (TourAim part in OntoTheGround(times, aim.Hinge, aim.Burns, endOffDeg: side * off))
+                            if ((found = part) == null)
+                                yield return null;
+                        if (found != null && LeadsToItsMoon(end, found.AnchorUT[end], found.TurnDeg[end]))
+                        {
+                            yield return found;
+                            yield break;
+                        }
+                    }
+                }
+                yield return null;
+            }
+            // With a stop before it the search for that one goes on to another time of this window.
+            yield return plan.WayThere != null ? aim : null;
+        }
+
+        private bool LeadsToItsMoon(int piece, double anchorUT, double turnDeg)
+            => aimer.WorstMoonMissDeg(piece, anchorUT, turnDeg) <= 0.95 * FitsCornerDeg && aimer.ReachesItsMoon(piece, anchorUT, turnDeg);
 
         // Ends with a launch whose whole laps in the low orbit end just as the ship has to leave it, or with null: the way out is
         // turned a little off its best direction and flown when the moon stands there, which moves the ground several times as far.
@@ -560,7 +621,7 @@ namespace Parsek.Reaim
         // null when that cannot be reached. The turn of a
         // piece hardly changes within one of its days, so a step by the ground's lag comes nearer each time.
         // On a body that turns about as slowly as the turn itself changes the step is taken from the last two.
-        private IEnumerable<TourAim> OntoTheGround(double[] times, Vector3d[] hinges, BurnPlace[] burns, double homeOffDeg = 0.0)
+        private IEnumerable<TourAim> OntoTheGround(double[] times, Vector3d[] hinges, BurnPlace[] burns, double homeOffDeg = 0.0, double endOffDeg = 0.0)
         {
             int n = times.Length;
             var lastTime = new double[n];
@@ -570,7 +631,7 @@ namespace Parsek.Reaim
                 gap[a] = times[a + 1] - times[a];
             for (int pass = 0; pass < 40; pass++)
             {
-                TourAim aim = aimer.Aim(times, hinges, true, homeOffDeg, burns);
+                TourAim aim = aimer.Aim(times, hinges, true, homeOffDeg, burns, endOffDeg);
                 if (aim == null)
                     yield break;
                 bool exact = true;

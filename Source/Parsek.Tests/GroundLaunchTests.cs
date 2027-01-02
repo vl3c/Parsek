@@ -276,15 +276,16 @@ namespace Parsek.Tests
             return head;
         }
 
-        // catches: a launch timed twice, by its hour and by a wait before the edge.
-        [Theory]
-        [InlineData("eve-gilly-recorded", OrbitDepartureTurn.ReasonLaunchMoon)]
-        public void AStartThatCannotTurnWithItsHour_KeepsWholeDays_AndSaysWhy(string fixture, string reason)
+        // catches: a launch timed twice, by its hour and by a wait before the edge. On the launch times of 1.0.6: today's launches
+        // of this flight meet the Mun and Gilly (PastAHomeMoonTests).
+        [Fact]
+        public void AStartThatCannotTurnWithItsHour_KeepsWholeDays()
         {
-            LoopFlight f = LoopFlight.Fixture(world, fixture).Loop();
-            Assert.Null(f.Unit.MoonLaunch);
-            Assert.False(f.Unit.ReaimPlan.Value.MoonTurnEligible);
-            Assert.Contains(lines, l => l.Contains("ground launch Kerbin->") && l.Contains("keeps whole days: reason=" + reason));
+            LoopFlight now = LoopFlight.Fixture(world, "eve-gilly-recorded").Loop();
+            now.Mission.LoopRules107FromUT = now.Mission.LoopAnchorUT + 1000.0 * (now.Unit.SpanEndUT - now.Unit.SpanStartUT);
+            GhostPlaybackLogic.LoopUnit unit = now.Reload(now.Mission.LoopAnchorUT, savedByThisBuild: false).Unit.EarlierRun.Unit;
+            Assert.Null(unit.MoonLaunch);
+            Assert.False(unit.ReaimPlan.Value.MoonTurnEligible);
         }
 
         // catches: the recorded flight to Moho held at Kerbin's edge (5 hours on its first launches) for a stage that falls
