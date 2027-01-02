@@ -41,7 +41,8 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "90a33e438c676f49b7d0043f7dc62471", loop = "true" }, label = "mc", expect = "OK" },
   # "Warp to...": the first launch.
   { cmd = "StartLoopPlayback", args = { tree = "90a33e438c676f49b7d0043f7dc62471" }, label = "s0", expect = "OK", budget = 300 },
-  # Beside the ship over the moment the laps are left out (+230). A watch ends within 150 km of the ship in focus, which stands at the pad.
+  # Beside the ship over the moment the laps are left out (+230). The ship is 154 km from the one in focus, which stands at the pad: a
+  # near watch ends at 50 km, and a far one goes on until the ship is within 30 km.
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+207}" }, expect = "OK", budget = 300 },
   { cmd = "FarWatch", args = { op = "start", mode = "follow", tree = "90a33e438c676f49b7d0043f7dc62471" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+224}", maxRate = "1" }, expect = "OK", budget = 90 },

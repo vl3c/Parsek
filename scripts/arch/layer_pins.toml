@@ -15,7 +15,7 @@
 [[backward]]
 edge = "Recording -> Logistics"
 layers = "model -> features"
-count = 53
+count = 54
 pairs = [
     "BackgroundRecorder -> ResourceAmount",
     "BackgroundRecorder -> RouteSplitStay",
@@ -40,6 +40,7 @@ pairs = [
     "FlightRecorder -> DockSeamHalfIdentity",
     "FlightRecorder -> DockSeamPairAdmission",
     "FlightRecorder -> DockSeamPairCandidate",
+    "FlightRecorder -> FarWatchRunCarry",
     "FlightRecorder -> HarvestActivityTransition",
     "FlightRecorder -> HarvestConverterRate",
     "FlightRecorder -> ResourceAmount",

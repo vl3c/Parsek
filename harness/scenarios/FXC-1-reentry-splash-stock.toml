@@ -9,6 +9,13 @@ tier = "operator"
 # with PR #2878): 8 of 8 marks, splash at ut 381.84, ghost 80 shots (10 late, 0 missing), the ghost
 # splash at ut 381.80. Open readings: ctl-aero-cold `bad`, most ghost layers `-1` (todo
 # FXC1-FIRST-FLIGHT-READINGS).
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): every mark is
+# 50 to 76 km from the pad host and the probe starts 106 km away, so no near watch reaches this
+# flight. The rig's own watch goes through the W route and starts the far watch at UT ~13 in the
+# ghost leg (it took the near one until `2027-01-01_1724`, with the takeover for low ground at
+# UT 113), and the third leg's step is now `FarWatch op=start`. The fall stays 60 km out, so the
+# far watch runs to the ghost's end in both. READ at the first flight: the ghost pictures with the
+# drone as the active vessel, and `ghostToHost`, which is then the distance to the drone.
 # =====================================================================================
 #
 # WHAT IT DOES. The rig `Source/Parsek/InGameTests/FxFlightCompareRig.cs` (pure half
@@ -35,8 +42,7 @@ tier = "operator"
 # THE FIXTURE (X0 U7, decided here): the rig's own teleport on `b1-pad-craft`, not a
 # parked-orbit fixture. The teleport is the entry X0 and the five Y1 flights flew (peak Mach
 # 7.84, heat shield leading, Mach 3.75 at 21 km), deterministic to a second, with every mark
-# 50 to 76 km from the pad host (U10), inside the 120 km visual range and the 300 km watch
-# cutoff by construction. A parked-orbit fixture needs a deorbit mission and its splash timed
+# 50 to 76 km from the pad host (U10), so the far watch shows all of them. A parked-orbit fixture needs a deorbit mission and its splash timed
 # under the host's ground track; Rewind-to-Launch would then replay the orbit too. B4's flight
 # (shallow, a 1900 s mission) is not reusable (fast-lane item 1).
 #
@@ -49,8 +55,8 @@ tier = "operator"
 # writes (about 230 files) = about 750 s; budgetSeconds 1500 (the third leg adds about 25 s).
 #
 # NEAR GHOSTS AT WARP (third leg, added with PR #3278, todo REENTRY-FIRE-300M-REACH; about 25 s).
-# The rewound save again, the probe's ghost watched from the pad host (a NEAR watch: the world
-# stands still and both ghosts cross it at about 2.3 km/s) and one warp to 100x. The booster
+# The rewound save again, the probe's ghost watched in a far watch from UT 14 (until 2027-01-01 a near
+# watch from the pad host) and one warp to 100x, both ghosts moving at about 2.3 km/s. The booster
 # leaves the probe at UT 50 and is inside the near range to about UT 64 (booster=2260m at 64.4 in
 # `2026-12-01_2024`), with the ladder between about 85x and 100x. The engine writes one line per
 # change (`near ghosts at warp: near=N ... kept drawn|hidden`). The booster leaves the range,
@@ -122,14 +128,15 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "110", maxRate = "1" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "330", maxRate = "2", ladder = "phys" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "395", maxRate = "1" }, expect = "OK", budget = 300 },
-  # ---- the third leg: the same near watch at 100x (NEAR GHOSTS AT WARP above) ----
+  # ---- the third leg: the same ghost watched at 100x (NEAR GHOSTS AT WARP above) ----
   { cmd = "LoadGame", args = { save = "${runSave}", name = "fxc1-rw1" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "14", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "EnterWatchMode", args = { tree = "latest" }, expect = "OK", budget = 120 },
+  # 103 km from the pad: only the far watch reaches it.
+  { cmd = "FarWatch", args = { op = "start", tree = "latest", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "nearwarp-start" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "330", maxRate = "100" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "nearwarp-end" }, expect = "OK" },

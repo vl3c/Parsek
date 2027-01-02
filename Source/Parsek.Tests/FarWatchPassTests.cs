@@ -27,26 +27,55 @@ namespace Parsek.Tests
         private static bool PassesPad(Vector3d r, Vector3d v, out double closest, out double away)
             => FarWatchPass.Passes(r, v, Pad, Vector3d.zero, true, Spin, Mu, AirTop, out closest, out away);
 
-        // catches: every orbit of a looped ship over the launch site handing the view back and taking it again.
-        [Theory]
-        [InlineData(80000.0)]
-        [InlineData(100000.0)]
-        [InlineData(140000.0)]
-        public void OrbitOverThePad_IsAPass(double altitude)
+        // A base on the Mun and a looped ship in a low orbit over it: inside the hand-back distance for a minute.
+        private const double MunMu = 6.5138398e10, MunRadius = 200000.0;
+        private static readonly Vector3d MunSpin = new Vector3d(0.0, -2.0 * Math.PI / 138984.38, 0.0);
+
+        private static bool PassesMunBase(double altitude, double behindDeg, out double closest, out double away, double speedFactor = 1.0)
         {
-            Orbiting(altitude, 4.0, out Vector3d r, out Vector3d v);
-            Assert.True(PassesPad(r, v, out double closest, out double away));
-            Assert.InRange(closest, altitude - 100.0, altitude + 6000.0);
-            Assert.InRange(away, 30.0, 180.0);
+            double a = -behindDeg * Math.PI / 180.0, m = MunRadius + altitude, speed = Math.Sqrt(MunMu / m) * speedFactor;
+            var r = new Vector3d(Math.Cos(a) * m, 0.0, Math.Sin(a) * m);
+            var v = new Vector3d(-Math.Sin(a) * speed, 0.0, Math.Cos(a) * speed);
+            return FarWatchPass.Passes(r, v, new Vector3d(MunRadius, 0.0, 0.0), Vector3d.zero, true, MunSpin, MunMu, MunRadius,
+                out closest, out away);
+        }
+
+        // catches: every orbit of a looped ship over a base handing the view back and taking it again.
+        [Theory]
+        [InlineData(6000.0)]
+        [InlineData(12000.0)]
+        [InlineData(25000.0)]
+        public void OrbitOverABase_IsAPass(double altitude)
+        {
+            Assert.True(PassesMunBase(altitude, 4.0, out double closest, out double away));
+            Assert.InRange(closest, altitude - 1.0, altitude + 300.0);
+            Assert.InRange(away, 60.0, 180.0);
+        }
+
+        // catches: a close pass stepped over, and the player's ship loaded round the drone (stock: 2.25 km).
+        [Theory]
+        [InlineData(4900.0)]
+        [InlineData(3000.0)]
+        public void OrbitCloseOverABase_IsNoPass(double altitude)
+        {
+            Assert.False(PassesMunBase(altitude, 4.0, out _, out _));
+        }
+
+        [Fact]
+        public void TheLookAheadGoesFinerNearTheShip()
+        {
+            Assert.Equal(10.0, FarWatchPass.StepSeconds(50_000.0, 500.0));
+            Assert.Equal(5.0, FarWatchPass.StepSeconds(10_000.0, 500.0));
+            Assert.Equal(0.5, FarWatchPass.StepSeconds(5_100.0, 2000.0));
+            Assert.Equal(10.0, FarWatchPass.StepSeconds(30_000.0, 0.0));
         }
 
         // catches: the ship coming home (falling into the air, or down on it) kept from the near watch.
         [Fact]
         public void ComingDown_IsNoPass()
         {
-            Orbiting(80000.0, 8.0, out Vector3d r, out Vector3d v, 0.8);
-            Assert.False(PassesPad(r, v, out _, out _));
-            Orbiting(40000.0, 8.0, out r, out v);
+            Assert.False(PassesMunBase(12000.0, 4.0, out _, out _, 0.3));
+            Orbiting(40000.0, 1.0, out Vector3d r, out Vector3d v);
             Assert.False(PassesPad(r, v, out _, out _));
         }
 
@@ -55,20 +84,20 @@ namespace Parsek.Tests
         public void ShipOnNearlyTheSameOrbit_IsNoPass()
         {
             Orbiting(100000.0, 0.0, out Vector3d ship, out Vector3d shipVel);
-            Orbiting(101000.0, 8.0, out Vector3d r, out Vector3d v);
+            Orbiting(101000.0, 2.0, out Vector3d r, out Vector3d v);
             Assert.False(FarWatchPass.Passes(r, v, ship, shipVel, false, Spin, Mu, AirTop, out _, out _));
         }
 
         [Fact]
         public void ShipOnACrossingOrbit_IsAPass_UnlessTheyMeet()
         {
-            Orbiting(200000.0, 0.0, out Vector3d ship, out Vector3d shipVel);
-            Orbiting(100000.0, 3.0, out Vector3d r, out Vector3d v, inclinationDeg: 60.0);
+            Orbiting(115000.0, 0.0, out Vector3d ship, out Vector3d shipVel);
+            Orbiting(100000.0, 1.0, out Vector3d r, out Vector3d v, inclinationDeg: 60.0);
             Assert.True(FarWatchPass.Passes(r, v, ship, shipVel, false, Spin, Mu, AirTop, out double closest, out _));
-            Assert.InRange(closest, 90000.0, 150000.0);
+            Assert.InRange(closest, 14000.0, 19000.0);
 
             // The drone flies beside the ghost: a meeting at a few km would load the player's ship round it.
-            Orbiting(205000.0, 3.0, out r, out v, inclinationDeg: 60.0);
+            Orbiting(203000.0, 3.0, out r, out v, inclinationDeg: 60.0);
             Orbiting(200000.0, 3.0, out ship, out shipVel);
             Assert.False(FarWatchPass.Passes(r, v, ship, shipVel, false, Spin, Mu, AirTop, out _, out _));
         }
@@ -79,8 +108,8 @@ namespace Parsek.Tests
         {
             double sync = Math.Pow(Mu * Math.Pow(21549.425 / (2.0 * Math.PI), 2.0), 1.0 / 3.0);
             // Within no takeover distance ever, but the relative motion is what is read: a synchronous ship and a pad
-            // lifted to 100 km under it never part.
-            var ship = new Vector3d(sync - 100000.0, 0.0, 0.0);
+            // lifted to 20 km under it never part.
+            var ship = new Vector3d(sync - 20000.0, 0.0, 0.0);
             Orbiting(sync - Radius, 0.0, out Vector3d r, out Vector3d v);
             Assert.False(FarWatchPass.Passes(r, v, ship, Vector3d.zero, true, Spin, Mu, AirTop, out _, out _));
             Assert.True(FarWatchPass.Passes(r, v, ship, Vector3d.zero, true, Spin * -1.0, Mu, AirTop, out _, out _));

@@ -219,5 +219,40 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(2, got.Count);
             Assert.Equal(0, (int)f.Route.SkippedCycles);
         }
+
+        // catches: the cargo of a ship whose station was pushed while it is on its way handed over when the new launches dock, not when the
+        // ship is seen to: 15 days too early at a second station of Dres, where the ship waits docked for it, or hours too late.
+        [Theory]
+        [InlineData("pad D:Dres:30 E:Dres:50:3", 2, -200.0, 5.0)]
+        [InlineData("pad D:Dres:30 E:Dres:50:3", 2, -200.0, -2.0)]
+        [InlineData("pad D:Duna:60 E:Duna:100:3", 1, 600.0, 5.0)]
+        [InlineData("pad K:Kerbin:150:5 E:Eve:100", 2, -200.0, 0.1)]
+        public void AStationPushedWhileTheShipIsOnItsWay_TheCargoIsHandedOverWhenItDocks(string stops, int docksOrUndocks, double after, double metersPerSecond)
+        {
+            ForgedFlight made = FlightForge.Forge(world, ForgedFlights.FromUT, stops.Split(' ').Select(StationsInARowTests.StopAt).ToArray());
+            made.Name = stops;
+            LoopFlight f = ForgedFlights.Play(world, made, true);
+            Assert.True(f.Refusal == null, f.Refusal);
+            var got = new List<(int Stop, double UT)>();
+            HandOver(got);
+            AuditResult audit = RuleAudit.Run(f, 1);
+            AuditLaunch run = audit.Launches[0];
+            double[] Times(params LoopEventKind[] of) => audit.Rows.Where(r => r.Launch == run.Cycle && of.Contains(r.Event.Kind) && !double.IsNaN(r.LiveUT))
+                .Select(r => r.LiveUT).OrderBy(ut => ut).ToArray();
+            double pushed = Times(LoopEventKind.Dock, LoopEventKind.Undock)[docksOrUndocks] + after;
+            double[] docks = Times(LoopEventKind.Dock);
+            double step = (run.EndUT - run.LaunchUT) / 500.0;
+            Ticks(f.NowUT, pushed, step);
+            Assert.Equal(docks.Count(ut => ut <= pushed), got.Count);
+            world.BurnStation(world.StationPids.Min(), pushed, metersPerSecond, 0.0, 0.0);
+            Ticks(pushed + 1.0, docks.Last() - 120.0, step);
+            Assert.Equal(docks.Length - 1, got.Count);
+            Ticks(docks.Last() - 100.0, docks.Last() + 120.0, 5.0);
+            Assert.Equal(docks.Length, got.Count);
+            Assert.InRange(got.Last().UT, docks.Last() - 10.0, docks.Last() + 10.0);
+            Ticks(docks.Last() + 121.0, run.EndUT + 20.0 * step, step);
+            Assert.Equal(docks.Length, got.Count(g => g.UT < run.EndUT + 120.0));
+            Assert.Equal(0, (int)f.Route.SkippedCycles);
+        }
     }
 }

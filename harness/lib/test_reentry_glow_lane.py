@@ -14,7 +14,7 @@ KERBIN_ROTATION_PERIOD = 21549.425183089826
 # The landed B4 pod (W1 section 2): latitude, longitude, altitude.
 POD = (-0.12039427646756619, 86.697704505109499, 152.476)
 # The cell's search, watch entry and sampling, with room for a slow respawn.
-CELL_SECONDS = 30.0
+CELL_SECONDS = 12.0
 
 
 def _place(lat, lon, alt):
@@ -36,13 +36,13 @@ class ReentryGlowLaneTests(unittest.TestCase):
             points[float(v["ut"])] = tuple(float(v[k]) for k in ("lat", "lon", "alt"))
         start = jump_ut - KERBIN_ROTATION_PERIOD
         window = sorted(ut for ut in points if start - 1.0 <= ut <= start + CELL_SECONDS)
-        self.assertGreater(len(window), 20)
+        self.assertGreater(len(window), 4)
         pod = _place(*POD)
         for a, b in zip(window, window[1:]):
             here = _place(*points[a])
-            self.assertLess(math.dist(here, pod), 115000.0, "inside the 120 km drawing range")
-            self.assertTrue(28000.0 < points[a][2] < 38000.0, points[a][2])
-            self.assertGreater(math.dist(here, _place(*points[b])) / (b - a), 1350.0)
+            self.assertLess(math.dist(here, pod), 49000.0, "inside the 50 km near watch")
+            self.assertTrue(23000.0 < points[a][2] < 27500.0, points[a][2])
+            self.assertGreater(math.dist(here, _place(*points[b])) / (b - a), 1000.0)
 
 
 if __name__ == "__main__":

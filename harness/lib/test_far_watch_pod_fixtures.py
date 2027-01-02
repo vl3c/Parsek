@@ -34,15 +34,15 @@ TREE_ID = "c05c834cd2754892b4588e7ce9220c3f"
 LOOP_OFFSET = 21549.425183089826
 ASCENT_WINDOW = (34.54, 212.20)
 COAST_WINDOW = (212.20, 853.72)
-# FarWatchShipSafety: refused within 600 s of danger, return = danger - 300 s, 250 km hand-back.
+# FarWatchShipSafety: refused within 600 s of danger, return = danger - 300 s.
 REFUSE_DANGER_WITHIN = 600.0
 DANGER_LEAD = 300.0
-HAND_BACK_METERS = 250000.0
-NEAR_WATCH_METERS = 300000.0
-# Since V's 2026-11-30 200 km near range: the takeover at 190 km, the near watch's exit cutoff at
-# 205 km (WatchModeController.WatchExitCutoffMeters; 200 km is the entry range).
-TAKEOVER_METERS = 190000.0
-NEAR_CUTOFF_METERS = 205000.0
+# The separations the lanes ask for, far past the watch's own distances.
+FAR_METERS = 300000.0
+# The near watch's range (V, 2027-01-01): the takeover at 50 km, its exit cutoff at 55 km
+# (WatchModeController.WatchExitCutoffMeters).
+TAKEOVER_METERS = 50000.0
+NEAR_CUTOFF_METERS = 55000.0
 ATMOSPHERE_TOP = 70000.0
 
 
@@ -259,7 +259,7 @@ class FarWatchPodInAirTests(unittest.TestCase):
         cap_lat = float(re.search(r"\n\t\t\tlat = ([^\n]*)\n", self.vessel).group(1))
         cap_lon = float(re.search(r"\n\t\t\tlon = ([^\n]*)\n", self.vessel).group(1))
         cap = _cartesian(cap_lat, cap_lon, self.builder.KERBIN_RADIUS + 15000.0)
-        self.assertGreater(math.dist(ghost, cap), 3.0 * NEAR_WATCH_METERS)
+        self.assertGreater(math.dist(ghost, cap), 3.0 * FAR_METERS)
 
 
 class FarWatchPodSuborbitalTests(unittest.TestCase):
@@ -333,15 +333,14 @@ class FarWatchPodSuborbitalTests(unittest.TestCase):
             cap, _ = _pod_inertial(b, self.orbit, ut)
             nearest = min(nearest, math.dist(ghost, cap))
             ut += 5.0
-        self.assertGreater(nearest, 4.0 * HAND_BACK_METERS)
-        self.assertGreater(nearest, NEAR_WATCH_METERS)
+        self.assertGreater(nearest, 1000000.0)
 
 
 
 
 class FarWatchPodSnapBackTests(unittest.TestCase):
-    """FW-25's host: the near watch starts inside 190 km, then the ghost draws away past 190 km
-    (the takeover, refused: h_safe within 600 s) and 200 km (the cutoff) while the capsule
+    """FW-25's host: the near watch starts inside 50 km, then the ghost draws away past 50 km
+    (the takeover, refused: h_safe within 600 s) and 55 km (the cutoff) while the capsule
     stays above the air."""
 
     @classmethod
@@ -365,7 +364,7 @@ class FarWatchPodSnapBackTests(unittest.TestCase):
         loop_ut = self.start_ut - LOOP_OFFSET
         self.assertTrue(ASCENT_WINDOW[0] < loop_ut < ASCENT_WINDOW[1], loop_ut)
         d, _ = self._distance(self.start_ut)
-        self.assertLess(d, TAKEOVER_METERS - 50000.0)
+        self.assertLess(d, TAKEOVER_METERS - 3000.0)
 
     def test_the_ghost_passes_the_takeover_and_the_cutoff_inside_the_leg_above_the_air(self):
         b = self.builder
@@ -385,7 +384,7 @@ class FarWatchPodSnapBackTests(unittest.TestCase):
         self.assertGreater(self.end_ut - cutoff, 15.0)
         # The takeover is refused: the fall through h_safe is inside the 600 s refusal, with margin.
         danger = b.SNAPBACK_CROSSING_UT
-        self.assertGreater(danger - takeover, 120.0)
+        self.assertGreater(danger - takeover, 30.0)
         self.assertLess(danger - takeover, REFUSE_DANGER_WITHIN - 100.0)
 
 

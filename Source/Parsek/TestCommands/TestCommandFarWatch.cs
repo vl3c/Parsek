@@ -605,8 +605,8 @@ namespace Parsek.TestCommands
 
         /// <summary>
         /// Pure H7 rule: while a far watch runs, only the FarWatch verb itself, the
-        /// non-mutating verbs, a SaveGame to a residual name, AlarmJump, WarpToUT and the map view
-        /// verbs (EnterMapView, ExitMapView, MapCamera) pass. WarpToUT is a
+        /// non-mutating verbs, a SaveGame to a residual name, AlarmJump, WarpToUT, the map view
+        /// verbs (EnterMapView, ExitMapView, MapCamera) and EnterWatchMode's camera framing pass. WarpToUT is a
         /// real rails warp through <c>TimeWarp.SetRate</c>, the player's own warp, so stock's
         /// limit (read at the watched ghost, 8.4) and the return-point ceiling bound it.
         /// </summary>
@@ -638,6 +638,10 @@ namespace Parsek.TestCommands
             // focus off the mission (RewatchMapFocusPatch).
             if (verb == "MapCamera")
                 return true;
+            // There it only turns and zooms the camera on the ghost already watched; its executor
+            // refuses any other ghost.
+            if (verb == "EnterWatchMode")
+                return true;
             return false;
         }
 
@@ -646,13 +650,12 @@ namespace Parsek.TestCommands
         /// <see cref="IsAllowedDuringFarWatch"/>: an in-game test batch, which takes no baseline and
         /// skips its cleanup there (<c>InGameTestRunner.IsolationModeDuringRewatch</c>), and whose
         /// save the visit's own return puts back. A plain far watch has neither, so it refuses.
-        /// Also <c>EnterWatchMode</c>, which there only turns and zooms the camera on the ghost
-        /// already watched; its executor refuses any other ghost. And <c>MenusKey</c>, a key the player
-        /// can press there too (F2 clears the screen for a picture).
+        /// And <c>MenusKey</c>, a key the player can press there too (F2 clears the screen for a
+        /// picture).
         /// </summary>
         internal static bool IsAllowedDuringRewatch(string verb)
         {
-            return verb == "RunTests" || verb == "EnterWatchMode" || verb == TestCommandMenusKey.Verb;
+            return verb == "RunTests" || verb == TestCommandMenusKey.Verb;
         }
 
         /// <summary>

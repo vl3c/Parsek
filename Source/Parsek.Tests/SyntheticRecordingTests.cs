@@ -11803,7 +11803,7 @@ namespace Parsek.Tests
         // holds whenever the probe is behind Duna and does not hang on Kerbin's exact direction:
         //   cn2-limb-relay     "CN Limb Relay"     RC-L01 + RA-100, 90 deg ahead: at the limb,
         //                                           sees both the probe and Kerbin;
-        //   cn2-shadow-relay   "CN Shadow Relay"   RC-L01 + RA-100, 3 deg ahead (54 km): links the
+        //   cn2-shadow-relay   "CN Shadow Relay"   RC-L01 + RA-100, 2 deg ahead (36 km): links the
         //                                           probe but is behind Duna too, so it cannot
         //                                           carry it home (scenario 8, occlusion);
         //   cn2-control-point  "CN Control Point"  RC-L01 + Mk1 pod seating Valentina Kerman (a
@@ -11841,7 +11841,8 @@ namespace Parsek.Tests
         internal const double GhostCommNetLiveStartOffsetSeconds = 1.0;
         internal const double GhostCommNetLiveWindowSeconds = 100000.0;
         internal const double GhostCommNetLiveLimbLeadDeg = 90.0;
-        internal const double GhostCommNetLiveShadowLeadDeg = 3.0;
+        /// <summary>36 km: inside the near watch's 50 km, CN-2's Watch batch enters one on this ghost.</summary>
+        internal const double GhostCommNetLiveShadowLeadDeg = 2.0;
         internal const double GhostCommNetLiveControlLeadDeg = -5.0;
         /// <summary>
         /// CN-2's WarpToUT target (the spec literal): 2,200 s after the save, inside the

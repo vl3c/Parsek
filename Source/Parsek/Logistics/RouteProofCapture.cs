@@ -2617,12 +2617,12 @@ namespace Parsek
         /// (design-far-watch.md 7.4). Only the far-watch hand-over to the camera drone keeps it,
         /// and only when the leg's START half is already on the tree recording (write-once, so
         /// the hand-back adopts it and never re-baselines) and the recorder holds no harvest
-        /// window (closed or open): those windows live on the recorder and die with the
-        /// backgrounded leg, so a kept manifest would read the witnessed harvest as an
-        /// unaccounted gain. During the watch the ship is packed under the unpack hold and
-        /// the player flies the drone, so the ship gains nothing a later active stop could
-        /// misread as harvested: any gain is unwitnessed and the gain check rejects it, and a
-        /// dock, undock or part loss of the ship voids through
+        /// window (closed or open): what a drill mines from here on is not measured while
+        /// the ship waits, so a kept manifest would read it as an unaccounted gain. A run that has
+        /// mined is voided here and gets its proof back at the return (<see cref="FarWatchRunCarry"/>).
+        /// During the watch the ship is packed under the unpack hold and the player flies the drone, so
+        /// the ship gains nothing a later active stop could misread as harvested: any gain is unwitnessed
+        /// and the gain check rejects it, and a dock, undock or part loss of the ship voids through
         /// <see cref="VoidRunManifestForFarWatchShipChange"/>. Every other transition voids
         /// exactly as before. Pure; the reason names the branch for the log.
         /// </summary>
@@ -2663,8 +2663,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Whether a far watch started now would void the run manifest of the recorded ship only because
-        /// it has mined (<see cref="ShouldKeepRunManifestOnBackgroundTransition"/>, harvest-windows).
+        /// Whether the hand-over to a far watch voids the run manifest of the recorded ship only because
+        /// it has mined, so <see cref="FarWatchRunCarry"/> takes it along
+        /// (<see cref="ShouldKeepRunManifestOnBackgroundTransition"/>, harvest-windows).
         /// </summary>
         internal static bool FarWatchVoidsForMining(
             RecordingTree tree, string activeRecordingId, int harvestWindowCount, bool harvestWindowOpen)

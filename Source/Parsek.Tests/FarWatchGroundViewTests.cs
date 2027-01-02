@@ -26,15 +26,12 @@ namespace Parsek.Tests
             Assert.Equal(expected, FarWatchGroundView.Needs(onShipBody, height, distance));
         }
 
-        // catches: the view going back and forth at one height or one distance.
+        // catches: the view going back and forth at one distance.
         [Fact]
-        public void KeepingIsWiderThanTaking()
+        public void TheDroneKeepsALowGhostNearerThanItTakesIt()
         {
-            Assert.Equal(FarWatchPass.MinPassDistanceMeters, FarWatchGroundView.LeaveDistanceMeters);
-            Assert.True(FarWatchGroundView.Keeps(14_999.0, 30_000.0));
-            Assert.False(FarWatchGroundView.Keeps(15_000.0, 60_000.0));
-            Assert.False(FarWatchGroundView.Keeps(5.0, 29_999.0));
-            Assert.False(FarWatchGroundView.Keeps(double.NaN, 60_000.0));
+            Assert.True(FarWatchGroundView.EnterDistanceMeters - FarWatchDecisions.HandbackDistanceMeters >= 10_000.0);
+            Assert.True(FarWatchGroundView.EnterDistanceMeters < FarWatchDecisions.TakeoverDistanceMeters);
         }
 
         [Fact]
@@ -48,14 +45,14 @@ namespace Parsek.Tests
         [Fact]
         public void TheTakeover_TakesItWithinTheNearRange_AndOnlyThen()
         {
-            Assert.True(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Idle, 160_000.0, needsGround: true));
-            Assert.False(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Idle, 160_000.0));
-            Assert.False(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Following, 160_000.0, needsGround: true));
-            Assert.False(FarWatchDecisions.ShouldTakeOver(false, FarWatchState.Idle, 160_000.0, needsGround: true));
+            Assert.True(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Idle, 45_000.0, needsGround: true));
+            Assert.False(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Idle, 45_000.0));
+            Assert.False(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Following, 45_000.0, needsGround: true));
+            Assert.False(FarWatchDecisions.ShouldTakeOver(false, FarWatchState.Idle, 45_000.0, needsGround: true));
             Assert.False(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Idle, double.NaN, needsGround: true));
         }
 
-        private static FarWatchWatchRequest Ask(FarWatchState state, bool following, bool startAllowed, double distance = 160_000.0)
+        private static FarWatchWatchRequest Ask(FarWatchState state, bool following, bool startAllowed, double distance = 45_000.0)
             => FarWatchDecisions.DecideWatchRequest(state, following, true, false, true, distance, startAllowed, needsGround: true);
 
         // catches: a Watch press refused for the ground's sake, and a landed ghost handed back on a W in the far watch.
@@ -66,16 +63,7 @@ namespace Parsek.Tests
             Assert.Equal(FarWatchWatchRequest.NearWatch, Ask(FarWatchState.Idle, false, false));
             Assert.Equal(FarWatchWatchRequest.FollowInFarWatch, Ask(FarWatchState.Following, true, false));
             Assert.Equal(FarWatchWatchRequest.HandBackThenNearWatch, Ask(FarWatchState.Following, false, false));
-            Assert.Equal(FarWatchWatchRequest.RefusedUnsafe, Ask(FarWatchState.Idle, false, false, 210_000.0));
-        }
-
-        [Fact]
-        public void TheNextLandedCopyOfALoop_IsFollowedByTheDrone()
-        {
-            Assert.Equal(FarWatchMissionCopyStep.FollowFar,
-                FarWatchGapDecisions.DecideMissionCopyAfterHold(true, true, true, true, 90_000.0, needsGround: true));
-            Assert.Equal(FarWatchMissionCopyStep.HandBackNear,
-                FarWatchGapDecisions.DecideMissionCopyAfterHold(true, true, true, true, 90_000.0));
+            Assert.Equal(FarWatchWatchRequest.RefusedUnsafe, Ask(FarWatchState.Idle, false, false, 51_000.0));
         }
 
         private static Vector3d At(double radius, double deg)
@@ -114,11 +102,22 @@ namespace Parsek.Tests
             string tick = FarWatchSource.Body(FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.cs")),
                 "private void TickFollow()");
             int hand = tick.IndexOf("ShouldHandBackForDistance(state, onShipBody, distToShip)", StringComparison.Ordinal);
-            int ground = tick.IndexOf("KeepsForGround(", StringComparison.Ordinal);
+            int ground = tick.IndexOf("ShipOnlyPassesStandingGhost(", StringComparison.Ordinal);
             int pass = tick.IndexOf("GhostOnlyPassesShip(", StringComparison.Ordinal);
             Assert.True(hand >= 0 && ground > hand && pass > ground);
             string zone = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlight.GhostPositioner.cs"));
             Assert.Contains("|| GhostNeedsGroundView(recIdx, activeVesselDistance)", zone);
+        }
+
+        /// <summary>V, 2027-01-01: W steps through the ships within 50 km of the one you watch.</summary>
+        [Fact]
+        public void SourceGate_WStepsOnlyToShipsNearTheWatchedOne()
+        {
+            string code = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs"));
+            Assert.Contains("return idx == watchedRecordingIndex || IsGhostNearWatchedGhost(idx);",
+                FarWatchSource.Body(code, "internal void CycleToNextWatchable()"));
+            Assert.Contains("watched.ghost.transform, other.ghost.transform) < WatchEnterCutoffMeters",
+                FarWatchSource.Body(code, "private bool IsGhostNearWatchedGhost(int index)"));
         }
     }
 }

@@ -205,7 +205,7 @@ namespace Parsek
             {
                 activeTree.Recordings.TryGetValue(targetRecordingId, out Recording targetRec);
                 ResumedPartCoverage coverage = ResumedSpawnPartCoverage.Evaluate(
-                    targetRec, CollectLivePartPersistentIds(activeVessel));
+                    targetRec, FlightRecorder.ReadPartPersistentIds(activeVessel));
                 if (coverage.Covered
                     && IsDebrisPastLifetimeAtTakeover(activeTree, targetRec, liveUT))
                 {
@@ -367,24 +367,6 @@ namespace Parsek
         {
             yield return new WaitForSeconds(0.5f);
             ScreenMessage("Recording STARTED (resume)", 4f);
-        }
-
-        /// <summary>
-        /// The live vessel's part persistentIds (zero skipped), or an empty list when the
-        /// vessel or its part list is unavailable.
-        /// </summary>
-        private static List<uint> CollectLivePartPersistentIds(Vessel vessel)
-        {
-            var pids = new List<uint>();
-            if (vessel == null || vessel.parts == null)
-                return pids;
-            for (int i = 0; i < vessel.parts.Count; i++)
-            {
-                Part part = vessel.parts[i];
-                if (part != null && part.persistentId != 0)
-                    pids.Add(part.persistentId);
-            }
-            return pids;
         }
 
         /// <summary>
