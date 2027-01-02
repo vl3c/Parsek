@@ -24,7 +24,7 @@ id = "WSH-17-ship-on-its-way-out-of-the-sun-waits"
 # in the second, 10 s in the Tracking Station. (4)(5) none. (6) retry none. (7) exact counts.
 # (8) operator until measured. (9) owed. No mouse, no focus.
 # =====================================================================================
-# STATUS: not flown yet.
+# STATUS: green 2027-01-02 (run 2027-01-01_2344).
 tier = "operator"
 description = "A ship that left the Sun for good stays in sight until it is terminated: a relay probe is put on an open path around the Sun, recorded, and terminated in the Tracking Station minutes later; after a Rewind to Launch its replay flies on along that path in flight, on the map and in the Tracking Station, and keeps its signal node, until the termination"
 instanceProfile = "stock-minimal"
