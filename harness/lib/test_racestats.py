@@ -140,6 +140,15 @@ class TheGamesOwnFolderTests(unittest.TestCase):
                     self.assertEqual(rs.STATUS_FAIL, res.status)
                     self.assertTrue(any("%s has no %s" % (p.name, row) in m for m in res.mismatches))
 
+    def test_every_wrong_date_is_red(self):
+        for p in rs.read_folder(FOLDER):
+            for row in sorted(r for r in p.own if p.shared[r][2] is not None
+                              and rs.COUNTED[r.partition("/")[0]][0] != rs.COUNT):
+                with self.subTest(player=p.name, row=row):
+                    res = judge(resaid(p.player, r"(id = %s\n\t\t\tr = 1\n\t\t\tv = \S+\n\t\t\tut = )\S+"
+                                       % re.escape(row), lambda m: m.group(1) + repr(p.own[row].ut + 30)))
+                    self.assertTrue(any("%s has %s at " % (p.name, row) in m for m in res.mismatches))
+
     def test_a_number_that_no_flight_gives_is_red(self):
         res = judge(resaid(BOB, "id = most-stops\n", "id = splashdown/Kerbin\n"))
         self.assertIn("Bob has splashdown/Kerbin = 1.0, the flights give none", res.mismatches)
@@ -191,6 +200,12 @@ class TheGamesOwnFolderTests(unittest.TestCase):
             with self.subTest(what=what):
                 res = judge(files)
                 self.assertEqual((rs.STATUS_ERROR, True), (res.status, res.unevaluable))
+        path = newest(BOB)
+        seq = int(path.rpartition("/")[2][:-5])
+        later = path.rpartition("/")[0] + "/" + racestructure.standing_name(seq + 1)
+        res = judge(dict(FOLDER, **{later: FOLDER[path][:-40]}))
+        self.assertEqual(rs.STATUS_ERROR, res.status)
+        self.assertTrue(any("his standing %d does not read" % (seq + 1) in e for e in res.errors), res.errors)
         res = judge(FOLDER, block=dict(BLOCK, counted=["ships-crashed"]))
         self.assertEqual(rs.STATUS_ERROR, res.status)
         alone = {k: v for k, v in FOLDER.items() if BOB not in k}

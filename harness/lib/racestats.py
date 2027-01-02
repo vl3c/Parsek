@@ -78,6 +78,8 @@ WORLDS: Mapping[str, World] = {
 HOME = "Kerbin"
 DAY_SECONDS, HOUR_SECONDS = 21600, 3600   # RaceCalendar: days of six hours
 
+DATE_STEP = 2.0   # seconds that the date of a record may be off
+
 COUNT, DATE, TIME, SPEED, LENGTH = "count", "date", "time", "speed", "length"
 
 # Entry -> (unit, whether the lowest value is the best; None for a total, which nobody holds).
@@ -555,8 +557,8 @@ def _flag(node: saveparse.SfsNode, key: str) -> bool:
 
 
 def read_player(player: str, files: Mapping[str, bytes]) -> PlayerNumbers:
-    """``files`` by their path in the player's folder. What he shared with his newest standing that
-    reads, and what this module makes of the flights it names."""
+    """``files`` by their path in the player's folder. What he shared with his newest standing (an
+    older one is read when that does not read, which is an error all the same), and what this module makes of the flights it names."""
     found = PlayerNumbers(player)
     seqs = sorted((int(p[10:-5]) for p in files if re.match(r"^standings/[0-9]{6,9}\.pstd$", p)),
                   reverse=True)
@@ -566,6 +568,7 @@ def read_player(player: str, files: Mapping[str, bytes]) -> PlayerNumbers:
         if racestructure.read_standing(data, player, found.seq)[0] is not None:
             node = saveparse.parse_sfs(data.decode("utf-8")).root.first("STANDING")
             break
+        found.errors.append("his standing %d does not read" % found.seq)
     if node is None:
         found.errors.append("no standing of his reads")
         return found
@@ -676,6 +679,9 @@ def compare_player(player: PlayerNumbers) -> Tuple[List[str], int]:
                          % (player.name, row, theirs[1], mine.value))
         elif unit != COUNT and theirs[2] is None:
             wrong.append("%s has %s with no date" % (player.name, row))
+        elif unit != COUNT and abs(theirs[2] - mine.ut) > DATE_STEP:
+            wrong.append("%s has %s at %.1f, the flights give %.1f"
+                         % (player.name, row, theirs[2], mine.ut))
     return wrong, judged
 
 

@@ -28,9 +28,9 @@ tier = "operator"
 # THE EXPECTED NUMBERS in the patterns are not chosen: Race66LaneLogTests (xUnit) counts both saves with the
 # game's own code and test_racestats.py counts the same flights by rules of its own, and they agree.
 #
-# WHEN THE NUMBERS GO OUT. Counting runs in frames in which the exchange has nothing to do, and a number goes out
-# with the look AFTER it was counted. So each half waits 15 s after its last flight is out and then asks for one
-# more look.
+# WHEN THE NUMBERS GO OUT. Counting runs in frames in which the exchange has nothing to do, a share with the
+# numbers follows within a second, and `sync` waits for both. The 15 s and the one more look after them are
+# there so that a count that begins late is in the folder too.
 #
 # HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race66LaneLogTests plays both halves on the disk through the game's
 # own exchange and counting, matches every pattern of both, and turns each red by a defect.
@@ -39,8 +39,8 @@ tier = "operator"
 #   - PARSEK-FAIL(race-stats): the harness log names each row with both values (`raceStats: ...`). A product
 #     defect, unless racestats.py is what is wrong: read the flight that the row names first.
 #   - INVALID(race-parse) with `raceStats: nobody's flights give ...`: a save was changed, not the product.
-#   - no `own numbers:` with `notAsked=none` before race66-counted: the 15 s were too few on this PC. Read the
-#     `flights counted:` line's date and lengthen the wait; not a finding, unless the counting never ends.
+#   - no `own numbers:` with `notAsked=none` before race66-counted: `sync` did not wait for the
+#     numbers, or the counting never ends. Read the `flights counted:` line: a finding.
 #   - a wait of a minute and `Message posted` in between are fine: nothing here reads messages.
 #   - MISSION-FLAKE in the hop: the other half reads partner-lost. Run the pair again.
 #
@@ -183,7 +183,7 @@ required = [
   "MISSIONMARK label=race66-in ut=[\\s\\S]*?\\[RaceStats\\] flights counted: flights=1[5-7] ships=\\d+ rows=[23]\\d [\\s\\S]*?\\[RaceStats\\] own numbers: seq=(\\d+) rows=[34]\\d repeated=0 notAsked=none\\s[\\s\\S]*?MISSIONMARK label=race66-counted ut=",
 
   # ---- Bob's numbers, with every file of his flights, and both players' records side by side ----
-  "MISSIONMARK label=race66-counted ut=[\\s\\S]*?racecommand sync: lastSync=\\S+ [^\\n]*rivals=1 rival1=p_2{32},[2-9],22,([1-9]\\d*)/\\1\\s[\\s\\S]*?MISSIONMARK label=race66-met ut=",
+  "MISSIONMARK label=race66-counted ut=[\\s\\S]*?racecommand sync: lastSync=\\S+ [^\\n]*rivals=1 rival1=p_2{32},[1-9],22,([1-9]\\d*)/\\1\\s[\\s\\S]*?MISSIONMARK label=race66-met ut=",
   # The last ones of the log: a board is told when it changed, so perhaps before race66-counted.
   "\\[RaceStats\\] Records compared: players=2 lines=\\d+ numbers=\\d+ notCounting=0 olderRule=0 held (?=[^\\n]*\\bsplashdown/Kerbin=p_1{32}@59958\\s)(?=[^\\n]*\\bsupply-flight=p_2{32}@17594\\s)(?=[^\\n]*\\bpeak/Kerbin=p_1{32}@875\\s)(?=[^\\n]*\\bfastest-ship=p_1{32}@3196\\s)(?=[^\\n]*\\bfastest-to-orbit=p_1{32}@260\\s)(?=[^\\n]*\\bfastest-docking=p_2{32}@16080\\s)(?=[^\\n]*\\blongest-mission=p_1{32}@57600\\s)(?=[^\\n]*\\bsupply/LiquidFuel=p_2{32}@80\\s)[^\\n]*\\n(?:(?!\\[RaceStats\\] Records compared: )[\\s\\S])*?MISSIONMARK label=race66-met ut=",
 ]
