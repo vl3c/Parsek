@@ -182,6 +182,73 @@ namespace Parsek.Tests
             Assert.True(all < 20000, all + " ms");
         }
 
+        /// <summary>
+        /// The times of one pass over a save that is not in the repository: set PARSEK_STATS_SAVE to its folder. It says how long and
+        /// how many, and never what anything is called.
+        /// </summary>
+        [Fact]
+        public void TheTimesOfASaveOfYourOwn()
+        {
+            string dir = Environment.GetEnvironmentVariable("PARSEK_STATS_SAVE");
+            if (string.IsNullOrEmpty(dir))
+                return;
+            List<RecordingTree> trees = FlightFactsCorpus.Load(dir);
+            List<Recording> flights = FlightFactsCorpus.FlightsOf(trees);
+            List<RecordingSupersedeRelation> supersedes = FlightFactsCorpus.SupersedesOf(dir);
+            // The first round has the time of compiling in it.
+            for (int round = 1; round <= 2; round++)
+            {
+                output.WriteLine("round " + round + ": missions=" + trees.Count + " flights=" + flights.Count);
+                var memory = new FlightFactsMemory();
+                var reading = new FlightFactsPass(flights, memory, FlightFactsBodies.Of);
+                Time("reading", reading.Step);
+                output.WriteLine("  samples=" + flights.Sum(r => r.TrackSections?.Sum(s => (s.frames?.Count ?? 0) + (s.checkpoints?.Count ?? 0)) ?? 0));
+                FlightLinks links = Time("links", FlightLinkReader.Steps(trees, supersedes, null));
+                List<ShipFacts> ships = null;
+                Time("join", () => (ships = FlightFactsCorpus.ShipsOf(links, memory)) == null);
+                var facts = new OwnFacts { Ships = ships, Worlds = FlightFactsBodies.Names, StartWorld = "Kerbin" };
+                facts.Trips = Time("trips", ShipTrips.Steps(ships, "Kerbin"));
+                var meetings = new FlightMeetings();
+                facts.Meetings = Time("pairs", meetings.Steps(ships, flights, FlightFactsBodies.Of));
+                Time("pairs again", meetings.Steps(ships, flights, FlightFactsBodies.Of));
+                double all = 0;
+                foreach (StatEntry entry in StatTable.Entries.Where(e => e.ReadsShips))
+                {
+                    Stopwatch clock = Stopwatch.StartNew();
+                    OwnStats.Ask(facts, FlightFactsCorpus.Worlds, GameCalendar.StockKerbin, new[] { entry });
+                    double ms = clock.Elapsed.TotalMilliseconds;
+                    all += ms;
+                    if (ms > 1)
+                        output.WriteLine("  rule " + entry.Id + " ms=" + ms.ToString("F1"));
+                }
+                output.WriteLine("  ships=" + ships.Count + " trips=" + facts.Trips.Count + " meetings=" + facts.Meetings.Count + " rules ms=" + all.ToString("F1"));
+            }
+        }
+
+        private void Time(string what, Func<bool> step)
+        {
+            double all = 0, longest = 0;
+            int steps = 0;
+            bool goesOn;
+            do
+            {
+                Stopwatch clock = Stopwatch.StartNew();
+                goesOn = step();
+                double ms = clock.Elapsed.TotalMilliseconds;
+                all += ms;
+                longest = Math.Max(longest, ms);
+                steps++;
+            }
+            while (goesOn);
+            output.WriteLine("  " + what + ": steps=" + steps + " ms=" + all.ToString("F1") + " longestStepMs=" + longest.ToString("F1"));
+        }
+
+        private T Time<T>(string what, IEnumerator<T> steps) where T : class
+        {
+            Time(what, () => steps.MoveNext() && steps.Current == null);
+            return steps.Current;
+        }
+
         /// <summary>The missions of a third of the fixtures as one player's.</summary>
         [Fact]
         public void ALargeGameIsLinkedInSmallSteps()

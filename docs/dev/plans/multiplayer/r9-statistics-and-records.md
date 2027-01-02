@@ -264,6 +264,9 @@ Measured 2027-01-02 on the committed fixtures (mono, a cloud machine, so the PC 
 | Pairs | under 0.1 ms where no two launches met low in the air, as in every fixture; each pair that did is a step of its own, read once |
 | Round a world | 0.1 ms for a way of 350 degrees that never closes; 50 to 150 ms before by estimate. Hours of circles just outside the goal (3,000 degrees of them) still take 150 ms |
 
+On a save that is not in the repository: `PARSEK_STATS_SAVE=<folder of the save>` and the test `FlightFactsCorpusTests.TheTimesOfASaveOfYourOwn`. It prints times and
+numbers, no names (`dotnet test --logger "console;verbosity=detailed"`; of the mono runner only `-xml FILE` has the output). Its first round has the time of compiling in it.
+
 ## 7. Steps, each a pull request
 
 1. **R9-01** the plan and the rulings in the design (this file, 4.3, 6.1, 7.13, 10, 11).
