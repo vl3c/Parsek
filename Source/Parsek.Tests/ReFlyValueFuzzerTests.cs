@@ -244,6 +244,9 @@ namespace Parsek.Tests
             internal readonly ParsekScenario Scenario;
             /// <summary>Records a time travel (loaded UT, load kind); null where the run has none.</summary>
             internal Action<double, string> NoteTimeTravel;
+            /// <summary>Science rows the replay pays 0 (their subject is full): the walk leaves them
+            /// Effective, and design 2.12 says they seal no slot.</summary>
+            internal HashSet<string> PaidNothing = new HashSet<string>();
             internal int Op;
             internal double Clock;
             internal int NextId;
@@ -541,12 +544,14 @@ namespace Parsek.Tests
                     string.Join(",", liveSealing.Select(x => x.ActionId)) + $"], the pure parts retireSet={retire.Count} " +
                     "sealing=[" + string.Join(",", sealing.Select(x => x.ActionId)) + "]");
 
+            c.PaidNothing = c.NoteTimeTravel != null ? ScienceRowsPaidNothing(l, clock) : new HashSet<string>();
+
             // SEAL oracle: any counted row off the design's loss list seals the slot.
             foreach (var row in retire)
             {
                 bool counted;
                 gateWalk.EffectiveByActionId.TryGetValue(row.ActionId, out counted);
-                if (!DesignLossRow(row) && counted && !sealing.Contains(row))
+                if (!DesignLossRow(row) && counted && !c.PaidNothing.Contains(row.ActionId) && !sealing.Contains(row))
                     Fail(c, where, $"open slot retires a counted non-loss row {Describe(row)}");
                 if (DesignLossRow(row) && sealing.Contains(row))
                     Fail(c, where, $"a loss row seals the slot {Describe(row)}");
@@ -682,7 +687,7 @@ namespace Parsek.Tests
                 if (afterIds.Contains(x.ActionId)) continue;
                 bool counted;
                 gateWalk.EffectiveByActionId.TryGetValue(x.ActionId, out counted);
-                if (!DesignLossRow(x) && counted)
+                if (!DesignLossRow(x) && counted && !c.PaidNothing.Contains(x.ActionId))
                     Fail(c, where, $"merge retired a counted non-loss row {Describe(x)}");
             }
 
@@ -787,10 +792,18 @@ namespace Parsek.Tests
             {
                 string subject = SubjectIds[c.Rng.Next(SubjectIds.Length)];
                 float cap = c.SubjectCap[subject];
+                float most = cap;
+                if (c.NoteTimeTravel != null)
+                {
+                    // With time travel modelled, stock pays only what the subject has left.
+                    most -= Els().Where(a => a.UT <= ut).Concat(flight)
+                        .Where(a => a.Type == GameActionType.ScienceEarning && a.SubjectId == subject).Sum(a => a.ScienceAwarded);
+                    if (most < 1.1f) return null;
+                }
                 return new GameAction
                 {
                     ActionId = c.Id("sci"), Type = GameActionType.ScienceEarning, UT = ut, RecordingId = rec,
-                    SubjectId = subject, SubjectMaxValue = cap, ScienceAwarded = Amount(c.Rng, 1f, cap),
+                    SubjectId = subject, SubjectMaxValue = cap, ScienceAwarded = Amount(c.Rng, 1f, most),
                     Method = ScienceMethod.Recovered,
                 };
             }

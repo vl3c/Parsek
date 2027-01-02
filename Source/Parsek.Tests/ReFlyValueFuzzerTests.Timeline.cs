@@ -81,6 +81,8 @@ namespace Parsek.Tests
 
             string summary = string.Join(" ", reached.Select(kv => kv.Key + "=" + kv.Value.ToString(IC)));
             output.WriteLine("Timeline fuzzer: " + iterations.ToString(IC) + " careers [" + summary + "]");
+            // Replaying one failing career (PARSEK_FUZZ_SEED with 1 iteration) reaches little.
+            if (iterations < TimelineDefaultIterations) return;
             foreach (string what in new[]
             {
                 "launch", "launchRefused", "purchase", "purchaseRefused", "boughtEarlier", "rewind",
@@ -602,6 +604,35 @@ namespace Parsek.Tests
             return earned;
         }
 
+        /// <summary>A world-first pays its best award once, a contract and each of its
+        /// parameters once, and a science subject never more than it holds.</summary>
+        private void AssertEachRewardPaidOnce(Career c, Dictionary<string, double> earned, string where)
+        {
+            foreach (var kv in earned)
+            {
+                string name = kv.Key.Substring(kv.Key.IndexOf(' ') + 1);
+                double once;
+                if (kv.Key == "milestone " + RecordId || kv.Key.StartsWith("recovery ", StringComparison.Ordinal)) continue;
+                if (kv.Key.StartsWith("milestone ", StringComparison.Ordinal))
+                    once = Els().Where(a => a.MilestoneId == name && a.Type == GameActionType.MilestoneAchievement).Max(a => a.MilestoneFundsAwarded);
+                else if (kv.Key.StartsWith("contract ", StringComparison.Ordinal))
+                    once = c.Contracts.First(s => s.Id == name).FundsReward;
+                else if (kv.Key.StartsWith("parameter ", StringComparison.Ordinal))
+                    once = c.Contracts.First(s => name.StartsWith(s.Id + "/", StringComparison.Ordinal)).ParamFunds[name[name.Length - 1] - '0'];
+                else
+                    once = c.SubjectCap[name];
+                if (kv.Value > once + Eps)
+                    Fail(c, where, $"{kv.Key} paid {R(kv.Value)}, once is {R(once)}");
+            }
+        }
+
+        private static HashSet<string> ScienceRowsPaidNothing(List<GameAction> rows, double clock)
+        {
+            RecalculationEngine.Recalculate(LedgerOrchestrator.Modules, new List<GameAction>(rows), null, clock);
+            return new HashSet<string>(rows.Where(a => a.Type == GameActionType.ScienceEarning && !(a.EffectiveScience > 0f))
+                .Select(a => a.ActionId), StringComparer.Ordinal);
+        }
+
         private static void Add(Dictionary<string, double> map, string key, double amount)
         {
             double have;
@@ -618,6 +649,7 @@ namespace Parsek.Tests
                 if (now < kv.Value - Eps)
                     Fail(c, where, $"earned value lost: {kv.Key} {R(kv.Value)} -> {R(now)}");
             }
+            AssertEachRewardPaidOnce(c, after, where);
             double paid;
             after.TryGetValue("milestone " + RecordId, out paid);
             var steps = new HashSet<int>(Els().Where(a => a.MilestoneRecordBand != null).SelectMany(a => a.MilestoneRecordBand).Select(b => b.Index));
@@ -633,6 +665,10 @@ namespace Parsek.Tests
             if (first != Digest(c)) Fail(c, "replay", "a second replay differs");
 
             var walk = Walk(Els(), c.DeadlineClock());
+            bool shareTaken = ConversionTakenAheadOfACommittedCost();
+            foreach (var s in walk.Samples)
+                if (!shareTaken && (s.Funds < -Eps || s.Science < -Eps))
+                    Fail(c, "pools", $"below 0 at ut={R(s.UT)}: funds={R(s.Funds)} science={R(s.Science)}");
             double at = c.Rng.NextDouble() * (c.DeadlineClock() + 10.0);
             foreach (double ut in new[] { c.Clock, at })
             {
@@ -651,6 +687,18 @@ namespace Parsek.Tests
             if (first != loaded) Fail(c, "replay", "a save and load changed the career:\n  before " + first + "\n  after  " + loaded);
         }
 
+        /// <summary>The one known way below 0 with no purchase at fault (todo
+        /// STRATEGY-SHARE-LEAVES-A-COMMITTED-COST-SHORT, the owner decides): a strategy switched
+        /// on after a rewind takes its share of a reward a committed cost already relied on.</summary>
+        private static bool ConversionTakenAheadOfACommittedCost()
+        {
+            var els = Els();
+            return els.Any(leg => leg.FundsSpendingSource == FundsSpendingSource.StrategyConverter
+                && leg.Type == GameActionType.FundsSpending
+                && els.Any(cost => cost.UT > leg.UT && cost.CaptureSequence < leg.CaptureSequence
+                    && ReservedFloorPlan.IsAnyPoolCostRow(cost)));
+        }
+
         private static string Digest(Career c)
         {
             var sb = new StringBuilder();
@@ -664,8 +712,7 @@ namespace Parsek.Tests
 
         private static int ResolveSeedOffset()
         {
-            int n;
-            return int.TryParse(Environment.GetEnvironmentVariable("PARSEK_FUZZ_SEED"), NumberStyles.Integer, IC, out n) && n > 0 ? n : 0;
+            return FuzzSettings.SeedOffset;
         }
     }
 }

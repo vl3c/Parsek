@@ -580,8 +580,27 @@ namespace Parsek.Tests.Logistics
             RunRandomTimeline(seed, withVesselOrigin: true);
         }
 
+        /// <summary>More random timelines: a few by default, a deep sweep with
+        /// PARSEK_FUZZ_ITERATIONS, other ones with PARSEK_FUZZ_SEED.</summary>
+        [Fact]
+        public void RandomTimeline_MoreSeeds()
+        {
+            int count = FuzzSettings.Iterations > 0 ? FuzzSettings.Iterations : 4;
+            for (int i = 0; i < count; i++)
+            {
+                ResetStores();
+                logLines.Clear();
+                RunRandomTimeline(1000 + FuzzSettings.SeedOffset + i, withVesselOrigin: i % 2 == 0);
+            }
+        }
+
+        private static string Career() => Ledger.BuildSaveNode().ToString();
+
         private void RunRandomTimeline(int seed, bool withVesselOrigin)
         {
+            Ledger.AddAction(new GameAction { ActionId = "seed", Type = GameActionType.FundsInitial, InitialFunds = 25000f });
+            Ledger.AddAction(new GameAction { ActionId = "buy", Type = GameActionType.FundsSpending, UT = Anchor + 500.0, FundsSpent = 9000f });
+            string career = Career();
             var rng = new Random(seed);
             double startTank = 100.0 * rng.Next(0, 4);
             tank = startTank;
@@ -666,6 +685,8 @@ namespace Parsek.Tests.Logistics
 
                 AssertInvariants(model, startTank, trace.ToString());
                 AssertOriginDrawdown(model, trace.ToString());
+                // Supply routes carry no money (logistics design 10.6): the career is untouched.
+                if (career != Career()) Assert.True(false, "a supply route changed the career ledger: " + trace);
             }
 
             // The run did something: deliveries were decided and load-backs were drawn (the

@@ -331,6 +331,14 @@ Not done: a base on the ground says how far away it is, not the coordinates of i
 - Today: you reach such a ship with `[` / `]`, or a parked one, run an experiment and leave. No recording starts, unless something else changed. With no recording there is no replay to come back from, so what is at risk is only that the science has no flight on the timeline.
 - Cause: `ParsekFlightPostSwitchAutoRecord` has no science trigger.
 
+## STRATEGY-SHARE-LEAVES-A-COMMITTED-COST-SHORT: a strategy switched on after a rewind takes its share of a reward a later purchase relied on, and funds go below 0 [FOUND 2027-01-02 by the timeline fuzzer, about 1 career in 4,000 (careers 903605 and 1304787); career, low; OPEN, the owner decides]
+
+- Example: a flight reaches the Minmus flyby on day 11 and is paid 4,100, which pays for a launch on day 13. The player rewinds, switches on a strategy that turns a share of the funds into science, and reaches the flyby on day 3. The reward is now paid on day 3, less 1,025 for the strategy. On day 13 the launch is 870 short and funds go below 0, until later income fills them up.
+- No purchase or launch is at fault: the click that started the strategy was covered.
+- The design says two things. 3.13 "Cases that need no rule of their own": a converter's share follows the case of the reward it comes from. 3.13 part 4 and the plan (2.3): a conversion leg is a cost, charged in full, because the strategy pays its science in full. The code does the second, on purpose.
+- Ways: (a) leave it, later income repays it; (b) stop the share at what later costs need and carry the rest as a debt, like a penalty: funds stay at 0 or above, and the science is paid before its price is; (c) refuse to start a strategy after a rewind while a committed cost lies ahead.
+- The fuzzer leaves this one shape out of its "never below 0" check (`ConversionTakenAheadOfACommittedCost`); remove that with the fix.
+
 ## FREEZE-ON-LOAD-ONCE: the game stood still right after a large career came up in flight, once [FOUND 2027-01-01 by lane RSC-19 on the modded copy; cause unknown, high while open]
 
 - Should: a save that loads goes on to play.
