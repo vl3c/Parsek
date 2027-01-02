@@ -47,6 +47,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.LongWait, Route, "kerbin-station-mun-station-eve-station").Meets(),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-stretched-duna-station-second-duna-station").Gap(S5Stay, Wait(520460)),
             Row(Situations.PlanetToPlanet, Route, "kerbin-stretched-duna-station-second-duna-station").Gap(S5Stay, Wait(520460)),
+            Row(Situations.PlanetToPlanet, Loop, "kerbin-dres-station-tilted-dres-station").Gap(S5Stay, Wait(395328)),
+            Row(Situations.PlanetToPlanet, Route, "kerbin-dres-station-tilted-dres-station").Gap(S5Stay, Wait(395328)),
             Row(Situations.StationToPlanet, Loop, "kerbin-stretched-mun-station-stretched-duna-station").Meets(),
             Row(Situations.StationToPlanet, Route, "kerbin-stretched-mun-station-stretched-duna-station").Gap(S5Stay, Wait(3319)),
             Row(Situations.StationToPlanet, Loop, "kerbin-station-minmus-station-duna-orbit").Meets(),

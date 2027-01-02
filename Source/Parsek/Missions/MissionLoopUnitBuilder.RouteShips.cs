@@ -120,9 +120,8 @@ namespace Parsek
         /// <summary>
         /// One ship of a supply route that has several under way, as it left where a pushed station changed its launch so that the
         /// ship would be somewhere else at once (<see cref="IsLostIn"/>). Its launch keeps its number and its window, so the
-        /// others count on and its cargo is handed over once, when <paramref name="unit"/> docks: up to a lap from when it is
-        /// seen to, or days where it waits docked whole laps. Until both runs of that launch are over nothing of <paramref name="unit"/>'s is drawn. What it left by is
-        /// saved with it (<see cref="SaveRuns"/>).
+        /// others count on and its cargo is handed over once, when the ship as it left docks (<c>RouteLoopClock.DockCycleIndexAt</c>).
+        /// Until both runs of that launch are over nothing of <paramref name="unit"/>'s is drawn. What it left by is saved with it (<see cref="SaveRuns"/>).
         /// </summary>
         private static GhostPlaybackLogic.LoopUnit KeepsShipOfSeveral(
             Mission mission, in GhostPlaybackLogic.LoopUnit unit, IReadOnlyList<Recording> rows, double nowUT, IStationGeometrySource source)

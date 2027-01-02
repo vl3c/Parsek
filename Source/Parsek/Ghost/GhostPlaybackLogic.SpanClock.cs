@@ -560,8 +560,8 @@ namespace Parsek
             internal EarlierLoopRun EarlierRun { get; }
 
             /// <summary>The run in the air of a supply route as it is drawn, where a station was moved since it left: the same
-            /// launches by the same numbers, on the path of that time. The launches, the cargo and the holds are this unit's
-            /// all the same, so only what draws asks for it (<see cref="At"/>). So is a loop's ship that was up when the speed limits grew
+            /// launches by the same numbers, on the path of that time. The launches and the holds are this unit's
+            /// all the same: what draws asks for it (<see cref="At"/>), and what pays a dock (<c>RouteLoopClock.DockCycleIndexAt</c>). So is a loop's ship that was up when the speed limits grew
             /// with the home planet and left its launches as they were. Null on every other unit. Runtime-only, never persisted.</summary>
             internal EarlierLoopRun ShipOnItsWay { get; }
 
