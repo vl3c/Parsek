@@ -687,6 +687,14 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
+## LOOP-COUNTS-FROM-0-AFTER-A-STATION-LOADS: a loop between planets takes a station you only visited for one that moved [FILED 2027-01-02, lane FFL-42 red (`2027-01-02_0012`), on main before PR #4284 too; OPEN; mission loops, low]
+
+- What happens: while a looped ship is on its way, the player loads a station it docks with. The loop then takes the station as changed (`its launches changed with its stations` in the log), finishes the ship as it left and counts its next launches from 0. Ship, launch times and docks are right: in FFL-42 all three runs leave when they did on 2026-12-26 and the third docks at 0.00 and 0.01 m.
+- Cause: loading a station changes its orbit by a hair, and `FinishesItsRun` (`MissionLoopUnitBuilder.HandOver.cs`) asks for the same arrival to 0.01 s (`SameArrivalStation`). In a test without the game a push of 0, read anew, is enough, on main as on PR #4284. FFL-180 met the same on 2026-12-31, and its lane takes both numbers.
+- To find out: whether the watch hand-over, the run history or anything done once per run hangs on the number. If so the comparison needs a tolerance that fits a loaded station; if not, FFL-42 takes both numbers as FFL-180 does.
+
+---
+
 ## TWO-STATIONS-OF-ONE-MOON: some loops and routes to two stations round one moon still miss them, step or leave seldom [the fault itself FIXED 2026-12-31 (1.0.7), lanes FFL-188, FFL-189, FFL-192 and FFL-197 green; OPEN: the shapes below; mission loops and supply routes, low]
 
 - Built: the ship waits at each stop until the next is in place (the row `each-stop`, "Where a wait goes" of `route-and-loop-rules.md`), also with a low orbit on the way home and with a stop at both moons. A Kerbin station some 10 km or less from the height of the low orbit, or a second ship beside it there, keeps the old timing.

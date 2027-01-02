@@ -3,7 +3,7 @@ id = "FFL-206-supply-ship-to-eve-when-a-station-is-pushed"
 # =====================================================================================
 # A SUPPLY SHIP IS ON ITS WAY FROM A KERBIN STATION TO A MUN STATION AND ONE ROUND EVE, ON A ROUTE WITH SEVERAL SHIPS, WHEN THE PLAYER NUDGES THE STATION
 # IT LEFT: IT STAYS WHERE IT IS, DOCKS ROUND EVE AT ITS OWN TIME AND DELIVERS ONCE.
-# AUTHORED 2027-01-01, not flown yet. Flown dry by `RouteTimelineLaneTests`.
+# AUTHORED 2027-01-01. Green on its first flight, `2027-01-01_2311` (237 s, commit 2ab5d5980c). Flown dry by `RouteTimelineLaneTests`.
 #
 # In gameplay terms: this flight was longer than the time between two ways to Eve, so the route flies it with two ships in turn. Such a route asked no
 # ship under way whether the nudge had moved its launch: the ship was gone, or thousands of km away (todo LOOP-MISSES-A-STATION-PUSHED-WHILE-ON-ITS-WAY).

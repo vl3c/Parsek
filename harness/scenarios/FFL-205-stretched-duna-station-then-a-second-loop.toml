@@ -3,7 +3,7 @@ id = "FFL-205-stretched-duna-station-then-a-second-loop"
 tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT TO A DUNA STATION ON A STRETCHED ORBIT AND ON TO A SECOND ONE, WHICH IT FINDS IN PLACE.
-# AUTHORED 2027-01-01, not flown yet.
+# AUTHORED 2027-01-01. Green on its first flight, `2027-01-01_2301` (429 s, commit 2ab5d5980c).
 #
 # In gameplay terms: two stops at stations round Duna, the first on an orbit stretched by 0.05. The ship left the first as it was recorded, and the second
 # station stood 800 to 1,030 km away (todo LOOP-START-STILL-WAITS-AT-THE-EDGE). Now it stays docked until the second is in place.
