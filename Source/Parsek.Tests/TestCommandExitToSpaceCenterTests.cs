@@ -130,6 +130,26 @@ namespace Parsek.Tests
             Assert.Equal(expectedQuit, quit);
         }
 
+        [Theory]
+        [InlineData(null, null, false)]
+        [InlineData("ask", null, true)]
+        [InlineData("Ask", TestCommandExitToSpaceCenter.SiteQuestionArgInvalidReason, false)]
+        [InlineData("", TestCommandExitToSpaceCenter.SiteQuestionArgInvalidReason, false)]
+        public void SiteQuestionArg_TakesAskOnly(string raw, string reason, bool asks)
+        {
+            Assert.Equal(reason, TestCommandExitToSpaceCenter.ParseSiteQuestion(raw, out bool ask));
+            Assert.Equal(asks, ask);
+        }
+
+        [Fact]
+        public void SiteQuestionToken_NamesTheShip_OrNone_OrWaits()
+        {
+            Assert.Null(TestCommandExitToSpaceCenter.SiteQuestionToken(false, 0u, false));
+            Assert.Null(TestCommandExitToSpaceCenter.SiteQuestionToken(true, 0u, false));
+            Assert.Equal("none", TestCommandExitToSpaceCenter.SiteQuestionToken(true, 0u, true));
+            Assert.Equal("42", TestCommandExitToSpaceCenter.SiteQuestionToken(true, 42u, false));
+        }
+
         [Fact]
         public void QuitWithoutSavingGate_ProceedsWhenThePrefixFollowsTheSave_ElseTheSavingGate()
         {

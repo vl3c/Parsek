@@ -180,6 +180,7 @@ namespace Parsek
             rec.SplitRuleVersion = VersionForNewRows();
             rec.SplitPending = true;
             rec.SplitCommitEnd = false;
+            rec.WholeSitePutAway = true;
         }
 
         /// <summary>

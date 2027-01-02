@@ -203,6 +203,13 @@ namespace Parsek
                 return UnknownCopyPlace(key, shipText, "no latitude, longitude or altitude");
 
             double lat = copy.Latitude, lon = copy.Longitude;
+            if (CopyWaitsForSpaceCenter(snapshot, body.name, body.isHomeWorld, lat, lon, body.Radius))
+            {
+                var held = new HeldShipPlace { Taken = true, Waits = true, Blocker = WaitsForSpaceCenterBlocker };
+                LogCopyPlace(held, key, shipText, site, string.Format(ic,
+                    "lat={0:F6} lon={1:F6} on a launch site, and the player is in flight", lat, lon));
+                return held;
+            }
             SpawnBox box = ResolveSpawnBox(standIn, snapshot, null, body, placedByOrbit: false);
             var (taken, _, blocker, _) = NotInTheWay.Without(beside, () => AskPlace(
                 asker, body, snapshot, box, body.GetWorldSurfacePosition(lat, lon, alt), site));

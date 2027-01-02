@@ -12953,6 +12953,10 @@ namespace Parsek.InGameTests
             var captured = new List<string>();
             System.Action<string> prevObserver = ParsekLog.TestObserverForTesting;
             ParsekLog.TestObserverForTesting = line => captured.Add(line);
+            // On a launch pad a kerbal waits for the Space Center while the player flies; the walk is the
+            // subject here, not that wait.
+            System.Func<bool> prevInFlight = Parsek.VesselSpawner.InFlightOverrideForTesting;
+            Parsek.VesselSpawner.InFlightOverrideForTesting = () => false;
 
             try
             {
@@ -13157,6 +13161,7 @@ namespace Parsek.InGameTests
             finally
             {
                 ParsekLog.TestObserverForTesting = prevObserver;
+                Parsek.VesselSpawner.InFlightOverrideForTesting = prevInFlight;
                 // Recover the spawned vessel. spawnedVessel may still be null if an assertion
                 // between the spawn call and the FindVesselByPid assignment threw (e.g. on a
                 // regressed build), so fall back to the recorded spawn pid rather than leaking

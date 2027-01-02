@@ -53,6 +53,9 @@ namespace Parsek
         /// <summary>The recording is a ghost-chain tip whose spawn is blocked by a vessel
         /// in the way (<c>GhostChain.SpawnBlocked</c>); the chain path keeps retrying.</summary>
         internal bool ChainSpawnBlocked;
+        /// <summary>The ship stands on a launch site and waits for the Space Center
+        /// (<see cref="VesselSpawner.WaitsForSpaceCenter"/>).</summary>
+        internal bool WaitsForSpaceCenter;
         internal int SpawnAttempts;
         internal bool TerminalSpawnCannotSpawnSafely;
         internal bool TerminalSpawnSafetyDeferred;
@@ -94,6 +97,8 @@ namespace Parsek
             "its flight ended parked at the launch site, which leaves no vessel";
         internal const string ReasonCollisionBlocked =
             "something is in the way of its spawn spot";
+        internal const string ReasonWaitsForSpaceCenter =
+            "it stands on a launch site and comes back at the Space Center";
         internal const string ReasonLoadFailed =
             "the game could not load the vessel";
         internal const string ReasonAbandonedUnknown =
@@ -184,6 +189,9 @@ namespace Parsek
 
             if (input.SpawnAttempts >= VesselSpawner.MaxSpawnAttempts)
                 return Outcome(SpawnWarpOutcomeKind.Refused, ReasonLoadFailed, "attempts-exhausted");
+
+            if (input.WaitsForSpaceCenter)
+                return Outcome(SpawnWarpOutcomeKind.Held, ReasonWaitsForSpaceCenter, "waits-for-space-center");
 
             if (!(input.ElapsedSeconds >= TimeoutSeconds))
                 return Outcome(SpawnWarpOutcomeKind.Pending, string.Empty, "pending");

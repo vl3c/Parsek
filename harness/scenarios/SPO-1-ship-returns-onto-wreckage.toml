@@ -33,7 +33,8 @@
 # missing and Bill on the pad nobody is left for a pod, and stock asks once more about a ship that
 # nobody can control (PreFlightTests.NoControlSources). A probe core needs nobody.
 # SECOND FLIGHT `2027-01-02_0802` (aab2c5a4b9): all as designed, red only because one pattern wanted the probe's `complete`
-# line before stock's `Switching To Vessel`; stock writes its own line first. The order is corrected and read over that log.
+# line before stock's `Switching To Vessel`; stock writes its own line first. The order is corrected.
+# GREEN: `2027-01-02_0811` (09530b8a47, 87 s).
 # Still a guess: a recovered kerbal's ledger row in a sandbox save, not pinned.
 #
 # NOT SHOWN HERE: the same place asked for while flying (loaded colliders), the kerbal standing in the

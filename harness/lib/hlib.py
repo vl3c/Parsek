@@ -639,6 +639,14 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # No RP. Consumer:
                                         # LS-1-launch-site-clear-claimed-vessel.
                                         "launch-site-claim",
+                                        # runway-old-flight: ONE committed
+                                        # recording without the 1.0.7 mark
+                                        # (`wholeSitePutAway`): a probe that
+                                        # ends Landed 1 km down the KSC runway
+                                        # at UT 160, on miner-pad-neighbour.
+                                        # `--filter InjectRunwayOldFlight`.
+                                        # No RP. Consumer: RWY-1.
+                                        "runway-old-flight",
                                         # rescan-substitute: ONE committed
                                         # single-recording tree APPENDED to
                                         # rover-relay-c-recorded's own
@@ -4513,7 +4521,10 @@ UIACTION_POPUP_VALUES: Tuple[str, ...] = (
     # `deletedormantroute` is the one most likely to answer dialog-target-unavailable on
     # a committed fixture - a save with routes but none dormant is the normal shape, and
     # only a rewound one grows that bubble.
-    "deleteroute", "deletedormantroute")
+    "deleteroute", "deletedormantroute",
+    # The launch site question (owner ruling 2027-01-02), at the Space Center over the first
+    # ship on a pad or runway; dialog-target-unavailable when none stands there.
+    "siterecover")
 
 # `op=dismiss press=`: press one button instead of dismissing the popup outright.
 #
@@ -4521,7 +4532,8 @@ UIACTION_POPUP_VALUES: Tuple[str, ...] = (
 # confirms MUTATE the save - a route delete is permanent, a seal is permanent, a warp
 # moves UT - so a census lane that pressed them would destroy the fixture it is
 # photographing. The seam refuses every mutating confirm (`press-not-allowed`) but
-# `Fast-Forward`, which only moves the clock (lane LVF-2).
+# `Fast-Forward`, which only moves the clock (lane LVF-2), and the launch site question's two,
+# `Recover` and `Fly`: that dialog has no cancel and comes back when it is not answered.
 #
 # All happen to be single words, and that is NOT load-bearing - an earlier version of this
 # comment said it was. The wire percent-encodes the space, % and = alike (TestCommandProtocol
@@ -4529,7 +4541,7 @@ UIACTION_POPUP_VALUES: Tuple[str, ...] = (
 # button reads "No, cancel" needs no encoder work. The set is closed only because it is small
 # and fixed, which is what lets a typo'd press= fail pre-launch instead of after a KSP boot.
 UIACTION_PRESS_KEY = "press"
-UIACTION_PRESS_VALUES: Tuple[str, ...] = ("OK", "Cancel", "Fast-Forward")
+UIACTION_PRESS_VALUES: Tuple[str, ...] = ("OK", "Cancel", "Fast-Forward", "Recover", "Fly")
 
 # Per-window tab vocabularies. A window absent from this map has NO tab selector, and
 # `op=tab` against it is the seam's `window-has-no-tabs` REJECTED - which is why the
@@ -4934,6 +4946,13 @@ EXIT_QUIT_WITHOUT_SAVING_KEY = "quitWithoutSaving"
 EXIT_QUIT_WITHOUT_SAVING_VALUES: Tuple[str, ...] = ("true", "altimeter")
 EXIT_ALTIMETER_DIALOG_MISSING_REASON = "exittospacecenter-altimeter-dialog-missing"
 EXIT_QUIT_WITHOUT_SAVING_INVALID_REASON = "exittospacecenter-quitwithoutsaving-arg-invalid"
+
+# `ExitToSpaceCenter siteQuestion=ask`: the launch site question (Recover / Fly) comes at this
+# arrival. With the seam armed it does not come by itself. The OK payload's `siteQuestion` is the
+# pid of the ship asked about, or `none`. Closed, one value; mirrored like the key above.
+EXIT_SITE_QUESTION_KEY = "siteQuestion"
+EXIT_SITE_QUESTION_VALUES: Tuple[str, ...] = ("ask",)
+EXIT_SITE_QUESTION_INVALID_REASON = "exittospacecenter-sitequestion-arg-invalid"
 
 # ExitToMainMenu: mirrored from TestCommands/TestCommandExitToMainMenu.cs
 # (ExitToMainMenuSourceSyncTests keeps them byte-equal). No args. A refusal reuses
@@ -9333,6 +9352,7 @@ VERB_SCOPED_CLOSED_ARGS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
     SAFEWRITECRASH_PHASE_KEY: (SAFEWRITECRASH_VERB, SAFEWRITECRASH_PHASE_VALUES),
     RECOVER_MERGE_DIALOG_KEY: (RECOVER_VERB, RECOVER_MERGE_DIALOG_VALUES),
     EXIT_QUIT_WITHOUT_SAVING_KEY: (EXIT_QUIT_WITHOUT_SAVING_VERB, EXIT_QUIT_WITHOUT_SAVING_VALUES),
+    EXIT_SITE_QUESTION_KEY: (EXIT_QUIT_WITHOUT_SAVING_VERB, EXIT_SITE_QUESTION_VALUES),
 }
 
 
@@ -16503,6 +16523,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # GATE decline, not a bad arg - the spec must set autoMerge (v1 supported shape).
     "dialog-required": "driver-gate",
     "exittospacecenter-quitwithoutsaving-arg-invalid": "driver-arg",
+    "exittospacecenter-sitequestion-arg-invalid": "driver-arg",
     "answermergedialog-exit-arg-invalid": "driver-arg",
     # The D18 player-action pair (RealSpawn / Recover). The missing / malformed arg and the
     # unknown recording are the SPEC's fault (arg-class); every other refusal is a live
@@ -17845,6 +17866,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "edit-commit-arg-invalid",
     "edit-field-arg-missing", "edit-key-arg-missing", "expand-key-arg-missing",
     "exittospacecenter-quitwithoutsaving-arg-invalid",
+    "exittospacecenter-sitequestion-arg-invalid",
     "answermergedialog-exit-arg-invalid",
     "factor-arg-invalid", "filter-arg-invalid", "find-ctrl-arg-invalid",
     "find-index-arg-invalid",

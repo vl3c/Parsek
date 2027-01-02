@@ -87,6 +87,28 @@ namespace Parsek
         /// </summary>
         internal static KscRetirementDecision EvaluateKscEndOfFlightRetirement(Recording rec)
         {
+            KscRetirementDecision circles = EvaluateLaunchSiteEnding(rec, EndingGround.Circles);
+            return circles.Retire || rec == null || !rec.WholeSitePutAway
+                ? circles
+                : EvaluateLaunchSiteEnding(rec, EndingGround.WholeSiteAskedAbout);
+        }
+
+        /// <summary>What counts as a flight that ended on a launch site.</summary>
+        private enum EndingGround
+        {
+            /// <summary>A ship in one of the 50 m circles: put away, whenever the flight was committed.</summary>
+            Circles,
+            /// <summary>What the Space Center would ask about, anywhere on the site (<see cref="LaunchSiteGround"/>):
+            /// put away too in a flight committed since 1.0.7 (<see cref="Recording.WholeSitePutAway"/>).</summary>
+            WholeSiteAskedAbout,
+            /// <summary>Anything anywhere on the site, a kerbal too: it does not come back in flight.</summary>
+            WholeSiteAnything,
+        }
+
+        /// <summary>On which launch site the flight of <paramref name="rec"/> ended.</summary>
+        private static KscRetirementDecision EvaluateLaunchSiteEnding(Recording rec, EndingGround ground)
+        {
+            bool wholeSite = ground != EndingGround.Circles, kerbalsToo = ground == EndingGround.WholeSiteAnything;
             var decision = new KscRetirementDecision { Zone = KscExclusionZone.None };
             if (rec == null)
                 return decision;
@@ -96,7 +118,7 @@ namespace Parsek
             decision.EffectiveTerminal = terminal;
             // Cheap gates first: the predicate would say no anyway, and skipping them keeps
             // the body lookup and endpoint resolution off every non-parked recording.
-            if (isEva || !IsSurfaceTerminal(terminal))
+            if ((isEva && !kerbalsToo) || !IsSurfaceTerminal(terminal))
                 return decision;
 
             try
@@ -119,18 +141,24 @@ namespace Parsek
                     || !LiveVesselSnapshot.TryResolveBodyByName(bodyName, out CelestialBody body)
                     || object.ReferenceEquals(body, null))
                     return decision;
-                IList<LaunchSiteCircle> altCircles = LaunchSiteExclusionZones.WithOwnRunwayStart(
-                    LaunchSiteExclusionZones.GetAltSiteCircles(),
-                    rec, body.isHomeWorld, bodyName, body.Radius);
+                IList<LaunchSiteCircle> altCircles = wholeSite
+                    ? LaunchSiteGround.Circles()
+                    : LaunchSiteExclusionZones.WithOwnRunwayStart(
+                        LaunchSiteExclusionZones.GetAltSiteCircles(),
+                        rec, body.isHomeWorld, bodyName, body.Radius);
+                bool named = wholeSite && body.isHomeWorld;
                 if (!LaunchSiteExclusionZones.HasSiteOnBody(altCircles, bodyName, body.isHomeWorld))
                     return decision;
 
                 // A known endpoint outside every launch-site circle settles it: whatever the
-                // snapshot says, the flight did not END on launch-site infrastructure.
+                // snapshot says, the flight did not END on launch-site infrastructure. Where the whole
+                // site counts, only one far from every site settles it before the snapshot is read.
                 if (haveEndpoint
-                    && !LaunchSiteExclusionZones.ClassifyOnBody(
-                        bodyName, body.isHomeWorld, endpointLat, endpointLon, body.Radius,
-                        SpawnCollisionDetector.DefaultKscExclusionRadiusMeters, altCircles).IsHit)
+                    && !(named
+                        ? LaunchSiteGround.MayStandOnASite(endpointLat, endpointLon, body.Radius, altCircles)
+                        : LaunchSiteExclusionZones.ClassifyOnBody(
+                            bodyName, body.isHomeWorld, endpointLat, endpointLon, body.Radius,
+                            SpawnCollisionDetector.DefaultKscExclusionRadiusMeters, altCircles).IsHit))
                     return decision;
 
                 // The spawn gate re-hydrates a dropped snapshot before it spawns; do the same
@@ -139,7 +167,7 @@ namespace Parsek
                     && RecordingSidecarStore.TryHydrateVesselSnapshotFromSidecar(rec))
                 {
                     // The re-hydrated snapshot may show the recording's vessel is a kerbal.
-                    if (IsEvaKerbalRecordingForRetirement(rec))
+                    if (!kerbalsToo && IsEvaKerbalRecordingForRetirement(rec))
                         return decision;
                     source = SelectSpawnCoordinates(
                         rec, lastPt, out endpointBodyName,
@@ -152,6 +180,18 @@ namespace Parsek
                 decision.Latitude = lat;
                 decision.Longitude = lon;
                 decision.BodyName = bodyName;
+                if (named)
+                {
+                    LaunchSiteZoneHit site = NamedSiteAt(rec, bodyName, lat, lon, body.Radius);
+                    if (!site.IsHit
+                        || (ground == EndingGround.WholeSiteAskedAbout && !EndsAsAskedAbout(rec, site))
+                        || (haveEndpoint && !NamedSiteAt(rec, bodyName, endpointLat, endpointLon, body.Radius).IsHit))
+                        return decision;
+                    decision.Zone = site.Kind;
+                    decision.SiteName = site.SiteName;
+                    decision.IsKsc = site.IsKsc;
+                    return decision;
+                }
                 LaunchSiteZoneHit hit = SpawnCollisionDetector.DecideLaunchSiteEndOfFlightRetirement(
                     terminal, isEva, body.isHomeWorld, lat, lon, body.Radius, altCircles,
                     positionIsSnapshot: source == SpawnCoordinateSource.Snapshot,
@@ -173,6 +213,104 @@ namespace Parsek
                     EffectiveTerminal = terminal,
                 };
             }
+        }
+
+        /// <summary>Would the Space Center ask about the ship <paramref name="rec"/> ends with, standing on
+        /// <paramref name="site"/>? Pure.</summary>
+        private static bool EndsAsAskedAbout(Recording rec, LaunchSiteZoneHit site)
+        {
+            ConfigNode snapshot = rec.VesselSnapshot;
+            VesselType type = rec.IsDebris ? VesselType.Debris
+                : Enum.TryParse(snapshot?.GetValue("type"), true, out VesselType read) ? read : VesselType.Ship;
+            return LaunchSiteGround.AsksAbout(type, snapshot?.GetValue("sit") == "PRELAUNCH",
+                LaunchSiteGround.NameStockGave(snapshot, rec), site, LaunchSiteRegistry.HomeSiteNames());
+        }
+
+        /// <summary>
+        /// The home-world launch site a place of <paramref name="rec"/>'s ending stands on. The name its end
+        /// snapshot has for the ground (<see cref="LaunchSiteGround.NameStockGave"/>) counts for a place within
+        /// <see cref="LaunchSiteRegistry.SiteRadiusMeters"/> of where that snapshot stands; further off the
+        /// ground has none.
+        /// </summary>
+        private static LaunchSiteZoneHit NamedSiteAt(
+            Recording rec, string bodyName, double lat, double lon, double bodyRadius)
+        {
+            string landedAt = LaunchSiteGround.NameStockGave(rec.VesselSnapshot, rec);
+            if (landedAt != null && !(VesselSnapshotOps.TryGetSnapshotDouble(rec.VesselSnapshot, "lat", out double snapLat)
+                && VesselSnapshotOps.TryGetSnapshotDouble(rec.VesselSnapshot, "lon", out double snapLon)
+                && LaunchAreaGeometry.SurfaceDistanceMeters(lat, lon, snapLat, snapLon, bodyRadius)
+                    < LaunchSiteRegistry.SiteRadiusMeters))
+                landedAt = string.Empty;
+            return LaunchSiteGround.At(landedAt, bodyName, true, lat, lon, bodyRadius);
+        }
+
+        /// <summary>Test seam: whether the running scene is flight.</summary>
+        internal static Func<bool> InFlightOverrideForTesting;
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool ReadInFlight() => HighLogic.LoadedSceneIsFlight;
+
+        internal static bool IsPlayerInFlight()
+            => InFlightOverrideForTesting != null ? InFlightOverrideForTesting() : ReadInFlight();
+
+        /// <summary>
+        /// Does what <paramref name="rec"/> ends with wait for the Space Center? Owner ruling 2027-01-02: what a
+        /// flight left on a launch site and is not put away comes back real, but never while the player is in
+        /// flight (a plane became real in front of one taking off). It comes back at the Space Center, where the
+        /// recover dialog asks about it, or in the Tracking Station. A kerbal on his own waits like a ship.
+        /// </summary>
+        internal static bool WaitsForSpaceCenter(Recording rec)
+        {
+            return rec != null && !rec.VesselSpawned && IsPlayerInFlight()
+                && EvaluateLaunchSiteEnding(rec, EndingGround.WholeSiteAnything).Zone != KscExclusionZone.None;
+        }
+
+        /// <summary>
+        /// Gives a ship that comes back from a landing stock never saw the name of the runway it stands on, as
+        /// stock does on contact (<c>Vessel.SetLandedAt</c>, decompiled KSP 1.12.5): the recover dialog and
+        /// stock's own clearing of the site go by that name.
+        /// </summary>
+        internal static void NameTheRunwayUnderneath(ConfigNode spawnNode, Recording rec)
+        {
+            if (rec == null || spawnNode?.GetValue("sit") != "LANDED"
+                || LaunchSiteGround.NameStockGave(spawnNode, rec) != null
+                || !VesselSnapshotOps.TryGetSnapshotDouble(spawnNode, "lat", out double lat)
+                || !VesselSnapshotOps.TryGetSnapshotDouble(spawnNode, "lon", out double lon)
+                || !RecordingEndpointResolver.TryGetPreferredEndpointBodyName(rec, out string bodyName)
+                || !LiveVesselSnapshot.TryResolveBodyByName(bodyName, out CelestialBody body)
+                || ReferenceEquals(body, null) || !body.isHomeWorld)
+                return;
+            if (!LaunchSiteGround.IsOnStockRunway(lat, lon, body.Radius))
+                return;
+            spawnNode.SetValue("landedAt", "Runway", true);
+            ParsekLog.Info("Spawner", string.Format(CultureInfo.InvariantCulture,
+                "Runway named under '{0}' rec={1}: a landing stock did not see, lat={2:F6} lon={3:F6}",
+                rec.VesselName, rec.RecordingId, lat, lon));
+        }
+
+        /// <summary>The same for a ship or a kerbal put back from a copy of itself (<see cref="HeldShipPlace"/>),
+        /// of any kind and in any situation. Not asked for one that a later saved flight uses
+        /// (<see cref="RewindVesselHold.RunRescuePodReleasePass"/>): that flight's replay takes it over.</summary>
+        internal static bool CopyWaitsForSpaceCenter(
+            ConfigNode copy, string bodyName, bool isHomeWorld, double lat, double lon, double bodyRadius)
+            => isHomeWorld && IsPlayerInFlight()
+                && LaunchSiteGround.At(copy.GetValue("landedAt"), bodyName, true, lat, lon, bodyRadius).IsHit;
+
+        internal const string WaitsForSpaceCenterBlocker = "(the player is in flight)";
+
+        /// <summary>Notes that the end spawn of <paramref name="rec"/> waits for the Space Center; true when it does.
+        /// Nothing is settled: it is a place that is taken (<see cref="WaitsForItsPlace"/>) for the whole flight.</summary>
+        internal static bool HoldForSpaceCenter(Recording rec, int index)
+        {
+            if (!WaitsForSpaceCenter(rec))
+                return false;
+            rec.CollisionBlockCount++;
+            SpawnPlaceWait.NoteAsked(rec.RecordingId);
+            ParsekLog.InfoRateLimited("Spawner", "waits-for-space-center|" + rec.RecordingId,
+                string.Format(CultureInfo.InvariantCulture,
+                    "Spawn of #{0} ({1}) rec={2} waits for the Space Center: it stands on a launch site and the player is in flight",
+                    index, rec.VesselName, rec.RecordingId), 60.0);
+            return true;
         }
 
         /// <summary>

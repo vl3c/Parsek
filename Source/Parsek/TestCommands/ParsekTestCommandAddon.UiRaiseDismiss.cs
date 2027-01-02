@@ -172,6 +172,10 @@ namespace Parsek.TestCommands
                         .SpawnDeleteDormantRouteConfirmationForTesting(host.Route);
                     return;
 
+                case TestCommandUiDialogRaise.SiteRecoverDialog:
+                    // The resolver asked already: whether there is a ship is the same question.
+                    return;
+
                 default:
                     // Unreachable: TryResolveDialog admitted the token from the same table
                     // this switch covers. Thrown rather than ignored so a row added to the
@@ -219,6 +223,15 @@ namespace Parsek.TestCommands
                 && !TryResolveRaiseDormantRoute(out host.Route, out detail))
             {
                 return false;
+            }
+            if (spec.NeedsShipOnLaunchSite)
+            {
+                LaunchSiteRecoverPrompt visit = LaunchSiteRecoverPrompt.Current;
+                if (visit == null || !visit.AskNow())
+                {
+                    detail = visit == null ? "not-at-the-space-center" : "no-ship-on-a-launch-site";
+                    return false;
+                }
             }
             return true;
         }

@@ -165,6 +165,7 @@ namespace Parsek
             if (rec == null || rec.SplitRuleVersion != SplitRuleVersionUnset) return false;
             rec.SplitRuleVersion = SplitRuleV4.VersionForNewRows();
             rec.SplitPending = SplitRuleV4.PendingAtFirstStamp(rec, rec.SplitRuleVersion);
+            rec.WholeSitePutAway = true;
             ParsekLog.Verbose("Optimizer",
                 $"Split rules: stamped version {rec.SplitRuleVersion.ToString(CultureInfo.InvariantCulture)} " +
                 $"on rec={rec.RecordingId ?? "<no-id>"} at {context ?? "commit"}");
@@ -188,6 +189,7 @@ namespace Parsek
                 if (rec == null || rec.SplitRuleVersion != SplitRuleVersionUnset) continue;
                 rec.SplitRuleVersion = version;
                 rec.SplitPending = SplitRuleV4.PendingAtFirstStamp(rec, rec.SplitRuleVersion);
+                rec.WholeSitePutAway = true;
                 stamped++;
             }
             if (stamped > 0)

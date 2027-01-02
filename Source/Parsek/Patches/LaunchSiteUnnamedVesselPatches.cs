@@ -29,17 +29,19 @@ namespace Parsek.Patches
             public uint Pid;
             public VesselType Type;
             public bool OnSurface, IsGhost, BodyIsHome;
+            /// <summary>Rolled out and never launched.</summary>
+            public bool Prelaunch;
             public double Latitude, Longitude, BodyRadius;
         }
 
         /// <summary>
         /// Does the vessel stand in one of the site's start circles without any site's name? One that names
         /// a place is stock's to judge. Flags and space rocks are left alone, a flag is no obstacle; so is
-        /// what the player placed to stay (<see cref="IsPlacedToStay"/>): clearing it would take it from him. Pure.
+        /// what the player placed to stay (<see cref="LaunchSiteGround.IsPlacedToStay"/>): clearing it would take it from him. Pure.
         /// </summary>
         internal static bool StandsUnnamed(Row v, IList<LaunchSiteCircle> circles)
         {
-            if (!string.IsNullOrEmpty(v.LandedAt) || !v.OnSurface || v.IsGhost || IsPlacedToStay(v.Type)
+            if (!string.IsNullOrEmpty(v.LandedAt) || !v.OnSurface || v.IsGhost || LaunchSiteGround.IsPlacedToStay(v.Type)
                 || SpawnCollisionDetector.ShouldSkipVesselType(v.Type, surfaceReturn: true))
                 return false;
             foreach (LaunchSiteCircle c in circles)
@@ -50,12 +52,6 @@ namespace Parsek.Patches
                     return true;
             return false;
         }
-
-        /// <summary>A base, or a part a kerbal set down on the ground: placed science and its control
-        /// station, a ground anchor. A part that only fell there is not. Pure.</summary>
-        internal static bool IsPlacedToStay(VesselType type)
-            => type == VesselType.Base || type == VesselType.DeployedScienceController
-                || type == VesselType.DeployedSciencePart || type == VesselType.DeployedGroundPart;
 
         /// <summary>
         /// What stock's second overload reports for the vessels it found and the added ones together: how
@@ -118,7 +114,7 @@ namespace Parsek.Patches
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static List<Row> ReadRows(FlightState flightState)
+        internal static List<Row> ReadRows(FlightState flightState)
         {
             var rows = new List<Row>(flightState.protoVessels.Count);
             List<CelestialBody> bodies = FlightGlobals.Bodies;
@@ -132,6 +128,7 @@ namespace Parsek.Patches
                     OnSurface = body != null && (pv.landed || pv.splashed
                         || pv.situation == Vessel.Situations.LANDED || pv.situation == Vessel.Situations.SPLASHED
                         || pv.situation == Vessel.Situations.PRELAUNCH),
+                    Prelaunch = pv.situation == Vessel.Situations.PRELAUNCH,
                     IsGhost = GhostMapPresence.IsGhostOrDroneVessel(pv.persistentId),
                     BodyName = body != null ? body.name : null,
                     BodyIsHome = body != null && body.isHomeWorld,

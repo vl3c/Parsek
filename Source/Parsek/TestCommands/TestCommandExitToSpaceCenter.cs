@@ -86,6 +86,26 @@ namespace Parsek.TestCommands
             return QuitWithoutSavingArgInvalidReason;
         }
 
+        /// <summary>The optional closed arg that asks for the launch site question at the arrival
+        /// (<c>siteQuestion=ask</c>): with the seam armed it does not come by itself. The step then completes
+        /// when the question stands or there is nothing to ask, and says which ship. hlib's
+        /// <c>EXIT_SITE_QUESTION_KEY</c> / <c>_VALUES</c> mirror it.</summary>
+        internal const string SiteQuestionKey = "siteQuestion";
+        internal const string SiteQuestionAskValue = "ask";
+
+        /// <summary>REJECTED reason for any other <c>siteQuestion=</c> value.</summary>
+        internal const string SiteQuestionArgInvalidReason = "exittospacecenter-sitequestion-arg-invalid";
+
+        /// <summary>The arrival settled and the question neither came nor was found to have no ship.</summary>
+        internal const string SiteQuestionTimeoutReason = "exittospacecenter-sitequestion-timeout";
+
+        /// <summary>Pure: parse the optional <c>siteQuestion=</c> arg; null, or the arg-invalid reason.</summary>
+        internal static string ParseSiteQuestion(string raw, out bool ask)
+        {
+            ask = string.Equals(raw, SiteQuestionAskValue, System.StringComparison.Ordinal);
+            return raw == null || ask ? null : SiteQuestionArgInvalidReason;
+        }
+
         /// <summary>
         /// Pure: the wedge gate for a quit without saving. When the LoadScene prefix follows
         /// the save on it (<see cref="NoSaveSceneExit.ShouldFollowTheSave"/>) it lets the exit
@@ -205,6 +225,16 @@ namespace Parsek.TestCommands
             {
                 new KeyValuePair<string, string>("scene", sceneName ?? string.Empty),
             };
+
+        /// <summary>The <c>siteQuestion</c> payload value: the pid of the ship the dialog asks about,
+        /// <c>none</c> when no ship stands there, null while the question has not been decided.</summary>
+        internal static string SiteQuestionToken(bool atSpaceCenter, uint standingPid, bool foundClear)
+        {
+            if (!atSpaceCenter) return null;
+            if (standingPid != 0u)
+                return standingPid.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return foundClear ? "none" : null;
+        }
 
         /// <summary>
         /// Decide the two-phase completion. Identical in shape and ordering to

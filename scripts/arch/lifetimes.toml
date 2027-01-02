@@ -1258,6 +1258,24 @@ openedDialog = "scene: what the open ghost rename dialog was seeded with, consum
 lastAccept = "scene: the outcome of the last ghost accept, read back by the seam's RenameVessel rec= press; report-only, and the seam clears it before each press"
 
 [[type]]
+name = "Parsek.LaunchSiteRecoverDialog"
+reason = "the one standing launch site question (parsek-flight-recorder-design.md 13.1)"
+[type.fields]
+current = "scene: the standing dialog (not persistent across scenes); every answer and the end of the Space Center visit clear it"
+
+[[type]]
+name = "Parsek.LaunchSiteRecoverPrompt"
+reason = "when the launch site question is asked (parsek-flight-recorder-design.md 13.1)"
+[type.fields]
+Current = "scene: the Space Center visit under way; LaunchSiteRecoverStage begins it in Start and ends it in OnDestroy"
+HeldForAutomation = "process: set once when the command seam is armed (an environment variable of the process)"
+LaneWantsNextArrival = "scene: the seam's ExitToSpaceCenter sets it for the arrival it starts, whose visit takes it"
+arrivalKind = "process: the kind of the last classified load, overwritten by every load"
+arrivalColdReason = "process: as arrivalKind"
+arrivalFromEditor = "process: as arrivalKind"
+lastLoadScene = "process: the scene of the last classified load, overwritten by every load"
+
+[[type]]
 name = "Parsek.RewatchLeaveConfirmDialog"
 reason = "the one standing Confirm: Leave Rewatch dialog (design-mission-rewatch.md 11.17)"
 [type.fields]
@@ -1926,9 +1944,10 @@ loggedModLengths = "process: the mod formatter's lengths last written to the log
 
 [[type]]
 name = "Parsek.VesselSpawner"
-reason = "only the missing-parts message latch is tagged"
+reason = "the missing-parts message latch and the flight-scene test seam"
 [type.fields]
 missingPartsAnnounced = "process: recording ids whose missing parts the player was told about; the installed parts change only with a game restart, so the message is once per ship and game start"
+InFlightOverrideForTesting = "test-hook: stands in for HighLogic.LoadedSceneIsFlight"
 
 [[type]]
 name = "Parsek.SpawnPlaceWait"

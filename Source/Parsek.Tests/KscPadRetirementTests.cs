@@ -62,11 +62,15 @@ namespace Parsek.Tests
                 return !ReferenceEquals(body, null);
             };
             VesselSpawner.SetMaterializedSourceVesselExistsOverrideForTesting(pid => false);
+            SpawnPlaceWait.RealTimeOverrideForTesting = () => 100f;
+            SpawnPlaceWait.VesselCountOverrideForTesting = () => 7;
         }
 
         public void Dispose()
         {
             LedgerTrace.ForceEnabledForTesting = false;
+            VesselSpawner.InFlightOverrideForTesting = null;
+            SpawnPlaceWait.ResetForTesting();
             LiveVesselSnapshot.BodyResolverForTesting = null;
             VesselSpawner.ResetMaterializedSourceVesselExistsOverrideForTesting();
             RecordingPaths.SaveRootOverrideForTesting = null;
@@ -618,6 +622,211 @@ namespace Parsek.Tests
             Assert.False(rec.VesselSpawned);
             Assert.False(rec.SpawnAbandoned);
             Assert.DoesNotContain(logLines, l => l.Contains("Spawn RETIRED"));
+        }
+
+        // ----- the whole runway (owner ruling 2027-01-02) -----
+
+        private static Recording MakeMidRunway(string id, bool committedSince, string landedAt = null)
+        {
+            var rec = MakeParked(id, MidRunwayLat, MidRunwayLon);
+            rec.WholeSitePutAway = committedSince;
+            if (landedAt != null) rec.VesselSnapshot.AddValue("landedAt", landedAt);
+            return rec;
+        }
+
+        [Theory]
+        [InlineData("Runway", true)]
+        [InlineData("KSC_Runway_09", true)]
+        [InlineData(null, true)]                // a landing Parsek wrote: the strip itself
+        [InlineData("", false)]                 // stock saw it there and gave no name: the grass beside it
+        [InlineData("KSC_Crawlerway", false)]   // stock names it otherwise
+        public void WholeRunway_PutsAwayOnlyAFlightCommittedSince(string landedAt, bool putAway)
+        {
+            var since = MakeMidRunway("rec-since", true, landedAt);
+            Assert.Equal(putAway, VesselSpawner.TryRetireEndedFlightAtKsc(since, 1));
+            Assert.Equal(putAway, VesselSpawner.IsSettledAsKscRetirement(since));
+            Assert.Equal(putAway, logLines.Exists(l => l.Contains("flight ended within KSC exclusion zone (runway)")));
+
+            var before = MakeMidRunway("rec-before", false, landedAt);
+            Assert.False(VesselSpawner.TryRetireEndedFlightAtKsc(before, 1));
+            Assert.False(before.VesselSpawned);
+        }
+
+        [Fact]
+        public void WholeRunway_TheNameCountsOnlyWhereTheSnapshotStands()
+        {
+            // The snapshot is of the runway, the flight ended 2 km north of it.
+            var rec = MakeStaleSnapshot("rec-stale-name", MidRunwayLat, MidRunwayLon,
+                MidRunwayLat + MetersToDegrees(2000.0), MidRunwayLon);
+            rec.WholeSitePutAway = true;
+            rec.VesselSnapshot.AddValue("landedAt", "Runway");
+            Assert.False(VesselSpawner.EvaluateKscEndOfFlightRetirement(rec).Retire);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void WholeRunway_AKerbalOnHisOwnIsNotPutAway_AndWaitsInFlight(bool committedSince)
+        {
+            var rec = MakeMidRunway("rec-walker", committedSince, "Runway");
+            rec.EvaCrewName = Jeb;
+            Assert.False(VesselSpawner.EvaluateKscEndOfFlightRetirement(rec).Retire);
+            VesselSpawner.InFlightOverrideForTesting = () => false;
+            Assert.False(VesselSpawner.WaitsForSpaceCenter(rec));
+            VesselSpawner.InFlightOverrideForTesting = () => true;
+            Assert.True(VesselSpawner.WaitsForSpaceCenter(rec));
+            // On a launch pad the same.
+            var onPad = MakeOnPad("rec-pad-walker");
+            onPad.EvaCrewName = Jeb;
+            Assert.False(VesselSpawner.EvaluateKscEndOfFlightRetirement(onPad).Retire);
+            Assert.True(VesselSpawner.WaitsForSpaceCenter(onPad));
+        }
+
+        [Fact]
+        public void OldShipOnTheEdgeOfThePad_WaitsInFlight()
+        {
+            // 60 m from the centre, on ground stock names as the pad: too far for the 50 m rule.
+            double lat = SpawnCollisionDetector.KscPadLatitude + MetersToDegrees(60.0);
+            var old = MakeParked("rec-pad-edge", lat, SpawnCollisionDetector.KscPadLongitude);
+            old.VesselSnapshot.AddValue("landedAt", "LaunchPad");
+            VesselSpawner.InFlightOverrideForTesting = () => true;
+            Assert.False(VesselSpawner.EvaluateKscEndOfFlightRetirement(old).Retire);
+            Assert.True(VesselSpawner.WaitsForSpaceCenter(old));
+            old.WholeSitePutAway = true;
+            Assert.True(VesselSpawner.EvaluateKscEndOfFlightRetirement(old).Retire);
+            // The grass around it is no launch site.
+            var grass = MakeParked("rec-pad-grass", lat, SpawnCollisionDetector.KscPadLongitude);
+            grass.VesselSnapshot.AddValue("landedAt", "KSC_Pad_Grounds");
+            Assert.False(VesselSpawner.WaitsForSpaceCenter(grass));
+        }
+
+        [Theory]
+        [InlineData("Base", "Runway", true)]     // the dialog asks about it too
+        [InlineData("Base", null, false)]        // and not about this one
+        [InlineData("Debris", "Runway", false)]
+        [InlineData("Plane", "Runway", true)]
+        public void WholeRunway_PutsAwayOnlyWhatTheDialogAsksAbout(string type, string landedAt, bool putAway)
+        {
+            var rec = MakeMidRunway("rec-type", true, landedAt);
+            rec.VesselSnapshot.SetValue("type", type, true);
+            Assert.Equal(putAway, VesselSpawner.EvaluateKscEndOfFlightRetirement(rec).Retire);
+            // The 50 m rule keeps taking any of them, in any flight.
+            var start = MakeParked("rec-type-start", SpawnCollisionDetector.KscRunwayLatitude, SpawnCollisionDetector.KscRunwayLongitude);
+            start.WholeSitePutAway = true;
+            start.VesselSnapshot.SetValue("type", type, true);
+            Assert.True(VesselSpawner.EvaluateKscEndOfFlightRetirement(start).Retire);
+        }
+
+        [Fact]
+        public void WholeRunway_AShipNeverLaunchedIsNotPutAwayDownTheRunway()
+        {
+            var rec = MakeMidRunway("rec-prelaunch", true, "Runway");
+            rec.VesselSnapshot.SetValue("sit", "PRELAUNCH", true);
+            Assert.False(VesselSpawner.EvaluateKscEndOfFlightRetirement(rec).Retire);
+        }
+
+        [Theory]
+        [InlineData(null, false, "Runway")]
+        [InlineData("", true, "Runway")]    // a predicted landing saved before 1.0.7
+        [InlineData("", false, "")]         // stock saw it there and gave no name
+        public void ALandingStockNeverSaw_ComesBackWithTheRunwaysName(string landedAt, bool predicted, string name)
+        {
+            var rec = MakeMidRunway("rec-guess", false, landedAt);
+            rec.TerminalPredicted = predicted;
+            ConfigNode node = rec.VesselSnapshot.CreateCopy();
+            VesselSpawner.NameTheRunwayUnderneath(node, rec);
+            Assert.Equal(name, node.GetValue("landedAt"));
+            Assert.Equal(name == "Runway", logLines.Exists(l => l.Contains("Runway named under 'Pad Rig' rec=rec-guess")));
+        }
+
+        [Fact]
+        public void OldRunwayShip_WaitsInFlight_AndComesBackElsewhere()
+        {
+            var rec = MakeMidRunway("rec-old-plane", false, "Runway");
+            VesselSpawner.InFlightOverrideForTesting = () => false;
+            Assert.False(VesselSpawner.HoldForSpaceCenter(rec, 4));
+            VesselSpawner.InFlightOverrideForTesting = () => true;
+            VesselSpawner.SpawnOrRecoverIfTooClose(rec, 4);
+            Assert.False(rec.VesselSpawned || rec.SpawnAbandoned);
+            Assert.True(VesselSpawner.WaitsForItsPlace(rec));
+            Assert.Equal(0, rec.SpawnAttempts);
+            Assert.Contains(logLines, l => l.Contains("[Spawner]") && l.Contains(
+                "Spawn of #4 (Pad Rig) rec=rec-old-plane waits for the Space Center: it stands on a launch site and the player is in flight"));
+
+            // A ship off the runway, and one that stands there already, do not wait.
+            Assert.False(VesselSpawner.WaitsForSpaceCenter(MakeParked("rec-field", OffPadLat, SpawnCollisionDetector.KscPadLongitude)));
+            rec.VesselSpawned = true;
+            Assert.False(VesselSpawner.WaitsForSpaceCenter(rec));
+        }
+
+        [Fact]
+        public void OldRunwayChainTip_WaitsInFlight()
+        {
+            var tip = MakeMidRunway("rec-old-tip", false, "Runway");
+            RecordingStore.AddRecordingWithTreeForTesting(tip);
+            VesselSpawner.InFlightOverrideForTesting = () => true;
+            var chain = PadChain(905u, tip.RecordingId);
+            chain.SpawnBlocked = true;
+            Assert.Equal(0u, new VesselGhoster().TrySpawnBlockedChain(chain, 200.0));
+            Assert.False(tip.VesselSpawned);
+            Assert.Contains(logLines, l => l.Contains("rec=rec-old-tip waits for the Space Center"));
+        }
+
+        [Theory]
+        [InlineData(0.0, true)]
+        [InlineData(34.0, true)]
+        [InlineData(36.0, false)]   // the grass beside it
+        [InlineData(44.0, false)]
+        public void ALandingStockNeverSaw_CountsOnlyOnTheStripItself(double metersNorth, bool onIt)
+        {
+            // The centre line runs 0.0486 S to 0.0502 S.
+            double along = (MidRunwayLon - LaunchSiteGround.StripWestLongitude)
+                / (LaunchSiteGround.StripEastLongitude - LaunchSiteGround.StripWestLongitude);
+            double centre = LaunchSiteGround.StripWestLatitude
+                + along * (LaunchSiteGround.StripEastLatitude - LaunchSiteGround.StripWestLatitude);
+            double lat = centre + MetersToDegrees(metersNorth);
+            var rec = MakeParked("rec-beside", lat, MidRunwayLon);
+            rec.VesselSnapshot.RemoveValues("landedAt");
+            ConfigNode node = rec.VesselSnapshot.CreateCopy();
+            VesselSpawner.NameTheRunwayUnderneath(node, rec);
+            Assert.Equal(onIt ? "Runway" : null, node.GetValue("landedAt"));
+            VesselSpawner.InFlightOverrideForTesting = () => true;
+            Assert.Equal(onIt, VesselSpawner.WaitsForSpaceCenter(rec));
+        }
+
+        [Theory]
+        [InlineData("Plane", "LANDED")]
+        [InlineData("EVA", "LANDED")]
+        [InlineData("Ship", "PRELAUNCH")]
+        public void WhateverIsHeldOnALaunchSite_WaitsInFlight(string type, string sit)
+        {
+            VesselSpawner.InFlightOverrideForTesting = () => true;
+            bool Waits(string landedAt, bool home = true)
+            {
+                var copy = new ConfigNode("VESSEL");
+                copy.AddValue("type", type);
+                copy.AddValue("sit", sit);
+                copy.AddValue("landedAt", landedAt);
+                return VesselSpawner.CopyWaitsForSpaceCenter(
+                    copy, home ? "Kerbin" : "Mun", home, MidRunwayLat, MidRunwayLon, KerbinRadius);
+            }
+            Assert.True(Waits("KSC_Runway_09"));
+            Assert.False(Waits("KSC_Crawlerway"));
+            Assert.False(Waits("Runway", home: false));
+            Assert.True(Waits("LaunchPad"));
+            VesselSpawner.InFlightOverrideForTesting = () => false;
+            Assert.False(Waits("KSC_Runway_09"));
+        }
+
+        [Fact]
+        public void TheMarkIsWrittenAtTheCommit_NeverOnAnOlderFlight()
+        {
+            var fresh = new Recording { RecordingId = "fresh" };
+            Assert.True(RecordingOptimizer.StampSplitRulesAtCommit(fresh, "unit"));
+            Assert.True(fresh.WholeSitePutAway);
+            var old = new Recording { RecordingId = "old", SplitRuleVersion = 1 };
+            RecordingOptimizer.StampSplitRulesAtCommit(old, "unit");
+            Assert.False(old.WholeSitePutAway);
         }
 
         [Fact]

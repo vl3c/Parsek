@@ -408,8 +408,7 @@ namespace Parsek
             snapshot.SetValue("alt", touchdown.altitude.ToString("R", CultureInfo.InvariantCulture), true);
             VesselSnapshotOps.ApplySituationToNode(
                 snapshot, terminal == TerminalState.Splashed ? "SPLASHED" : "LANDED");
-            snapshot.SetValue("landedAt", string.Empty, true);
-            snapshot.SetValue("displaylandedAt", string.Empty, true);
+            VesselSnapshotOps.ForgetGroundName(snapshot);
             ParsekLog.Info(LogTag, string.Format(CultureInfo.InvariantCulture,
                 "Predicted touchdown written to the end snapshot: context={0} rec={1} sit {2} -> {3} " +
                 "alt {4} -> {5:F1} lat={6:F5} lon={7:F5}",

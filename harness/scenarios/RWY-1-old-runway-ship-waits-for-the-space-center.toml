@@ -1,0 +1,158 @@
+schema = 1
+id = "RWY-1-old-runway-ship-waits-for-the-space-center"
+# =====================================================================================
+# RWY-1: NO SHIP BECOMES REAL ON THE RUNWAY WHILE THE PLAYER ROLLS DOWN IT (owner ruling 2027-01-02,
+# todo RUNWAY-SHIP-RETURNS-BEFORE-A-TAKE-OFF; recorder design 13.1).
+#
+# TWO SHIPS STAND DOWN THE STRIP, outside the 50 m circle at its start:
+#   P    a rover flown in this lane, so committed by this build: about 243 m down. The player rewinds straight out of the
+#        flight. Its replay ends at UT 142 while Q rolls towards it: P is put away, no ship.
+#   OLD  `Old Runway Probe`, 1 km down, injected (preset `runway-old-flight`) as a build before 1.0.7 saved it, without the
+#        mark. Its replay ends at UT 160: it waits, comes back real at the Space Center, and the dialog asks about it.
+#
+# HOST `miner-pad-neighbour` (MINE-20's): SANDBOX, UT 30, `Miner Watcher` (pid 3179797026) on the runway's start, `Ore
+# Depot` on the pad, and the craft `Pad Miner`, a crewless mining rover whose front faces down the strip at
+# a rollout. The watcher is recovered first. P and Q are the same craft, so both roll the same line (no verb steers).
+#
+# THE CLOCK (1x all along): 80 P records; 105-130 P drives, capped at 10 m/s; 142 P's recording ends; rewind to 65; 132-156
+# Q drives; 142 P's replay ends with Q about 85 m down the strip; 160 OLD's replay ends; 175 to the Space Center.
+# There four ships can stand on a site: the depot, Q, and OLD once it is back. Each is asked about in the order of the save.
+# `op=raise` asks for the next one: stock's recovery summary stays open in a lane, and the question waits behind it.
+#
+# READ ON THE FIRST FLIGHT: (1) P's `displacementMeters` (180 to 259 asked). (2) the UT of both rollouts: before 80 and
+# before 132. (3) the order of the three questions. (4) whether OLD is real before the first question (the raise after it
+# would find it either way).
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) no lane ends a recording on the strip with another vehicle on it. (2)
+# explicit-UT waits. (3) 1x: about 60 s before the rewind, about 110 s after it. (4)(5) none. (6) retry none. (7) exact
+# counts. (8) operator until measured. (9) owed. No mouse, no focus.
+# =====================================================================================
+# STATUS: NEVER FLOWN (authored 2027-01-02).
+tier = "operator"
+description = "A rover stops about 240 m down the KSC runway and an older flight's probe 1 km down; after a Rewind to Launch a second rover rolls down the runway while both replays end: the first is put away, the second waits until the Space Center, comes back there and the dialog asks about it."
+instanceProfile = "stock-minimal"
+tags = ["RWY-1", "runway", "end-spawn", "launch-site", "launch-site-question", "retirement", "recover", "rover", "injected-recordings", "rewind-to-launch", "editor-route", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/miner-pad-neighbour"
+injectedRecordings = "runway-old-flight"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "Recover", args = { pid = "3179797026" }, expect = "OK", budget = 120 },
+  # ---- P rolls down the strip, stops and is saved ----
+  { cmd = "GoToEditor", args = { facility = "SPH", craft = "Pad Miner" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "p", expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "rwy1-p-out" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "80", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "105", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "DriveVessel", args = { wheelThrottle = "1", seconds = "25", maxSpeed = "10" }, expect = "OK" },
+  { cmd = "DriveVessel", args = { settleBelow = "0.05", seconds = "20" }, expect = "OK" },
+  # LOAD-BEARING: the recording's end, 10 s after Q will set off.
+  { cmd = "WarpToUT", args = { ut = "142", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", label = "ct", expect = "OK", budget = 120 },
+  # CommitTree takes the committed tree back for the still-active rover; stop it and drop the copy (RC-6).
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rwy1-committed-${c.count}-${c.rec0}-${c.rec1}-end" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- back to before the drive: Q on the same runway ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${c.rec1tree}" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "SPH", craft = "Pad Miner" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "q", expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "rwy1-q-out" }, expect = "OK" },
+  # ---- Q rolls; P's replay ends 10 s later ----
+  { cmd = "WarpToUT", args = { ut = "132", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "rwy1-run" }, expect = "OK" },
+  { cmd = "DriveVessel", args = { wheelThrottle = "1", seconds = "24" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rwy1-rolled" }, expect = "OK" },
+  # ---- the old flight's replay ends ----
+  { cmd = "WarpToUT", args = { ut = "175", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "a", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rwy1-flight-over-${a.rec0spawned}-${a.rec0spawnedPid}-${a.rec1spawnedPid}-end" }, expect = "OK" },
+  # ---- the Space Center ----
+  { cmd = "ExitToSpaceCenter", args = { siteQuestion = "ask" }, label = "x", expect = "OK", budget = 120 },
+  { cmd = "UiAction", args = { op = "dismiss", popup = "siterecover", press = "Recover" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rwy1-second" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "raise", popup = "siterecover" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "dismiss", popup = "siterecover", press = "Recover" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rwy1-third" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "raise", popup = "siterecover" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "dismiss", popup = "siterecover", press = "Recover" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rwy1-clear" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "raise", popup = "siterecover" }, expect = "REJECTED" },
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "scene-editor", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 2 }
+
+[expectations.recordings.structure]
+committedTrees = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  # ==== THE SET-UP ====
+  # S1 P's drive: 180 to 259 m from the start before it brakes, so at least 130 m outside the 50 m circle.
+  "MISSIONMARK label=rwy1-p-out (?:(?!MISSIONMARK label=rwy1-committed-)[\\s\\S])*?drivevessel end: outcome=moved vessel=Pad Miner pid=[0-9]+ [^\\r\\n]*displacementMeters=(?:1[89][0-9]|2[0-5][0-9])\\.[0-9] situation=LANDED",
+  # S2 two flights are saved, the old one first.
+  "MISSIONMARK label=rwy1-committed-2-rwy-old-rec-[0-9a-f]{32}-end ",
+  # S3 the rewind goes to P's launch, and Q got up to speed.
+  "MISSIONMARK label=rwy1-committed-2-rwy-old-rec-([0-9a-f]{32})-end [\\s\\S]*?invokerewindtolaunch complete rec=\\1 ",
+  "MISSIONMARK label=rwy1-run (?:(?!MISSIONMARK label=rwy1-rolled )[\\s\\S])*?drivevessel end: outcome=moved vessel=Pad Miner [^\\r\\n]*maxSrfSpeed=[12][0-9]\\.[0-9]+ ",
+  # ==== THE RULES ====
+  # R1 P is put away while Q rolls.
+  "MISSIONMARK label=rwy1-run (?:(?!MISSIONMARK label=rwy1-rolled )[\\s\\S])*?\\[Spawner\\] Spawn RETIRED for #[0-9]+ \\(Pad Miner\\): flight ended within KSC exclusion zone \\(runway\\) - no vessel ",
+  # R2 the old flight's ship waits, and is not real when the flight is over.
+  "MISSIONMARK label=rwy1-rolled [\\s\\S]*?\\[Spawner\\] Spawn of #[0-9]+ \\(Old Runway Probe\\) rec=rwy-old-rec waits for the Space Center: it stands on a launch site and the player is in flight[\\s\\S]*?MISSIONMARK label=rwy1-flight-over-false-0-0-end ",
+  # R3 it comes back at the Space Center, and is asked about.
+  "MISSIONMARK label=rwy1-flight-over-[\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"Old Runway Probe\" ",
+  "MISSIONMARK label=rwy1-flight-over-[\\s\\S]*?\\[LaunchSiteAsk\\] Launch site question shown: ship='Old Runway Probe' pid=([0-9]+) site=KSC kind=Runway text='Old Runway Probe stands on the runway\\. Recover it to keep the runway free\\.'[\\s\\S]*?Launch site cleared: ship='Old Runway Probe' pid=\\1 recovered",
+  # R4 the ship flown last and the one on the pad are asked about too; then nothing is left.
+  "MISSIONMARK label=rwy1-flight-over-[\\s\\S]*?Launch site question shown: ship='Pad Miner' pid=[0-9]+ site=KSC kind=Runway ",
+  "MISSIONMARK label=rwy1-flight-over-[\\s\\S]*?Launch site question shown: ship='Ore Depot' pid=[0-9]+ site=KSC kind=Pad text='Ore Depot stands on the launch pad\\. Recover it to keep the launch pad free\\.'",
+  "MISSIONMARK label=rwy1-clear [\\s\\S]*?uiaction rejected reason=dialog-target-unavailable popup=siterecover detail=no-ship-on-a-launch-site",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "drivevessel rejected",
+  "invokerewindtolaunch (?:refused|failed)",
+  "launchfromeditor refused",
+  # A ship made real in flight, and P made real anywhere.
+  "Vessel spawn for #[0-9]+ \\((?:Pad Miner|Old Runway Probe)\\)",
+  "\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"Pad Miner\"",
+  "Launch site answer (?:Recover|Fly) had no effect",
+]
+
+[runtime]
+budgetSeconds = 4500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -274,6 +274,12 @@ namespace Parsek
             if (RetireChainTipAtKscIfEnded(chain, tipRecording))
                 return 0;
 
+            if (VesselSpawner.HoldForSpaceCenter(tipRecording, -1))
+            {
+                MarkSpawnBlocked(chain, Planetarium.GetUniversalTime(), 0f);
+                return 0;
+            }
+
             if (vesselSnapshot == null)
             {
                 ParsekLog.Error(Tag,
@@ -512,7 +518,8 @@ namespace Parsek
             if (adoptedPid != 0)
                 return adoptedPid;
 
-            if (RetireChainTipAtKscIfEnded(chain, tipRecording))
+            if (RetireChainTipAtKscIfEnded(chain, tipRecording)
+                || VesselSpawner.HoldForSpaceCenter(tipRecording, -1))
                 return 0;
 
             if (StopChainTipSpawnForTerminalOrbitVerdict(chain, tipRecording, currentUT, "chain-tip-blocked"))

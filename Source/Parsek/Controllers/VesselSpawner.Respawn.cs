@@ -135,6 +135,7 @@ namespace Parsek
                 }
                 ReleaseAbsentPortPartners(spawnNode, "RespawnVessel");
                 VesselNameSpawn.ApplySpawnStamp(spawnNode, nameSource, "RespawnVessel");
+                NameTheRunwayUnderneath(spawnNode, nameSource);
                 VesselSnapshotOps.EnsureSpawnReadiness(spawnNode);
 
                 if (!VesselSnapshotOps.TryValidateSnapshotHasParts(spawnNode, out string materializationRejectionReason)

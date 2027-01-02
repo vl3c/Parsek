@@ -1152,13 +1152,22 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>Takes the name of the ground out of a snapshot whose ship stock never saw stand where it
+        /// says. Without the keys stock reads an empty name (<c>ProtoVessel</c>, decompiled KSP 1.12.5); an empty
+        /// key would say that stock saw the ship there and found no name (<c>LaunchSiteGround.NameStockGave</c>).
+        /// </summary>
+        internal static void ForgetGroundName(ConfigNode snapshot)
+        {
+            snapshot.RemoveValues("landedAt");
+            snapshot.RemoveValues("displaylandedAt");
+        }
+
         private static void NormalizeCorrectedSituationLocationFields(ConfigNode snapshot)
         {
             if (snapshot == null)
                 return;
 
-            snapshot.SetValue("landedAt", string.Empty, true);
-            snapshot.SetValue("displaylandedAt", string.Empty, true);
+            ForgetGroundName(snapshot);
         }
 
         /// <summary>

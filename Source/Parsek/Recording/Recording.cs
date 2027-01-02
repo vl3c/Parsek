@@ -309,6 +309,13 @@ namespace Parsek
         public bool SplitPending;
         public bool SplitCommitEnd;
 
+        // A flight that ends anywhere on a launch site is put away at the end of its replay, a runway
+        // counting from end to end (owner ruling 2027-01-02; VesselSpawner.EvaluateKscEndOfFlightRetirement).
+        // Stamped with the split rules, when a new recording is committed or first saved. False (the key is
+        // absent) on a flight saved before: only the 50 m circles around the starts put that one away, and
+        // the ship it left farther down a runway stays. Persisted as `wholeSitePutAway`, only while true.
+        public bool WholeSitePutAway;
+
         // Location context (Phase 10) — body, biome, situation at recording start and end
         public string StartBodyName;     // body at recording start (null = not set / legacy)
         public string StartBiome;        // biome at recording start (null = not set / unavailable)
@@ -1542,6 +1549,7 @@ namespace Parsek
             SplitRuleVersion = source.SplitRuleVersion;
             SplitPending = source.SplitPending;
             SplitCommitEnd = source.SplitCommitEnd;
+            WholeSitePutAway = source.WholeSitePutAway;
             SegmentRole = source.SegmentRole;
             PlaybackEnabled = source.PlaybackEnabled;
             Hidden = source.Hidden;

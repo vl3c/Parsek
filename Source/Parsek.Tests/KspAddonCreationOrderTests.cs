@@ -26,6 +26,9 @@ namespace Parsek.Tests
             // against every other script whatever the creation order, so its first place
             // cannot matter.
             "Instantly once Parsek.GhostIconPlacementPass",
+            // The launch site question begins its visit in Start, is ticked by ParsekKSC.Update, which comes
+            // after every Start, and subscribes to nothing, so its place cannot matter.
+            "SpaceCentre Parsek.LaunchSiteRecoverStage",
             // The mod update check reads the loaded mods, writes its log lines in Awake and
             // subscribes to nothing, so its place cannot matter.
             "MainMenu once Parsek.ModUpdateCheckAddon",

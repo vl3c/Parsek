@@ -226,7 +226,9 @@ LaunchPlanRequest                       core
 LaunchPlanner                           core
 LaunchSettings                          core
 LaunchSiteExclusionZones                core
+LaunchSiteGround                        core
 LaunchSiteOnlyGhost                     core
+LaunchSiteRecoverPrompt                 core
 LaunchStation                           with LaunchStation
 LaunchTimingEntry                       cut 2
 LaunchTimings                           core

@@ -150,6 +150,27 @@ namespace Parsek.Tests
             Assert.Empty(RewindVesselHold.Holds);
         }
 
+        // A ship on a launch pad waits for the Space Center while the player is in flight, but not one whose own
+        // later flight starts there: that flight's replay takes it over, and its place is never asked for.
+        [Fact]
+        public void ADueShipALaterFlightUses_IsHandedToIt_WithoutAskingForItsPlace()
+        {
+            RewindVesselHold.Replace(new List<RewindVesselHold.Hold> { Held() }, "test");
+            RewindVesselHold.Hold hold = RewindVesselHold.Holds[0];
+            var flight = new ReFlyHoldEntry { Pid = hold.Entry.Pid, FirstClaimUT = 900, RecordingId = "rec-next",
+                Evidence = ReFlyInvokeHold.EvidenceFlies };
+            flight.FlyingRecordingIds.Add("rec-next");
+            int asked = 0, spawned = 0;
+            foreach (double ut in new[] { 600.0, 899.0, 901.0 })
+                RewindVesselHold.RunRescuePodReleasePass(ut, false, new List<GameAction>(), null, null,
+                    (h, left) => { spawned++; return 99u; }, nextUseOf: h => flight,
+                    waitsForPlace: h => { asked++; return true; });
+            Assert.Equal(0, asked + spawned);
+            Assert.False(hold.WaitsForPlace);
+            Assert.Equal(900.0, hold.Entry.FirstClaimUT);
+            Assert.Equal("rec-next", hold.Entry.RecordingId);
+        }
+
         // ---- F4: a ship no flight uses any more ----
 
         [Fact]

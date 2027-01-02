@@ -171,9 +171,10 @@ namespace Parsek.Tests
             Assert.True(SpawnCollisionDetector.ShouldTriggerWalkback(
                 chain.BlockedSinceUT, 17155.0, VesselGhoster.WalkbackAfterSeconds, 0f, 1.0f));
 
-            // The taken place, and the respawn from the snapshot that waits for its own.
+            // The taken place, the respawn from the snapshot that waits for its own, and a ship on a launch
+            // site, which waits for the Space Center.
             Assert.Equal(
-                2,
+                3,
                 ILCallSet.CallCount(
                     ILCallSet.Method(typeof(VesselGhoster), "SpawnAtChainTip"),
                     typeof(VesselGhoster), "MarkSpawnBlocked"));

@@ -236,10 +236,11 @@ namespace Parsek.Tests
 
             string deferred = Body(src, "IEnumerator ConsumeDeferredKscWarp()");
             int yieldD = IndexOrFail(deferred, "yield return null;");
-            int checkD = IndexOrFail(deferred, "RequestDroppedWhileSettling(WarpToTimeRequest.HasDeferredKscWarp,");
+            int take = IndexOrFail(deferred, "if (!TakeDeferredKscWarp(HighLogic.LoadedScene,");
             int execute = IndexOrFail(deferred, "WarpToTimeController.ExecuteAtKsc(");
-            int readYear = IndexOrFail(deferred, "WarpToTimeRequest.DeferYear");
-            Assert.True(yieldD < checkD && checkD < readYear && readYear < execute);
+            Assert.True(yieldD < take && take < execute);
+            // The check itself, and the scene: LaunchSiteRecoverPromptTests.
+            IndexOrFail(Body(src, "bool TakeDeferredKscWarp("), "RequestDroppedWhileSettling(WarpToTimeRequest.HasDeferredKscWarp,");
 
             string pending = Body(src, "IEnumerator ConsumePendingWarp()");
             int yieldP = IndexOrFail(pending, "yield return null;");

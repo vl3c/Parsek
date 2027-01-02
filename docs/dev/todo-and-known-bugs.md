@@ -48,7 +48,7 @@ An entry that is only partly done stays here with what is left, and its full tex
   - Left: two ships with less than 1 m of air between their parts in orbit come back about 4 m farther apart, loaded or not.
   - Left: a ship no flight recorded that waits for its place and still stands unlaunched on its launch site is carried to any earlier landing, since when it was made is not known.
   - Left: no lane has such a ship in orbit with its place taken.
-  - Flown 2027-01-02 on 7fea24440a: ten lanes PASS. SPO-1 (`2027-01-02_0619`) showed the ship beside the wreckage and the kerbal asked for, and EX-2 (`2027-01-02_0624`) a ship whose place was free; both were red by the lane and are repaired; on aab2c5a4b9 EX-2 is green (`2027-01-02_0804`: the ship waits) and SPO-1 flew as designed (`2027-01-02_0802`) (`autotest-status/2027-01-02-ship-returns-onto-wreckage.md`).
+  - Flown 2027-01-02 on 7fea24440a: ten lanes PASS. SPO-1 (`2027-01-02_0619`) showed the ship beside the wreckage and the kerbal asked for, and EX-2 (`2027-01-02_0624`) a ship whose place was free; both were red by the lane and are repaired; on aab2c5a4b9 EX-2 is green (`2027-01-02_0804`: the ship waits) and on 09530b8a47 SPO-1 (`2027-01-02_0811`) (`autotest-status/2027-01-02-ship-returns-onto-wreckage.md`).
   - Left: SPO-1 and EX-2 owe a re-flight.
   - Tests: `SpawnRoomByPartsTests`, `SpawnPlaceWaitTests`, `VesselMakerGateTests`, `HeldShipPlaceTests`, `UnrecordedWorldVesselsTests`, `DeferredSpawnTests`, `OrbitSpawnClearanceTests`.
 
@@ -69,10 +69,17 @@ An entry that is only partly done stays here with what is left, and its full tex
 - ~~F7: a ship moved into a launch circle keeps the `landedAt` of the place it was recorded at, and one that names another site is not found, so the next launch there could be built into it.~~ Now no spot beside a taken place is on a launch site.
 - F8: a flag replayed on a launch site is never cleared by stock. Low harm.
 
-## RUNWAY-SHIP-RETURNS-BEFORE-A-TAKE-OFF: a plane that stopped down the runway becomes real in front of a plane taking off [FOUND 2027-01-02 reading the code; spawning, medium; no flight showed it, lane pending]
+## ~~RUNWAY-SHIP-RETURNS-BEFORE-A-TAKE-OFF: a plane that stopped down the runway becomes real in front of a plane taking off~~ [FOUND 2027-01-02 reading the code; spawning, medium; FIXED 2027-01-02, unit tests; lanes RWY-1 and LSQ-1 authored, not flown]
 
-- A flight ended with its plane stopped more than 50 m from the start of the runway, so it is not put away as one that ended on the launch site (50 m rule) but comes back. The player takes off from the same runway, and the clock reaches that end while his plane rolls: the ship becomes real ahead of it.
-- Nothing overlaps at that moment, so the place check has nothing to refuse. What should happen is the owner's decision: wait until the runway is free, or something else.
+- Was: a flight ended with its plane stopped more than 50 m from the start of the runway, so it was not put away but came back, in flight too. The place check had nothing to refuse: nothing stood there yet.
+- Ruled (owner, 2027-01-02): a dialog makes the player recover the ship, "a simple rule which prevents any issues down the line".
+- Fix: the Space Center asks about every ship on a launch pad or a runway, Recover or Fly (`LaunchSiteRecoverPrompt`). A flight committed since 1.0.7 that ended anywhere on one is put away at its replay's end (`Recording.WholeSitePutAway`). The ship of an older flight, a kerbal, and what a rewind held wait for the Space Center (`VesselSpawner.HoldForSpaceCenter`, `CopyWaitsForSpaceCenter`). Cases: recorder design 13.1.
+- Tests: `LaunchSiteRecoverPromptTests`, `KscPadRetirementTests`.
+
+## LAUNCH-SITE-QUESTION-LEFT: what the launch site question does not cover [FOUND 2027-01-02 building it; spawning, low; OPEN]
+
+- The outline of the stock runway, used only for a landing stock never saw, is from published positions: its east end, its width and the east ends of the two lower levels are not measured. Read them from a ship parked there.
+- A landing corrected by a build before 1.0.7, and not marked as predicted, has an empty name as if stock had seen it: its ship on the runway still comes back in flight, and the dialog does not ask about it.
 
 ## ~~WAITING-SHIP-STANDS-IN-THE-NEXT-LAUNCH: after a rewind a new rocket on the pad stands inside the picture of a ship that waits there~~ [FOUND 2027-01-02 while checking the multiplayer record for the nearest landing to one's own pad; ghosts in flight, low, looks only; FIXED 2027-01-02, unit tests, lanes WSH-16 `2027-01-02_0105` (red by its own pattern, log checked again) and EVA-14 `2027-01-02_0024`]
 

@@ -169,6 +169,15 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void Press_BothAnswersOfTheLaunchSiteQuestion_AreALanesToGive()
+        {
+            Assert.True(TestCommandUiDialogRaise.TryResolveDialog("siterecover", out UiRaisableDialog ask, out _));
+            Assert.True(ask.NeedsShipOnLaunchSite);
+            Assert.True(TestCommandUiDialogRaise.TryResolvePress(ask, "Recover", out _, out _));
+            Assert.True(TestCommandUiDialogRaise.TryResolvePress(ask, "Fly", out _, out _));
+        }
+
+        [Fact]
         public void Press_UnknownButtonIsADistinctRejectFromAForbiddenOne()
         {
             Assert.True(TestCommandUiDialogRaise.TryResolveDialog(
@@ -367,6 +376,7 @@ namespace Parsek.Tests
         [InlineData("seal", "Rewind/UnfinishedFlightSealHandler.cs")]
         [InlineData("deleteroute", "UI/LogisticsWindowUI.Actions.cs")]
         [InlineData("deletedormantroute", "UI/LogisticsWindowUI.Actions.cs")]
+        [InlineData("siterecover", "Controllers/LaunchSiteRecoverDialog.cs")]
         public void EveryRowsNameAndButtons_AppearInTheFileThatSpawnsIt(
             string token, string relPath)
         {

@@ -1,0 +1,12 @@
+# RWY-1 and LSQ-1: ships left on the launch sites, and the question at the Space Center
+
+Authored 2027-01-02 with the launch site question (owner ruling of that day, recorder design 13.1). Neither
+has flown. Both are on `miner-pad-neighbour`, a sandbox, so the money of a recovery is not in them. With the
+command seam armed the question does not come by itself: `ExitToSpaceCenter siteQuestion=ask` lets it come at
+that arrival, `UiAction op=raise popup=siterecover` asks at once, `op=dismiss ... press=Recover|Fly` answers.
+RWY-1 brings a new injected preset, `runway-old-flight`: a recording as a build before 1.0.7 saved it.
+
+| Test case | Tier | Parsek surface verified | Coverage cells |
+| --- | --- | --- | --- |
+| RWY-1-old-runway-ship-waits-for-the-space-center | operator by the calibration discipline (stock-minimal) | **NEVER FLOWN (authored 2027-01-02).** A rover stopped 240 m down the runway is put away at the end of its replay while another rolls towards it; the ship of an older flight 1 km down waits, comes back at the Space Center and is asked about | D9 rewind-to-launch |
+| LSQ-1-launch-site-question-fly-then-recover | operator by the calibration discipline (stock-minimal) | **NEVER FLOWN (authored 2027-01-02).** The question over a depot on the pad and a rover down the runway, Fly once and Recover; an unlaunched rocket on the pad is not asked about; a rewind asks nothing and leaves nothing on the runway | D9 rewind-to-launch |

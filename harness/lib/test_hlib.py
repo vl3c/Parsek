@@ -19037,6 +19037,19 @@ class ExitQuitWithoutSavingSourceSyncTests(unittest.TestCase):
         self.assertEqual("driver-arg", hlib._SEAM_REFUSAL_SUBKINDS.get(
             hlib.EXIT_QUIT_WITHOUT_SAVING_INVALID_REASON))
 
+    def test_the_site_question_arg_mirrors_the_c_sharp(self):
+        text = self._source()
+        self.assertIn('internal const string SiteQuestionKey = "%s";' % hlib.EXIT_SITE_QUESTION_KEY, text)
+        self.assertEqual(("ask",), hlib.EXIT_SITE_QUESTION_VALUES)
+        self.assertIn('internal const string SiteQuestionAskValue = "ask";', text)
+        self.assertIn('internal const string SiteQuestionArgInvalidReason = "%s";'
+                      % hlib.EXIT_SITE_QUESTION_INVALID_REASON, text)
+        self.assertEqual(("ExitToSpaceCenter", hlib.EXIT_SITE_QUESTION_VALUES),
+                         hlib.VERB_SCOPED_CLOSED_ARGS[hlib.EXIT_SITE_QUESTION_KEY])
+        self.assertIn(hlib.EXIT_SITE_QUESTION_INVALID_REASON, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+        self.assertEqual("driver-arg", hlib._SEAM_REFUSAL_SUBKINDS.get(
+            hlib.EXIT_SITE_QUESTION_INVALID_REASON))
+
 
 class ExitToMainMenuSourceSyncTests(unittest.TestCase):
     """`ExitToMainMenu`, the flight Esc-menu Quit to Main Menu. Reads OUTSIDE harness/: the

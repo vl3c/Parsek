@@ -242,6 +242,22 @@ namespace Parsek
             return result;
         }
 
+        /// <summary>
+        /// Every launch site of the home world by the name stock looks for in a vessel's <c>landedAt</c>:
+        /// the KSC pair and those the running game has on the home world. Those of Making History are on its list
+        /// only with the expansion (<c>PSystemSetup.SetupLaunchSites</c>, decompiled KSP 1.12.5); without it the
+        /// island airfield is scenery.
+        /// </summary>
+        internal static List<string> HomeSiteNames()
+        {
+            var names = new List<string> { "LaunchPad", "Runway" };
+            List<Entry> entries = Entries();
+            for (int i = 0; i < entries.Count; i++)
+                if (HomeWorld.IsHomeBodyName(entries[i].BodyName) && !names.Contains(entries[i].Name))
+                    names.Add(entries[i].Name);
+            return names;
+        }
+
         private static List<Entry> Entries()
         {
             Func<List<Entry>> reader = ReaderForTesting;

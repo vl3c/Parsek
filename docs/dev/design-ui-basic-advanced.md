@@ -143,6 +143,7 @@ The Timeline's view row (`Overview` / `Details` / `Rewind/FF` / `Re-Fly` / `Care
 | Logistics delete and depot configuration confirms | `LogisticsWindowUI` | Logistics |
 | Route Trim / Create Route window | `UI/RouteTrimWindowUI.cs` | Logistics route `Trim...`, candidate `Create Route` |
 | Mission Rewatch confirm and leave-rewatch confirm | `UI/MissionsWindowUI.Interact.cs`, `Controllers/RewatchLeaveConfirmDialog.cs` | Missions `Rewatch` at the Space Center; leaving the rewatch |
+| Launch-site recover dialog | `Controllers/LaunchSiteRecoverDialog.cs` | Arriving at the Space Center with a ship left on a pad or runway; NO parent window |
 | Teleport test mode confirm | `Controllers/CheatTeleportTestMode.cs` | A stock cheat teleport |
 | Flight-map ghost marker menu | `Controllers/ParsekFlightMapMarkers.GhostMenu.cs` | Clicking a Parsek-drawn ghost marker in the flight map; NO parent window |
 | Save-failed popup | `SceneExitInterceptor` | Scene-exit save failure |

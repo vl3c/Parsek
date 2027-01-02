@@ -1248,6 +1248,14 @@ msg=exit-failed-returned-to-menu`; budget expiry -> `ERROR msg=exit-timeout`. Bu
 `ExitToSpaceCenterSeconds = 120`, sized for a driven scene exit and its settle rather than
 like `LoadGame`, which additionally parses a cold save off disk.
 
+**`siteQuestion=ask` (2027-01-02, lanes RWY-1 and LSQ-1).** The launch site question (Recover / Fly, recorder
+design 13.1) comes to a player by itself at the Space Center. With the seam armed it does not, because lanes leave
+ships on the runway and go on (`LaunchSiteRecoverPrompt.HeldForAutomation`); this argument lets it come at the arrival
+the step starts. The step then completes when the dialog stands or no ship is left to ask about, and its payload carries
+`siteQuestion=<pid>` or `siteQuestion=none`; neither within the budget is ERROR
+`exittospacecenter-sitequestion-timeout`, another value REJECTED `exittospacecenter-sitequestion-arg-invalid`. The answer
+is `UiAction op=dismiss popup=siterecover press=Recover|Fly`; `op=raise popup=siterecover` asks at once on any visit.
+
 **`quitWithoutSaving=true` (2026-11-01, lane QWS-1).** Drives stock's Esc-menu Quit without
 saving instead (`PauseMenu.drawExitWithoutSaveOptions`): `onSceneConfirmExit`, then
 `HighLogic.LoadScene(SPACECENTER)`, no save. The wedge gate proceeds whenever the LoadScene
@@ -3301,7 +3309,8 @@ a single `OK` each), `wiperecordings` and `wipemilestones` (a count and
 the effective set; `rewind` additionally needs one whose rewind OWNER resolves). Wave 6 added
 the three Logistics confirms (below), and on 2026-09-26 the two wipe rows left with the
 Settings Data Management section, by the ruling that recordings are never player-deletable,
-so the table now holds EIGHT. A row is in the table only
+so the table held EIGHT. Since 2027-01-02 `siterecover` is in it too: the launch site question, over the first ship
+on a launch pad or a runway, at the Space Center (`not-at-the-space-center`, `no-ship-on-a-launch-site` otherwise). A row is in the table only
 when its spawn is reachable by a pure in-process call with data the host already carries -
 no scene transition, no live Re-Fly marker, no synthesised `Vessel`. The rest stay FILED
 with their reason in `docs/dev/todo-and-known-bugs.md`: the tree merge dialog's spawn takes

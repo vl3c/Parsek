@@ -233,6 +233,8 @@ RP_SIDECAR_BY_PRESET = {
     "chain-born-later": None,
     # LS-1's launch-site-claim tree: one committed two-recording tree, no RP.
     "launch-site-claim": None,
+    # RWY-1's old flight: one committed tree of one recording, no RP.
+    "runway-old-flight": None,
     # RS-1's substitute: one committed tree APPENDED to a recorded host, no RP.
     "rescan-substitute": None,
     # RDK-9's visit by a crew ship: one committed tree APPENDED to a recorded host, no RP.
