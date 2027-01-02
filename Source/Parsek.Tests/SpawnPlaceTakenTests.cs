@@ -360,14 +360,20 @@ namespace Parsek.Tests
         // ---- the wiring ----
 
         [Theory]
-        [InlineData(true, true, true, SpawnCollisionDetector.OwnShapeMarginMeters)]
-        [InlineData(false, true, true, VesselGhoster.SpawnCollisionPadding)]  // not an end on the surface
-        [InlineData(true, false, true, VesselGhoster.SpawnCollisionPadding)]  // attitude unknown
-        [InlineData(true, true, false, VesselGhoster.SpawnCollisionPadding)]  // shape unknown
-        public void ALoadedShip_IsTestedAgainstTheShipsOwnShape(bool standing, bool attitude, bool shape, float padding)
+        [InlineData(false, true, true, true, SpawnCollisionDetector.OwnShapeMarginMeters)]
+        [InlineData(false, false, true, true, VesselGhoster.SpawnCollisionPadding)]  // not an end on the surface
+        [InlineData(false, true, false, true, VesselGhoster.SpawnCollisionPadding)]  // attitude unknown
+        [InlineData(false, true, true, false, VesselGhoster.SpawnCollisionPadding)]  // shape unknown
+        [InlineData(true, false, true, true, SpawnCollisionDetector.OrbitShapeMarginMeters)]
+        [InlineData(true, false, false, true, VesselGhoster.SpawnCollisionPadding)]
+        [InlineData(true, false, true, false, VesselGhoster.SpawnCollisionPadding)]
+        public void ALoadedShip_IsTestedAgainstTheShipsOwnShape(
+            bool byOrbit, bool standing, bool attitude, bool shape, float padding)
         {
             var box = new SpawnBox(new Bounds(Vector3.zero, Vector3.one),
-                attitude ? (Quaternion?)Quaternion.identity : null, shape ? Module() : null);
+                attitude ? (Quaternion?)Quaternion.identity : null, shape ? Module() : null, byOrbit);
+            if (byOrbit)
+                Assert.Equal(padding, SpawnCollisionDetector.RecordedSpotMargin(box, VesselGhoster.SpawnCollisionPadding));
             try
             {
                 SpawnCollisionDetector.CheckRecordedPlace(default, box, standing, 0u, null, "test", null, double.NaN);
@@ -378,7 +384,7 @@ namespace Parsek.Tests
             }
             string line = Assert.Single(logLines, l => l.Contains("CheckOverlapAgainstLoadedVessels: Physics.OverlapBox"));
             Assert.Contains("padding=" + padding.ToString("F1", CultureInfo.InvariantCulture) + "m", line);
-            Assert.Equal(padding < 1f, line.Contains("own shape (1 parts)"));
+            Assert.Equal(padding < 5f, line.Contains("own shape (1 parts)"));
         }
 
         [Fact]

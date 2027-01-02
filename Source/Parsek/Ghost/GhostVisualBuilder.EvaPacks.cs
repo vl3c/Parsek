@@ -112,7 +112,7 @@ namespace Parsek
         /// </summary>
         private static void AddEvaPackModels(
             Part prefab, ConfigNode partNode, string partName, uint persistentId,
-            Transform modelRoot, Transform partRootTransform,
+            Transform modelRoot, Transform modelNode, Transform partRootTransform,
             Dictionary<Transform, Transform> cloneMap, ref int meshCount, ref bool added)
         {
             KerbalEVA kerbal = prefab.FindModuleImplementing<KerbalEVA>();
@@ -129,7 +129,9 @@ namespace Parsek
             string crewName = partNode.GetValue("crew");
             ModuleEvaChute chute = prefab.FindModuleImplementing<ModuleEvaChute>();
             bool canUseChute = chute != null && CanSnapshotKerbalUseParachute(crewName);
-            EvaPackModels shown = ResolveEvaPackModels(stored, canUseChute);
+            List<WornPart> worn = ReadWornGear(stored);
+            EvaPackModels shown = WornGearPlan.PacksUnder(
+                ResolveEvaPackModels(stored, canUseChute), worn.ConvertAll(w => w.plan));
             string canopyName = chute != null ? chute.canopyName : null;
 
             var packs = new[]
@@ -165,8 +167,10 @@ namespace Parsek
                 if (show)
                     meshes += CloneEvaPack(prefab, pack, canopyName, partName, persistentId, partRootTransform, cloneMap);
             }
-            meshCount += meshes;
-            if (meshes > 0)
+            int gear = AddWornGear(
+                worn, prefab, partName, persistentId, modelRoot, modelNode, partRootTransform, cloneMap);
+            meshCount += meshes + gear;
+            if (meshes + gear > 0)
                 added = true;
 
             ParsekLog.VerboseRateLimited("GhostVisual", $"eva-packs-{persistentId}",
@@ -175,7 +179,7 @@ namespace Parsek
                 $"inventory=[{string.Join(",", stored.ToArray())}] canUseChute={canUseChute} crew='{crewName}'", 60.0);
         }
 
-        /// <summary>Clones one pack's shown renderers in place under the ghost part; returns how many.</summary>
+        /// <summary>Clones one pack in place under the ghost part; returns how many meshes.</summary>
         private static int CloneEvaPack(
             Part prefab, Transform pack, string canopyName, string partName, uint persistentId,
             Transform partRootTransform, Dictionary<Transform, Transform> cloneMap)
@@ -184,7 +188,16 @@ namespace Parsek
             if (top == null)
                 return 0;
             Transform topNode = MirrorTransformChain(top, prefab.transform, partRootTransform, cloneMap);
+            return CloneShownRenderers(prefab, pack, new[] { canopyName }, top, topNode, partRootTransform,
+                partName, persistentId, cloneMap);
+        }
 
+        /// <summary>Clones the renderers below <paramref name="pack"/> that show once it is switched on, each at its
+        /// place below <paramref name="topNode"/>, the clone of <paramref name="top"/>; returns how many.</summary>
+        private static int CloneShownRenderers(
+            Part prefab, Transform pack, ICollection<string> hiddenNames, Transform top, Transform topNode,
+            Transform partRootTransform, string partName, uint persistentId, Dictionary<Transform, Transform> cloneMap)
+        {
             int meshes = 0;
             MeshRenderer[] renderers = pack.GetComponentsInChildren<MeshRenderer>(true);
             for (int i = 0; i < renderers.Length; i++)
@@ -192,7 +205,7 @@ namespace Parsek
                 MeshRenderer mr = renderers[i];
                 MeshFilter mf = mr.GetComponent<MeshFilter>();
                 if (!mr.enabled || mf == null || mf.sharedMesh == null
-                    || !IsDrawnInsideEvaPack(mr.transform, pack, canopyName))
+                    || !IsDrawnInsideEvaPack(mr.transform, pack, hiddenNames))
                     continue;
                 Transform leaf = MirrorTransformChain(mr.transform, top, topNode, cloneMap);
                 leaf.gameObject.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
@@ -202,7 +215,7 @@ namespace Parsek
 
             SkinnedMeshRenderer[] skinned = Array.FindAll(
                 pack.GetComponentsInChildren<SkinnedMeshRenderer>(true),
-                s => s.enabled && s.sharedMesh != null && IsDrawnInsideEvaPack(s.transform, pack, canopyName));
+                s => s.enabled && s.sharedMesh != null && IsDrawnInsideEvaPack(s.transform, pack, hiddenNames));
             int ignoredDamaged = 0, ignoredNull = 0, ignoredDepth = 0;
             CloneSkinnedMeshRenderers(skinned, top, topNode, partRootTransform, prefab, cloneMap,
                 false, false, null, null, null, persistentId, partName,
@@ -212,16 +225,16 @@ namespace Parsek
 
         /// <summary>
         /// True when stock draws this transform once its pack is switched on: nothing between it
-        /// and the pack root is switched off in the prefab, and it is not the canopy, which stock
-        /// switches off (ModuleEvaChute.SetCanopy).
+        /// and the pack root is switched off in the prefab, or named as hidden: the canopy, which stock
+        /// switches off (ModuleEvaChute.SetCanopy), or what a worn part hides.
         /// </summary>
-        private static bool IsDrawnInsideEvaPack(Transform t, Transform pack, string canopyName)
+        private static bool IsDrawnInsideEvaPack(Transform t, Transform pack, ICollection<string> hiddenNames)
         {
             for (Transform cur = t; cur != null && cur != pack; cur = cur.parent)
             {
                 if (!cur.gameObject.activeSelf)
                     return false;
-                if (!string.IsNullOrEmpty(canopyName) && cur.name == canopyName)
+                if (hiddenNames.Contains(cur.name))
                     return false;
             }
             return true;

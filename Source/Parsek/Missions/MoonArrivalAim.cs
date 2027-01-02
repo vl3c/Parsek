@@ -69,6 +69,14 @@ namespace Parsek
         /// (<see cref="MoonOfAMoonArrivalAim"/>). Null: when the moon stands over the path.</summary>
         internal Func<double, double, double> MetLaterBy { private get; set; }
 
+        /// <summary>With <see cref="MetLaterBy"/>: the moon need not stand over the path then, so its ground has turned by what the clock
+        /// says, not by what the path does.</summary>
+        internal bool GroundTurnsByTheClock { private get; set; }
+
+        private double GroundExtraDegrees(double arrivalShiftSeconds, double pathDeg)
+            => !GroundTurnsByTheClock || part != MoonPart.TurnsWithGround ? 0.0
+                : Math.IEEERemainder(MetLaterBy(arrivalShiftSeconds, pathDeg) / moon.Period * 360.0 - ClockDegrees(pathDeg), 360.0);
+
         /// <summary>On a landing that passes a moon with a lap of its own: the turns of a window (by the shift of its arrival)
         /// that have the moon on the path as well as the landing place under it (<see cref="PassedMoonClock.Turns"/>). With
         /// any other turn the path is flown as it is, past where the moon was. Null for every other flight.</summary>
@@ -316,7 +324,9 @@ namespace Parsek
             public override IReadOnlyList<double> OnlyTurns => owner.PassedWithTurns?.Invoke(arrivalShiftSeconds);
 
             public override TurnedBodies BodiesAt(string planet, double pathDeg)
-                => new TurnedBodies(planet, owner.MoonName, owner.MoonExtraDegrees(pathDeg) + extraDeg);
+                => new TurnedBodies(planet, owner.MoonName, owner.MoonExtraDegrees(pathDeg) + ExtraAt(pathDeg));
+
+            private double ExtraAt(double pathDeg) => extraDeg + owner.GroundExtraDegrees(arrivalShiftSeconds, pathDeg);
 
             private double LaterSeconds(double pathDeg, int bend = 0)
                 => laterAt != null ? laterAt(Bends.All[bend].CrossingUT) : owner.MetLaterBy != null ? owner.MetLaterBy(arrivalShiftSeconds, pathDeg)
@@ -349,6 +359,7 @@ namespace Parsek
                 if (OnlyTurns != null && !Holds(OnlyTurns, pathDeg))
                     return aims[pathDeg] = null;
                 var found = new MoonBend.Aim[Bends.All.Count];
+                double extraDeg = ExtraAt(pathDeg);
                 for (int i = 0; found != null && i < Bends.All.Count; i++)
                 {
                     double later = LaterSeconds(pathDeg, i);

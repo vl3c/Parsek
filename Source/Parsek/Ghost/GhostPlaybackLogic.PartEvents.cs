@@ -99,6 +99,7 @@ namespace Parsek
                 // balloon that was out from the start follows the air.
                 UpdateNozzleGlows(state, currentUT);
                 UpdateKerBalloons(state, currentUT);
+                UpdateSupercavities(state, currentUT);
                 // A lamp lit from the start blinks, and a helmet lamp minds the distance, without events too.
                 UpdateBlinkingLights(state, currentUT);
                 UpdateModLamps(state, currentUT);
@@ -193,6 +194,7 @@ namespace Parsek
                 ApplyNozzleGlowEvent(state, evt);
                 ApplyEngineEdgeEvent(state, evt, trajectoryStartUT);
                 ApplyEngineLinkedMods(state, evt, trajectoryStartUT);
+                ApplyRcsLinkedMods(state, evt);
                 ApplyDeployLinkedMods(state, evt, trajectoryStartUT);
                 if (evt.eventType == PartEventType.DockedEndSwitched)
                     tree = state.partTree;
@@ -248,6 +250,7 @@ namespace Parsek
             UpdateNozzleGlows(state, currentUT);
             UpdateModLamps(state, currentUT);
             UpdateKerBalloons(state, currentUT);
+            UpdateSupercavities(state, currentUT);
         }
 
         /// <summary>

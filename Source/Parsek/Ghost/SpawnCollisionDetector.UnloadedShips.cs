@@ -36,7 +36,8 @@ namespace Parsek
             List<UnloadedShip> notLoaded = null, Part ignorePart = null)
         {
             var loaded = CheckOverlapAgainstLoadedVessels(spawnPos, spawnBox, padding, exemptVesselPid,
-                spawningRecording: spawningRecording, site: site, ignorePart: ignorePart, offTheGround: true);
+                spawningRecording: spawningRecording, site: site, ignorePart: ignorePart,
+                byOwnShape: spawnBox.OrbitShapeKnown, offTheGround: true);
             if (loaded.overlap)
                 return loaded;
             double radius = OrbitSpawnClearance.ResolveBoundsRadius(spawnBox.Local);

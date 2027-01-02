@@ -34,6 +34,7 @@ namespace Parsek
                 || string.Equals(name, ModPartModuleTable.FirespitterSwivelModuleName, StringComparison.Ordinal)
                 || Array.IndexOf(ModPartModuleTable.FillClipModuleNames, name) >= 0
                 || string.Equals(name, ModPartModuleTable.AdjustableLegModuleName, StringComparison.Ordinal)
+                || string.Equals(name, ModPartModuleTable.AquaticRcsModuleName, StringComparison.Ordinal)
                 || string.Equals(name, GhostAttachedMeshes.ModuleName, StringComparison.Ordinal)
                 || string.Equals(name, ColorAnimatorModule, StringComparison.Ordinal)
                 || string.Equals(name, PulseEnginePlan.ModuleName, StringComparison.Ordinal);
@@ -352,9 +353,37 @@ namespace Parsek
             }
             AppendFirespitterPropellers(prefab, persistentId, partName, modelRoot, modelNode, cloneMap, spins);
             AppendKerbetrotterRotors(prefab, persistentId, partName, modelRoot, modelNode, cloneMap, spins);
+            AppendAquaticScrews(prefab, persistentId, partName, modelRoot, modelNode, cloneMap, spins);
             if (spins.Count == 0) return;
             if (synth == null) synth = new SynthesizedMotionGhostInfos();
             synth.modSpins = spins;
+        }
+
+        /// <summary>Sunk Works Maritime's RCS units. Most have no screw in their model, which is no miss.</summary>
+        private static void AppendAquaticScrews(
+            Part prefab, uint persistentId, string partName, Transform modelRoot, Transform modelNode,
+            Dictionary<Transform, Transform> cloneMap, List<ModSpinGhostInfo> spins)
+        {
+            int rcsIndex = -1;
+            for (int m = 0; m < prefab.Modules.Count; m++)
+            {
+                if (!(prefab.Modules[m] is ModuleRCS rcs)) continue;
+                rcsIndex++;
+                if (rcs.moduleName != ModPartModuleTable.AquaticRcsModuleName) continue;
+                Transform screw = ResolveModPartTransform(
+                    ModPartMember.ReadText(rcs, ModPartModuleTable.ScrewTransformField), modelRoot, modelNode, cloneMap, out _);
+                if (screw == null || !ModPartMember.TryReadFloat(rcs, ModPartModuleTable.ScrewSpeedField, out float speed)) continue;
+                Transform[] nozzles = prefab.FindModelTransforms(rcs.thrusterTransformName);
+                // The module turns it by 60 times its "RPM" in degrees a second, for each nozzle at full power.
+                spins.Add(new ModSpinGhostInfo
+                {
+                    partPersistentId = persistentId, rcsModuleIndex = rcsIndex,
+                    rcsNozzles = nozzles != null && nozzles.Length > 0 ? nozzles.Length : 1,
+                    bodies = { new ModSpinBody { t = screw, restRotation = screw.localRotation, degreesPerSecond = speed * 60f } },
+                });
+                ParsekLog.VerboseRateLimited("GhostVisual", $"rcs-screw-{partName}",
+                    $"    RCS screw '{partName}' pid={persistentId}: turns '{screw.name}' at {(speed * 60f).ToString("F0", CultureInfo.InvariantCulture)} deg/s", 60.0);
+            }
         }
 
         /// <summary>The first deploy row of the prefab that names a spin flag, or a spin row that names what it

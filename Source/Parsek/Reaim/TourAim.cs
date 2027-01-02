@@ -46,6 +46,8 @@ namespace Parsek.Reaim
         internal double TurnedAtTheAimedDeg;
         /// <summary>Of the times it was looked for none has the aimed moon in reach, and this one asks least.</summary>
         internal bool AsNearAsItComes;
+        /// <summary>By how much a stop near home is not in place, as a share of what may lack (<see cref="TourSide.Last"/>); 0 where all is.</summary>
+        internal double Lacks;
         /// <summary>The way to the stop near home it begins with (<see cref="TourPlan.WayThere"/>), null on every other flight.</summary>
         internal TourWayThere.FlownWay WayThere;
         /// <summary>The largest corner at an edge or bend on the way, or miss of a moon, degrees.</summary>

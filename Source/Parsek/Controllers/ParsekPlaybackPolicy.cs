@@ -2481,7 +2481,7 @@ namespace Parsek
             // Map icons step 9: every spawnable ending, not only a stable orbit. An orbiting
             // ghost waits on its end orbit; a landed or splashed one waits at its touchdown pose
             // (a Placed vessel), so its icon lasts until its real vessel spawns on the same spot.
-            TerminalState? terminal = rec.TerminalStateValue;
+            TerminalState? terminal = EscapingEnding.HoldEnding(rec);
             bool surfaceEnding = terminal == TerminalState.Landed || terminal == TerminalState.Splashed;
             if (terminal != TerminalState.Orbiting && !surfaceEnding)
                 return false;
@@ -2526,7 +2526,7 @@ namespace Parsek
             bool hasFutureSegment)
         {
             return rec != null
-                && rec.TerminalStateValue == TerminalState.Orbiting
+                && EscapingEnding.HoldEnding(rec) == TerminalState.Orbiting
                 && ShouldRetainMapPresenceForTerminalRealSpawn(rec, hasFutureSegment);
         }
 
@@ -2621,7 +2621,7 @@ namespace Parsek
             takeoverUT = double.NaN;
             carrierId = null;
             if (rec == null || hasFutureSegment || loopReplay
-                || rec.TerminalStateValue != TerminalState.Orbiting)
+                || EscapingEnding.HoldEnding(rec) != TerminalState.Orbiting)
                 return false;
             GhostChain chain = ChainHoldingTheEndInFlight(rec);
             double removalUT = GhostPlaybackLogic.RemovedLaterAtUT(rec);
@@ -2638,7 +2638,7 @@ namespace Parsek
             takeoverUT = takeover.TakeoverUT;
             carrierId = takeover.ShipRemoved ? "(ship removed)" : carrier?.RecordingId;
             return DecideContinuationHoldMapRetention(hasFutureSegment, loopReplay, rec.IsDebris,
-                rec.ChainBranch, rec.TerminalStateValue, true,
+                rec.ChainBranch, TerminalState.Orbiting, true,
                 VesselSpawner.HasRecordedTerminalOrbit(rec) || rec.HasOrbitSegments,
                 takeover.Kind, takeover.TakeoverUT, effUT);
         }

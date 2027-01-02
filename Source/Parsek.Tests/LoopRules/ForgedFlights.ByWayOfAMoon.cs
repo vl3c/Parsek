@@ -23,9 +23,15 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-station-minmus-ground-duna-orbit", Way, () => S(Pad(), Low("Kerbin", 100e3), Stop.Station("K", "Kerbin", 200e3), Down("Minmus"), Low("Duna", 100e3)));
             Add("kerbin-two-stations-duna-orbit", Way, () => S(Pad(), Stop.Station("K", "Kerbin", 150e3), Stop.Station("L", "Kerbin", 400e3), Low("Duna", 100e3)));
             Add("kerbin-two-stations-duna-station", Way, () => S(Pad(), Stop.Station("K", "Kerbin", 150e3), Stop.Station("L", "Kerbin", 400e3), Stop.Station("D", "Duna", 100e3)));
+            // The two keep their distance: a launch that meets one meets both.
+            Add("kerbin-two-stations-on-one-orbit-duna-station", Way, () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Stop.Station("L", "Kerbin", 200e3), Stop.Station("D", "Duna", 100e3)));
             Add("kerbin-station-mun-station-duna-orbit", Way, () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Stop.Station("M", "Mun", 50e3), Low("Duna", 100e3)));
             // The stations of Kerbin go round in two planes, one of them after the Mun.
             Add("kerbin-tilted-station-mun-station-second-station-duna-orbit", Way, () => S(Pad(), Stop.Station("K", "Kerbin", 150e3, 3.0), Stop.Station("M", "Mun", 50e3), Stop.Station("L", "Kerbin", 250e3), Low("Duna", 100e3)));
+            // As recorded longer than the time between two ways to Eve, so two ships fly it in turn.
+            Add("kerbin-station-mun-station-eve-station", "long-wait", () => S(Stop.Station("K", "Kerbin", 150e3), Stop.Station("M", "Mun", 50e3), Stop.Station("E", "Eve", 100e3)));
+            // The first station at Duna goes round on a stretched orbit: the ship waits there in whole laps of it.
+            Add("kerbin-stretched-duna-station-second-duna-station", Way, () => S(Pad(), Stop.Station("D", "Duna", 100e3, 0.0, 0.05), Stop.Station("E", "Duna", 200e3)));
             Add("kerbin-stretched-mun-station-stretched-duna-station", Way, () => S(Pad(), Stop.Station("M", "Mun", 50e3, 0.2, 0.2), Stop.Station("D", "Duna", 100e3, 0.0, 0.1)));
             Add("kerbin-station-minmus-station-duna-orbit", Way, () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Stop.Station("N", "Minmus", 30e3), Low("Duna", 100e3)));
             Add("kerbin-station-minmus-base-duna-station", Way, () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Low("Minmus", 20e3), Stop.AtBase("G", "Minmus"), Stop.Station("D", "Duna", 100e3)));

@@ -112,13 +112,13 @@ namespace Parsek
                 node.AddValue("launchesFromUT", run.LaunchesFromUT.ToString("R", ic));
             if (run.Finishing == null || (kind != RunKind.OfRoute && !(nowUT < run.Finishing.UntilUT)))
                 return node;
-            if (by == null || (!TryGetRunUnderWay(run.Finishing.Unit, Math.Min(nowUT, run.Finishing.UntilUT - SameClockSeconds), out double launchUT, out _)))
+            if (by == null || !TryGetKeptRun(run.Finishing.Unit, Math.Min(nowUT, run.Finishing.UntilUT - SameClockSeconds), kind == RunKind.Way ? run.WayFromUT : double.NaN, out double launchUT, out _))
                 return null;
             node.AddValue("launchUT", launchUT.ToString("R", ic));
             node.AddValue("untilUT", run.Finishing.UntilUT.ToString("R", ic));
-            node.AddValue("shipFromUT", (kind == RunKind.Way ? 0.0
-                // A further ship is built from a window on (TryBuildShip).
-                : ShipRowId.ShipOf(missionId) > 0 ? WindowStartUT(run.Finishing.Unit) : run.FinishingFromUT).ToString("R", ic));
+            // A further ship is built from a window on (TryBuildShip).
+            node.AddValue("shipFromUT", (ShipRowId.ShipOf(missionId) > 0 ? WindowStartUT(run.Finishing.Unit)
+                : kind == RunKind.Way ? 0.0 : run.FinishingFromUT).ToString("R", ic));
             var asRecorded = new List<string>();
             for (LoopStationApproachPlan dock = run.Finishing.Unit.StationApproach; dock != null; dock = dock.Next)
                 if (dock.AsRecorded)
@@ -130,6 +130,18 @@ namespace Parsek
             if (launches != null)
                 StationLaunchCommitment.Save(node, launches, nowUT);
             return node;
+        }
+
+        // The run a ship is kept for, also once the ship is there: it is kept until the other timing's run of that launch is over
+        // too, which may be days later. By then its own timing may have launched again. wayFromUT lies in the run, at its launch or
+        // where the ship left its last stop; it is 0 on the first way of a route that flies one ship near home (KeepsShipOnItsWay).
+        private static bool TryGetKeptRun(in GhostPlaybackLogic.LoopUnit unit, double atUT, double wayFromUT, out double launchUT, out double endUT)
+        {
+            bool known = wayFromUT > 0.0;
+            if (TryGetRunUnderWay(unit, atUT, out launchUT, out endUT) && !(known && launchUT > wayFromUT + SameClockSeconds))
+                return true;
+            double leftUT = known ? wayFromUT : GhostPlaybackLogic.LastLoopLaunchUT(unit, atUT);
+            return TryGetRunUnderWay(unit, leftUT + SameClockSeconds, out launchUT, out endUT);
         }
 
         internal static void LoadRuns(ConfigNode parsekNode)
@@ -271,9 +283,9 @@ namespace Parsek
                 run.Ship = ship;
                 return null;
             }
-            if (!TryGetRunUnderWay(ship, atUT, out double launchUT, out double untilUT) || Math.Abs(launchUT - run.LaunchUT) > SameClockSeconds)
+            if (!TryGetKeptRun(ship, atUT, run.Kind == RunKind.Way ? run.LaunchUT : double.NaN, out double launchUT, out double untilUT) || Math.Abs(launchUT - run.LaunchUT) > SameClockSeconds)
                 return "timed again it launches at " + launchUT.ToString("F1", CultureInfo.InvariantCulture);
-            if (run.Kind != RunKind.Way)
+            if (run.Kind != RunKind.Way && untilUT > atUT)
                 run.UntilUT = untilUT;
             string[] asRecorded = (node.GetValue(DocksAsRecordedKey) ?? "").Split(',');
             LoopStationApproachPlan docks = LoopStationApproachPlan.Marked(ship.StationApproach,

@@ -890,6 +890,9 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # (byte-gated by `test_psub_splashed.py`) with the mallard-splashed strip.
         "psub-pad": True,
         "psub-splashed": True,
+        # `psub-splashed` with two Sunk Works Maritime parts on the hull (harness/tools/build_psub_sunkworks.py,
+        # byte-gated by `test_psub_sunkworks.py`, the PP-193 host). Inherits the node.
+        "psub-sunkworks": True,
         "eva2-lko-crewed": True,
         # `eva2-lko-crewed` retitled plus one ledger sidecar (a contract completed on
         # time; harness/tools/build_eva2_lko_contract_done.py, the L15 host). Inherits

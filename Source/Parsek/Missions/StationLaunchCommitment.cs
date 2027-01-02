@@ -114,6 +114,8 @@ namespace Parsek
             /// Between planets the time is the ship's launch.</summary>
             public LoopRun LeftBy;
             public double WayFromUT;
+            /// <summary>The log has said that the ship flies on by <see cref="LeftBy"/>: the build that finds out may be a silent one.</summary>
+            public bool LeftBySaid;
 
             /// <summary>This run with its loop's first member in row <paramref name="ownerIndex"/>, where a further
             /// ship of a flight stands once the committed list has grown.</summary>
@@ -127,6 +129,7 @@ namespace Parsek
                     Finishing = Finishing?.WithRowsMoved(by), Stations = Stations, FinishingStations = FinishingStations,
                     StationsAtLaunch = StationsAtLaunch, InTheAirFromUT = InTheAirFromUT,
                     By = By, FinishingBy = FinishingBy, Kept = Kept, FinishingKept = FinishingKept, FinishingFromUT = FinishingFromUT,
+                    LeftBy = LeftBy?.OnRowsOf(ownerIndex), WayFromUT = WayFromUT, LeftBySaid = LeftBySaid,
                 };
             }
         }

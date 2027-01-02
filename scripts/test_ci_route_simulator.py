@@ -38,6 +38,7 @@ class RouteSimulatorTests(unittest.TestCase):
             ["game.js"],
             ["kinds.js"],
             ["push.js"],
+            ["depot.js"],
             ["pairs.js", "--check", "7"],
             ["random-routes.js", "60", "stock", "1"],
             ["random-routes.js", "60", "opm", "1"],

@@ -411,12 +411,12 @@ namespace Parsek.Logistics
         /// Takes the slots, volume and mass <paramref name="parts"/> will need off what
         /// <paramref name="probe"/> reports from now on: stored parts another ship brings there first.
         /// They are what that ship's own settings let it store, so no number limits them here.
+        /// Returns what found a place.
         /// </summary>
-        internal static void ClaimRoomForParts(List<InventoryPayloadItem> parts, IDeliveryCapacityProbe probe)
-        {
-            if (parts != null && parts.Count > 0)
-                PrepareDelivery(new RouteStop { InventoryDeliveryManifest = parts }, probe, null, numberLimits: false);
-        }
+        internal static DeliveryPlan ClaimRoomForParts(List<InventoryPayloadItem> parts, IDeliveryCapacityProbe probe) =>
+            parts != null && parts.Count > 0
+                ? PrepareDelivery(new RouteStop { InventoryDeliveryManifest = parts }, probe, null, numberLimits: false)
+                : DeliveryPlan.Empty();
 
         /// <summary>True when <paramref name="plan"/> stores none of the part kind
         /// <paramref name="identityHash"/> and only its number of spaces is why.</summary>

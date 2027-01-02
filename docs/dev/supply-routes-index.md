@@ -110,6 +110,7 @@ Plans (a finished one is in `docs/dev/done/plans/`; a plan named without a folde
 | `docs/dev/plans/plan-reaim-two-arc-trips.md`, `plan-reaim-moon-launch.md`, `plan-reaim-departure-restitch.md`, `plan-reaim-transfer-plane.md`, and in `docs/dev/done/plans/` `plan-reaim-fixed-vinf-transfer-search.md` | Detail: paths between planets. Open parts are planner steps P, 5 and 6. |
 | `docs/dev/plans/plan-design-review-2026-12-23.md` | RESUMED by the owner 2026-12-29: open rules from the design review, some of them on routes and loops. What is not marked decided there is not approved. |
 | `docs/dev/done/plans/plan-route-warp-catch-up.md` | rev 2, every step built 2026-12-19 to 12-22, the step 5 lanes green (IR-6b `2026-12-22_0502`, RVR-22 `2026-12-22_0508`). Status notes 2026-12-18 (stops are visits, depot draw over every stop, the time jump fix) and 2026-12-19 (prerequisite REAIM-S4-DELIVERY-OFFSET-COLD-CACHE for its descent-trigger path; section "A1 x A4"). Todo A1. |
+| `docs/dev/plans/plan-route-priority.md` | decided 2027-01-01: which route gets the cargo when several share a depot. Simulator tab and game built |
 | `docs/dev/plans/plan-route-instant-docks.md` | rev 2 (2026-12-17, the owner's seven answers folded in). Step 1a merged (#3320). Step 2 (ground stops wait about 10 s) built 2026-12-22, RVR-27 and RVR-28 green (PR #3469). Step 3 (stops in orbit): the round trip switched on 2026-12-23, LSD-14 green; loops from station to station leave out all but about a lap since 2026-12-27; other shapes open. Section "A1 x A4". Todo `ROUTE-DOCKED-TIME-IN-RUN`, A4. |
 | `docs/dev/plans/plan-route-destination-lock.md` | rev 4 (2026-12-19), the owner's station timing rulings recorded: a per-run fallback ladder (rung 1 as recorded, rung 2 free laps, rung 3 a solver near-copy, rung 4 timed to the destination past about 2 Kd); Q1, Q3, Q5, Q6, R-1, R-2 ruled (Q1 2026-12-20: wait docked at B). Steps 0 to 4 built (#3317, #3319, #3323, #3349, #3351, #3353, #3356; step 4's lane LSD-11 green `2026-12-22_0045`); step 5 built 2026-12-22, LSD-12 green `2026-12-22_2353`; step 6 built 2026-12-23 (LSD-18 green), step 7 replaced by circling (2026-12-23). Todo C3, A3. |
 | `docs/dev/done/plans/plan-route-loop-start-choice.md` | rev 3, every step merged (trim). Leftovers: `ROUTES-FINISH-1-0-6` B4, B11 and two open points (section 3). Since 2026-12-18 a trim names whole stops (#3297) and the clamp's origin draw also pays a Default depot origin (#3296). |
@@ -513,6 +514,14 @@ Owner ruling of 2027-01-01 (18:36 and 18:37 UTC), on linking two routes into a r
   beyond making one route wait for the other. "ok, remove it": the button and its partner window are gone in
   1.0.7. Pairs in older saves keep taking turns and keep `Unlink`, so nobody's deliveries change with the update
   (logistics design section 9; todo ROUTE-LINK-REMOVED).
+
+Owner ruling of 2027-01-01 (19:27 and 19:48 UTC), on routes that share a depot:
+
+- "if we have a high cadence route which takes all the fuel from a depot.. and a low cadence but important route that never gets to run.. i think priority is
+  needed; we should probably show it also in Basic UI mode". On a card he picked "Always": the depot keeps one full load of the more important route all the time,
+  a less important ship takes only what is above it. The same card said: routes start at 0, a higher number is more important, equal numbers work as before, paused or
+  broken routes keep nothing, and the route that waits names the depot and the other route. Rule: `route-and-loop-rules.md`, "Several routes at one depot". Plan and
+  examples: `plans/plan-route-priority.md`. Built 2027-01-01 (logistics design 6.5 rule 9; todo ROUTE-PRIORITY-AT-A-SHARED-DEPOT).
 
 Owner rulings of 2027-01-01 (19:43 and 19:46 UTC), on how a route says how often it runs:
 

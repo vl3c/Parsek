@@ -59,6 +59,9 @@ namespace Parsek
         private readonly Dictionary<uint, string> deferredChainMapStandIns = new Dictionary<uint, string>();
         // Chains whose stand-in this host built: hidden again while a recording of the vessel shows it.
         private readonly HashSet<uint> builtChainMapStandInPids = new HashSet<uint>();
+        // Of those, the ones drawn where the ship's own last recording left it: the tip's orbit from the first
+        // claim on.
+        private readonly HashSet<uint> chainMapStandInsBeforeFirstClaim = new HashSet<uint>();
         // A stand-in held by its own recording: the real time since nothing shows the vessel.
         private readonly Dictionary<uint, double> chainMapStandInClearSinceRealTime = new Dictionary<uint, double>();
         private readonly List<uint> chainMapStandInScratch = new List<uint>();
@@ -75,6 +78,8 @@ namespace Parsek
 
         internal const string ChainMapStandInBeforeVesselBorn = "before-vessel-born";
         internal const string ChainMapStandInOwnRecordingShown = "own-recording-shown";
+        internal const string ChainMapStandInNoOwnPlace = "no-own-place-before-first-claim";
+        internal const string ChainMapStandInFirstClaim = "first-claim";
         internal const string ChainShipShownByItsHold = "(held-ship)";
 
         /// <summary>
@@ -626,16 +631,23 @@ namespace Parsek
                 LogChainMapStandInHeld(chainPid, chain, tipRecording, ChainShipShownByItsHold, true, currentUT);
                 return;
             }
+            Recording standIn = reason == null
+                ? ResolveChainStandInRecording(chain, tipRecording, EffectiveState.ComputeERS(), currentUT)
+                : null;
+            if (reason == null && standIn == null)
+            {
+                DeferChainMapStandInWithNoOwnPlace(chainPid, chain, tipRecording, currentUT);
+                return;
+            }
             if (reason == null)
             {
                 if (existsEvidence != null && existsEvidence != ClaimedVesselExistsInScene
                     && currentUT < chain.GhostStartUT)
                     ParsekLog.Verbose("Ghoster", string.Format(CultureInfo.InvariantCulture,
                         "Chain map stand-in built before the first claim: chain={0} evidence={1} ut={2:F1} " +
-                        "ghostStartUT={3:F1} - the claimed vessel exists, though not in the scene",
-                        chainPid, existsEvidence, currentUT, chain.GhostStartUT));
-                CreateChainMapStandIn(chain, tipRecording);
-                builtChainMapStandInPids.Add(chainPid);
+                        "ghostStartUT={3:F1} rec={4} - the claimed vessel exists, though not in the scene",
+                        chainPid, existsEvidence, currentUT, chain.GhostStartUT, standIn.RecordingId ?? "(none)"));
+                BuildChainMapStandIn(chainPid, chain, tipRecording, standIn);
                 return;
             }
             deferredChainMapStandIns[chainPid] = reason;
@@ -645,6 +657,57 @@ namespace Parsek
                 "is in the scene, ghosted, held or recorded before now",
                 chainPid, tipRecording != null ? tipRecording.VesselName : "(none)",
                 chain.TipRecordingId ?? "(none)", reason, currentUT, chain.GhostStartUT, chain.SpawnUT));
+        }
+
+        private void DeferChainMapStandInWithNoOwnPlace(
+            uint chainPid, GhostChain chain, Recording tipRecording, double currentUT)
+        {
+            deferredChainMapStandIns[chainPid] = ChainMapStandInNoOwnPlace;
+            ParsekLog.Info("Ghoster", string.Format(CultureInfo.InvariantCulture,
+                "Chain map stand-in waits: chain={0} tip={1} reason={2} ut={3:F1} ghostStartUT={4:F1} - " +
+                "the tip is another ship until the first claim and no recording says where this one orbits",
+                chainPid, chain.TipRecordingId ?? "(none)", ChainMapStandInNoOwnPlace, currentUT, chain.GhostStartUT));
+        }
+
+        /// <summary>
+        /// Pure: the recording whose last orbit and name the chain's stand-in takes at
+        /// <paramref name="currentUT"/>, null for none. From the first claim on it is the tip. Before it the
+        /// ship is where its own last recording left it: the tip may be the ship that docks with it much later,
+        /// on another orbit (todo MAP-STAND-IN-NAMED-AFTER-THE-LAST-FLIGHT). With no recording of its own so
+        /// far, only a tip that is the same ship serves. An own recording that left it in no orbit gives none.
+        /// </summary>
+        internal static Recording ResolveChainStandInRecording(
+            GhostChain chain, Recording tip, IReadOnlyList<Recording> recordings, double currentUT)
+        {
+            if (chain == null || !(currentUT < chain.GhostStartUT))
+                return tip;
+            Recording own = null;
+            for (int i = 0; recordings != null && i < recordings.Count; i++)
+            {
+                Recording rec = recordings[i];
+                if (!RecordsChainsOwnShip(chain, rec) || !(rec.StartUT <= currentUT) || !(rec.EndUT > rec.StartUT))
+                    continue;
+                if (own == null || rec.EndUT > own.EndUT)
+                    own = rec;
+            }
+            if (own != null)
+                return ShouldCreateGhostMapVesselForChainTip(own) ? own : null;
+            return RecordsChainsOwnShip(chain, tip) ? tip : null;
+        }
+
+        private static bool RecordsChainsOwnShip(GhostChain chain, Recording rec)
+            => rec != null && chain.OriginalVesselPid != 0u
+                && rec.VesselPersistentId == chain.OriginalVesselPid
+                && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(rec.RecordedVesselGuid, chain.LaunchGuid);
+
+        private void BuildChainMapStandIn(uint chainPid, GhostChain chain, Recording tipRecording, Recording standIn)
+        {
+            CreateChainMapStandIn(chain, standIn);
+            builtChainMapStandInPids.Add(chainPid);
+            if (ReferenceEquals(standIn, tipRecording))
+                chainMapStandInsBeforeFirstClaim.Remove(chainPid);
+            else
+                chainMapStandInsBeforeFirstClaim.Add(chainPid);
         }
 
         private static void CreateChainMapStandIn(GhostChain chain, Recording tipRecording)
@@ -668,6 +731,7 @@ namespace Parsek
         {
             deferredChainMapStandIns.Clear();
             builtChainMapStandInPids.Clear();
+            chainMapStandInsBeforeFirstClaim.Clear();
             chainMapStandInClearSinceRealTime.Clear();
         }
 
@@ -691,9 +755,7 @@ namespace Parsek
                 && string.Equals(rec.TreeId, tip.TreeId, StringComparison.Ordinal)
                 && rec.StartUT >= chain.GhostStartUT - 1e-6)
                 return true;
-            return chain.OriginalVesselPid != 0u
-                && rec.VesselPersistentId == chain.OriginalVesselPid
-                && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(rec.RecordedVesselGuid, chain.LaunchGuid);
+            return RecordsChainsOwnShip(chain, rec);
         }
 
         /// <summary>
@@ -793,6 +855,18 @@ namespace Parsek
                 {
                     // The chain's own end (tip spawn, resolution) removes its stand-in.
                     builtChainMapStandInPids.Remove(chainPid);
+                    chainMapStandInsBeforeFirstClaim.Remove(chainPid);
+                    continue;
+                }
+                if (currentUT >= chain.GhostStartUT && chainMapStandInsBeforeFirstClaim.Remove(chainPid))
+                {
+                    builtChainMapStandInPids.Remove(chainPid);
+                    deferredChainMapStandIns[chainPid] = ChainMapStandInFirstClaim;
+                    ParsekLog.Info("Ghoster", string.Format(ic,
+                        "Chain map stand-in leaves its own orbit: chain={0} tip={1} ut={2:F1} ghostStartUT={3:F1} - " +
+                        "the first claim takes the ship over",
+                        chainPid, chain.TipRecordingId ?? "(none)", currentUT, chain.GhostStartUT));
+                    RemoveChainMapStandIn(chainPid, ChainMapStandInFirstClaim);
                     continue;
                 }
                 Recording tipRecording = string.IsNullOrEmpty(chain.TipRecordingId)
@@ -803,6 +877,7 @@ namespace Parsek
                 if (shownBy == null)
                     continue;
                 builtChainMapStandInPids.Remove(chainPid);
+                chainMapStandInsBeforeFirstClaim.Remove(chainPid);
                 deferredChainMapStandIns[chainPid] = ChainMapStandInOwnRecordingShown;
                 chainMapStandInClearSinceRealTime.Remove(chainPid);
                 ParsekLog.Info("Ghoster", string.Format(ic,
@@ -810,7 +885,7 @@ namespace Parsek
                     "spawnUT={5:F1} - a recording of the vessel shows it",
                     chainPid, tipRecording != null ? tipRecording.VesselName : "(none)", shownBy,
                     byMapVessel ? "map-vessel" : "playback", currentUT, chain.SpawnUT));
-                RemoveChainMapStandIn(chainPid);
+                RemoveChainMapStandIn(chainPid, ChainMapStandInOwnRecordingShown);
             }
             chainMapStandInScratch.Clear();
         }
@@ -838,8 +913,9 @@ namespace Parsek
                 bool heldByOwnRecording = previousReason == ChainMapStandInOwnRecordingShown;
                 // The claimed vessel is not looked up here: one not in the scene at the load comes
                 // into being only through the recording the chain replays, after GhostStartUT. A
-                // stand-in its own recording held existed already.
-                if (ResolveChainMapStandInDeferReason(chain, currentUT, heldByOwnRecording) != null)
+                // stand-in its own recording held existed already, and so did a ship with no place of its own.
+                bool noOwnPlace = previousReason == ChainMapStandInNoOwnPlace;
+                if (ResolveChainMapStandInDeferReason(chain, currentUT, heldByOwnRecording || noOwnPlace) != null)
                     continue;
                 string shownBy = ResolveChainShipShown(
                     chain, tipRecording, recordings, currentUT, mapVesselRecordingIds, out bool byMapVessel);
@@ -855,16 +931,23 @@ namespace Parsek
                 }
                 if (heldByOwnRecording && !ReshowDelayElapsed(chainPid, realTimeSeconds))
                     continue;
-                deferredChainMapStandIns.Remove(chainPid);
+                Recording standIn = ResolveChainStandInRecording(chain, tipRecording, recordings, currentUT);
                 chainMapStandInClearSinceRealTime.Remove(chainPid);
+                if (standIn == null)
+                {
+                    if (!noOwnPlace)
+                        DeferChainMapStandInWithNoOwnPlace(chainPid, chain, tipRecording, currentUT);
+                    continue;
+                }
+                deferredChainMapStandIns.Remove(chainPid);
                 ParsekLog.Info("Ghoster", string.Format(CultureInfo.InvariantCulture,
                     "Chain map stand-in due: chain={0} vessel=\"{1}\" tip={2} ut={3:F1} ghostStartUT={4:F1} " +
-                    "spawnUT={5:F1} - {6}",
-                    chainPid, tipRecording.VesselName ?? "(none)", chain.TipRecordingId, currentUT,
+                    "spawnUT={5:F1} - {6} rec={7}",
+                    chainPid, standIn.VesselName ?? "(none)", chain.TipRecordingId, currentUT,
                     chain.GhostStartUT, chain.SpawnUT,
-                    heldByOwnRecording ? "no recording of the vessel shows it now" : "the vessel exists now"));
-                CreateChainMapStandIn(chain, tipRecording);
-                builtChainMapStandInPids.Add(chainPid);
+                    heldByOwnRecording ? "no recording of the vessel shows it now" : "the vessel exists now",
+                    standIn.RecordingId ?? "(none)"));
+                BuildChainMapStandIn(chainPid, chain, tipRecording, standIn);
             }
             chainMapStandInScratch.Clear();
         }
@@ -928,14 +1011,14 @@ namespace Parsek
                 currentUT, chain.GhostStartUT, chain.SpawnUT));
         }
 
-        private static void RemoveChainMapStandIn(uint chainPid)
+        private static void RemoveChainMapStandIn(uint chainPid, string reason)
         {
             if (RemoveChainMapStandInForTesting != null)
             {
                 RemoveChainMapStandInForTesting(chainPid);
                 return;
             }
-            GhostMapPresence.RemoveGhostVessel(chainPid, ChainMapStandInOwnRecordingShown);
+            GhostMapPresence.RemoveGhostVessel(chainPid, reason);
         }
 
         /// <summary>
@@ -954,7 +1037,7 @@ namespace Parsek
                 return false;
             TerminalState? terminal = tipRecording.TerminalStateValue;
             return GhostMapPresence.IsTerminalStateEligibleForGhostProtoPresence(terminal)
-                && GhostMapPresence.IsTerminalStateEligibleForTerminalOrbitMapPresence(terminal);
+                && GhostMapPresence.IsTerminalStateEligibleForTerminalOrbitMapPresence(EscapingEnding.HoldEnding(tipRecording));
         }
 
         // Phase F: ComputeTreeDeltaFunds/Science/Reputation removed.
