@@ -2608,6 +2608,19 @@ downloadUrl = "https://github.com/AMAYORI-git/Contrails/archive/fe279f151f5dc65e
 sha256 = "e23e2d8219e22fe595cd5489ec3280b3789be4fe8907dc20334249b45b786490"
 gamedataFolders = ["Contrails"]
 
+[g3magnetboots]
+# G3 Magnet Boots 0.8.2 (misterblusky9, CC BY-NC-ND 4.0, so nothing of it is committed here): a kerbal with
+# the boots in his inventory stands and walks on a ship's hull (todo G3-MAGNET-BOOTS-ON-HULLS). It needs
+# ModuleManager and Harmony, which the dev install has. CKAN carries the same version.
+# Hashed from the download 2027-01-01. 7016914 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.8.2"
+downloadUrl = "https://github.com/misterblusky9/G3MagnetBoots/releases/download/0.8.2/G3MagnetBoots-0.8.2.zip"
+sha256 = "0e69ceedb135e60cc7c8d2025220ef5c938717e57fd3b0fb51e7cd95e8bbfee6"
+gamedataRoot = "G3MagnetBoots-0.8.2/GameData"
+gamedataFolders = ["G3MagnetBoots"]
+
 [commnetantennasextension]
 # CommNet Antennas Extension 2.1.9 (yalov): six antennas for stock's CommNet, one of its own and
 # five of RemoteTech Redev Antennas under new names and ranges; on modded-parts (2027-01-01, todo

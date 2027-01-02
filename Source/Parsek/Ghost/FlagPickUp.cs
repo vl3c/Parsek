@@ -35,6 +35,23 @@ namespace Parsek
             PendingPickerPid = 0u;
         }
 
+        /// <summary>
+        /// Refuses the pick-up of a flag that is part of a ship (owner ruling 2027-01-01): stock takes a
+        /// flag down with its vessel's <c>Die()</c>, and this one's vessel is the whole ship. Stock never makes
+        /// a flag a part of anything; the mod G3 Magnet Boots has the code for it, which its 0.8.2 does not
+        /// reach. A flag by itself is a vessel of one part. True when refused, with one Info line and one message.
+        /// </summary>
+        internal static bool RefuseAsPartOfShip(int vesselPartCount, string shipName, uint shipPid)
+        {
+            if (vesselPartCount <= 1)
+                return false;
+            ParsekLog.Info("FlagReplay", "Flag pick-up refused: the flag is part of '" + shipName + "' pid="
+                + shipPid.ToString(ic) + " parts=" + vesselPartCount.ToString(ic) + ", stock would delete the ship");
+            ParsekLog.ScreenMessage("Flag not taken down: it is part of " + shipName
+                + ", and KSP would delete the whole ship with it", 6f);
+            return true;
+        }
+
         /// <summary>Pure: is the dying flag the one a pick-up in progress is taking down?</summary>
         internal static bool IsPendingPickUp(uint dyingFlagPid)
         {

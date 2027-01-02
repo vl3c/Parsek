@@ -145,6 +145,26 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Lanes make a pair with `RouteCommand action=link` (GUI-25, IR-16). Without `partner=` it takes the first other route with no partner (`TestCommandRouteCommand.FirstUnlinkedPartner`).
 - Rules: `docs/parsek-logistics-supply-routes-design.md` section 9.
 
+## QUIET-SHIP-LEAVES-KERBAL: on a replay the ship goes from under a kerbal who is still outside [FOUND 2027-01-02 in the pictures of lane EVA-33, `2027-01-02_0029`; recorder, medium; OPEN, fix in its own PR for 1.0.7]
+
+- Seen: Valentina stands, golfs and jumps on the hull of Kerbal X until UT 491. On the replay the ship goes at UT 433.9 and she does the rest alone in space.
+- Cause: a ship that only coasts has its quiet end cut 10 s after the last thing it did (`RecordingOptimizer.TrimBoringTail`), so that the real ship is there soon. The cut looks at the ship's own recording alone, not at who is still recorded beside it. The real ship then came 45.6 m further back, because the player's own ship was in its place (`OrbitSpawnClearance`).
+- Not the boots: any kerbal outside in orbit, on a ladder or floating beside the ship, and a ship that has just undocked from a station. Without another ship in the way the real one comes in the same place, so it is seldom noticed.
+- Fix: the quiet end stays for as long as another recording of the flight is kept against that ship.
+
+## ~~G3-MAGNET-BOOTS-ON-HULLS: on a replay a kerbal in magnetic boots keeps the pose he had before he stood on the hull~~ [2027-01-01, the owner installs the mod and asked what it needs from us; recorder, medium, looks only; FIXED 2027-01-01, unit tests; lane EVA-33 PASS `2027-01-01_2243` and `2027-01-02_0029`]
+
+- The mod: G3 Magnet Boots 0.8.2 lets a kerbal stand, walk, golf, weld and jump on a ship's hull in space. What it does and how Parsek sees it: `docs/dev/mod-compatibility-notes.md` -> "G3 Magnet Boots".
+- Should: what the kerbal did is what the replay shows (recorder design 4.16).
+- Was: the mod's three states of `KerbalEVA` were unknown to `EvaMotionRules.ByState`, so nothing was recorded on the hull and his ghost floated on with waving arms. Welding from a hull was recorded as welding afloat, because he is not landed there. His place was right: it is kept against the ship near him, also while that turns or burns.
+- Fix: the three states are recorded as standing, walking (in the direction he walks) and jumping, and the stock construction states he enters from a hull as those of a kerbal on his feet (`EvaMotionRules.IsOnHull`).
+- Also fixed, a flag on a hull (an option of the mod, off by default, which it calls work in progress): it stays a vessel of its own and goes round with the ship, but was recorded as a flag at a spot over the ground, which a replay would have left standing in the sky. No flag event is recorded for a flag that moves over the ground (`ParsekFlightSurfaceCapture.HasNoFixedPlace`).
+- Corrected 2027-01-01: the mod has code that makes the flag a part of the ship with `Part.Couple`, and this entry said that it does. Its 0.8.2 clears the mark that code waits for just before (`docs/dev/mod-compatibility-notes.md`). Parsek is ready for a release that mends it: that coupling is no docking and no flag event (`ConnectionProducerClassifier.IsFlagSetOnShip`, `FlagIsPartOfShip`).
+- Also blocked, asked for by the owner 2027-01-01 ("block that action in parsek if you can"): taking down a flag that is part of a ship. No such flag comes from 0.8.2 (see above); the guard is for a release that mends it, or another mod. Stock's `FlagSite.PickUp`, the one end of `Take Down`, `Pick Up` and a failed planting, calls `vessel.Die()`, which here is the ship with everyone aboard. `FlagPickUpCapturePatch` refuses it when the flag's vessel has more than one part (`FlagPickUp.RefuseAsPartOfShip`), with one message. Flags on the ground and the rest of the mod are left alone.
+- Left, low: a flag on a hull shows on no replay, and after a rewind it is gone. A kerbal on a second ship beside his own can be kept against his own ship, which shows only when the second one turns.
+- Flights recorded before this keep the floating pose: their recording does not say he stood.
+- Tests: `EvaMotionRecordingTests`, `CoupleEventRecordedVesselTests`, `SurfaceCaptureUnitTests`; lane EVA-33.
+
 ## ~~SUNK-WORKS-MARITIME: the parts of Sunk Works Maritime replay as in the real flight~~ [asked by the owner 2027-01-01, "yes" to full support in 1.0.7; BUILT 2027-01-01, unit tests; lanes PP-190 to PP-193 on the new install `modded-sunkworks`, green 2027-01-01]
 
 - Sunk Works Maritime 1.4.4 with its WildBlueCore 1.7.1, read from source. None of its code, models or pictures are in Parsek: the bubble's look and the gear are read from the installed mod at run time.

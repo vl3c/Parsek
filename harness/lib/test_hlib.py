@@ -21497,12 +21497,17 @@ class EvaMoveSourceSyncTests(unittest.TestCase):
         v = hlib.validate_eva_move_step
         self.assertEqual([], v(0, {"mode": "jetpack", "dir": "up", "seconds": 1.5, "stow": True}))
         self.assertEqual([], v(0, {"mode": "walk", "dir": "left", "seconds": "3"}))
+        self.assertEqual([], v(0, {"mode": "hull", "dir": "left", "seconds": "3"}))
+        self.assertEqual([], v(0, {"mode": "jump", "dir": "up", "seconds": "1"}))
+        self.assertEqual([], v(0, {"mode": "flag", "dir": "forward", "seconds": "20"}))
         self.assertEqual([], v(0, {"mode": "walk", "dir": "left", "seconds": "3", "lamp": "off", "helmet": "on"}))
         self.assertEqual([], v(0, {"mode": "jetpack", "dir": "down", "seconds": "${hop.seconds}"}))
         bad = [
             ({"mode": "fly", "dir": "up", "seconds": 1}, "evamove-mode-invalid"),
             ({"mode": "jetpack", "dir": "Up", "seconds": 1}, "evamove-dir-invalid"),
             ({"mode": "walk", "dir": "up", "seconds": 1}, "evamove-dir-invalid"),
+            ({"mode": "jump", "dir": "forward", "seconds": 1}, "evamove-dir-invalid"),
+            ({"mode": "flag", "dir": "up", "seconds": 1}, "evamove-dir-invalid"),
             ({"mode": "jetpack", "dir": "up"}, "evamove-seconds-invalid"),
             ({"mode": "jetpack", "dir": "up", "seconds": 0.05}, "evamove-seconds-invalid"),
             ({"mode": "jetpack", "dir": "up", "seconds": 31}, "evamove-seconds-invalid"),
@@ -23315,6 +23320,8 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
                     "Shabby", "ConformalDecals",
                     # No parts: it adds modules to other parts.
                     "KSPTethers",
+                    # One cargo part, the boots, which nobody sees outside an inventory.
+                    "G3MagnetBoots",
                     # PP-187 sweeps its six antennas under three labels (PartParityCommNetAntennasLaneShapeTests).
                     "CommNetAntennasExtension", "RemoteTechRedev"}
         swept = {s for source in self.GROUPS.values() for s in source.split(",")}

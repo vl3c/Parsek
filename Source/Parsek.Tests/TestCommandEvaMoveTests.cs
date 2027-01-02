@@ -66,6 +66,9 @@ namespace Parsek.Tests
         [InlineData("jetpack", "Up", "1", null, "evamove-dir-invalid")]
         [InlineData("walk", "up", "1", null, "evamove-dir-invalid")]
         [InlineData("walk", "down", "1", null, "evamove-dir-invalid")]
+        [InlineData("jump", "forward", "1", null, "evamove-dir-invalid")]
+        [InlineData("flag", "up", "1", null, "evamove-dir-invalid")]
+        [InlineData("hull", "forward", "1", "true", "evamove-stow-invalid")]
         [InlineData("jetpack", "up", null, null, "evamove-seconds-invalid")]
         [InlineData("jetpack", "up", "0.05", null, "evamove-seconds-invalid")]
         [InlineData("jetpack", "up", "30.5", null, "evamove-seconds-invalid")]
@@ -121,20 +124,64 @@ namespace Parsek.Tests
         public void ArmRefusal_InOrder()
         {
             Assert.Equal("evamove-not-eva",
-                TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Jetpack, false, true, false, 0, false));
+                TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Jetpack, false, true, false, 0, false, false));
             Assert.Equal("evamove-ragdoll",
-                TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Jetpack, true, true, false, 0, false));
+                TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Jetpack, true, true, false, 0, false, false));
             Assert.Equal("evamove-no-jetpack",
-                TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Jetpack, true, false, false, 5, false));
+                TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Jetpack, true, false, false, 5, false, false));
             Assert.Equal("evamove-no-fuel",
-                TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Jetpack, true, false, true, 0, false));
+                TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Jetpack, true, false, true, 0, false, false));
             Assert.Equal("evamove-no-fuel",
-                TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Jetpack, true, false, true, double.NaN, false));
-            Assert.Null(TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Jetpack, true, false, true, 5, false));
+                TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Jetpack, true, false, true, double.NaN, false, false));
+            Assert.Null(TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Jetpack, true, false, true, 5, false, false));
             // The walk needs the ground, not a jetpack.
             Assert.Equal("evamove-not-on-ground",
-                TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Walk, true, false, true, 5, false));
-            Assert.Null(TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Walk, true, false, false, 0, true));
+                TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Walk, true, false, true, 5, false, false));
+            Assert.Null(TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Walk, true, false, false, 0, true, false));
+            // On a hull in orbit he walks and jumps; he is put there from anywhere.
+            Assert.Null(TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Walk, true, false, false, 0, false, true));
+            Assert.Null(TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Jump, true, false, false, 0, false, true));
+            Assert.Equal("evamove-not-on-hull",
+                TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Jump, true, false, false, 0, true, false));
+            Assert.Null(TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Flag, true, false, false, 0, false, true));
+            Assert.Equal("evamove-not-on-hull",
+                TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Flag, true, false, false, 0, true, false));
+            Assert.Null(TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Hull, true, false, false, 0, false, false));
+        }
+
+        // ----- The boots' hold -----
+
+        [Fact]
+        public void Held_NeedsASecondWithoutABreak()
+        {
+            double since = double.NaN;
+            Assert.False(TestCommandEvaMove.IsHeld(true, 0.1, 100.0, ref since));
+            Assert.False(TestCommandEvaMove.IsHeld(true, 0.1, 100.9, ref since));
+            Assert.True(TestCommandEvaMove.IsHeld(true, 0.1, 101.0, ref since));
+            Assert.False(TestCommandEvaMove.IsHeld(false, 0.1, 101.1, ref since));
+            Assert.True(double.IsNaN(since));
+            Assert.False(TestCommandEvaMove.IsHeld(true, 0.1, 101.2, ref since));
+            // On the hull by its state, and already on his way off.
+            Assert.False(TestCommandEvaMove.IsHeld(true, 3.0, 102.5, ref since));
+            Assert.False(TestCommandEvaMove.IsHeld(true, double.NaN, 102.6, ref since));
+            Assert.True(double.IsNaN(since));
+        }
+
+        [Theory]
+        [InlineData(true, 105, 1, false)]
+        [InlineData(false, 100.5, 1, false)]
+        [InlineData(false, 101, 1, true)]
+        [InlineData(false, 101, 2, false)]
+        public void PutAgain_OnceAndOnlyOffTheHull(bool onHull, double ut, int puts, bool expected)
+            => Assert.Equal(expected, TestCommandEvaMove.ShouldPutAgain(onHull, ut, 100, puts));
+
+        [Fact]
+        public void Parse_Hold()
+        {
+            Assert.Null(TestCommandEvaMove.TryParseArgs("hold", "forward", "2", null, out var a));
+            Assert.Equal(EvaMoveMode.Hold, a.Mode);
+            Assert.Equal("hold", TestCommandEvaMove.ModeToken(a.Mode));
+            Assert.Null(TestCommandEvaMove.DecideArmRefusal(EvaMoveMode.Hold, true, false, false, 0, false, false));
         }
 
         // ----- Decide -----
@@ -291,7 +338,8 @@ namespace Parsek.Tests
                 TestCommandEvaMove.ArgReasons);
             Assert.Equal(new[] { TestCommandEvaMove.NotEvaReason, TestCommandEvaMove.NoJetpackReason,
                 TestCommandEvaMove.NoFuelReason, TestCommandEvaMove.RagdollReason,
-                TestCommandEvaMove.NotOnGroundReason, TestCommandEvaMove.PackRefusedReason,
+                TestCommandEvaMove.NotOnGroundReason, TestCommandEvaMove.NotOnHullReason,
+                TestCommandEvaMove.NoHullReason, TestCommandEvaMove.PackRefusedReason,
                 TestCommandEvaMove.HelmetRefusedReason },
                 TestCommandEvaMove.Reasons);
             Assert.Equal(new[] { TestCommandEvaMove.ThrewReason, TestCommandEvaMove.KerbalLostReason,
