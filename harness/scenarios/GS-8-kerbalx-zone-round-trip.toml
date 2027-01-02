@@ -187,7 +187,7 @@ id = "GS-8-kerbalx-zone-round-trip"
 # live-at-quit token missed. `_0840`'s log ends before that teardown. The three pins now
 # accept the quit teardown, and only it; RE-FLOWN PASS `2026-11-23_1954`.
 # =====================================================================================
-# ROUND 7, RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; every re-timed step right, red only on an older fault).
+# ROUND 7, RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02).
 # The mission's watch ask at +175 s met the pod at 135.5 km and the far watch took over at 190 km,
 # UT 260.2 (`2026-12-26_0538`). No near watch reaches 135 km now, and the mission asks for no
 # other, so the watched half moved behind the mission:

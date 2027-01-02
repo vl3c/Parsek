@@ -194,7 +194,8 @@ namespace Parsek.Tests
             Assert.Equal(3, second.OrbitSegments.Count);
             Assert.Contains(logLines, l => l.Contains("[Optimizer]")
                 && l.Contains("SplitAtSection: split asr1-split-tail")
-                && l.Contains("track-sections-preserved-predicted-orbit-tail:1"));
+                // Both halves meet at the cut (RecordingOptimizer.MeetAtCut), so the lists match again.
+                && l.Contains("track-sections-preserved-flat-tail:1"));
         }
 
         /// <summary>

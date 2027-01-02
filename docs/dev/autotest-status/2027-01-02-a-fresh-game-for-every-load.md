@@ -5,4 +5,4 @@ three of that kind, so this lane starts the game anew for each (`relaunchAfter =
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| HCL-2-heavy-career-first-load-of-a-fresh-game | operator by the calibration discipline (operator-local fixture `warp-to-real-station`, steam-mirror) | **NOT FLOWN YET**. Six starts of the game, each loading the owner's large career into flight and going on for ten seconds. Green says six more first loads were fine; a load that stands still ends KILLED and leaves the stacks behind | none (local fixture) |
+| HCL-2-heavy-career-first-load-of-a-fresh-game | operator by the calibration discipline (operator-local fixture `warp-to-real-station`, steam-mirror) | **FLOWN GREEN `2027-01-02_0453`, `_0514`, `_0532`, `_0601`** (797 to 899 s): 24 first loads, no freeze, no stacks. Six starts of the game, each loading the owner's large career into flight and going on for ten seconds. Green says six more first loads were fine; a load that stands still ends KILLED and leaves the stacks behind | none (local fixture) |

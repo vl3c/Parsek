@@ -1,6 +1,7 @@
 # =====================================================================================
 # HCL-2: THE OWNER'S LARGE CAREER COMES UP IN FLIGHT AS THE FIRST LOAD OF A FRESH GAME, SIX TIMES (todo
-# FREEZE-ON-LOAD-ONCE). Authored 2027-01-02, not flown yet.
+# FREEZE-ON-LOAD-ONCE). Flown green four times 2027-01-02 (`_0453`, `_0514`,
+# `_0532`, `_0601`): 24 first loads, no freeze.
 #
 # WHY BESIDE HCL-1. RSC-19 `2027-01-01_0347` stood still on the FIRST load after the game's start. HCL-1 loaded the same
 # career 33 times in three flights, but 30 of those were later loads of a running game, and those are another thing: the
@@ -17,8 +18,7 @@
 # WHAT RED MEANS. A load that stands still runs out its LoadGame wait, and run.py takes the stacks of every thread
 # before it ends the game (`[Hang]` lines; harness/README.md "A game that stands still"). KILLED with a
 # `driver.hangEvidence` folder is the result this lane is flown for: read its report.txt. Green says only that six
-# more first loads were fine. One in nine of them froze so far on this save, so it takes about four flights (24
-# starts) before green says much.
+# more first loads were fine. With these flights one of 33 first loads of this save froze.
 #
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 no lane starts the game more than once for this.
 # 2 UTs from marks. 3 dwell: the freeze came within a second of the first frames, ten seconds cover it. 4 no warp.
