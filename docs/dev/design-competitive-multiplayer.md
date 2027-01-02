@@ -4267,7 +4267,7 @@ Per the standing convention (`[Parsek][LEVEL][Subsystem] message`), with batch c
 per-item loops. One plain tag per subsystem, never a nested form: `Race` (mark, setup,
 gate), `RaceSites` (move, patches, scenery), `RaceLaunchGuard` (refused launches),
 `RaceExport`, `RaceSync` (every sync, import and poll line), `RivalStore`, `RivalLane` (the
-rival ghost lane), `RaceBoard`, `RaceStats` (the numbers of the Statistics and Records tabs), `RaceLooks`. A race file that logs under a tag not on this
+rival ghost lane), `RaceBoard`, `RaceStats` (the reading of the own flights and the numbers of 7.13), `RaceLooks`. A race file that logs under a tag not on this
 list fails a source gate. The race sync messages are posted from one place, the sync
 driver, which logs each as `[RaceSync] Message posted:`.
 

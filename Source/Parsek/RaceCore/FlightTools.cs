@@ -60,6 +60,20 @@ namespace Parsek
                 : null;
         }
 
+        /// <summary>
+        /// The date of the first tool that takes the score of a flight's mission; +Infinity for none. Something was
+        /// reached too late for <see cref="UsedBy"/> exactly when it was reached at this date or after it.
+        /// </summary>
+        /// <param name="testGame">Parsek's own test tools take nothing.</param>
+        internal double FirstUse(string recordingId, bool testGame)
+        {
+            FirstUses mission;
+            if (!missionOf.TryGetValue(recordingId, out mission))
+                return double.PositiveInfinity;
+            double another = mission.OfAnother?.UT ?? double.PositiveInfinity;
+            return testGame ? another : Math.Min(another, mission.OfTestTools?.UT ?? double.PositiveInfinity);
+        }
+
         private static StandingMark? Earlier(StandingMark? first, StandingMark use)
         {
             return first?.UT <= use.UT ? first : use;

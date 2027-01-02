@@ -10,7 +10,7 @@ namespace Parsek
         internal const string UnnamedSite = "a launch site";
 
         /// <summary>The first start of each launch among the flights that count, by the launch's guid.</summary>
-        private static Dictionary<string, double> FirstStarts(IReadOnlyList<Recording> visible)
+        internal static Dictionary<string, double> FirstStarts(IReadOnlyList<Recording> visible)
         {
             var first = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             foreach (Recording rec in visible)
@@ -27,7 +27,7 @@ namespace Parsek
         /// origin's launch site, and a ship flown on while it still stands on one records it again, so the
         /// flight must also be the first of its mission and of its launch.
         /// </summary>
-        private static string LaunchSiteOf(Recording rec, RecordingTree tree, Dictionary<string, double> firstStarts)
+        internal static string LaunchSiteOf(Recording rec, RecordingTree tree, Dictionary<string, double> firstStarts)
         {
             if (!RecordingOptimizer.IsLaunchSiteStart(rec) || rec.IsDebris || !string.IsNullOrEmpty(rec.EvaCrewName)
                 || rec.ParentAnchorRecordingId != null || !string.IsNullOrEmpty(rec.ParentBranchPointId))
