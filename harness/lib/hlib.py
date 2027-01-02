@@ -170,7 +170,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # Resource Pack, Avalanche and Pasiphae Launch Systems, the host of the part parity lane PP-141
 # (todo PASIPHAE-AVALANCHE).
 # modded-nertea is modded-compat plus Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future
-# Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2).
+# Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2), and SpaceDustNext,
+# for MINE-25 (todo SPACEDUST-SCOOPS-NO-ROUTE).
 # stock-nofixes is stock-minimal without KSPCommunityFixes and the config-only mods (only what
 # Parsek needs and the test stack), the host of the lanes NCF-1 to NCF-4 (todo
 # NEXT-TESTS-TO-BUILD-2026-11-11).
@@ -219,6 +220,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-wheels is modded-restock plus REKT, Recycled Parts, Retro Future, PLANA and Critter Crawler, the host
 # of the part parity lanes PP-181 to PP-184 (todo KSPWHEEL-PACKS), and Stockalike Mining Extension, the host
 # of PP-188 and MINE-24 (todo STOCKALIKE-MINING-EXTENSION).
+# modded-sunkworks is stock-minimal plus Sunk Works Maritime, the host of the lanes PP-190 to PP-193
+# (todo SUNK-WORKS-MARITIME).
 # modded-jnsq is stock-minimal plus JNSQ, whose planets replace stock's, with Kopernicus and
 # Kronometer, the host of the lanes PP-165 to PP-168 (todo RESCALED-SYSTEMS-SUPPORT).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
@@ -234,7 +237,8 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-lights", "modded-background", "modded-wildblue", "modded-rescale", "modded-cryo",
                                       "modded-avalanche", "modded-seamless", "modded-krash", "modded-kiu",
                                       "modded-funding", "modded-paint", "modded-buffalo", "modded-pbr",
-                                      "modded-scrapyard", "modded-jnsq", "modded-wheels")
+                                      "modded-scrapyard", "modded-jnsq", "modded-wheels",
+                                      "modded-sunkworks")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture

@@ -90,6 +90,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Cause: `CreateChainMapStandIn` draws the chain's last recording. Before the first docking that is another ship on another orbit. Where the rewind holds the ship, its own hull and row are shown and this one is not built (`ShowsHeldShipOfChainOnMap`); here the rewind had lost the depot (REWIND-STRIPS-AN-EARLIER-LAUNCH), so with that fixed it should not come up.
 - Left: a ship that exists by a recording only, with no hold. Show its own last recording before the first claim, or nothing.
 
+## ~~SPACEDUST-SCOOPS-NO-ROUTE: cargo gathered with SpaceDust's scoops never makes a supply route~~ [FOUND 2027-01-01 on the owner's question about SpaceDust and SpaceDustNext; logistics, mod support, medium; FIXED 2027-01-01, unit tests; lane MINE-25 green `2027-01-01_2217`]
+
+- Should: cargo the environment gave the ship during the recorded flight is mined cargo, whatever gathered it (supply routes design 19.2.2, item 3).
+- Was: a flight that scooped gas and delivered it was refused, "Cargo gained with no recorded source". Parsek opens a harvest window for a `BaseConverter` only, and `ModuleSpaceDustHarvester` is none. A Parsek time jump gave a running scoop nothing, because it keeps no clock to catch up.
+- Fix: `GasScoops.cs` names the module's members and reads its switch, its rates and its heat; the recorder opens, closes and samples a window for it like for a drill; while it is on the gases have no limit in `PlausibleRates` (a resource a refinery aboard makes too keeps its limit where the scoop finds none of it) and their read rate goes to `UncappedRates`, for the edge slack; `ConverterJumpPolicy` lets the mod's own code gather for the time of the jump. `SupportedModTable` checks the members, so an update of the mod that renames one is reported.
+- Far Future Technologies' atmosphere and exosphere scoops carry the same module and are covered. SpaceDustNext and SpaceDust Unbound are configs and need nothing.
+- Tests: `GasScoopTests`, `RouteAnalysisEngineTests.AnalyzeTree_ScoopRun_HarvestOrigin_DeliversAllItGathered`, lane MINE-25 on `modded-nertea`.
+- Limits: a flight recorded before this has no window for its scoop and stays refused; a ship far away during a jump is unit-tested only.
+
 ## ~~ROUTE-EVERY-COLUMN-REMOVED: a route says how often it runs in its details only, as a time~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; flown green in RVR-30 `2027-01-01_2129` and GUI-25 `2027-01-01_2135`; the refused texts and the hover are unit-tested only]
 
 - Asked: "i think the Every column is not useful and we should remove it; we let Every in the dropdown area of the route - and I think we should show it there in Basic also; but we need to clarify what 2x, 10x etc. means; because it can be misinterpreted as 10x more often". Of the wordings offered: "Show the time only". On priority: "we should probably show it also in Basic UI mode".
@@ -107,6 +116,18 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Kept: a pair an older save holds takes turns as before and has `Unlink` (Advanced) and its note. The partner gate, the saved key `linkedRouteId`, the hold reason and the Trim rule for linked routes are unchanged, so no save format step.
 - Lanes make a pair with `RouteCommand action=link` (GUI-25, IR-16). Without `partner=` it takes the first other route with no partner (`TestCommandRouteCommand.FirstUnlinkedPartner`).
 - Rules: `docs/parsek-logistics-supply-routes-design.md` section 9.
+
+## ~~SUNK-WORKS-MARITIME: the parts of Sunk Works Maritime replay as in the real flight~~ [asked by the owner 2027-01-01, "yes" to full support in 1.0.7; BUILT 2027-01-01, unit tests; lanes PP-190 to PP-193 on the new install `modded-sunkworks`, green 2027-01-01]
+
+- Sunk Works Maritime 1.4.4 with its WildBlueCore 1.7.1, read from source. None of its code, models or pictures are in Parsek: the bubble's look and the gear are read from the installed mod at run time.
+- Was: a player-shaped boat hull would have stood in its default shape and colours, the supercavitator without its bubble and jets, a reversed engine with its jet the wrong way, the thruster's screw still, a ballast tank without its vent, divers without fins, tanks and breathing packs.
+- Boat hull (`WBIModuleProceduralHull`): a kind of its own in `ProceduralPartShape` / `ProceduralPartCopy`, drawn by the mod's own mesh builders on a copy of the part. Its colours are `WBIModulePartSubvariants` choices. The spawn check and the standing-ship note read its real size.
+- Recorded as poses of `ModPartModuleTable`, no new event type: reverse thrust, the bubble's size (`SupercavityModule`, negative while the player hides it), the venting of a ballast tank. The screw (`WBIAquaticRCS`) follows the recorded thruster, so old flights have it too.
+- Divers' gear (`WBIModuleWearableItem`, WildBlueCore's, so any mod that uses it): `GhostWornGear`, from the inventory in the snapshot, on the same bones, with stock's packs hidden where the mod hides them (never the jetpack).
+- Also WildBlueCore's `ModuleParafoil`, a stock parachute by another name: its saved state is read like one.
+- Under water nothing new was needed: a flight that ends there comes back at its recorded depth, never below the sea floor (`ResolveSplashedSpawnAltitude`, SUB-1), and the swimming clips of kerbals are recorded. The mod puts its ballast back from the save by itself.
+- Tests: `SunkWorksTests`, rows in `GhostSeamHandoverStateTests` and `ProceduralPartShapeTests`; the in-game cells `SunkWorksGhostTests`.
+- Left, low: a tank whose vent is left open out of the water, or with its flow switched off, sprays on in the replay (the mod stops the spray, not the vent); foam switched on or off in flight shows as it was at the start; the sounds of pumps, flooding and sonar are not replayed; gear put on or taken off during a flight shows from the next recording on, as stock's packs do.
 
 ## ~~ROUTE-WARP-TO-NEXT-RUN: warp to the start of a supply route's next run~~ [ASKED 2027-01-01 by the owner, to check routes by watching them from start to end; supply routes; BUILT 2027-01-01, unit tests; flown green in RVR-37 `2027-01-01_1915`]
 

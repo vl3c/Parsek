@@ -1,0 +1,79 @@
+schema = 1
+id = "PP-192-sunkworks-divers-gear"
+tier = "operator"
+# A DIVER'S GEAR (Sunk Works Maritime 1.4.4, todo SUNK-WORKS-MARITIME).
+# Valentina leaves the Kerbal X in LKO on modded-sunkworks and lets go of the ladder. The one SunkWorksDiver
+# cell gives her each wearable part of the install in turn, without and with a jetpack, waits for the mod to
+# put it on, builds her ghost from a snapshot and compares every piece: on the same bone, at the same place,
+# turned alike; and the same stock packs drawn.
+#
+# In orbit, because the gear does not depend on water and the host is there. Swimming is stock's own clip
+# (EVA-27 has the kerbal motions).
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-161's host and EVA-17's way out. (2) The one
+# game-time wait is an explicit-UT WarpToUT on rails. (3) The cell waits 1.5 s a part. (4)/(5) No
+# burns, no coasts. (6) No retry. (7) Recording count pinned
+# at 0. (8) Tier: operator. (9) flight_efficiency.py after the first green flight.
+#
+# Authored 2027-01-01. Green run 2027-01-01_2251, 105 s, commit d0903a8b.
+description = "GREEN 2027-01-01_2251 (todo SUNK-WORKS-MARITIME): a kerbal on EVA in LKO on modded-sunkworks is given each piece of Sunk Works Maritime's diving gear, without and with a jetpack; on the ghost every piece hangs on the same bone at the same place and the same stock packs show."
+instanceProfile = "modded-sunkworks"
+tags = ["ingame-batch", "ghost-visual", "eva", "wild-blue", "modded-sunkworks", "pending-flight", "PP-192"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  # Through the Space Center first, so the mods' scenario modules join a save made without them: Wild Blue's
+  # tank module reads WBIOmniScenario when a ship is saved, and without it no snapshot of the part is made.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned part may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  { cmd = "EvaExit",    args = { kerbal = "Valentina Kerman", release = "true", settleSeconds = "5" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests",   args = { category = "SunkWorksDiver" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the parts the cells spawn are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SunkWorksDiver scene=FLIGHT",
+  # Scuba gear, the breathing pack and the fins all hold at least one piece, and each is worn twice.
+  "\\[TestRunner\\] SunkWorks diver: pieces=(?:[6-9]|[1-9][0-9]+) wrong=0",
+  "PASSED: SunkWorksGhostTests\\.ADiversGearHangsWhereTheRealOneHangs ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # A member Parsek reads that the installed mod lacks (SupportedMods).
+  "\\[Parsek\\]\\[WARN\\]\\[Mods\\]",
+]
+
+[runtime]
+# The step budgets, plus the slower boot of the modded install.
+budgetSeconds = 1380
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -50,6 +50,7 @@ namespace Parsek.InGameTests
                         if (row.poses[i].kind == ModPoseKind.ShowFrom || row.poses[i].kind == ModPoseKind.Balloon
                             || row.poses[i].kind == ModPoseKind.ClipPair || row.poses[i].kind == ModPoseKind.LabArm
                             || row.poses[i].IsChoice || row.poses[i].kind == ModPoseKind.Shift || row.poses[i].kind == ModPoseKind.Dish
+                            || row.poses[i].kind == ModPoseKind.Bubble
                             || row.poses[i].standField != null
                             || !ModPartPoses.HasPose(row.poses[i], prefab.Modules[m])) continue;
                         for (int side = 0; side < (row.poses[i].leftFlag != null ? 2 : 1); side++)
@@ -131,6 +132,12 @@ namespace Parsek.InGameTests
                     bool flip = Vector3.Dot(surface.right, c.Prefab.transform.right) <= 0f;
                     return (surface.localPosition, surface.localRotation * (flip
                         ? Quaternion.FromToRotation(normal, Vector3.forward) : Quaternion.FromToRotation(Vector3.forward, normal)));
+                }
+                case "WBIAquaticEngine.isReverseThrust":
+                {
+                    // Sunk Works Maritime 1.4.4, reverseThrustTransform: Rotate(0, 180, 0) in the transform's own frame.
+                    Transform thrust = Named(c, "thrustVectorTransformName");
+                    return (thrust.localPosition, thrust.localRotation * Quaternion.AngleAxis(180f * target, Vector3.up));
                 }
                 default:
                     InGameAssert.Fail(c.What + ": no formula in this test for " + c.Row.moduleName);

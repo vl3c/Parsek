@@ -1502,8 +1502,8 @@ namespace Parsek
                 }
             }
 
-            // A kerbal's backpack, jetpack and parachute pack, from his inventory.
-            AddEvaPackModels(prefab, partNode, partName, persistentId, modelRoot, partRoot.transform,
+            // A kerbal's backpack, jetpack, parachute pack and worn gear, from his inventory.
+            AddEvaPackModels(prefab, partNode, partName, persistentId, modelRoot, modelNode.transform, partRoot.transform,
                 cloneMap, ref meshCount, ref added);
 
             // Flag decals: stock paints the vessel's flag on its flight start, which a prefab
@@ -1725,7 +1725,7 @@ namespace Parsek
                 BuildModPartSpins(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform,
                     cloneMap, deployableInfo, ref synthesizedMotionInfos);
                 BuildModPartPoses(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
-                    partName, ref synthesizedMotionInfos);
+                    partName, partSize, ref synthesizedMotionInfos);
                 PoseAdjustableLegs(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform, cloneMap);
                 PoseWindTurbineHead(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform, cloneMap);
                 AddGearSwivels(prefab, partNode, deployableInfo, modelRoot, cloneMap, persistentId, partName);

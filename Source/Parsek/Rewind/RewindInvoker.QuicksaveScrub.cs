@@ -715,7 +715,8 @@ namespace Parsek
         private static bool IsEngineModuleName(string moduleName)
         {
             return string.Equals(moduleName, "ModuleEngines", StringComparison.Ordinal)
-                || string.Equals(moduleName, "ModuleEnginesFX", StringComparison.Ordinal);
+                || string.Equals(moduleName, "ModuleEnginesFX", StringComparison.Ordinal)
+                || string.Equals(moduleName, ModPartModuleTable.AquaticEngineModuleName, StringComparison.Ordinal);
         }
 
         private static bool SetOrAddValueAndReportChange(ConfigNode node, string name, string value)

@@ -207,7 +207,7 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # part packs, operator lanes PP-30 to PP-35 and, with Firefly, PP-73 to PP-76 only),
 # modded-discovery (stock-minimal plus ResearchBodies, operator lanes RBD-1 / CCR-1 only), modded-procedural (modded-restock plus the
 # procedural part mods, operator lanes PP-49 / PP-50 / PP-93 / PP-94 only), modded-nertea (modded-compat plus
-# Nertea's engine and tank packs, operator lanes PP-53 to PP-56 only), modded-b9aero (B9
+# Nertea's engine and tank packs, operator lanes PP-53 to PP-56 and MINE-25 only), modded-b9aero (B9
 # Aerospace, SXT Continued and Ven's Stock Revamp, operator lanes PP-58 to PP-61 only),
 # modded-stations (modded-restock plus the station, shuttle and surface part packs, operator
 # lanes PP-62 to PP-65 only), modded-usi (modded-restock plus the USI packs and Kerbal Foundries,
@@ -241,8 +241,9 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # modded-buffalo (stock-minimal plus Buffalo 2, DSEV and Airships, operator lanes PP-159 to PP-161
 # only), modded-pbr (modded-restock plus ReStockPBR, operator lanes PP-113 / PP-114
 # only), modded-scrapyard (stock-tree plus ScrapYard, operator lane PP-170 only), modded-jnsq
-# (stock-minimal with JNSQ's planets, operator lanes PP-165 to PP-168 only) and modded-wheels
-# (modded-restock plus five KSPWheel part packs, operator lanes PP-181 to PP-184 only) are last.
+# (stock-minimal with JNSQ's planets, operator lanes PP-165 to PP-168 only), modded-wheels
+# (modded-restock plus five KSPWheel part packs, operator lanes PP-181 to PP-184 only) and modded-sunkworks
+# (stock-minimal plus Sunk Works Maritime, operator lanes PP-190 to PP-193 only) are last.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
                                            "modded-restock", "c1-career", "steam-mirror",
                                            "modded-realchute", "modded-parts", "modded-planets",
@@ -258,7 +259,8 @@ FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modde
                                            "modded-avalanche", "modded-seamless", "modded-krash", "modded-kiu",
                                            "modded-funding", "modded-paint", "modded-wildblue",
                                            "modded-buffalo", "modded-pbr",
-                                           "modded-scrapyard", "modded-jnsq", "modded-wheels")
+                                           "modded-scrapyard", "modded-jnsq", "modded-wheels",
+                                           "modded-sunkworks")
 
 PLAN_SCHEMA = "parsek-full-run-plan/1"
 

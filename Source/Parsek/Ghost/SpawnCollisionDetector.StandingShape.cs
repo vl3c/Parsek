@@ -52,7 +52,7 @@ namespace Parsek
         /// <summary>
         /// The shape a VESSEL node describes. A part is as large as its prefab's drag cube (stock
         /// <c>DragCube.Center</c> / <c>Size</c>, the box of its rendered model), at its place and
-        /// attitude on the ship. An asteroid, a comet and a procedural part keep the cube of
+        /// attitude on the ship. A boat hull has the size its player gave it. An asteroid, a comet and any other procedural part keep the cube of
         /// <see cref="ResolvePartHalfExtent"/>, because their prefab does not say their size, and so
         /// does a part without a drag cube. Null without a readable part.
         /// </summary>
@@ -85,6 +85,19 @@ namespace Parsek
             GhostPlaybackLogic.SplashBoxLookup lookup, out bool sized)
         {
             sized = false;
+            if (ProceduralPartShape.TryReadHullHalfSize(part, out float halfWidth, out float halfLength, out float depth))
+            {
+                sized = true;
+                float factor = GhostPartScale.ResolveFactor(part);
+                Quaternion turned = ReadPartRotation(part);
+                // The deck is the part's origin and its +Z looks down at the keel.
+                return new ShapeBox
+                {
+                    Center = position + TrajectoryMath.PureRotateVector(turned, new Vector3(0f, 0f, depth * factor / 2f)),
+                    HalfExtents = new Vector3(halfWidth, halfLength, depth / 2f) * factor,
+                    Rotation = turned,
+                };
+            }
             bool ownSize = !VesselSnapshotOps.IsRockPartNode(part) && !ProceduralPartShape.TryReadReach(part, out _);
             GhostPlaybackLogic.GhostSplashBox cube = ownSize
                 ? GhostPlaybackLogic.ResolveSplashPartBox(part.GetValue("name"), lookup)
@@ -99,10 +112,7 @@ namespace Parsek
             sized = true;
             float scale = GhostPartScale.ResolveFactor(part)
                 * GhostTestWeightSize.LargestFactor(GhostTestWeightSize.Resolve(part));
-            Quaternion rotation = GhostVisualBuilder.TryParseQuaternion(
-                    part.GetValue("rot") ?? part.GetValue("rotation"), out Quaternion stored)
-                ? TrajectoryMath.SanitizeQuaternion(stored)
-                : Quaternion.identity;
+            Quaternion rotation = ReadPartRotation(part);
             return new ShapeBox
             {
                 Center = position + TrajectoryMath.PureRotateVector(rotation, cube.center * scale),
@@ -110,6 +120,11 @@ namespace Parsek
                 Rotation = rotation,
             };
         }
+
+        private static Quaternion ReadPartRotation(ConfigNode part)
+            => GhostVisualBuilder.TryParseQuaternion(part.GetValue("rot") ?? part.GetValue("rotation"), out Quaternion stored)
+                ? TrajectoryMath.SanitizeQuaternion(stored)
+                : Quaternion.identity;
 
         /// <summary>
         /// Do two standing ships come closer than <paramref name="marginMeters"/> anywhere? Part box

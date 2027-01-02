@@ -664,6 +664,14 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Combines two samples of <see cref="RouteHarvestWindow.UncappedRates"/>: the larger
+        /// rate of each resource. A null side (no scoop aboard at that sample) adds nothing. Pure.
+        /// </summary>
+        internal static Dictionary<string, double> MergeUncappedRates(
+            Dictionary<string, double> a, Dictionary<string, double> b)
+            => a == null ? b : b == null ? a : MergePlausibleRates(a, b);
+
+        /// <summary>
         /// The most <paramref name="resource"/> the converter set could plausibly
         /// produce over <paramref name="seconds"/>: rate x seconds x
         /// <see cref="PlausibilityMargin"/>. A resource with no rate entry in a
@@ -729,23 +737,32 @@ namespace Parsek
         /// times <see cref="HarvestWindowEdges"/>. Empty for an open window and for a
         /// window without <see cref="RouteHarvestWindow.PlausibleRates"/>: an
         /// unmodeled converter has no bound on what one frame produces (a catch-up
-        /// burst lands in one frame), so it gets no slack. Pure.
+        /// burst lands in one frame), so it gets no slack. A gas scoop's resource has no
+        /// limit there but never comes in a burst (<see cref="GasScoops"/>): its slack is from
+        /// the rate in <see cref="RouteHarvestWindow.UncappedRates"/>. Pure.
         /// </summary>
         internal static Dictionary<string, double> ComputeWindowEdgeSlack(RouteHarvestWindow window)
         {
             var slack = new Dictionary<string, double>(System.StringComparer.Ordinal);
-            if (window == null || window.EndTransportResources == null || window.PlausibleRates == null)
+            if (window == null || window.EndTransportResources == null)
                 return slack;
+            AddEdgeSlack(slack, window.PlausibleRates);
+            AddEdgeSlack(slack, window.UncappedRates);
+            return slack;
+        }
 
-            foreach (KeyValuePair<string, double> kvp in window.PlausibleRates)
+        private static void AddEdgeSlack(Dictionary<string, double> slack, Dictionary<string, double> rates)
+        {
+            if (rates == null)
+                return;
+            foreach (KeyValuePair<string, double> kvp in rates)
             {
                 if (!ResourceTransferability.IsRoutableResource(kvp.Key, out _))
                     continue;
-                double perEdge = ComputePlausibleLimit(window.PlausibleRates, kvp.Key, HarvestEdgeFrameSeconds);
+                double perEdge = ComputePlausibleLimit(rates, kvp.Key, HarvestEdgeFrameSeconds);
                 if (perEdge > 0.0 && !double.IsInfinity(perEdge) && !double.IsNaN(perEdge))
                     slack[kvp.Key] = perEdge * HarvestWindowEdges;
             }
-            return slack;
         }
 
         private static bool IsUsableFactor(double value)

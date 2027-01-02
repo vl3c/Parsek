@@ -196,7 +196,8 @@ namespace Parsek.Tests
         public void EveryPoseTheRecorderKeeps_HasAPress()
         {
             int poses = 0;
-            foreach (string name in new[] { Wing, Brake, Tilt, Ferram, ModPartModuleTable.StarshipFlapModuleName, ModPartModuleTable.StarshipTowerModuleName })
+            foreach (string name in new[] { Wing, Brake, Tilt, Ferram, ModPartModuleTable.StarshipFlapModuleName, ModPartModuleTable.StarshipTowerModuleName,
+                         ModPartModuleTable.AquaticEngineModuleName })
                 foreach (ModPoseRow pose in ModPartModuleTable.RowsOf(name).Single(r => r.family == ModPartStateFamily.Pose).poses
                              .Where(p => p.kind != ModPoseKind.ClipSpeed))
                 {
