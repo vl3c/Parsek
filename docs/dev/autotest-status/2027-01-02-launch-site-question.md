@@ -10,6 +10,10 @@ back there and the log names each ship it was about (`Launch site question held 
 (a rover on the runway) and SPO-1 (a kerbal on the pad) require that line. Older lanes stay unasked on purpose: an
 answer would recover or switch to a ship they go on to use.
 
+BAY-1's end is turned round by the same ruling: its Mallard stops 170 m down the runway and, committed since 1.0.7, is
+put away after the rewind where it used to come back (`Spawn RETIRED`, was `Vessel spawned`). RE-FLIGHT OWED. The plane
+of an older flight still comes back; RWY-1 shows that.
+
 RWY-1 brings a new injected preset, `runway-old-flight`: a recording as a build before 1.0.7 saved it.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
