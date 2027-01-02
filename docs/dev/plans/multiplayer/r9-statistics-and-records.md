@@ -284,7 +284,7 @@ Measured 2027-01-02 on the committed fixtures (mono, a cloud machine, so the PC 
 | The join and all rules | 50 ms for a third of the fixtures (4,400 steps, the links with them); in the save with 110 flights under 1 ms |
 | Is anything new | 2.5 us a flight at each snapshot |
 | Notes of a flight (R9-03) | about 37 bytes a note. To the Mun and back, all of it climbing, under 1.4 KB, and 2.5 KB with a thermometer, a barometer and a gravity detector aboard: over the 1 KB planned |
-| The watch (R9-03) | no garbage at a tick, as a unit test over two million ticks; the live reads are not measured in the game yet |
+| The watch (R9-03) | no garbage at a tick, as a unit test over two million ticks; the live reads are measured at each stop since R9-06 (`Watch cost:` in the log), and RACE-54 holds the mean under 0.05 ms; not flown yet |
 | Trips | 0.1 ms for 45 flights with 4 launches, a launch a step |
 | Pairs | under 0.1 ms where no two launches met low in the air, as in every fixture; each pair that did is a step of its own, read once |
 | Round a world | 0.1 ms for a way of 350 degrees that never closes; 50 to 150 ms before by estimate. Hours of circles just outside the goal (3,000 degrees of them) still take 150 ms |
@@ -300,7 +300,8 @@ numbers, no names (`dotnet test --logger "console;verbosity=detailed"`; of the m
 4. **R9-04** trips, rounds of a world, formation (T and the pairs). Built.
 5. **R9-05** the two tabs, the changed header and Ranking, KSC heights, the gallery's pictures.
 6. **R9-06** lanes: one scripted game with two players flies a landing, a dock with cargo, a splashdown and a dropped stage, and the
-   harness computes the same numbers from the files by itself (`racefolder.py`).
+   harness computes the same numbers from the files by itself (`racefolder.py`). Before it, in RACE-54: the watch in the game against what stock
+   reads (`RaceStats`), its notes, its cost, and the flight counted.
 
 **Tests.** Each entry has one table test: a flight that counts, one just under the limit, one that does not score. One test holds that every entry has a rule,
 a unit, a hover within the tooltip budget and a unique id, that ids and rule numbers only ever grow (a pinned list), and that no module but the table names an
