@@ -19,7 +19,7 @@ namespace Parsek.Reaim
     /// <c>sweepNormal</c>, the axis the leg sweeps positively about (launch position x launch
     /// velocity for a prograde transfer, its negative for a retrograde one).</para>
     /// </summary>
-    internal static class BrokenPlaneTransfer
+    internal static partial class BrokenPlaneTransfer
     {
         /// <summary>The hinge scan's step round the launch plane, and the smallest and largest
         /// angle either arc of a chosen hinge may sweep.</summary>
@@ -171,7 +171,8 @@ namespace Parsek.Reaim
         /// equator. A caller that then moves r1 and r2 onto their SOI shells keeps the direction and
         /// solves again (<see cref="TrySolve"/> has no end margin and wider arc
         /// limits): the hinge cannot hop between passes. No hinge later than <paramref
-        /// name="latestSeconds"/> after the start, less the same margin. Pure.
+        /// name="latestSeconds"/> after the start, less the same margin. Only the directions that can win are solved
+        /// (<see cref="Scan"/>); the answer is the one over all of them. Pure.
         /// </summary>
         internal static bool TryChooseHinge(ITransferSolver solver, double mu, Vector3d r1, Vector3d r2,
             double tofSeconds, Vector3d sweepNormal, Vector3d targetVel, double entryLatitudeDeg, out Choice choice,
@@ -179,77 +180,28 @@ namespace Parsek.Reaim
         {
             choice = default(Choice);
             Scan scan = ScanOf(solver, mu, r1, r2, tofSeconds, sweepNormal, mayLeave);
+            double earliest = EndMarginFraction * tofSeconds;
+            double latest = Math.Min(tofSeconds, latestSeconds) - EndMarginFraction * tofSeconds;
             double best = double.PositiveInfinity;
-            for (int i = 0; i < scan.Count; i++)
+            int chosen = -1;
+            Ask(scan, targetVel, entryLatitudeDeg);
+            // By what each can be at best, until none that is left can be as good as the best one solved.
+            while (TryNext(scan, out int i, out double atBest) && atBest <= best)
             {
-                Legs legs = scan.Solved[i].Legs;
-                if (legs.HingeSeconds < EndMarginFraction * tofSeconds
-                    || legs.HingeSeconds > Math.Min(tofSeconds, latestSeconds) - EndMarginFraction * tofSeconds)
+                if (IsSurelyOutside(scan, i, earliest, latest) || !TrySolve(scan, i, out Legs legs)
+                    || legs.HingeSeconds < earliest || legs.HingeSeconds > latest)
                     continue;
                 double kink = Math.Abs(LatitudeDeg(legs.V2 - targetVel) - entryLatitudeDeg);
                 double worst = Math.Max(legs.BendDeg, kink);
-                if (!(worst < best))
+                if (!(worst < best || (worst == best && i < chosen)))
                     continue;
                 best = worst;
-                choice.HingeDir = scan.Solved[i].HingeDir;
+                chosen = i;
+                choice.HingeDir = scan.At[i].HingeDir;
                 choice.Legs = legs;
                 choice.ArrivalKinkDeg = kink;
             }
-            return best < double.PositiveInfinity;
-        }
-
-        // Every direction of one scan that solves, in the scan's order, and the terms it was solved for. A window asks for
-        // the same one up to six times (its arrival alone, then with its departure, for each way in it tries); only the
-        // entry latitude and the latest fold differ, and those are asked of the solved legs.
-        private sealed class Scan
-        {
-            internal (ITransferSolver, double, Vector3d, Vector3d, double, Vector3d, bool) Terms;
-            internal readonly (Vector3d HingeDir, Legs Legs)[] Solved
-                = new (Vector3d, Legs)[(int)((MaxArcDeg - MinArcDeg) / ScanStepDeg) + 1];
-            internal int Count;
-        }
-
-        private const int MostScans = 8;
-        private static readonly Scan[] scans = new Scan[MostScans];
-        private static int nextScan;
-
-        /// <summary>Scans solved since the start, the kept ones not counted.</summary>
-        internal static int ScansSolved { get; private set; }
-
-        private static Scan ScanOf(ITransferSolver solver, double mu, Vector3d r1, Vector3d r2, double tofSeconds,
-            Vector3d sweepNormal, bool mayLeave)
-        {
-            for (int i = 0; i < MostScans; i++)
-                if (scans[i] != null && IsFor(scans[i], solver, mu, r1, r2, tofSeconds, sweepNormal, mayLeave))
-                    return scans[i];
-            Scan scan = scans[nextScan] ?? new Scan();
-            scans[nextScan] = null; // not found again half solved
-            ScansSolved++;
-            scan.Terms = (solver, mu, r1, r2, tofSeconds, sweepNormal, mayLeave);
-            scan.Count = 0;
-            if (TryUnit(sweepNormal, out Vector3d axis)
-                && TryUnit(r1 - axis * Vector3d.Dot(r1, axis), out Vector3d start))
-                for (double deg = MinArcDeg; deg <= MaxArcDeg; deg += ScanStepDeg)
-                {
-                    double rad = deg * Math.PI / 180.0;
-                    Vector3d p = Rotate(start, axis, Math.Cos(rad), Math.Sin(rad));
-                    double secondArcDeg = ArcDeg(p, r2);
-                    if (secondArcDeg >= MinArcDeg && secondArcDeg <= MaxArcDeg
-                        && TrySolve(solver, mu, r1, r2, tofSeconds, sweepNormal, p, out Legs legs, mayLeave))
-                        scan.Solved[scan.Count++] = (p, legs);
-                }
-            scans[nextScan] = scan;
-            nextScan = (nextScan + 1) % MostScans;
-            return scan;
-        }
-
-        // By equal terms to the last bit, so a kept scan answers as a new one would.
-        private static bool IsFor(Scan scan, ITransferSolver solver, double mu, Vector3d r1, Vector3d r2, double tofSeconds,
-            Vector3d sweepNormal, bool mayLeave)
-        {
-            (ITransferSolver by, double m, Vector3d a, Vector3d b, double seconds, Vector3d n, bool leaves) = scan.Terms;
-            return ReferenceEquals(by, solver) && m == mu && seconds == tofSeconds && leaves == mayLeave
-                && a == r1 && b == r2 && n == sweepNormal;
+            return chosen >= 0;
         }
     }
 }

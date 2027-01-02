@@ -60,6 +60,33 @@ namespace Parsek.Reaim
             return min;
         }
 
+        /// <summary>
+        /// The first of the instants <paramref name="fromUT"/> + <paramref name="span"/> * i / <paramref name="samples"/>, i from
+        /// 1 on, at which <paramref name="distanceAtUT"/> is at most <paramref name="radius"/>; NaN when there is none. The
+        /// instants by which the two cannot have come that near at <paramref name="topSpeed"/>, the most their distance changes
+        /// in a second, are not read. An infinite or NaN speed leaves none out. Pure.
+        /// </summary>
+        internal static double FirstInside(Func<double, double> distanceAtUT, double topSpeed, double radius, double fromUT, double span, int samples)
+        {
+            for (int i = 1; i <= samples; i++)
+            {
+                double t = fromUT + span * i / samples, distance = distanceAtUT(t);
+                if (distance <= radius)
+                    return t;
+                // A thousandth of the distance is room for the rounding of the positions.
+                double tooFar = ReadsAllForTesting ? 0.0 : Math.Floor((0.999 * distance - radius) / topSpeed / (span / samples));
+                if (tooFar >= 1.0)
+                    i += (int)Math.Min(tooFar, samples);
+            }
+            return double.NaN;
+        }
+
+        /// <summary>The speed of an orbit at its lowest point. Infinite next to a parabola, where the computed places jump by
+        /// more than any speed allows. Pure.</summary>
+        internal static double TopSpeed(double semiMajorAxis, double eccentricity, double meanMotion)
+            => Math.Abs(eccentricity - 1.0) < 1e-5 ? double.PositiveInfinity
+                : Math.Abs(semiMajorAxis) * meanMotion * Math.Sqrt((1.0 + eccentricity) / Math.Abs(1.0 - eccentricity));
+
         // At the edge between a closed and an open orbit the computed places jump by more than any speed allows.
         private static bool NearlyOpen(in BallisticExtrapolator.TwoBodyOrbit o) => Math.Abs(o.Eccentricity - 1.0) < 1e-5;
 

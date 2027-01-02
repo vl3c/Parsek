@@ -274,6 +274,14 @@ namespace Parsek.Tests
             {
                 LoopFlight f = ForgedFlights.Play(world, "moho-eeloo-landing", false);
                 Assert.Equal(19, f.Ships);
+                // catches: a plan that solves every direction in which a leg may bend, 171 of each scan (0.8 s of 1.3).
+                LoopFlight.ForgetBuilds();
+                LoopFlight.ForgetSearches();
+                int scans = Parsek.Reaim.BrokenPlaneTransfer.ScansSolved, directions = Parsek.Reaim.BrokenPlaneTransfer.DirectionsSolved;
+                f.Build();
+                scans = Parsek.Reaim.BrokenPlaneTransfer.ScansSolved - scans;
+                Assert.InRange(scans, 1000, 2000);
+                Assert.InRange(Parsek.Reaim.BrokenPlaneTransfer.DirectionsSolved - directions, scans / 2, 5 * scans);
                 // Moho turns slowly, so each launch is asked for 31 hours: a build after the first asks none again.
                 int solved = Parsek.Reaim.ReaimPlaybackResolver.Shared.MoonTurnSolves;
                 GhostPlaybackLogic.LoopUnitSet again = MissionLoopUnitBuilder.Build(

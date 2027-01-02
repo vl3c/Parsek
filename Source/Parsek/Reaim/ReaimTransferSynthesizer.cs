@@ -999,18 +999,13 @@ namespace Parsek.Reaim
 
             const int samples = 96;
             double span = arrivalUT - departureUT;
-            for (int i = 1; i <= samples; i++)
-            {
-                double t = departureUT + span * i / samples;
-                Vector3d tp = transfer.getRelativePositionAtUT(t).xzy;
-                Vector3d dp = target.orbit.getRelativePositionAtUT(t).xzy;
-                if ((tp - dp).magnitude <= soi)
-                {
-                    soiEntryUT = t;
-                    return true;
-                }
-            }
-            return false;
+            // From the mean motion, by which stock places an orbit (decompiled Orbit.getRelativePositionAtT).
+            double topSpeed = ClosestSample.TopSpeed(transfer.semiMajorAxis, transfer.eccentricity, transfer.meanMotion)
+                + ClosestSample.TopSpeed(target.orbit.semiMajorAxis, target.orbit.eccentricity, target.orbit.meanMotion);
+            soiEntryUT = ClosestSample.FirstInside(
+                t => (transfer.getRelativePositionAtUT(t).xzy - target.orbit.getRelativePositionAtUT(t).xzy).magnitude,
+                topSpeed, soi, departureUT, span, samples);
+            return !double.IsNaN(soiEntryUT);
         }
     }
 }

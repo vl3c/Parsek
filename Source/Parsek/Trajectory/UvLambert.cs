@@ -259,7 +259,7 @@ namespace Parsek
         }
 
         // The flight time at z times the root of mu, and how fast it rises with z; zero where y is not above zero.
-        private static double TimeAndSlope(double z, double r1m, double r2m, double A, out double slope)
+        internal static double TimeAndSlope(double z, double r1m, double r2m, double A, out double slope)
         {
             double C, S, inner; // inner = (C - 3 S / (2 C)) / (2 z), whose terms cancel round z = 0
             if (Math.Abs(z) < 1e-2)

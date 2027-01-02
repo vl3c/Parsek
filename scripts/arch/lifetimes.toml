@@ -1958,6 +1958,7 @@ reason = "the bends of a window's leg, solved once for every way in that is trie
 scans = "process: at most 8, found again only by equal terms (the leg's two ends, its time and its plane), so a load can never read another save's"
 nextScan = "process: which one of scans is given up next"
 "<ScansSolved>k__BackingField" = "process: a count of solved scans, read by a test"
+"<DirectionsSolved>k__BackingField" = "process: a count of solved directions, read by tests"
 
 [[type]]
 name = "Parsek.Reaim.WindowPaths"
