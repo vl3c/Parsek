@@ -616,6 +616,8 @@ namespace Parsek.Logistics
                     continue;
                 }
 
+                // Also when the clock changed since: what ran short before the save ran short.
+                kept.CopyHoldFrom(saved);
                 if (!clockMatches)
                 {
                     definitionChanged++;

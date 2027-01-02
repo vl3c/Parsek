@@ -298,7 +298,8 @@ namespace Parsek
             skip = GhostFireflyFx.PartWearsNoFlame(partName,
                 modules != null && (modules.Contains(GhostDecalPlan.DecalModuleName)
                     || modules.Contains(GhostDecalPlan.FlagModuleName) || modules.Contains(GhostDecalPlan.TextModuleName)),
-                modules != null && modules.Contains("ModuleParachute"));
+                modules != null && (modules.Contains("ModuleParachute")
+                    || modules.Contains(ParachuteProtoModuleRead.ParafoilModuleName)));
             fireflyPartSkips[partName] = skip;
             fireflyWheelParts[partName] = isWheel;
             return skip;

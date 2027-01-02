@@ -47,7 +47,8 @@ namespace Parsek
         /// <summary>
         /// The entry of the recorded seats that holds at <paramref name="ut"/> (recording time), or null for
         /// the snapshot's crew. The first entry is written a moment after the recording starts, so before it
-        /// the first one counts, as long as it has the snapshot's kerbals in the snapshot's parts.
+        /// the first one counts, as long as it has the snapshot's kerbals in the snapshot's parts. A kerbal
+        /// and his stand-in have one name in the snapshot, also in one part.
         /// </summary>
         internal static CrewSeating SeatingAt(List<CrewSeating> seatings, double ut, ConfigNode snapshot)
         {
@@ -59,14 +60,14 @@ namespace Parsek
 
         private static bool SameCrewPerPart(ConfigNode snapshot, List<CabinSeat> seats)
         {
-            var aboard = new HashSet<string>(StringComparer.Ordinal);
+            var aboard = new List<string>();
             ConfigNode[] parts = snapshot != null ? snapshot.GetNodes("PART") : new ConfigNode[0];
             for (int i = 0; i < parts.Length; i++)
                 foreach (string kerbal in parts[i].GetValues("crew"))
                     if (!string.IsNullOrEmpty(kerbal))
                         aboard.Add(parts[i].GetValue("persistentId") + "," + kerbal);
             for (int i = 0; i < seats.Count; i++)
-                if (!aboard.Remove(seats[i].PartPid.ToString(CultureInfo.InvariantCulture) + "," + seats[i].Kerbal))
+                if (!aboard.Remove(seats[i].PartPid.ToString(CultureInfo.InvariantCulture) + "," + seats[i].SnapshotName))
                     return false;
             return aboard.Count == 0;
         }
@@ -117,7 +118,7 @@ namespace Parsek
             for (int i = crew.Count; i < cabin.Crew.Count; i++)
                 if (!string.IsNullOrEmpty(cabin.Crew[i])) unseated.Add(cabin.Crew[i]);
             SeatInFreeSeats(crew, unseated, seatCount);
-            // By seat first: a kerbal and the stand-in who came for them, both aboard, carry one name.
+            // By seat first: in an older flight a kerbal and his stand-in, both aboard, can carry one name.
             viewer = cabin.Viewer < crew.Count && !string.IsNullOrEmpty(crew[cabin.Viewer])
                 ? cabin.Viewer : crew.IndexOf(cabin.Crew[cabin.Viewer]);
             if (viewer < 0) viewer = crew.FindIndex(kerbal => !string.IsNullOrEmpty(kerbal));
@@ -131,12 +132,13 @@ namespace Parsek
         {
             var found = new List<GhostCabinSpec>();
             ConfigNode[] parts = snapshot != null ? snapshot.GetNodes("PART") : null;
+            Func<ConfigNode, string[]> crewOf = seating == null ? CrewOwnNames.OfSnapshot(snapshot, null) : null;
             for (int i = 0; parts != null && i < parts.Length; i++)
             {
                 if (!uint.TryParse(parts[i].GetValue("persistentId"), NumberStyles.Integer,
                         CultureInfo.InvariantCulture, out uint pid) || pid == 0)
                     continue;
-                List<string> crew = seating != null ? CrewBySeat(seating.Seats, pid) : SnapshotCrew(parts[i]);
+                List<string> crew = seating != null ? CrewBySeat(seating.Seats, pid) : SnapshotCrew(crewOf(parts[i]));
                 if (crew.Count == 0) continue;
                 string name = partNameOf(parts[i].GetValue("name") ?? parts[i].GetValue("part"));
                 string interior = string.IsNullOrEmpty(name) ? null : interiorOf(name);
@@ -169,9 +171,9 @@ namespace Parsek
             return string.Join(",", words.ToArray());
         }
 
-        private static List<string> SnapshotCrew(ConfigNode part)
+        private static List<string> SnapshotCrew(string[] kerbals)
         {
-            var crew = new List<string>(part.GetValues("crew"));
+            var crew = new List<string>(kerbals);
             crew.RemoveAll(string.IsNullOrEmpty);
             return crew;
         }

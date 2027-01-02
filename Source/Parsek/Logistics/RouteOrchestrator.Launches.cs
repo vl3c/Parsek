@@ -407,7 +407,8 @@ namespace Parsek.Logistics
         /// <summary>
         /// Whether the ship of <paramref name="cycle"/> leaves at <paramref name="launchUT"/>. It stays home when
         /// nothing it brings fits anywhere, counted with the cargo already under way, or when its start station
-        /// has less than the stops have room for, counted without what earlier ships still take from it.
+        /// has less than the stops have room for, counted without what earlier ships still take from it and what
+        /// it keeps for a more important route (<see cref="ReadKeptCargo"/>).
         /// Everything else (a lost end, a source on the way, a partner's turn) is the dock's to judge.
         /// Changes nothing on the route.
         /// </summary>
@@ -415,10 +416,12 @@ namespace Parsek.Logistics
             LoopRouteRun run, long cycle, double launchUT, IRouteRuntimeEnvironment env, out int ships)
         {
             Route route = run.Route;
-            RouteRoomClaims claims = ClaimsUnderWay(run, cycle, launchUT, env, out ships);
             var earlier = new List<KeyValuePair<string, string>>();
             try
             {
+                keptReadings = new KeptReadings();
+                List<KeptDepot> kept = ReadKeptCargo(run, cycle, launchUT, env, atLaunch: true);
+                RouteRoomClaims claims = ClaimsUnderWay(run, cycle, launchUT, env, out ships);
                 ReserveForEarlierShips(run, cycle, launchUT, env, earlier);
                 route.PendingRoomClaims = claims.IsEmpty ? null : claims;
                 route.PendingCirclingFuel = RouteCirclingFuel.ForRun(route, run.Unit, cycle, ahead: true);
@@ -429,9 +432,10 @@ namespace Parsek.Logistics
                     return new RouteDispatchEvaluator.EligibilityResult(
                         RouteDispatchEvaluator.EligibilityFailureKind.OriginLacksCargo, lacking, shortfall);
                 RouteRunCargo cargo = RouteRunCargo.NewRun(route);
-                if (RouteDestinationCapacityCheck.HasRoom(
-                        RouteRunRoomReader.Forecast(route, cargo, 0, env, "launch"), out string full, out _))
-                    return RouteDispatchEvaluator.EligibilityResult.Ok();
+                RouteRunForecast flies = RouteRunRoomReader.Forecast(route, cargo, 0, env, "launch");
+                if (RouteDestinationCapacityCheck.HasRoom(flies, out string full, out _))
+                    return kept == null ? RouteDispatchEvaluator.EligibilityResult.Ok()
+                        : AskKeptCargo(kept, route, RunIdOfCheck(route), flies, launchUT, env);
                 if (route.PendingRoomClaims != null)
                 {
                     route.PendingRoomClaims = null;
@@ -447,6 +451,7 @@ namespace Parsek.Logistics
                 route.JudgesLaunch = false;
                 route.PendingRoomClaims = null;
                 route.PendingCirclingFuel = null;
+                keptReadings = null;
                 DropEarlierShips(earlier);
             }
         }
@@ -687,17 +692,22 @@ namespace Parsek.Logistics
         /// not reach.
         /// </summary>
         private static RouteRoomClaims ClaimsUnderWay(
-            LoopRouteRun self, long selfCycle, double launchUT, IRouteRuntimeEnvironment env, out int ships)
+            LoopRouteRun self, long selfCycle, double launchUT, IRouteRuntimeEnvironment env, out int ships) =>
+            ClaimsToward(DeliveryVessels(self, env), self, selfCycle, launchUT, env, askKept: true, out ships);
+
+        // The same for the vessels mine. askKept as in WillFly.
+        private static RouteRoomClaims ClaimsToward(
+            HashSet<uint> mine, LoopRouteRun self, long selfCycle, double launchUT, IRouteRuntimeEnvironment env,
+            bool askKept, out int ships)
         {
             var claims = new RouteRoomClaims();
             ships = 0;
-            HashSet<uint> mine = DeliveryVessels(self, env);
             if (mine.Count == 0)
                 return claims;
             foreach (ShipInTheAir ship in ShipsInTheAir(self, selfCycle, launchUT,
                          run => DeliveryVessels(run, env).Overlaps(mine)))
             {
-                if (!ship.Dispatched && !WillFly(ship, launchUT, env, claims, orFull: true, out _))
+                if (!ship.Dispatched && !WillFly(ship, launchUT, env, claims, orFull: true, askKept, out _))
                     continue;
                 ships++;
                 RouteRunRoomReader.ClaimDeliveries(ship.Run.Route,
@@ -720,10 +730,11 @@ namespace Parsek.Logistics
         // Whether a ship that has not loaded yet would pass its checks now, with the room that the ships before
         // it leave (claims) and the propellant it burns to circle, which comes back in fuel. A full
         // destination is no reason against counting it for its stop's room, which is what is being worked out.
-        // A route whose check throws is not counted: it must not stop the others.
+        // A route whose check throws is not counted: it must not stop the others. askKept: also whether a depot on
+        // its way keeps the cargo for a more important route; that answer asks for the ships on their way itself.
         private static bool WillFly(
             ShipInTheAir ship, double ut, IRouteRuntimeEnvironment env, RouteRoomClaims claims, bool orFull,
-            out Dictionary<string, double> fuel)
+            bool askKept, out Dictionary<string, double> fuel)
         {
             Route route = ship.Run.Route;
             RouteRoomClaims claimsBefore = route.PendingRoomClaims;
@@ -736,8 +747,12 @@ namespace Parsek.Logistics
                 RouteDispatchEvaluator.EligibilityFailureKind kind =
                     RouteDispatchEvaluator.CheckEligibility(route, ut, env).Kind;
                 fuel = route.PendingCirclingFuel;
-                return kind == RouteDispatchEvaluator.EligibilityFailureKind.None
-                    || (orFull && kind == RouteDispatchEvaluator.EligibilityFailureKind.DestinationFull);
+                if (kind != RouteDispatchEvaluator.EligibilityFailureKind.None
+                    && !(orFull && kind == RouteDispatchEvaluator.EligibilityFailureKind.DestinationFull))
+                    return false;
+                List<KeptDepot> kept = askKept ? ReadKeptCargo(ship.Run, ship.Cycle, ut, env, atLaunch: false) : null;
+                return kept == null || AskKeptCargo(kept, route, NextCycleId(route),
+                    RouteRunRoomReader.Forecast(route, RouteRunCargo.NewRun(route), 0, env, "under-way"), ut, env).Eligible;
             }
             catch (Exception ex)
             {
@@ -803,6 +818,8 @@ namespace Parsek.Logistics
         /// one's cargo: what its stops still have room for when it docks, and what it burns to circle. A
         /// ship that has loaded holds its later payments itself (<see cref="ReserveCycleEscrow"/>). What was
         /// reserved is added to <paramref name="reserved"/>, which the caller drops right after the check.
+        /// At a depot on its way a ship holds nothing against a more important run that asks, while a more
+        /// important ship holds its load there whenever it left (design 6.5 rule 9).
         /// </summary>
         private static void ReserveForEarlierShips(
             LoopRouteRun self, long cycle, double runUT, IRouteRuntimeEnvironment env,
@@ -812,9 +829,14 @@ namespace Parsek.Logistics
             if (mine.Count == 0)
                 return;
             double launchUT = self.Unit.Launches.LaunchUT(cycle);
-            bool LoadsBefore(ShipInTheAir ship) => !ship.Dispatched
-                && (ship.LaunchUT < launchUT || (ship.LaunchUT == launchUT && ship.Run.Order < self.Order))
-                && SourceVessels(ship.Run, env).Overlaps(mine);
+            int number = self.Route.DispatchPriority;
+            HashSet<uint> onMyWay = null;
+            bool LeftBefore(ShipInTheAir ship) =>
+                ship.LaunchUT < launchUT || (ship.LaunchUT == launchUT && ship.Run.Order < self.Order);
+            bool LoadsBefore(ShipInTheAir ship) => !ship.Dispatched && (LeftBefore(ship)
+                ? SourceVessels(ship.Run, env).Overlaps(mine)
+                : ship.Run.Route.DispatchPriority < number && SourceVessels(ship.Run, env).Overlaps(
+                    onMyWay ?? (onMyWay = DepotsOnTheWay(self, env))));
             List<ShipInTheAir> ships = ShipsInTheAir(self, cycle, runUT, run => true);
             var stations = new HashSet<uint>();
             foreach (ShipInTheAir ship in ships)
@@ -831,10 +853,15 @@ namespace Parsek.Logistics
                 bool loads = LoadsBefore(ship);
                 if (!loads && !DeliveryVessels(ship.Run, env).Overlaps(stations))
                     continue;
-                if (!ship.Dispatched && !WillFly(ship, runUT, env, claims, orFull: false, out _))
+                if (!ship.Dispatched && !WillFly(ship, runUT, env, claims, orFull: false, askKept: false, out _))
                     continue;
+                // A load kept at a depot on its way may stop it there, so it fills no station then; what its start
+                // depot promised it stays promised until it is there.
                 if (loads)
                     loading.Add(new KeyValuePair<ShipInTheAir, RouteRoomClaims>(ship, claims.Copy()));
+                if (!ship.Dispatched && MoreImportantRoutes(ship.Run.Route) != null
+                    && !WillFly(ship, runUT, env, claims, orFull: false, askKept: true, out _))
+                    continue;
                 RouteRunRoomReader.ClaimDeliveries(ship.Run.Route,
                     ForecastOf(ship, env, claims), env, claims, "loads-before");
             }
@@ -845,13 +872,16 @@ namespace Parsek.Logistics
             foreach (KeyValuePair<ShipInTheAir, RouteRoomClaims> entry in loading)
             {
                 ShipInTheAir ship = entry.Key;
-                if (!WillFly(ship, runUT, env, entry.Value, orFull: false, out Dictionary<string, double> fuel))
+                if (!WillFly(ship, runUT, env, entry.Value, orFull: false, askKept: false, out Dictionary<string, double> fuel))
                     continue;
                 Route route = ship.Run.Route;
-                List<KeyValuePair<uint, RouteCargoAmounts>> takes = TakesFromSources(
-                    route, ForecastOf(ship, env, entry.Value), stop => true, env, out _);
+                bool lessImportant = route.DispatchPriority > number;
+                List<KeyValuePair<uint, RouteCargoAmounts>> takes = TakesFromSources(route,
+                    ForecastOf(ship, env, entry.Value), stop => !lessImportant || LoadsAtItsStart(route, stop, env), env, out _);
                 if (takes != null && fuel != null && TryResolvePid(route.Origin, env, out uint origin))
                     takes.Add(new KeyValuePair<uint, RouteCargoAmounts>(origin, new RouteCargoAmounts().With(fuel)));
+                if (!LeftBefore(ship))
+                    takes?.RemoveAll(take => !onMyWay.Contains(take.Key));
                 if (takes == null || takes.Count == 0)
                     continue;
                 string runId = "in-the-air-" + ship.Cycle.ToString(IC);

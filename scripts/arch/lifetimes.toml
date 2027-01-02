@@ -136,6 +136,11 @@ default = "process"
 reason = "accessors to KerbalEVA's protected fields, looked up once, and the names of those a KSP build lacks, logged once"
 
 [[type]]
+name = "Parsek.GasScoops"
+default = "process"
+reason = "accessors to the switch of each scoop type, looked up once"
+
+[[type]]
 name = "Parsek.KspTethersRead"
 default = "process"
 reason = "the members of KSP Tethers, looked up once"
@@ -514,6 +519,7 @@ clockRate = "process: the game clock's rate, handed in by the scenario before ev
 normalSpeedSinceUT = "save: when the clock went back to normal speed, for the wait on a ship that is due back; RouteStore.LoadRoutesFrom clears it through ResetCatchUpSessionState"
 lastTickWithoutWaitUT = "save: the last route tick in which no run could wait for its ship; RouteStore.LoadRoutesFrom clears it through ResetCatchUpSessionState"
 returnsSeen = "save: how many returned ships each route has seen; RouteStore.LoadRoutesFrom clears it through ResetCatchUpSessionState"
+keptReadings = "scoped: what one check of a run has read of the more important routes; set at its start and cleared in its finally"
 waitingEnds = "process: scratch of the run queue, cleared at the start of every tick"
 waitingRoutes = "process: scratch of the run queue, cleared at the start of every tick"
 

@@ -28,9 +28,13 @@ namespace Parsek
         /// its soot streaks hang below it.</summary>
         internal const string TileObjectName = "AblativeDecalTiles";
 
-        /// <summary>A Waterfall effect instance, a decal, a mark or heat shield tiles: drawn on the ghost, no hull of it.</summary>
+        /// <summary>The gas bubble around a fast submarine (<see cref="SupercavityGhost"/>).</summary>
+        internal const string BubbleObjectName = "ghost_supercavity";
+
+        /// <summary>A Waterfall effect instance, a decal, a mark, a bubble or heat shield tiles: drawn on the ghost, no hull of it.</summary>
         internal static bool IsExtraObjectName(string name)
-            => name == DecalObjectName || name == MarkObjectName || name == TileObjectName || IsWaterfallFxObjectName(name);
+            => name == DecalObjectName || name == MarkObjectName || name == TileObjectName
+                || name == BubbleObjectName || IsWaterfallFxObjectName(name);
 
         /// <summary>A decal, a mark, or tiles or their soot: extras the reduced look of a far ghost drops with the hull below.</summary>
         internal static bool IsHullCover(Transform t)

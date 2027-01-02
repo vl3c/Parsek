@@ -624,8 +624,10 @@ with no ending (`CollectRecordingsWithoutEnding`, debris included) takes what th
 Center stamps, from the ship of the same launch (pid and launch guid): exit situation, terminal
 state, terminal orbit or place with the ground height under it, end snapshot with the crew's
 inventories and logs and the kerbals' own names, and the endpoint decision; a wreck that lost every
-recorded controller ends Destroyed. Start and end resources are not written, as the exit does not
-write them either. Refused, with the reason logged: the ship is not in the save, or the recording
+recorded controller ends Destroyed. What is aboard (resources, stored parts, crew), the biome of a
+landed or splashed ship and the end half of the supply run's own cargo record (`RouteRunManifest`,
+over the parts it started with) come from the same ship, as the exit writes them (`EndFacts`; todo
+END-FACTS-NOT-SAVED, CUT-SHORT-FLIGHT-RUN-MANIFEST-HAS-NO-END). Refused, with the reason logged: the ship is not in the save, or the recording
 ends more than 60 s before the save (a background one on rails moves its end every 30 s; a ship that
 spins through time warp under PersistentRotation has no data past the warp's start, so the end of its
 last, empty rails section is read instead) or more than 1 s after it. A recording that ends a little before the save is carried to it. No committed

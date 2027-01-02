@@ -48,6 +48,7 @@ namespace Parsek.Tests
         [InlineData("ProceduralFairingSide", (int)ProceduralPartKind.FairingSide)]
         [InlineData("WingProcedural", (int)ProceduralPartKind.Wing)]
         [InlineData("KSPWheelSidedModel", (int)ProceduralPartKind.SidedModel)]
+        [InlineData("WBIModuleProceduralHull", (int)ProceduralPartKind.BoatHull)]
         [InlineData("ProceduralShapeCone", (int)ProceduralPartKind.None)]
         [InlineData("ModuleProceduralFairing", (int)ProceduralPartKind.None)]
         public void KindComesFromTheModsOwnModule(string module, int kind)

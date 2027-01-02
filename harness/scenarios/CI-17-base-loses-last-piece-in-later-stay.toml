@@ -30,7 +30,7 @@ tier = "operator"
 #
 # LEFT OPEN BY THE PATTERNS: the base's name after the dock (the patterns leave it open) and the number of
 # recordings (the rover before and after the dock, and the watcher's).
-# NOT HERE: a real impact (CI-13's note); a rewind to between the damage and the loss.
+# NOT HERE: a real impact (CI-13's note); a rewind to between the damage and the loss (CI-22).
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) RVC-1's host and dock; no lane damages a base first; (2)
 # explicit-UT waits; (3) 6 s after each explosion; (4)(5) none; (6) retry once; (7) window;

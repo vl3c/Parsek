@@ -160,7 +160,12 @@ namespace Parsek
             if (IsSavedShipWreck(rec, tree, ship))
                 rec.MarkDestroyedAtTerminal(rec.EndUT, "FlightCutShort.identityLost", vesselSurvives: true);
             else
+            {
                 StampEndingFromSavedShip(rec, ship, situation, context);
+                EndFacts.TakeBiome(rec, LiveVesselSnapshot.TryResolveBiome);
+                EndFacts.TakeAmounts(rec, node => VesselSpawner.ExtractCrewManifest(node));
+                RouteProofCapture.CompleteRunCargoManifestFromSavedShip(rec, ship);
+            }
 
             RecordingEndpointResolver.RefreshEndpointDecision(rec, "FlightCutShort");
             ParsekFlight.ApplyFinalEndpointSegmentPhase(rec, tree, finalizeVesselFound: false, finalizeVessel: null);
