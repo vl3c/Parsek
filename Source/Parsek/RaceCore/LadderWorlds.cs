@@ -34,7 +34,7 @@ namespace Parsek
                 if (place.Parent.Length == 0 || RacePlanetPlace.Stock.ContainsKey(planet))
                     continue;
                 decimal more = 1 + PerRecovery * (RecoveryOf(table.Bodies[planet]) - 1);
-                bool hasAir = table.World.Planets[planet][AirHeight] > 0;
+                bool hasAir = HasAir(table.World, planet);
                 LadderStandard1.AddBody(rows, planet, Points(Flyby * more), Points(Orbit * more), place.HasGround ? Points(Landing * more) : 0,
                     place.HasGround ? Points(Kerbal * more) : 0, Points(Orbit * more),
                     place.HasGround ? Points(Landing * more * (hasAir ? WithAir : 1)) : 0);
@@ -44,6 +44,8 @@ namespace Parsek
 
         private static readonly int AirHeight = Array.IndexOf(RaceWorldValues.PlanetValues, "air height"),
             OrbitSize = Array.IndexOf(RaceWorldValues.PlanetValues, "orbit");
+
+        internal static bool HasAir(RaceWorldReading world, string planet) => world.Planets[planet][AirHeight] > 0;
 
         private static int Points(decimal thousands) => Math.Max(1, (int)Math.Round(thousands, MidpointRounding.AwayFromZero));
 
@@ -56,7 +58,8 @@ namespace Parsek
             return Math.Round((decimal)Math.Min(value, MostRecovery), RecoveryDigits);
         }
 
-        private static List<string> Outward(RaceWorldReading world)
+        /// <summary>Every world, each planet before its moons and those nearest to what they go around first.</summary>
+        internal static List<string> Outward(RaceWorldReading world)
         {
             var order = new List<string>();
             foreach (string sun in world.Places.Where(p => p.Value.Parent.Length == 0).Select(p => p.Key).OrderBy(p => p, StringComparer.Ordinal))

@@ -207,14 +207,12 @@ namespace Parsek
             Standing standing = Players[player].Applied;
             List<StandingMilestone>[] reached = standing != null ? LadderFilter.Apply(standing.Milestones, ladder) : null;
             // Not one of them is a date the player reached, so it is not shown, holds nothing and blocks nothing (7.12).
-            var fromDebugMenu = new HashSet<string>(StringComparer.Ordinal);
-            foreach (StandingDebugCompletion completion in standing?.DebugCompletions ?? new List<StandingDebugCompletion>())
-                fromDebugMenu.Add(SecondOf(completion.MilestoneId, completion.UT));
+            Func<StandingMilestone, bool> isFromDebugMenu = FromDebugMenu(standing?.DebugCompletions);
             for (int row = 0; row < Rows.Length; row++)
             {
                 BoardCell cell = Rows[row].Cells[player] = new BoardCell();
-                if (reached != null && fromDebugMenu.Count > 0)
-                    DebugDrops[player] += reached[row].RemoveAll(claim => fromDebugMenu.Contains(SecondOf(claim.MilestoneId, claim.UT)));
+                if (reached != null)
+                    DebugDrops[player] += reached[row].RemoveAll(claim => isFromDebugMenu(claim));
                 if (reached != null)
                 {
                     bool onlyInOrbit = Rows[row].LadderRow.OnlyInOrbit;
@@ -226,9 +224,21 @@ namespace Parsek
             return all;
         }
 
+        /// <summary>Which dates a player's debug menu made.</summary>
+        /// <param name="completions">Null for none.</param>
+        internal static Func<StandingMilestone, bool> FromDebugMenu(IReadOnlyCollection<StandingDebugCompletion> completions)
+        {
+            var made = new HashSet<string>(StringComparer.Ordinal);
+            foreach (StandingDebugCompletion completion in completions ?? new StandingDebugCompletion[0])
+                made.Add(SecondOf(completion.MilestoneId, completion.UT));
+            return claim => made.Count > 0 && made.Contains(SecondOf(claim.MilestoneId, claim.UT));
+        }
+
         private static string SecondOf(string milestoneId, double ut) => Math.Floor(ut).ToString("R", CultureInfo.InvariantCulture) + " " + milestoneId;
 
-        private static void CheckClaims(RacePlayerRecord player, List<BoardEntry> entries, bool testGame)
+        /// <summary>Marks what is known against each date: those of the milestones, and those of the records (<see cref="StatBoard"/>).</summary>
+        /// <param name="player">Of whose standing in effect the dates are.</param>
+        internal static void CheckClaims(RacePlayerRecord player, List<BoardEntry> entries, bool testGame)
         {
             if (entries.Count == 0)
                 return;
