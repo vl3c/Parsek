@@ -322,17 +322,18 @@ namespace Parsek.Tests
         // Far watch (todo FAR-WATCH-STOPS-THE-DRILLS): the player's own ship is put away and loaded again.
 
         [Theory]
-        [InlineData(true, true, false, false, true)]    // stock: no ground contact, the reload's fault
-        [InlineData(true, true, true, false, true)]     // the same while the ship is still being put away
-        [InlineData(true, false, false, false, false)]  // stock: too hot, no power, no ore
-        [InlineData(true, false, true, true, false)]
-        [InlineData(false, false, true, false, true)]   // a mod's own step: nobody else was there
-        [InlineData(false, false, false, true, true)]   // off since then
-        [InlineData(false, false, false, false, false)] // the player stopped it after the watch
-        public void StartsAgainAfterFarWatch_OnlyWhatTheWatchStopped(bool itself, bool noGround, bool away,
-            bool offAlready, bool expected)
+        [InlineData(true, true, false, false, false, true)]    // stock: no ground contact, the reload's fault
+        [InlineData(true, true, false, true, false, true)]     // the same while the ship is still being put away
+        [InlineData(true, false, false, false, false, false)]  // stock: too hot, no power, no ore
+        [InlineData(true, false, false, true, true, false)]
+        [InlineData(false, false, false, true, false, true)]   // a mod's own step: nobody else was there
+        [InlineData(false, false, false, false, true, true)]   // off since then
+        [InlineData(false, false, false, false, false, false)] // the player stopped it after the watch
+        [InlineData(true, false, true, true, false, true)]    // no ore at the planet the focus is at already
+        public void StartsAgainAfterFarWatch_OnlyWhatTheWatchStopped(bool itself, bool noGround, bool elsewhere,
+            bool away, bool offAlready, bool expected)
         {
-            Assert.Equal(expected, SpawnedHarvesterRestore.StartsAgainAfterFarWatch(itself, noGround, away, offAlready));
+            Assert.Equal(expected, SpawnedHarvesterRestore.StartsAgainAfterFarWatch(itself, noGround, elsewhere, away, offAlready));
         }
 
         [Theory]

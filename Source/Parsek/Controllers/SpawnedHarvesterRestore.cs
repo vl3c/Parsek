@@ -209,13 +209,16 @@ namespace Parsek
         /// <summary>
         /// Pure: is a drill that is off still one to start again after a far watch. Stopped by its own step
         /// for want of ground contact: yes. Stopped by its own step for anything else (heat, power, no ore):
-        /// no. With no note of its own step (a mod's drill that replaces it): while the ship is away nobody
+        /// no, unless its ore was looked up at another body, where the focus already was
+        /// (<paramref name="focusAtAnotherBody"/>: stock reads the ore of <c>FlightGlobals.currentMainBody</c>,
+        /// the active vessel's). With no note of its own step (a mod's drill that replaces it): while the ship is away nobody
         /// but the drill can have stopped it, and afterwards only one that was off already; any other was
         /// stopped by the player.
         /// </summary>
-        internal static bool StartsAgainAfterFarWatch(bool stoppedItself, bool noGroundContact, bool away, bool offAlready)
+        internal static bool StartsAgainAfterFarWatch(bool stoppedItself, bool noGroundContact,
+            bool focusAtAnotherBody, bool away, bool offAlready)
         {
-            return stoppedItself ? noGroundContact : away || offAlready;
+            return stoppedItself ? noGroundContact || focusAtAnotherBody : away || offAlready;
         }
 
         /// <summary>Stock's <c>BaseConverter.lastUpdateTime</c> (protected, decompiled KSP 1.12.5).</summary>
@@ -234,7 +237,8 @@ namespace Parsek
                 if (harvester == null)
                     continue;
                 if (p.FarWatch && !harvester.IsActivated && !StartsAgainAfterFarWatch(
-                        ConverterOwnSwitch.StandsByItself(harvester), HasNoGroundContact(harvester), p.Away,
+                        ConverterOwnSwitch.StandsByItself(harvester), HasNoGroundContact(harvester),
+                        p.Away && FlightGlobals.currentMainBody != v.mainBody, p.Away,
                         !double.IsNaN(p.StoppedAt[h])))
                 {
                     ParsekLog.Info(Tag,
