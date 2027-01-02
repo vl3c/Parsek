@@ -5160,6 +5160,11 @@ Tests: `RaceExportStandsTests.WhatOtherShipsBrokeOffIt_...`, `StandingCodecTests
 
 ---
 
+## MP-STATISTICS-AND-RECORDS: two more tabs in the Space Race window, how many times and the best single one [owner request 2027-01-02, branch `multiplayer`; ruled, not built]
+
+- Should: design 7.13 "Statistics and Records" and the rulings of 2027-01-02 in its section 0. Every entry and its rule: `docs/dev/plans/multiplayer/r9-statistics-and-records.md`.
+- Order: the counting first (R9-02 to R9-04), measured on a large save, then the tabs (R9-05), then a lane with two players (R9-06).
+
 ## ~~MP-RIVALS-BY-MAIN-6EF6: what main's loops and routes learned between 2026-12-31 and 2027-01-01 is drawn for rivals too~~ [BUILT 2027-01-02, branch `mp/main-into-mp-0101`, before any player had it]
 
 Main up to 6ef6dd6761 (#4272) is in `multiplayer`. Found with the computed flights (`LaunchListTests`), which compare the place of
