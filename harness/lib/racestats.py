@@ -600,7 +600,9 @@ def read_player(player: str, files: Mapping[str, bytes]) -> PlayerNumbers:
         if tree is None or path not in files:
             found.errors.append("the flight %s is not whole" % rec)
             continue
-        if row.first("UNCOUNTED") is not None or row.first("TOOL") is not None:
+        # A lane is a test tool itself, and a test game's board does not hold that against a flight.
+        tools = [t for t in row.nodes_named("TOOL") if t.value("kind") != "TestTooling"]
+        if row.first("UNCOUNTED") is not None or tools:
             # Up to where such a flight counts is another rule, which no lane with this block needs.
             found.errors.append("the flight %s does not count whole" % rec)
         try:
