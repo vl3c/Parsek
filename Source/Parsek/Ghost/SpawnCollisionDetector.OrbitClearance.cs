@@ -126,7 +126,7 @@ namespace Parsek
             int rockBlocked = 0;
             string lastBlocker = initialBlockerName;
             List<UnloadedShip> notLoaded = GatherUnloadedShips(
-                result.WorldPos, OrbitSpawnClearance.PhaseShiftMaxMeters + OrbitSpawnClearance.ResolveBoundsRadius(spawnBox.Local),
+                result.WorldPos, OrbitSpawnClearance.PhaseShiftMaxMeters + ReachOf(spawnBox),
                 spawnUT, body, exemptVesselPid, spawningRecording);
             OrbitSpawnClearanceSearch search = OrbitSpawnClearance.SearchPhaseShift(schedule, shift =>
             {

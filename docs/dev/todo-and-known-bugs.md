@@ -35,13 +35,16 @@ An entry that is only partly done stays here with what is left, and its full tex
   - R1: a chain tip was asked for at its snapshot's place and put at the end of its track. Now one place for both (`VesselGhoster.SpawnAtChainTip`).
   - R2: a ship whose place was taken, with no clear spot, was given up. Now it waits with its ghost and is asked about every 5 s, sooner when a vessel leaves (`VesselSpawner.WaitForItsPlace`, `SpawnPlaceWait`); it has no timeout.
   - R3: no answer is no "free": no body, no position, no points, a question that throws. It waits, with one WARN that names the ship.
-  - R4: in orbit and in the air ships that are not loaded count, by their orbit at the spawn UT (`SpawnCollisionDetector.UnloadedShips.cs`); the Space Center, the Tracking Station and held ships asked nothing there before.
+  - R4: in orbit and in the air ships that are not loaded count, by their orbit at the spawn UT (`SpawnCollisionDetector.UnloadedShips.cs`); the Space Center, the Tracking Station and held ships asked nothing there before. They are measured by their saved parts in the attitude they have (`UnloadedShip.Boxes`), so two ships that had undocked come back where they were; as a ball only where parts or attitude are not known.
   - R5: a ship no flight recorded whose place the restored world has taken was dropped. Now it is held and waits (`RewindVesselHold.HoldForItsPlace`).
   - R6: a ship that waited and that no flight uses could come back twice, by its hold and by the end of its own flight. Now only by the hold.
   - R7: a pod or a damaged ship that could not be put back lost its hold, its only copy. Now it is kept and tried again.
   - `VesselMakerGateTests` reds on a new method that makes a vessel without being listed with where it asks.
-  - Left: at the Space Center a ship that waits is not drawn after its end. Two ships that had just undocked in orbit come back a few metres farther apart when the first is not loaded, since only its size is known, not its shape. EX-2 is re-pinned to the new rule and not flown.
-  - Tests: `SpawnPlaceWaitTests`, `VesselMakerGateTests`, `HeldShipPlaceTests`, `UnrecordedWorldVesselsTests`, `DeferredSpawnTests`, `OrbitSpawnClearanceTests`.
+  - Left: at the Space Center a ship that waits is not drawn after its end.
+  - Left: a held ship that waits is not drawn either, its ghost ends at its date.
+  - Left: two ships with less than 1 m of air between their parts in orbit come back about 4 m farther apart, loaded or not.
+  - Left: EX-2 is re-pinned to the new rule and not flown; SPO-1 is not flown.
+  - Tests: `SpawnRoomByPartsTests`, `SpawnPlaceWaitTests`, `VesselMakerGateTests`, `HeldShipPlaceTests`, `UnrecordedWorldVesselsTests`, `DeferredSpawnTests`, `OrbitSpawnClearanceTests`.
 
 ## ~~HELD-SHIPS-AND-CHAIN-TIPS-SPAWN-UNCHECKED: a ship a rewind held, or one several flights used, could be put back into another ship~~ [FOUND 2027-01-02 in the same list; spawning, rewind, medium; FIXED 2027-01-02, unit tests; read in the code, no flight showed it, no lane]
 
