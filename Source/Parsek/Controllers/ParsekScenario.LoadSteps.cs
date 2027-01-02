@@ -60,6 +60,7 @@ namespace Parsek
         private static void LogLoadClassification(
             EarlyLoadKind early, LoadKind refined, LoadClassificationFacts facts)
         {
+            LaunchSiteRecoverPrompt.NoteLoad(HighLogic.LoadedScene, refined, facts.ColdReason);
             ParsekLog.Info(LoadReconcilePolicy.LogTag,
                 LoadReconcilePolicy.FormatClassificationLine(
                     early, refined, HighLogic.LoadedScene.ToString(),

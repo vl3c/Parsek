@@ -120,18 +120,42 @@ namespace Parsek
             // Let the Space Center scene + singletons settle before re-resolving the warp.
             yield return null;
 
-            if (RequestDroppedWhileSettling(WarpToTimeRequest.HasDeferredKscWarp, "Deferred flight warp"))
-                yield break;
+            // The ships on the pads and runways are asked about first (owner ruling 2027-01-02). Fly in that
+            // dialog drops the request and leaves the scene.
+            bool waited = false;
+            while (WarpToTimeRequest.HasDeferredKscWarp && LaunchSiteRecoverPrompt.HoldsWarp())
+            {
+                if (!waited)
+                    ParsekLog.Info(Tag, "Deferred flight warp waits for the launch site question");
+                waited = true;
+                yield return null;
+            }
 
-            int year = WarpToTimeRequest.DeferYear;
-            int day = WarpToTimeRequest.DeferDay;
-            int hour = WarpToTimeRequest.DeferHour;
-            int minute = WarpToTimeRequest.DeferMinute;
-            WarpToTimeRequest.ClearDeferredKscWarp();
+            if (!TakeDeferredKscWarp(HighLogic.LoadedScene, out int year, out int day, out int hour, out int minute))
+                yield break;
 
             ParsekLog.Info(Tag,
                 $"Consuming deferred flight warp at Space Center: Y{year} D{day} {hour}:{minute:00}");
             WarpToTimeController.ExecuteAtKsc(year, day, hour, minute);
+        }
+
+        /// <summary>
+        /// Takes the deferred warp to run it now; false when there is none any more. This addon outlives the scene,
+        /// so a request the player walked away from while it waited is dropped here: it was for the Space Center.
+        /// </summary>
+        internal static bool TakeDeferredKscWarp(GameScenes scene, out int year, out int day, out int hour, out int minute)
+        {
+            year = WarpToTimeRequest.DeferYear;
+            day = WarpToTimeRequest.DeferDay;
+            hour = WarpToTimeRequest.DeferHour;
+            minute = WarpToTimeRequest.DeferMinute;
+            if (RequestDroppedWhileSettling(WarpToTimeRequest.HasDeferredKscWarp, "Deferred flight warp"))
+                return false;
+            WarpToTimeRequest.ClearDeferredKscWarp();
+            if (scene == GameScenes.SPACECENTER)
+                return true;
+            ParsekLog.Info(Tag, "Deferred flight warp not run: the player has left the Space Center for " + scene);
+            return false;
         }
 
         /// <summary>

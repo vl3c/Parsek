@@ -508,6 +508,8 @@ namespace Parsek
             // to prevent future ghosts and premature vessel spawns.
             if (RecordingStore.RewindUTAdjustmentPending) return;
 
+            LaunchSiteRecoverPrompt.Current?.Tick(markerRefresh.BuildingScreenOpen);
+
             // Vessel name decisions re-applied when the committed set moved (vessel names
             // design 7.4). Inert with no decision.
             VesselNameStore.SelfHealTick(inFlight: false, realtime: Time.realtimeSinceStartup);

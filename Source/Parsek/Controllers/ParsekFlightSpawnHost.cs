@@ -1113,6 +1113,11 @@ namespace Parsek
                     continue;
                 }
 
+                // Before the same-launch recovery below too: that one must not take the ship away
+                // while the new copy waits.
+                if (VesselSpawner.HoldForSpaceCenter(leaf, -1))
+                    continue;
+
                 // A leaf an active ghost chain holds back is the chain's to spawn at its tip UT;
                 // spawning it now as well would put the vessel in the world before its time and
                 // twice (todo TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT).

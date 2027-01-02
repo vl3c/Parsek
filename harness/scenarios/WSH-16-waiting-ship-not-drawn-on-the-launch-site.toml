@@ -124,6 +124,8 @@ committedTrees = { min = 2, max = 2 }
 required = [
   # ---- the drive leaves the 50 m circle and comes back to it ----
   "drivevessel end: outcome=moved vessel=rover fuel 0 pid=95298807 [^\\r\\n]*displacementMeters=(?:5[5-9]|[6-9][0-9]|1[0-9][0-9])\\.[0-9]+ [\\s\\S]*?drivevessel end: outcome=moved vessel=rover fuel 0 pid=95298807 [^\\r\\n]*displacementMeters=(?:5[5-9]|[6-9][0-9]|1[0-9][0-9])\\.[0-9]+ [\\s\\S]*?MISSIONMARK label=wsh16-rover-",
+  # The launch site question stays away from a lane that does not ask for it, and says so.
+  "MISSIONMARK label=wsh16-rover-[0-9a-f]{32}-end [\\s\\S]*?Launch site question held back for automation: ship='rover fuel 0' pid=95298807 site=KSC kind=Runway",
   "Vessel recovered recorded: vessel='rover fuel 0' pid=95298807 recoveryUT=10[2-5][0-9](?:\\.[0-9]+)? ",
   "Rewind held vessel for its committed future: pid=2200110038 name='Logi Cargo Rig' [^\\r\\n]*firstClaimUT=11[12][0-9]\\.[0-9]",
   # ---- the new ship starts on the runway while both wait ----

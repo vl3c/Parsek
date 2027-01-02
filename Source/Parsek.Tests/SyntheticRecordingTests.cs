@@ -9571,7 +9571,7 @@ namespace Parsek.Tests
             snapshot.SetValue("landedAt", "LaunchPad", true);
             VesselSnapshotOps.CorrectUnsafeSnapshotSituation(snapshot, bill.TerminalStateValue);
             Assert.Equal("LANDED", snapshot.GetValue("sit"));
-            Assert.Equal(string.Empty, snapshot.GetValue("landedAt"));
+            Assert.Null(snapshot.GetValue("landedAt"));
             Assert.True(Parsek.Patches.LaunchSiteUnnamedVessels.StandsUnnamed(
                 new Parsek.Patches.LaunchSiteUnnamedVessels.Row
                 {
@@ -13579,6 +13579,75 @@ namespace Parsek.Tests
                     Assert.Contains("vesselName = " + LaunchSiteClaimCarrierName, content);
                     Assert.Contains(LaunchSiteClaimSubjectRecordingId, content);
                 });
+        }
+
+        // ---------------------------------------------------------------------------------
+        // runway-old-flight preset (RWY-1): ONE committed recording as a build before 1.0.7 wrote it, without
+        // the WholeSitePutAway mark, of a probe that stands 1 km down the KSC runway on miner-pad-neighbour and
+        // ends Landed there. It comes back real, but never while the player is in flight.
+        // ---------------------------------------------------------------------------------
+
+        internal const double RunwayOldFlightSaveUT = 30.0;
+        internal const string RunwayOldFlightName = "Old Runway Probe";
+        internal const string RunwayOldFlightRecordingId = "rwy-old-rec";
+        internal const double RunwayOldFlightLat = -0.0488;
+        internal const double RunwayOldFlightLon = -74.6290;
+        internal const double RunwayOldFlightAlt = 70.2;
+        internal const double RunwayOldFlightStartUT = 45.0, RunwayOldFlightEndUT = 160.0;
+
+        internal static RecordingBuilder RunwayOldFlight()
+        {
+            ConfigNode Probe()
+            {
+                ConfigNode v = VesselSnapshotBuilder.FlatProbeLander(RunwayOldFlightName, 71000711u)
+                    .AsLanded(RunwayOldFlightLat, RunwayOldFlightLon, RunwayOldFlightAlt).Build();
+                v.SetValue("landedAt", "Runway", true);
+                return v;
+            }
+            var b = new RecordingBuilder(RunwayOldFlightName)
+                .WithRecordingId(RunwayOldFlightRecordingId)
+                .WithDefaultRotation(-0.700997293f, -0.0922072232f, -0.0972563922f, 0.700458407f);
+            for (double ut = RunwayOldFlightStartUT; ut <= RunwayOldFlightEndUT; ut += 11.5)
+                b.AddPoint(ut, RunwayOldFlightLat, RunwayOldFlightLon, RunwayOldFlightAlt);
+            b.WithTerminalState((int)TerminalState.Landed);
+            b.WithTerrainHeightAtEnd(RunwayOldFlightAlt - 1.0);
+            b.WithGhostVisualSnapshot(Probe());
+            b.WithVesselSnapshot(Probe());
+            return b;
+        }
+
+        [Fact]
+        public void RunwayOldFlight_IsOneFromBeforeTheRule_OnTheStripOutsideTheCircle()
+        {
+            RecordingTree tree = MaterializeBackgroundClaimTree(new[] { RunwayOldFlight() });
+            Recording rec = tree.Recordings[RunwayOldFlightRecordingId];
+            Assert.False(rec.WholeSitePutAway);
+            Assert.Equal(RunwayOldFlightEndUT, rec.EndUT, 6);
+            ConfigNode ship = rec.VesselSnapshot;
+            LaunchSiteZoneHit At(string name) => LaunchSiteGround.At(name, "Kerbin", true,
+                double.Parse(ship.GetValue("lat"), CultureInfo.InvariantCulture),
+                double.Parse(ship.GetValue("lon"), CultureInfo.InvariantCulture),
+                600000.0, LaunchSiteExclusionZones.GetAltSiteCircles(), new[] { "LaunchPad", "Runway" }, true, 1f);
+            Assert.Equal("Runway", ship.GetValue("landedAt"));
+            Assert.Equal(KscExclusionZone.Runway, At("Runway").Kind);
+            Assert.Equal(KscExclusionZone.Runway, At(null).Kind);
+            Assert.False(At("KSC_Crawlerway").IsHit);
+        }
+
+        /// <summary>Injects only <see cref="RunwayOldFlight"/>; a target save at another UT is refused.</summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("runway-old-flight-fixture")]
+        public void InjectRunwayOldFlight()
+        {
+            InjectSingleSubjectPreset("runway-old-flight-fixture",
+                (writer, baseUT) =>
+                {
+                    Assert.True(Math.Abs(baseUT - RunwayOldFlightSaveUT) < 1.0,
+                        "runway-old-flight is authored against miner-pad-neighbour (UT=30); target save UT is "
+                        + baseUT.ToString("R", CultureInfo.InvariantCulture));
+                    writer.AddRecordingAsTree(RunwayOldFlight());
+                },
+                content => Assert.Contains(RunwayOldFlightRecordingId, content));
         }
 
         // ---------------------------------------------------------------------------------

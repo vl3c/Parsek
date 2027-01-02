@@ -332,6 +332,8 @@ namespace Parsek
                 recNode.AddValue("splitPending", "True");
             if (rec.SplitCommitEnd)
                 recNode.AddValue("splitCommitEnd", "True");
+            if (rec.WholeSitePutAway)
+                recNode.AddValue("wholeSitePutAway", "True");
         }
 
         private static void SaveLocationContext(ConfigNode recNode, Recording rec)
@@ -980,6 +982,7 @@ namespace Parsek
             rec.SegmentRole = recNode.GetValue("segmentRole");
             rec.SplitPending = ParseBoolOr(recNode, "splitPending", false);
             rec.SplitCommitEnd = ParseBoolOr(recNode, "splitCommitEnd", false);
+            rec.WholeSitePutAway = ParseBoolOr(recNode, "wholeSitePutAway", false);
 
             // Location context (Phase 10)
             rec.StartBodyName = recNode.GetValue("startBodyName");

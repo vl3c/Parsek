@@ -65,6 +65,16 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void AShipOnTheRunway_SaysWhereItComesBack()
+        {
+            var input = Fresh();
+            input.WaitsForSpaceCenter = true;
+            var outcome = Eval(input);
+            Assert.Equal(SpawnWarpOutcomeKind.Held, outcome.Kind);
+            Assert.Equal(SpawnWarpOutcomeWatch.ReasonWaitsForSpaceCenter, outcome.Reason);
+        }
+
+        [Fact]
         public void KscRetirement_WinsOverOtherAbandonCauses()
         {
             var input = Fresh();

@@ -25,7 +25,10 @@ namespace Parsek
 
         private bool stale;
         private int framesSinceHost;
-        private bool launchScreen, rnd, astronauts, missionControl;
+        private bool launchScreen, rnd, astronauts, missionControl, administration;
+
+        /// <summary>A stock building screen stands over the Space Center.</summary>
+        internal bool BuildingScreenOpen => launchScreen || rnd || astronauts || missionControl || administration;
 
         /// <summary>Whether stock's markers are built again this frame.</summary>
         internal static bool ShouldRefresh(bool stale, int framesSinceHost, bool screenOpen)
@@ -45,6 +48,8 @@ namespace Parsek
             GameEvents.onGUIAstronautComplexDespawn.Add(OnAstronautsClose);
             GameEvents.onGUIMissionControlSpawn.Add(OnMissionControlOpen);
             GameEvents.onGUIMissionControlDespawn.Add(OnMissionControlClose);
+            GameEvents.onGUIAdministrationFacilitySpawn.Add(OnAdministrationOpen);
+            GameEvents.onGUIAdministrationFacilityDespawn.Add(OnAdministrationClose);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -59,6 +64,8 @@ namespace Parsek
             GameEvents.onGUIAstronautComplexDespawn.Remove(OnAstronautsClose);
             GameEvents.onGUIMissionControlSpawn.Remove(OnMissionControlOpen);
             GameEvents.onGUIMissionControlDespawn.Remove(OnMissionControlClose);
+            GameEvents.onGUIAdministrationFacilitySpawn.Remove(OnAdministrationOpen);
+            GameEvents.onGUIAdministrationFacilityDespawn.Remove(OnAdministrationClose);
         }
 
         private void OnVesselCreate(Vessel v) => stale = true;
@@ -70,6 +77,8 @@ namespace Parsek
         private void OnAstronautsClose() => astronauts = false;
         private void OnMissionControlOpen() => missionControl = true;
         private void OnMissionControlClose() => missionControl = false;
+        internal void OnAdministrationOpen() => administration = true;
+        internal void OnAdministrationClose() => administration = false;
 
         /// <summary>Once per Space Center frame. Any number of ships added since the last refresh
         /// cost one.</summary>
@@ -81,7 +90,7 @@ namespace Parsek
                     framesSinceHost++;
                 return;
             }
-            if (!ShouldRefresh(stale, framesSinceHost, launchScreen || rnd || astronauts || missionControl))
+            if (!ShouldRefresh(stale, framesSinceHost, BuildingScreenOpen))
                 return;
             stale = false;
             try

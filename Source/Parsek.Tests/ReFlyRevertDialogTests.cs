@@ -1387,7 +1387,7 @@ namespace Parsek.Tests
                 Assert.Equal(Count(src, "PopupDialog.SpawnPopupDialog("), Count(src, "= PopupDialog.SpawnPopupDialog("));
             }
             owners.Sort(StringComparer.Ordinal);
-            Assert.Equal(new[] { "MergeDialog.cs", "ReFlyRevertDialog.cs", "UnfinishedFlightSealHandler.cs" }, owners);
+            Assert.Equal(new[] { "LaunchSiteRecoverDialog.cs", "MergeDialog.cs", "ReFlyRevertDialog.cs", "UnfinishedFlightSealHandler.cs" }, owners);
         }
 
         private static int Count(string text, string token)

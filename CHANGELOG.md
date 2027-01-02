@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Launch pads and runways stay free:** the Space Center asks you to recover or fly a ship you
+  left on one, and none appears there while you fly. (RUNWAY-SHIP-RETURNS-BEFORE-A-TAKE-OFF)
 - **A ship never comes back inside another ship, a wreck or a kerbal,** in orbit either, but beside
   it, or later when there is room. (SHIPS-PUT-BACK-INTO-WRECKAGE-AND-KERBALS)
 - **Priority keeps fuel for your important supply route:** their shared depot always saves it one

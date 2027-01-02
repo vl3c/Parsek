@@ -17,7 +17,7 @@ Two PARSEK-FAIL(expectation) by the lane, not by the game; both repaired:
   lane also reads the launched ship in flight with no Bill on its pad. It launches the one-part Settings Probe
   instead of the Jumping Flea, because no kerbal is free to fly a pod there.
   Flown again (`2027-01-02_0802`): every step as designed, red only by the order of two log lines in one pattern, which
-  is corrected and read over that log.
+  is corrected. PASS with it (`2027-01-02_0811`, 87 s, on 09530b8a47).
 - EX-2 (`2027-01-02_0624`). Its ship spawned at once, rightly: since PR 4252 an end is asked for part by
   part, and the preset held the two ships only in the box around three far-apart parts. The new preset
   `single-point-hold-columns` has a part in the Kerbal X Probe at every spot of the search, proven by a
@@ -27,4 +27,4 @@ Two PARSEK-FAIL(expectation) by the lane, not by the game; both repaired:
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| SPO-1-ship-returns-onto-wreckage | nightly (stock-minimal; `2027-01-02_0802` as designed, red by the order of two log lines in the lane, corrected) | A landed end in the place of Debris goes beside it, a standing kerbal's place is asked for at the Space Center, and stock's launch-site clear counts and recovers a kerbal on the pad with a blank `landedAt` before the next ship is built there | none new (D6 spawn at end, D14 Space Center) |
+| SPO-1-ship-returns-onto-wreckage | nightly (stock-minimal; PASS `2027-01-02_0811`, 87 s) | A landed end in the place of Debris goes beside it, a standing kerbal's place is asked for at the Space Center, and stock's launch-site clear counts and recovers a kerbal on the pad with a blank `landedAt` before the next ship is built there | none new (D6 spawn at end, D14 Space Center) |

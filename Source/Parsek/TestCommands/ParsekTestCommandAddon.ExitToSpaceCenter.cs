@@ -45,6 +45,8 @@ namespace Parsek.TestCommands
         //     way - driving a raw LoadScene left the re-fly marker unpersisted, the
         //     destination scene read `Marker loaded: none`, and a FIXTURE-shaped divergence
         //     presented as a product defect. Same sequence here, same reason.
+        private bool exitAwaitsSiteQuestion;
+
         private void ExitToSpaceCenterImpl(ParsedCommand cmd)
         {
             // Dispatch already gated FLIGHT (RequiresFlight), load-in-flight and
@@ -58,6 +60,15 @@ namespace Parsek.TestCommands
             {
                 ParsekLog.Warn(Tag, $"exittospacecenter refused reason={quitArgReason}");
                 SetExecResult("REJECTED", null, quitArgReason);
+                return;
+            }
+
+            string siteArgReason = TestCommandExitToSpaceCenter.ParseSiteQuestion(
+                ArgOrNull(cmd, TestCommandExitToSpaceCenter.SiteQuestionKey), out bool askSiteQuestion);
+            if (siteArgReason != null)
+            {
+                ParsekLog.Warn(Tag, $"exittospacecenter refused reason={siteArgReason}");
+                SetExecResult("REJECTED", null, siteArgReason);
                 return;
             }
 
@@ -108,6 +119,9 @@ namespace Parsek.TestCommands
                 SetExecResult("REJECTED", null, msg);
                 return;
             }
+
+            LaunchSiteRecoverPrompt.LaneWantsNextArrival = askSiteQuestion;
+            exitAwaitsSiteQuestion = askSiteQuestion;
 
             if (quitWithoutSaving && ArgOrNull(cmd, TestCommandExitToSpaceCenter.QuitWithoutSavingKey)
                 == TestCommandExitToSpaceCenter.QuitWithoutSavingAltimeterValue)
@@ -186,6 +200,16 @@ namespace Parsek.TestCommands
             if (decision == LoadCompletionDecision.StillWaiting)
                 return;
 
+            string siteQuestion = null;
+            if (decision == LoadCompletionDecision.CompleteOk && exitAwaitsSiteQuestion)
+            {
+                LaunchSiteRecoverPrompt visit = LaunchSiteRecoverPrompt.Current;
+                siteQuestion = TestCommandExitToSpaceCenter.SiteQuestionToken(
+                    visit != null, visit?.StandingPid ?? 0u, visit != null && visit.FoundClear);
+                if (siteQuestion == null && elapsed < budget)
+                    return;
+            }
+
             string id = completionId; long seq = completionSeq; string verb = completionVerb;
             ClearTwoPhase();
 
@@ -196,6 +220,20 @@ namespace Parsek.TestCommands
                     string sceneName = HighLogic.LoadedScene.ToString();
                     List<KeyValuePair<string, string>> payload =
                         TestCommandExitToSpaceCenter.BuildCompletePayload(sceneName);
+                    if (exitAwaitsSiteQuestion)
+                    {
+                        if (siteQuestion == null)
+                        {
+                            ParsekLog.Error(Tag, "exittospacecenter error reason="
+                                + TestCommandExitToSpaceCenter.SiteQuestionTimeoutReason);
+                            EmitExecutedTerminal(id, seq, verb, "ERROR", null,
+                                TestCommandExitToSpaceCenter.SiteQuestionTimeoutReason, dequeueHead: true);
+                            break;
+                        }
+                        payload.Add(new KeyValuePair<string, string>(
+                            TestCommandExitToSpaceCenter.SiteQuestionKey, siteQuestion));
+                        ParsekLog.Info(Tag, $"exittospacecenter siteQuestion={siteQuestion}");
+                    }
                     ParsekLog.Info(Tag,
                         $"exittospacecenter complete scene={sceneName} game-loaded=true " +
                         $"elapsed={elapsed.ToString("F1", CultureInfo.InvariantCulture)}s");

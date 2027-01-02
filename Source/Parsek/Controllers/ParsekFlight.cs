@@ -4839,6 +4839,7 @@ namespace Parsek
                 CollisionBlockCount = rec.CollisionBlockCount,
                 CollisionBlockCountAtArm = collisionBlockCountAtArm,
                 ChainSpawnBlocked = chainSpawnBlocked,
+                WaitsForSpaceCenter = rec.CollisionBlockCount > 0 && VesselSpawner.WaitsForSpaceCenter(rec),
                 SpawnAttempts = rec.SpawnAttempts,
                 TerminalSpawnCannotSpawnSafely = rec.TerminalSpawnCannotSpawnSafely,
                 TerminalSpawnSafetyDeferred = rec.TerminalSpawnSafetyDeferred,

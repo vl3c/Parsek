@@ -282,6 +282,9 @@ namespace Parsek.TestCommands
                 // player vessel's leave to the Space Center waits for it.
                 ClaimedPlayerVesselLeave.SeamStepPendingProvider =
                     () => instance != null && instance.awaitingCompletion;
+                // Lanes leave ships on the runway and go on: the launch site question comes only where
+                // one asks for it (ExitToSpaceCenter siteQuestion=ask, op=raise popup=siterecover).
+                LaunchSiteRecoverPrompt.HeldForAutomation = true;
                 // Parallel harness runs: move this window to the harness's virtual desktop
                 // and hand the foreground back (PARSEK_AUTOMATION_DESKTOP_ID /
                 // PARSEK_AUTOMATION_RETURN_FOREGROUND); one Info line, report-only.

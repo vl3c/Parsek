@@ -489,6 +489,9 @@ namespace Parsek
             if (TryRetireEndedFlightAtKsc(rec, index))
                 return;
 
+            if (HoldForSpaceCenter(rec, index))
+                return;
+
             if (rec.SpawnAttempts >= maxSpawnAttempts)
             {
                 ParsekLog.Verbose("Spawner",

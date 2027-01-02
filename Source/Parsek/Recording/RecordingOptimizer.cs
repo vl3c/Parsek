@@ -1649,6 +1649,7 @@ namespace Parsek
         private static void CarryAbsorbedEndFields(Recording target, Recording absorbed)
         {
             target.EndBiome = absorbed.EndBiome;
+            target.WholeSitePutAway = absorbed.WholeSitePutAway;
             target.VesselSituation = absorbed.VesselSituation;
             if (absorbed.VesselDestroyed)
                 target.VesselDestroyed = true;
@@ -2248,6 +2249,7 @@ namespace Parsek
             second.SplitPending = original.SplitPending;
             second.SplitCommitEnd = original.SplitCommitEnd;
             original.SplitCommitEnd = false;
+            second.WholeSitePutAway = original.WholeSitePutAway;
             second.SegmentRole = original.SegmentRole;
             // Both halves are the same vessel — share Generation. (#284)
             second.Generation = original.Generation;

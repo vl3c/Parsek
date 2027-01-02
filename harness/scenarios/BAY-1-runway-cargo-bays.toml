@@ -59,11 +59,13 @@ id = "BAY-1-runway-cargo-bays"
 #      Limit slider, its ghost moved by the event against a ghost built at that limit, transform by
 #      transform, then shut against a shut one, then restarted against the old one.
 #
-# THE END. The Mallard ends its recording parked about 170 m down the runway, outside the
-# 50 m start circle, so at EndUT it comes back as a real vessel at the Space Center
-# (`[KSCSpawn] Vessel spawned for #N "Mallard" ... sit=LANDED`, required). `Ghost hidden`
-# and `Spawn RETIRED` for the Mallard are forbidden: either one means the taxi did not
-# leave the circle or the rule widened.
+# THE END. CHANGED 2027-01-02 (owner ruling of that day, recorder design 13.1), NOT FLOWN ON IT: the
+# Mallard ends parked about 170 m down the runway. Up to 1.0.6 it came back there as a real vessel;
+# a flight committed since 1.0.7 is put away anywhere on the runway when the player rewinds out of
+# it, so `Spawn RETIRED ... KSC exclusion zone (runway)` after the rewind is required and
+# `Vessel spawned` forbidden. Its replay is still drawn: `Ghost hidden` stays forbidden, because
+# only a ship that never leaves the 50 m start circle has none. The plane of a flight committed
+# before 1.0.7 does come back: RWY-1.
 #
 # THE TIMES. StartUT is ~29.9 (`2026-09-25_2218`, `2026-09-26_0116`: the fixture's clock
 # plus the rollout). From there, by the mission's own numbers: 4 s standing, a taxi of
@@ -197,8 +199,8 @@ required  = ["Auto-record started \\(first staging on pad",
              # Ghosts moved by the event against ghosts built at the limit.
              "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] Deploy limit cell: parts=[1-9][0-9]* bays=[1-9][0-9]* moved=[1-9][0-9]* of [0-9]+ problems=0",
              "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=DeployLimitGhost scene=SPACECENTER",
-             # Outside the start circle at its end, so the plane itself comes back.
-             "\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"Mallard\" pid=[0-9]+ sit=LANDED "]
+             # Parked on the runway at its end: put away, by a flight committed since 1.0.7.
+             "MISSIONMARK label=bay1-rewound [\\s\\S]*?\\[Spawner\\] Spawn RETIRED for #[0-9]+ \\(Mallard\\): flight ended within KSC exclusion zone \\(runway\\) - no vessel [\\s\\S]*?MISSIONMARK label=bay1-dwell-done "]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]",
              # A limit no slider changed writes nothing.
              "Part event: DeployLimitSet '(?!mk3CargoBayM')",
@@ -206,7 +208,7 @@ forbidden = ["\\[Parsek\\]\\[ERROR\\]",
              "apply family=CargoBay(?:Opened|Closed) surface=[a-z-]+ rec=[0-9]+ pid=[0-9]+ applied=[0-9]+ skipped=[1-9]",
              "apply family=CargoBay(?:Opened|Closed) surface=jettison-panel",
              "\\[LaunchSiteGhost\\] Ghost hidden: vessel 'Mallard'",
-             "Spawn RETIRED for #[0-9]+ \\(Mallard\\)"]
+             "Vessel spawned for #[0-9]+ \"Mallard\""]
 
 [runtime]
 budgetSeconds = 2100

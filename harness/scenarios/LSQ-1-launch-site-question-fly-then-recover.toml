@@ -1,0 +1,156 @@
+schema = 1
+id = "LSQ-1-launch-site-question-fly-then-recover"
+# =====================================================================================
+# LSQ-1: THE SPACE CENTER ASKS ABOUT A SHIP LEFT ON THE RUNWAY (owner ruling 2027-01-02, recorder design 13.1;
+# full ruling: docs/dev/design-gui-inventory.md section 8).
+#
+# THE STORY. An old depot stands on the pad: asked about, Recover. A rocket is rolled out there and left unlaunched: not asked
+# about. A rover rolls about 240 m down the runway and is left: back at the Space Center the dialog asks, the player presses
+# Fly and is in the rover; he leaves again, is asked again and presses Recover. Then he rewinds to the rover's launch: the
+# rewind stops on no dialog, the replay runs to its end and after its recovery no ship and no replay stands on the runway.
+#
+# HOST `miner-pad-neighbour` (MINE-20's): SANDBOX, UT 30, `Miner Watcher` (pid 3179797026) on the runway's start, `Ore
+# Depot` on the pad, and the craft `Pad Miner`, a crewless mining rover whose front faces down the strip at a rollout.
+# NOT HERE: the money. A sandbox has none, and no committed career host has a vehicle that can roll at once (`rover fuel 0`
+# of k2-held-kerbal-pad has not been driven). Recover is stock's own marker handler, whose funds CI-10's career sister
+# lanes and the recovery tests cover; `Vessel recovered recorded` below is the ledger row the funds hang on.
+#
+# WITH THE SEAM ARMED THE DIALOG DOES NOT COME BY ITSELF. `ExitToSpaceCenter siteQuestion=ask` lets it come at that
+# arrival, as it does for a player; `op=raise popup=siterecover` asks at once on any visit.
+#
+# THE CLOCK (1x but for the last wait): the rover is out by about 90; 140 it records; 145-170 it drives, capped at 10 m/s;
+# 182 its recording ends. Recovered at about 200 to 260. After the rewind (to about 125) the clock runs to 400.
+#
+# READ ON THE FIRST FLIGHT: (1) the UT of the rover's rollout: before 140. (2) `displacementMeters` (130 to 259). (3) how
+# long the step after Fly waited for the flight scene. (4) the UT of the recovery: before 400.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) no lane leaves a vehicle on the strip and goes to the Space Center. (2)
+# explicit-UT waits. (3) about 120 s at 1x. (4)(5) none. (6) retry none. (7) exact counts. (8) operator until measured.
+# (9) owed. No mouse, no focus.
+# =====================================================================================
+# STATUS: NOT GREEN YET (authored 2027-01-02). First flight `2027-01-02_0830` INVALID at the rover's settle step (it
+# rolled out unbraked and did not stop); the depot and the unlaunched rocket read as asked. The craft is braked since.
+tier = "operator"
+description = "The launch site question at the Space Center: a depot on the pad is recovered from it, an unlaunched rocket on the pad is not asked about, a rover left 240 m down the runway is asked about twice (Fly, then Recover), and after a Rewind to Launch nothing is asked and nothing is left on the runway."
+instanceProfile = "stock-minimal"
+tags = ["LSQ-1", "launch-site", "launch-site-question", "runway", "recover", "fly", "ksc-marker", "rover", "prelaunch", "rewind-to-launch", "editor-route", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/miner-pad-neighbour"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "Recover", args = { pid = "3179797026" }, expect = "OK", budget = 120 },
+  # ---- the depot on the pad ----
+  { cmd = "UiAction", args = { op = "raise", popup = "siterecover" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "dismiss", popup = "siterecover", press = "Recover" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "lsq1-depot-gone" }, expect = "OK" },
+  # ---- a rocket on the pad that never launches ----
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter", args = { siteQuestion = "ask" }, label = "n", expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "lsq1-rocket-${n.siteQuestion}-end" }, expect = "OK" },
+  # ---- the rover ----
+  { cmd = "GoToEditor", args = { facility = "SPH", craft = "Pad Miner" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "p", expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "lsq1-rover-${p.pid}-out" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "140", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "145", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "DriveVessel", args = { wheelThrottle = "1", seconds = "25", maxSpeed = "10" }, expect = "OK" },
+  { cmd = "DriveVessel", args = { settleBelow = "0.05", seconds = "20" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "182", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  # CommitTree takes the committed tree back for the still-active rover; stop it and drop the copy (RC-6).
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "lsq1-committed-${c.count}-${c.rec0}-end" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter", args = { siteQuestion = "ask" }, label = "x", expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "lsq1-asked-${x.siteQuestion}-end" }, expect = "OK" },
+  # ---- Fly ----
+  { cmd = "UiAction", args = { op = "dismiss", popup = "siterecover", press = "Fly" }, expect = "OK" },
+  # It waits for the flight scene; what the switch started recording is dropped.
+  { cmd = "StopRecording", expect = "OK", budget = 180 },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "lsq1-flown" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter", args = { siteQuestion = "ask" }, label = "y", expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "lsq1-again-${y.siteQuestion}-end" }, expect = "OK" },
+  # ---- Recover ----
+  { cmd = "UiAction", args = { op = "dismiss", popup = "siterecover", press = "Recover" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "lsq1-recovered" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "raise", popup = "siterecover" }, expect = "REJECTED" },
+  # ---- the rewind ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${c.rec0tree}" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "lsq1-rewound" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "400", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "r", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "lsq1-over-${r.count}-${r.rec0spawnedPid}-end" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "raise", popup = "siterecover" }, expect = "REJECTED" },
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "scene-editor"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.recordings.structure]
+committedTrees = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  # L1 the depot on the pad: asked about and recovered.
+  "Launch site question shown: ship='Ore Depot' pid=([0-9]+) site=KSC kind=Pad text='Ore Depot stands on the launch pad\\. Recover it to keep the launch pad free\\.'[\\s\\S]*?Launch site question answered: Recover ship='Ore Depot' pid=\\1[\\s\\S]*?Launch site cleared: ship='Ore Depot' pid=\\1 recovered[\\s\\S]*?MISSIONMARK label=lsq1-depot-gone ",
+  # L2 the rocket that was never launched: an arrival that asks, and nothing to ask about.
+  "MISSIONMARK label=lsq1-depot-gone [\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=LaunchPad situation=PRELAUNCH [\\s\\S]*?Space Center arrival: kind=InSessionOther coldReason=- fromEditor=False asksAboutShipsFound=True automation=True lane=True[\\s\\S]*?No ship on a launch site to ask about[\\s\\S]*?MISSIONMARK label=lsq1-rocket-none-end ",
+  # L3 the rover stands 180 to 259 m from the start, outside the 50 m circle.
+  "MISSIONMARK label=lsq1-rover-[0-9]+-out (?:(?!MISSIONMARK label=lsq1-committed-)[\\s\\S])*?drivevessel end: outcome=moved vessel=Pad Miner pid=[0-9]+ [^\\r\\n]*displacementMeters=(?:1[3-9][0-9]|2[0-5][0-9])\\.[0-9] situation=LANDED",
+  # L4 asked about it, Fly goes through the marker with its intent, into that ship.
+  "MISSIONMARK label=lsq1-rover-([0-9]+)-out [\\s\\S]*?Launch site question shown: ship='Pad Miner' pid=\\1 site=KSC kind=Runway text='Pad Miner stands on the runway\\. Recover it to keep the runway free\\.'[\\s\\S]*?MISSIONMARK label=lsq1-asked-\\1-end [\\s\\S]*?Launch site question answered: Fly ship='Pad Miner' pid=\\1[\\s\\S]*?KSC marker Fly intent armed: intentId=\\S+ action=KscMarkerFly targetPid=\\1 [\\s\\S]*?MISSIONMARK label=lsq1-flown ",
+  # L5 asked again, recovered as stock does it, with the flight's own row in the ledger.
+  "MISSIONMARK label=lsq1-committed-1-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=lsq1-again-([0-9]+)-end [\\s\\S]*?Launch site question answered: Recover ship='Pad Miner' pid=\\2[\\s\\S]*?Vessel recovered recorded: vessel='Pad Miner' pid=\\2 recoveryUT=[0-9.]+ recordingId=\\1 [\\s\\S]*?MISSIONMARK label=lsq1-recovered ",
+  "MISSIONMARK label=lsq1-recovered [\\s\\S]*?uiaction rejected reason=dialog-target-unavailable popup=siterecover detail=no-ship-on-a-launch-site",
+  # L6 the rewind's own arrival would not ask, and afterwards no ship stands there.
+  "MISSIONMARK label=lsq1-recovered [\\s\\S]*?Space Center arrival: kind=PlainRewind coldReason=- fromEditor=False asksAboutShipsFound=False [\\s\\S]*?MISSIONMARK label=lsq1-rewound ",
+  "MISSIONMARK label=lsq1-over-1-0-end [\\s\\S]*?uiaction rejected reason=dialog-target-unavailable popup=siterecover detail=no-ship-on-a-launch-site",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "drivevessel rejected",
+  "invokerewindtolaunch (?:refused|failed)",
+  "launchfromeditor refused",
+  "Launch site question shown: ship='Jumping Flea'",
+  "Launch site answer (?:Recover|Fly) had no effect",
+  "MISSIONMARK label=lsq1-rewound [\\s\\S]*?Launch site question shown",
+  "MISSIONMARK label=lsq1-rewound [\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"Pad Miner\"",
+]
+
+[runtime]
+budgetSeconds = 4500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

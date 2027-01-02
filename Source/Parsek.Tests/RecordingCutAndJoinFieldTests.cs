@@ -134,6 +134,9 @@ namespace Parsek.Tests
             .Add("the commit's end is the later half's; the pass that joins two rows clears it when it is done",
                 CutFate.SecondHalf, JoinFate.Earlier,
                 "SplitCommitEnd")
+            .Add("how the ship is put away at its replay's end goes with the ending, and both halves were committed together",
+                CutFate.BothHalves, JoinFate.Later,
+                "WholeSitePutAway")
             .Add("how open the Re-Fly slot is goes with the ending, and the more open of two rows wins",
                 CutFate.BothHalves, JoinFate.LaterWhenSet,
                 "MergeState")

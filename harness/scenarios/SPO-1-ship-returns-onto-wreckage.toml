@@ -33,7 +33,8 @@
 # missing and Bill on the pad nobody is left for a pod, and stock asks once more about a ship that
 # nobody can control (PreFlightTests.NoControlSources). A probe core needs nobody.
 # SECOND FLIGHT `2027-01-02_0802` (aab2c5a4b9): all as designed, red only because one pattern wanted the probe's `complete`
-# line before stock's `Switching To Vessel`; stock writes its own line first. The order is corrected and read over that log.
+# line before stock's `Switching To Vessel`; stock writes its own line first. The order is corrected.
+# GREEN: `2027-01-02_0811` (09530b8a47, 87 s).
 # Still a guess: a recovered kerbal's ledger row in a sandbox save, not pinned.
 #
 # NOT SHOWN HERE: the same place asked for while flying (loaded colliders), the kerbal standing in the
@@ -104,6 +105,8 @@ required = [
   # (b) The kerbal's place is asked for, and it is free.
   "\\[KSCSpawn\\] De-overlap for #[0-9]+ \\\"Bill Kerman\\\": clear \\(",
   "\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \\\"Bill Kerman\\\" pid=[0-9]+ sit=LANDED[\\s\\S]*?MISSIONMARK label=spo1-spawned ",
+  # The launch site question stays away from a lane that does not ask for it, and says so.
+  "Launch site question held back for automation: ship='Bill Kerman' pid=[0-9]+ site=KSC kind=Pad[\\s\\S]*?MISSIONMARK label=spo1-spawned ",
   # (c) THE FIX: stock's search finds him by his position (LaunchSiteUnnamedVesselPatches.cs).
   "\\[LaunchSiteClear\\] Vessel on launch site 'LaunchPad' without its name: 'Bill Kerman' \\(pid=[0-9]+ type=EVA\\)",
   "launchsiteprobe pressing Launch path=spacecenter craft=Settings_Probe site=LaunchPad obstructing=4 first=Kerbal_X_Debris ",

@@ -69,6 +69,10 @@ namespace Parsek.TestCommands
         /// names, and a host may carry one and not the other.</summary>
         internal bool NeedsDormantRoute;
 
+        /// <summary>True when the raise needs the Space Center and a ship on one of its launch sites
+        /// (<see cref="LaunchSiteRecoverPrompt"/>).</summary>
+        internal bool NeedsShipOnLaunchSite;
+
         internal UiDialogPressPolicy Press;
 
         /// <summary>The one button <c>press=</c> may name under
@@ -76,7 +80,7 @@ namespace Parsek.TestCommands
         internal string SafeButton;
 
         /// <summary>A confirm a lane may press although it changes the game, or null. Only for one
-        /// that loses nothing: Fast-Forward moves the clock.</summary>
+        /// that loses nothing: Fast-Forward moves the clock, Recover is an ordinary recovery.</summary>
         internal string LaneButton;
 
         /// <summary>True when the spawn site takes a <c>ControlTypes.All</c> input lock
@@ -189,6 +193,7 @@ namespace Parsek.TestCommands
         internal const string SealDialog = "seal";
         internal const string DeleteRouteDialog = "deleteroute";
         internal const string DeleteDormantRouteDialog = "deletedormantroute";
+        internal const string SiteRecoverDialog = "siterecover";
 
         // ----- reject / error reasons -----
 
@@ -350,6 +355,22 @@ namespace Parsek.TestCommands
                 NeedsDormantRoute = true,
                 Press = UiDialogPressPolicy.SafeButtonOnly,
                 SafeButton = "Cancel",
+            },
+
+            // LaunchSiteRecoverPrompt.AskNow: the launch site question over the first ship there is one
+            // to ask about; a Space Center with none answers TargetUnavailableReason. It has no cancel and
+            // comes back when it is taken down without an answer, so a lane presses one of the two:
+            // both are what the player does there.
+            new UiRaisableDialog
+            {
+                Name = SiteRecoverDialog,
+                PopupName = "ParsekLaunchSiteRecover",
+                Title = "Clear the Launch Site",
+                Buttons = new[] { "Recover", "Fly" },
+                NeedsShipOnLaunchSite = true,
+                Press = UiDialogPressPolicy.SafeButtonOnly,
+                SafeButton = "Fly",
+                LaneButton = "Recover",
             },
         };
 

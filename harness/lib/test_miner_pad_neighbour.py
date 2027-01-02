@@ -76,6 +76,9 @@ class MinerPadNeighbourTests(unittest.TestCase):
         cargo = self.b.cargo_aboard(self.craft)
         self.assertEqual(0.0, sum(v for k, v in cargo.items() if k != "ElectricCharge"))
         self.assertGreater(cargo["ElectricCharge"], 0)
+        # It stands where it rolls out, and DriveVessel brakes it again after a drive.
+        self.assertEqual(4, self.craft.count("\t\tbrakeInput = 1\n"))
+        self.assertNotIn("brakeInput = 0", self.craft)
         # Both ends of the port's joint, or KSP drops the part at load.
         self.assertIn("\tlink = " + self.b.PORT, self.craft)
         self.assertIn("\tattN = top," + self.b.PORT + "_0|", self.craft)

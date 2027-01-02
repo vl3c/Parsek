@@ -909,8 +909,8 @@ namespace Parsek.Tests
             Assert.Equal("LANDED", snapshot.GetValue("sit"));
             Assert.Equal("True", snapshot.GetValue("landed"));
             Assert.Equal("False", snapshot.GetValue("splashed"));
-            Assert.Equal(string.Empty, snapshot.GetValue("landedAt"));
-            Assert.Equal(string.Empty, snapshot.GetValue("displaylandedAt"));
+            Assert.Null(snapshot.GetValue("landedAt"));
+            Assert.Null(snapshot.GetValue("displaylandedAt"));
         }
 
         [Fact]
@@ -928,7 +928,7 @@ namespace Parsek.Tests
             Assert.Equal("SPLASHED", snapshot.GetValue("sit"));
             Assert.Equal("False", snapshot.GetValue("landed"));
             Assert.Equal("True", snapshot.GetValue("splashed"));
-            Assert.Equal(string.Empty, snapshot.GetValue("landedAt"));
+            Assert.Null(snapshot.GetValue("landedAt"));
         }
 
         [Fact]
@@ -947,8 +947,8 @@ namespace Parsek.Tests
             Assert.Equal("ORBITING", snapshot.GetValue("sit"));
             Assert.Equal("False", snapshot.GetValue("landed"));
             Assert.Equal("False", snapshot.GetValue("splashed"));
-            Assert.Equal(string.Empty, snapshot.GetValue("landedAt"));
-            Assert.Equal(string.Empty, snapshot.GetValue("displaylandedAt"));
+            Assert.Null(snapshot.GetValue("landedAt"));
+            Assert.Null(snapshot.GetValue("displaylandedAt"));
         }
 
         [Fact]

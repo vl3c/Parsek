@@ -16,6 +16,9 @@
 # Both need a REAL rollout (KSP starting the flight from the craft file), which no save with the
 # miner already standing in it gives; hence the editor road.
 #
+# RE-FLIGHT OWED since 2027-01-02: the host's craft rolls out with its wheels braked (LSQ-1 and RWY-1
+# drive it down the runway and it did not stop). DriveVessel lets them go for the dock and brakes after it.
+#
 # THE HOST, `miner-pad-neighbour` (harness/tools/build_miner_pad_neighbour.py, whose header has
 # the stock code behind every placement): `Miner Watcher` on the start of the runway (active),
 # `Ore Depot` on the pad ahead of the spawn point, and the craft `Pad Miner`.
