@@ -85,7 +85,7 @@ id = "EX-2-single-point-held-ghost"
 # (`VesselSpawner.WaitForItsPlace`, `SpawnPlaceWait`), and nothing is settled. The timeout lines this
 # lane required are forbidden now; the 5 s / `block=N/150` readings above are of the old rule.
 #
-# PRESET CHANGED 2027-01-02, RE-FLIGHT OWED. Run `2027-01-02_0624` (PR 4310, 7fea24440a) was
+# PRESET CHANGED 2027-01-02, GREEN ON IT: `2027-01-02_0804` (aab2c5a4b9, 83 s). Before it run `2027-01-02_0624` (PR 4310, 7fea24440a) was
 # PARSEK-FAIL(expectation): the ship spawned at once. Since PR 4252 the end of a ship that an orbit
 # places is asked for part by part, and `single-point-hold-wide` blocked only through the one box
 # around its three parts: two probe cores 1300 m out and nothing in the 43 m to the Kerbal X or the

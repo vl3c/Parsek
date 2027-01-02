@@ -48,7 +48,7 @@ An entry that is only partly done stays here with what is left, and its full tex
   - Left: two ships with less than 1 m of air between their parts in orbit come back about 4 m farther apart, loaded or not.
   - Left: a ship no flight recorded that waits for its place and still stands unlaunched on its launch site is carried to any earlier landing, since when it was made is not known.
   - Left: no lane has such a ship in orbit with its place taken.
-  - Flown 2027-01-02 on 7fea24440a: ten lanes PASS. SPO-1 (`2027-01-02_0619`) showed the ship beside the wreckage and the kerbal asked for, and EX-2 (`2027-01-02_0624`) a ship whose place was free; both were red by the lane and are repaired (`autotest-status/2027-01-02-ship-returns-onto-wreckage.md`).
+  - Flown 2027-01-02 on 7fea24440a: ten lanes PASS. SPO-1 (`2027-01-02_0619`) showed the ship beside the wreckage and the kerbal asked for, and EX-2 (`2027-01-02_0624`) a ship whose place was free; both were red by the lane and are repaired; on aab2c5a4b9 EX-2 is green (`2027-01-02_0804`: the ship waits) and SPO-1 flew as designed (`2027-01-02_0802`) (`autotest-status/2027-01-02-ship-returns-onto-wreckage.md`).
   - Left: SPO-1 and EX-2 owe a re-flight.
   - Tests: `SpawnRoomByPartsTests`, `SpawnPlaceWaitTests`, `VesselMakerGateTests`, `HeldShipPlaceTests`, `UnrecordedWorldVesselsTests`, `DeferredSpawnTests`, `OrbitSpawnClearanceTests`.
 

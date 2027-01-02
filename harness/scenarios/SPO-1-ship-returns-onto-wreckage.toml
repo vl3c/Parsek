@@ -22,7 +22,7 @@
 #
 # FIRST FLIGHT `2027-01-02_0619` (PR 4310, 7fea24440a): PARSEK-FAIL(expectation), (a) and (b) right
 # (`De-overlap for #0 "Wreck Returner": nudged 30.0m`, `#1 "Bill Kerman": clear`), (c) a spec error and a
-# gap in the verb, RE-FLIGHT OWED:
+# gap in the verb, both repaired:
 #   - the site was counted right (`obstructing=4`), but `start path=spacecenter` always prints
 #     `obstructing=0 first=-`: the picker names the site later. The count is pinned on the
 #     `pressing Launch` line now. `first=` is the first vessel of stock's list, a clamp, not Bill;
@@ -32,6 +32,8 @@
 # The ship launched is the one-part Settings Probe since, not the Jumping Flea: with two kerbals in orbit, one
 # missing and Bill on the pad nobody is left for a pod, and stock asks once more about a ship that
 # nobody can control (PreFlightTests.NoControlSources). A probe core needs nobody.
+# SECOND FLIGHT `2027-01-02_0802` (aab2c5a4b9): all as designed, red only because one pattern wanted the probe's `complete`
+# line before stock's `Switching To Vessel`; stock writes its own line first. The order is corrected and read over that log.
 # Still a guess: a recovered kerbal's ledger row in a sandbox save, not pinned.
 #
 # NOT SHOWN HERE: the same place asked for while flying (loaded colliders), the kerbal standing in the
@@ -109,7 +111,7 @@ required = [
   "launchsiteprobe complete path=spacecenter site=LaunchPad dialog=LaunchSiteWarning [^\\r\\n]*pressed=proceed outcome=launched obstructingBefore=4 ",
   "launchsiteprobe closing the recovery summary path=spacecenter vessel=Bill_Kerman ",
   # The ship that was launched flies, and no Bill stands on its pad.
-  "launchsiteprobe complete path=spacecenter [^\\r\\n]*outcome=launched [\\s\\S]*?\\[FLIGHT GLOBALS\\]: Switching To Vessel Settings Probe [\\s\\S]*?readvesselresources vessel index=0 rec=b1115a4d50f74e0ab1115a4d50f74e0a found=false[\\s\\S]*?MISSIONMARK label=spo1-launched ",
+  "\\[FLIGHT GLOBALS\\]: Switching To Vessel Settings Probe [\\s\\S]*?launchsiteprobe complete path=spacecenter [^\\r\\n]*outcome=launched [\\s\\S]*?readvesselresources vessel index=0 rec=b1115a4d50f74e0ab1115a4d50f74e0a found=false[\\s\\S]*?MISSIONMARK label=spo1-launched ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
