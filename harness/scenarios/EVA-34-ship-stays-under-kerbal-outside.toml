@@ -30,8 +30,9 @@
 # (30 s shortest recording, 10 s kept); (4)(5) no coasts; (6) every verb refuses at once; (7) count
 # exact; (8) operator until a p50 exists; (9) owed. No mouse, no focus.
 #
-# STATUS: NOT GREEN YET. `2027-01-02_0156` on e8d7b3a5: the ship was cut at UT 461.3, her own end, and not at
-# about 434, and is there in every picture; PARSEK-FAIL because this lane asked for an uncut ship.
+# STATUS: FLOWN. `2027-01-02_0213` PASS on c8df2322: the ship is cut at UT 461.3, her own end, instead of 433.9, and is there
+# in every picture. Before it, `2027-01-02_0156` on e8d7b3a5 cut it at the same place, PARSEK-FAIL because this lane
+# asked for an uncut ship.
 # =============================================================================
 # Budget: load 300, warps and EVA 590, commit and exit 240, rewatch 420 + 420, its waits 360.
 schema = 1
@@ -39,7 +40,7 @@ id = "EVA-34-ship-stays-under-kerbal-outside"
 tier = "operator"
 description = "EVA-34 (todo QUIET-SHIP-LEAVES-KERBAL): Valentina climbs out of the orbiting Kerbal X and floats beside it until the flight ends in time warp; in a Mission Rewatch the ship stays on the replay for as long as she does."
 instanceProfile = "stock-minimal"
-tags = ["EVA-34", "eva", "optimizer", "tail-trim", "rewatch", "far-watch", "watch-mode", "kerbin", "sandbox"]
+tags = ["EVA-34", "flown", "eva", "optimizer", "tail-trim", "rewatch", "far-watch", "watch-mode", "kerbin", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"
