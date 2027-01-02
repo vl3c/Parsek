@@ -22,14 +22,6 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~DEBT-TAKEN-BEFORE-A-PURCHASE-AT-THE-SAME-MOMENT: a debt is collected from income a purchase of the same moment needs, and funds go below 0~~ [FOUND 2027-01-02 by the timeline fuzzer (career 900301); career, low; FIXED 2027-01-02 (1.0.7), unit tests, not flown]
-
-- Should (design 3.13 part 4): after a rewind a loss stops at what committed costs still need, and the rest is a debt, taken only once those costs are paid.
-- Was: with a committed income and a committed purchase at one UT (a recovery, then a click before the clock moves), the debt was taken from the income before the purchase was paid. Seed 5,000, recovery 3,000 and upgrade 7,000 at UT 50, a fail of 2,000 at UT 20 made later: funds ended at -1,000.
-- Cause: `ReservedFloorPlan.TryGetFloorAt` saw a cost as ahead only at a later UT, and the debt charge asked the same question.
-- Fix: the charge also counts a cost the walk reaches later at the row's own UT (`sameUtCounts`). What stops a loss is unchanged: a cost at a later UT, as the design defines it.
-- No saved data changes. Tests: `ReservedFloorTests`.
-
 ## ~~ROUTE-PRIORITY-AT-A-SHARED-DEPOT: a busy supply route empties the depot, and a rare, important one never gets to run~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; flown green in H60 `2027-01-01_2254`]
 
 - Asked: "if we have a high cadence route which takes all the fuel from a depot.. and a low cadence but important route that never gets to run.. i think priority is needed". Ruled on a card: "Always".
@@ -97,6 +89,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix: the rewind drops that row with its captured event (`LedgerRolloutAdoption.DropRolloutOfUnflownShip`), as a stock revert to the editor does.
 - A ship that was flown without a recording keeps its price: the launch was used.
 - Tests: `Bug445RolloutCostLeakTests`.
+
+## ~~DEBT-TAKEN-BEFORE-A-PURCHASE: a debt is collected from income a purchase of the same moment needs, and funds go below 0~~ [FOUND 2027-01-02 by the timeline fuzzer (career 900301); career, low; FIXED 2027-01-02 (1.0.7), unit tests, not flown]
+
+- Should (design 3.13 part 4): after a rewind a loss stops at what committed costs still need, and the rest is a debt, taken only once those costs are paid.
+- Was: with a committed income and a committed purchase at one UT (a recovery, then a click before the clock moves), the debt was taken from the income before the purchase was paid. Seed 5,000, recovery 3,000 and upgrade 7,000 at UT 50, a fail of 2,000 at UT 20 made later: funds ended at -1,000.
+- Cause: `ReservedFloorPlan.TryGetFloorAt` saw a cost as ahead only at a later UT, and the debt charge asked the same question.
+- Fix: the charge also counts a cost the walk reaches later at the row's own UT (`sameUtCounts`). What stops a loss is unchanged: a cost at a later UT, as the design defines it.
+- No saved data changes. Tests: `ReservedFloorTests`.
 
 ## ~~FORWARD-REFUSED-IN-FLIGHT: the Forward button is refused while a flight is recorded, a mission's Warp to... is not~~ [FOUND 2027-01-01 by the comparison of every way out of a flight, asked by the owner; timeline, low; DONE 2027-01-01, unit tests; lane LVF-2 green (`2027-01-01_2054`)]
 
