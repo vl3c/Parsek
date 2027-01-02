@@ -1075,6 +1075,8 @@ class WriterSourceSyncTests(unittest.TestCase):
         found |= {named.get(v, v) for v in re.findall(
             r'const string (?:Inflat|HasInflat|Deflat|Burst)\w*Field = (?:ModPartModuleTable\.)?"?(\w+)"?;',
             balloon)}
+        for names in re.findall(r"Saved\w+Fields = \{([^}]*)\}", self._source("Recording", "SupercavityModule.cs")):
+            found |= set(re.findall(r'"(\w+)"', names))
         paint = self._source("Recording", "PartPaint.cs")
         for keys in re.findall(r"Keys = new\[\] \{([^}]*)\}", paint):
             found |= set(re.findall(r'"(\w+)"', keys))
