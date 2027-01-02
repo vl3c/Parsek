@@ -53,7 +53,7 @@ namespace Parsek.Tests
         {
             Standing s = Read(Bytes(Node()));
             Assert.Empty(s.Stats);
-            s.Stats.AddRange(new[] { Row("launches", 12), Row("peak/Mun", 0.1 + 0.2, 33123456.2, RecId(1), 2), Row("peak/Minmus 2", -6620, 5, RecId(9)),
+            s.Stats.AddRange(new[] { Row("launches", 12), Row("peak/Mun", 0.1 + 0.2, 33123456.2, RecId(1), 2), Row("peak/Minmus 2", -6620, 5, RecId(9)), Row("supply/Kerosene (RP-1)", 7, 9, RecId(9)),
                 Row("of-a-later-parsek", 1e15, 7) });
             string text = Text(s);
             StandingDigestTests.UnderOddCulture(() =>
@@ -94,8 +94,8 @@ namespace Parsek.Tests
             node = new ConfigNode();
             StandingCodec.AddStats(node, rows.Skip(1), id => id == "lead-days");
             Assert.Equal(0, node.nodes.Count);
-            foreach (StatEntry entry in StatTable.Entries.Where(e => e.ForWorld == null))
-                Assert.Equal(entry.ChangesWithRivals, StatTable.IsNoNews(entry.Id));
+            foreach (StatEntry entry in StatTable.Entries)
+                Assert.Equal(entry.ChangesWithRivals, StatTable.IsNoNews(entry.RowId(entry.HasMany ? "Mun" : null)));
         }
 
         /// <summary>One bad row costs itself: the good one beside it and the flights stay.</summary>

@@ -44,7 +44,7 @@ namespace Parsek.Tests
             return world;
         }
 
-        private static RaceContentTable Table(RaceContentSeen seen, RaceWorldReading world)
+        internal static RaceContentTable Table(RaceContentSeen seen, RaceWorldReading world)
         {
             byte[] bytes = RaceGameTable.Build(SyntheticRaceContent.Table(), seen, world,
                 new[] { new RaceGameMod { FolderName = "OPM", Title = "Outer Planets Mod", Version = "2.2.12" } });

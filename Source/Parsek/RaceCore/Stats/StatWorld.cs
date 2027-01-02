@@ -12,6 +12,14 @@ namespace Parsek
         /// <summary>Where the players start.</summary>
         internal bool IsHome;
         internal bool IsSun;
+        /// <summary>
+        /// A planet table does not say which worlds have a sea. Of KSP's own it is known (<c>CelestialBody.ocean</c>, set in its planet
+        /// prefabs); of another one <see cref="MayHaveSea"/> is all there is, and the flights tell.
+        /// </summary>
+        internal bool HasSea;
+        internal bool MayHaveSea;
+
+        private static readonly string[] StockSeas = { "Kerbin", "Eve", "Laythe" };
 
         /// <summary>
         /// Outward from the sun, each planet before its moons. Of the game's table, which is one file for all players, and never
@@ -22,14 +30,23 @@ namespace Parsek
         {
             if (table == null && !RaceContentTables.TryGet(RaceContentTables.CurrentId, out table))
                 return new StatWorld[0];
-            return LadderWorlds.Outward(table.World).ConvertAll(name => new StatWorld
+            return LadderWorlds.Outward(table.World).ConvertAll(name => Make(name, table.World));
+        }
+
+        private static StatWorld Make(string name, RaceWorldReading world)
+        {
+            var made = new StatWorld
             {
                 Name = name,
-                HasGround = table.World.Places[name].HasGround,
-                HasAir = LadderWorlds.HasAir(table.World, name),
+                HasGround = world.Places[name].HasGround,
+                HasAir = LadderWorlds.HasAir(world, name),
                 IsHome = name == RacePlanetPlace.Home,
-                IsSun = table.World.Places[name].Parent.Length == 0,
-            });
+                IsSun = world.Places[name].Parent.Length == 0,
+                HasSea = StockSeas.Contains(name),
+            };
+            // A sea under no air is not looked for.
+            made.MayHaveSea = RacePlanetPlace.Stock.ContainsKey(name) ? made.HasSea : made.HasGround && made.HasAir;
+            return made;
         }
 
         internal static IReadOnlyList<StatWorld> AllOf(RaceManifest race)

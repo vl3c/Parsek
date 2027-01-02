@@ -124,6 +124,61 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------------ when it works
 
+        /// <summary>Nothing waits for the player's numbers: what was flown goes out at once, and they follow in one more share.</summary>
+        [Fact]
+        public void TheNumbersOfTheFlights_Follow_InOneMoreShare()
+        {
+            source.Stats = new OwnStats(new StandingStat[0], new[] { "most-stops" });
+            source.WhenCounted = new OwnStats(new[] { new StandingStat { Id = "most-stops", RuleNumber = 1, Value = 2, UT = 50, RecordingId = "a" } }, new string[0]);
+            source.CountSteps = int.MaxValue;
+            RaceSyncDriver driver = Begin();
+            for (int frame = 0; Shared() == 0; frame++)
+            {
+                Assert.True(frame < 1000, "it waits");
+                driver.Step();
+            }
+            Assert.Empty(Own().Latest.Stats);
+            // A frame has its two milliseconds for them and ends, and they are no work that the driver says it has.
+            Finish(driver);
+            int before = source.CountSteps;
+            Assert.False(driver.Step());
+            Assert.InRange(source.CountSteps, 1, before - 1);
+            source.CountSteps = 2;
+            Assert.False(driver.Step());
+            Assert.Equal(0, source.CountSteps);
+            Assert.Equal(1, Shared());
+            After(driver, 61);
+            Assert.Equal(2, Shared());
+            Assert.Equal(2, Own().Latest.Stats.Single().Value);
+            for (int minute = 0; minute < 5; minute++)
+                After(driver, 61);
+            Assert.Equal(2, Shared());
+
+            // While the player watches an old flight nothing is counted, and not when he leaves either.
+            source.CountSteps = int.MaxValue;
+            rewatching = true;
+            After(driver, 61);
+            int left = source.CountSteps;
+            driver.Step();
+            Assert.Equal(left, source.CountSteps);
+            rewatching = false;
+            After(driver, 1);
+            Assert.True(source.CountSteps < left);
+            source.CountSteps = 2;
+            driver.Stop();
+
+            // In a flight they are counted too, and the next scene shares them.
+            source.WhenCounted = new OwnStats(new[] { new StandingStat { Id = "most-stops", RuleNumber = 1, Value = 3, UT = 60, RecordingId = "a" } }, new string[0]);
+            driver = Begin(inFlight: true);
+            Finish(driver);
+            After(driver, 61);
+            Assert.Equal(0, source.CountSteps);
+            Assert.Equal(2, Shared());
+            driver.Stop();
+            Scene();
+            Assert.Equal(3, Own().Latest.Stats.Single().Value);
+        }
+
         [Fact]
         public void ACommit_GoesOutWithinASecond_WithoutAskingTheFolderAgain()
         {

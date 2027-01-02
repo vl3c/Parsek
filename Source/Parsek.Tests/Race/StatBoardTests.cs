@@ -36,7 +36,7 @@ namespace Parsek.Tests.Race
 
         private static StatCell Cell(StatBoard board, string rowId, string player)
         {
-            return board.Lines.Single(l => l.Entry.RowId(l.World) == rowId).Cells[Array.IndexOf(board.PlayerIds, player)];
+            return board.Lines.Single(l => l.RowId == rowId).Cells[Array.IndexOf(board.PlayerIds, player)];
         }
 
         // ------------------------------------------------------------------ the better one
@@ -79,9 +79,9 @@ namespace Parsek.Tests.Race
         public void TheLines_FollowTheTableAndTheWorlds()
         {
             StatBoard board = Race().Stats(Ana, Table);
-            Assert.Equal(new[] { "total", "high", "low", "worst", "peak/Eve", "peak/Kerbin", "peak/Duna", "peak/Laythe" }, board.Lines.Select(l => l.Entry.RowId(l.World)).Take(8));
+            Assert.Equal(new[] { "total", "high", "low", "worst", "peak/Eve", "peak/Kerbin", "peak/Duna", "peak/Laythe" }, board.Lines.Select(l => l.RowId).Take(8));
             Assert.Equal("Records compared: players=3 lines=" + board.Lines.Count + " numbers=0 notCounting=0 olderRule=0 held none", board.Describe());
-            Assert.Equal(StatTable.Entries.Where(e => e.ForWorld == null).Select(e => e.Id), Race().Stats().Lines.Where(l => l.World == null).Select(l => l.Entry.Id));
+            Assert.Equal(StatTable.Entries.Where(e => !e.HasMany).Select(e => e.Id), Race().Stats().Lines.Where(l => l.Name == null).Select(l => l.Entry.Id));
         }
 
         // ------------------------------------------------------------------ what counts
@@ -95,7 +95,6 @@ namespace Parsek.Tests.Race
         [InlineData("a tool", ClaimStatus.ToolMarked)]
         [InlineData("a part that does not count", ClaimStatus.UncountedParts)]
         [InlineData("after a save mark", ClaimStatus.AfterSaveMark)]
-        [InlineData("another game", ClaimStatus.None)]
         public void ARecordThatDoesNotScore_HoldsNothing(string why, object mark)
         {
             BoardFixture race = Holds(Race(), Bogdan, "high", 5);
@@ -108,8 +107,6 @@ namespace Parsek.Tests.Race
                 flown.Uncounted.Add(new StandingMark { MarkKind = "mod-part", Detail = "x", UT = 400 });
             if (why == "after a save mark")
                 race.Of(Ana).SaveMarks.Add(new StandingMark { MarkKind = "k", Detail = "d", UT = 400 });
-            if (why == "another game")
-                race.Of(Ana).Game.ContentDiffers = RaceDisclosure.DiffersInPhysics;
             foreach (string pc in new[] { Ana, Bogdan })
             {
                 StatBoard board = race.Stats(pc, Table);
@@ -131,6 +128,17 @@ namespace Parsek.Tests.Race
             race.Of(Ana).SaveMarks.Add(new StandingMark { MarkKind = "k", Detail = "d", UT = 400 });
             race.Of(Ana).Game.ContentDiffers = RaceDisclosure.DiffersInParts;
             Assert.Equal("high=ana@9", race.Stats(Ana, Table).HoldersText());
+        }
+
+        /// <summary>As of a milestone: a game with other physics is told beside the player's name, and no date of it is refused.</summary>
+        [Fact]
+        public void OfAnotherGame_ARecordCountsAsAMilestoneDoes()
+        {
+            BoardFixture race = Holds(Holds(Race(), Bogdan, "high", 5), Ana, "high", 9).Claims(Ana, "Mun/Landing", 500, "ana1");
+            race.Of(Ana).Game.ContentDiffers = RaceDisclosure.DiffersInPhysics;
+            Assert.True(RaceDisclosure.Of(race.Of(Ana), race.Race()).HasOtherGame);
+            Assert.Equal("high=ana@9", race.Stats(Bogdan, Table).HoldersText());
+            Assert.Contains("Mun/Landing=" + Ana, race.Board().HoldersText());
         }
 
         [Fact]
@@ -178,6 +186,36 @@ namespace Parsek.Tests.Race
             StatBoard board = Holds(Holds(Race(), Ana, "of-a-later-parsek", 9), Ana, "peak/NoSuchWorld", 9).Stats(Bogdan, Table);
             Assert.Equal("", board.HoldersText());
             Assert.All(board.Lines, l => Assert.All(l.Cells, Assert.Null));
+        }
+
+        // ------------------------------------------------------------------ rows that come with what the players did
+
+        /// <summary>A line for each name that any player has, whoever looks.</summary>
+        [Fact]
+        public void AnEntryWithNames_HasALineForEachThatAPlayerHas()
+        {
+            BoardFixture race = Holds(Holds(Holds(Race(), Ana, "supply/Ore", 40), Bogdan, "supply/Ore", 50), Carol, "supply/Kerosene (RP-1)", 7);
+            Holds(race, Ana, "supply/parts", 3);
+            foreach (string pc in new[] { Ana, Bogdan, Carol })
+            {
+                StatBoard board = race.Stats(pc);
+                StatLine[] lines = board.Lines.Where(l => l.Entry.Id == "supply").ToArray();
+                Assert.Equal(new[] { "Kerosene (RP-1)", "Ore", "parts" }, lines.Select(l => l.Title));
+                Assert.All(lines, l => Assert.Null(l.World));
+                Assert.Equal("supply/Kerosene (RP-1)=carol@7 supply/Ore=bogdan@50 supply/parts=ana@3", board.HoldersText());
+                Assert.Equal(new[] { 1, 1, 1 }, board.HeldCounts);
+            }
+            Assert.DoesNotContain(Race().Stats().Lines, l => l.Entry.Id == "supply");
+        }
+
+        /// <summary>It has a date and the first one is the best, and it is no record.</summary>
+        [Fact]
+        public void AMilestone_IsHeldByTheFirst_AndIsInNoCountOfRecords()
+        {
+            BoardFixture race = Holds(Holds(Race(), Ana, "supply-flight", 700, 700), Bogdan, "supply-flight", 600, 600.4);
+            StatBoard board = race.Stats();
+            Assert.Equal("supply-flight=bogdan@600", board.HoldersText());
+            Assert.Equal(new[] { 0, 0, 0 }, board.HeldCounts);
         }
 
         // ------------------------------------------------------------------ when it is worked out

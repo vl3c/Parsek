@@ -47,10 +47,10 @@ namespace Parsek
                 && (stat.RecordingId == null || RaceFileNames.IsSafeSharedId(stat.RecordingId));
         }
 
-        /// <summary>An entry's id, and behind a <see cref="StatTable.WorldMark"/> the name of a world, which a planet pack chose.</summary>
+        /// <summary>An entry's id, and behind a <see cref="StatTable.NameMark"/> the name of a world or a resource, which a mod may have chosen.</summary>
         internal static bool IsStatId(string id)
         {
-            int end = id.IndexOf(StatTable.WorldMark);
+            int end = id.IndexOf(StatTable.NameMark);
             string entry = end < 0 ? id : id.Substring(0, end);
             foreach (char c in entry)
             {

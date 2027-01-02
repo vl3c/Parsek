@@ -136,7 +136,7 @@ namespace Parsek.Tests
             source.Flights.Add(c);
             Session();
             Assert.Equal("most-anomalies=3@60:b", Numbers(Newest()));
-            Assert.Contains(logLines, l => l.Contains("own numbers: seq=2 rows=1 repeated=1 notAsked=most-anomalies"));
+            Assert.Contains(logLines, l => l.Contains("own numbers: seq=2 rows=1 repeated=1 notAsked=1 (most-anomalies)"));
 
             source.Flights.Remove(b);
             Session();

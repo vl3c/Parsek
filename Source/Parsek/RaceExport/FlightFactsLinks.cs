@@ -12,6 +12,7 @@ namespace Parsek
     {
         private readonly FlightLinks links = new FlightLinks();
         private readonly List<RecordingTree> missions;
+        private readonly Dictionary<Recording, HashSet<uint>> parts;
         private readonly Dictionary<string, FlightLink> flightOf = new Dictionary<string, FlightLink>(StringComparer.Ordinal);
         private readonly Dictionary<string, Recording> recordingOf = new Dictionary<string, Recording>(StringComparer.Ordinal);
         private readonly Dictionary<string, BranchPoint> branchOf = new Dictionary<string, BranchPoint>(StringComparer.Ordinal);
@@ -24,19 +25,49 @@ namespace Parsek
         internal static FlightLinks Of(IEnumerable<RecordingTree> missions, IReadOnlyList<RecordingSupersedeRelation> supersedes,
             IEnumerable<KeyValuePair<string, string>> guidLinks = null)
         {
-            return new FlightLinkReader(missions.Where(t => t?.Recordings != null)
-                .Select(tree => MissionCountingFlight.Of(tree, MissionStructureBuilder.Build(tree), supersedes).Tree)
-                .OrderBy(t => t.Id, StringComparer.Ordinal).ToList()).Read(guidLinks);
+            IEnumerator<FlightLinks> steps = Steps(missions, supersedes, guidLinks);
+            while (steps.MoveNext() && steps.Current == null)
+            {
+            }
+            return steps.Current;
         }
 
-        private FlightLinkReader(List<RecordingTree> missions)
+        /// <summary><see cref="Of"/>, a mission or two a step: null until the last one, which has the links.</summary>
+        internal static IEnumerator<FlightLinks> Steps(IEnumerable<RecordingTree> missions, IReadOnlyList<RecordingSupersedeRelation> supersedes,
+            IEnumerable<KeyValuePair<string, string>> guidLinks)
         {
+            var counting = new List<RecordingTree>();
+            var parts = new Dictionary<Recording, HashSet<uint>>();
+            foreach (RecordingTree tree in missions.Where(t => t?.Recordings != null).OrderBy(t => t.Id, StringComparer.Ordinal).ToList())
+            {
+                counting.Add(MissionCountingFlight.Of(tree, MissionStructureBuilder.Build(tree), supersedes).Tree);
+                // To read them out of every saved craft is most of the work of telling the ships apart, which is one step.
+                foreach (Recording rec in counting[counting.Count - 1].Recordings.Values)
+                    parts[rec] = VesselIdentity.PartPids(rec);
+                yield return null;
+            }
+            var reader = new FlightLinkReader(counting, parts);
+            VesselIdentity.Resolution ships = VesselIdentity.Resolve(counting, null, guidLinks, rec => parts[rec]);
+            yield return null;
+            reader.AddFlights(ships);
+            yield return null;
+            reader.AddLaunches();
+            foreach (RecordingTree tree in counting)
+            {
+                yield return null;
+                reader.AddBranches(tree);
+            }
+            yield return reader.links;
+        }
+
+        private FlightLinkReader(List<RecordingTree> missions, Dictionary<Recording, HashSet<uint>> parts)
+        {
+            this.parts = parts;
             this.missions = missions;
         }
 
-        private FlightLinks Read(IEnumerable<KeyValuePair<string, string>> guidLinks)
+        private void AddLaunches()
         {
-            AddFlights(guidLinks);
             foreach (RecordingTree tree in missions)
             {
                 foreach (BranchPoint branch in tree.BranchPoints ?? new List<BranchPoint>())
@@ -51,14 +82,10 @@ namespace Parsek
                 link.LaunchId = LaunchOf(link.CraftKey, new HashSet<string>(StringComparer.Ordinal));
                 links.Flights[i] = flightOf[link.RecordingId] = link;
             }
-            foreach (RecordingTree tree in missions)
-                AddBranches(tree);
-            return links;
         }
 
-        private void AddFlights(IEnumerable<KeyValuePair<string, string>> guidLinks)
+        private void AddFlights(VesselIdentity.Resolution ships)
         {
-            VesselIdentity.Resolution ships = VesselIdentity.Resolve(missions, null, guidLinks);
             Dictionary<string, double> firstStarts = RaceExportSource.FirstStarts(missions.SelectMany(t => t.Recordings.Values).ToList());
             foreach (RecordingTree tree in missions)
             {
@@ -76,6 +103,8 @@ namespace Parsek
                         CraftKey = isKerbal ? "kerbal " + (string.IsNullOrEmpty(rec.ChainId) ? rec.RecordingId : rec.ChainId + " " + rec.EvaCrewName)
                             : ships.TryGetIdentity(rec.RecordingId, out ship) ? ship.Key : rec.RecordingId,
                         IsLaunch = RaceExportSource.LaunchSiteOf(rec, tree, firstStarts) != null,
+                        // A flight that the player switched to, or undocked with, has no such anchor.
+                        IsDropped = rec.ParentAnchorRecordingId != null,
                     };
                     // A stage keeps the launch's guid at times, and is no flight of the ship all the same.
                     if (link.CraftKind == FlightKind.Debris)
@@ -221,7 +250,7 @@ namespace Parsek
             {
                 if (!flightOf.ContainsKey(parent))
                     continue;
-                int shared = VesselIdentity.PartPids(recordingOf[parent])?.Count(own.Contains) ?? 0;
+                int shared = parts[recordingOf[parent]]?.Count(own.Contains) ?? 0;
                 if (shared <= most)
                     continue;
                 most = shared;

@@ -27,7 +27,7 @@ namespace Parsek
                     if (facts == null)
                         unread++;
                     else
-                        pieces.Add(new ShipFlight(facts, link.IsLaunch, countsUntil(link.RecordingId)));
+                        pieces.Add(new ShipFlight(facts, link, countsUntil(link.RecordingId)));
                 }
                 allUnread += unread;
                 if (pieces.Count == 0)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Parsek
 {
@@ -59,7 +60,8 @@ namespace Parsek
         private static void LogStats(Standing next, int repeated, OwnStats own)
         {
             ParsekLog.Info("RaceStats", string.Format(CultureInfo.InvariantCulture, "own numbers: seq={0} rows={1} repeated={2} notAsked={3}",
-                next.Seq, next.Stats.Count, repeated, own.NotAsked.Count == 0 ? "none" : string.Join(",", own.NotAsked)));
+                next.Seq, next.Stats.Count, repeated, own.NotAsked.Count == 0 ? "none"
+                : own.NotAsked.Count.ToString(CultureInfo.InvariantCulture) + " (" + string.Join(",", own.NotAsked.Take(3)) + (own.NotAsked.Count > 3 ? ",..." : "") + ")"));
         }
     }
 }

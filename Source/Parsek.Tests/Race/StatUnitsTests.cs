@@ -47,6 +47,8 @@ namespace Parsek.Tests.Race
         [InlineData("Duration", 21600.0 * 12 + 10000, "12 days")]
         [InlineData("Duration", 21600.0 * 4321.6, "4,322 days")]
         [InlineData("Duration", -5, "0 s")]
+        [InlineData("Date", 0, "Day 1, 0:00:00")]
+        [InlineData("Date", 21600 * 11 + 3661.9, "Day 12, 1:01:01")]
         public void ANumber_ReadsAsThis_InEveryCulture(string unit, double value, string text)
         {
             var of = (StatUnit)Enum.Parse(typeof(StatUnit), unit);

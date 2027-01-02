@@ -35,6 +35,8 @@ namespace Parsek
             return StatValue.Of(finds.Count, last.UT, last.RecordingId);
         }
 
+        internal static StatValue? RoutesSetUp(OwnFacts facts) => StatValue.Total(facts.Routes);
+
         /// <summary>When each anomaly was found first by a flight that counts, in order of the dates.</summary>
         private static List<StandingMilestone> FirstFinds(OwnFacts facts)
         {

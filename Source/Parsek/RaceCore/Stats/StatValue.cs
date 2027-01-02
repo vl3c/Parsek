@@ -17,7 +17,7 @@ namespace Parsek
     /// <summary>One number of a player as a standing carries it (<c>S</c>, design 6.1).</summary>
     internal struct StandingStat
     {
-        /// <summary>A <see cref="StatEntry.Id"/>, of an entry of a world with <c>/</c> and the world behind it: <c>peak/Mun</c>.</summary>
+        /// <summary>A <see cref="StatEntry.Id"/>, of an entry with many rows with <c>/</c> and the world or the name behind it: <c>peak/Mun</c>.</summary>
         internal string Id;
         /// <summary><see cref="StatEntry.RuleNumber"/> of the build that worked it out.</summary>
         internal int RuleNumber;

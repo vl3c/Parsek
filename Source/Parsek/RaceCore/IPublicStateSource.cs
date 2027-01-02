@@ -65,6 +65,12 @@ namespace Parsek
         /// </summary>
         Func<bool> Derive(PublicState state, Func<PublicFile, string> keep);
 
+        /// <summary>
+        /// One small step of working out the player's own numbers (<see cref="PublicState.Stats"/>); false when there is nothing to do. The last
+        /// <see cref="Snapshot"/> says of what. Nothing waits for it, and it never fails: the first snapshot after it has the numbers.
+        /// </summary>
+        bool CountStats();
+
         /// <summary>Lets the files be tried again that failed for a reason that can pass: one that
         /// another program held, or that could not be written.</summary>
         void RetryFailed();

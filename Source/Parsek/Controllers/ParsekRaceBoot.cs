@@ -264,7 +264,10 @@ namespace Parsek
                 syncMemory = new SyncMemory();
                 RaceContentTables.TryGet(session.Link.ContentTableId, out RaceContentTable content);
                 exportSource = new RaceExportSource(syncMemory.Files, GravParameterOf, FlownTree,
-                    OwnVesselForTesting ?? HasOwnVessel, content, session.Link.PartSets) { ReachedBody = ReachedBodyOf, DrawnOn = LoopTailOf };
+                    OwnVesselForTesting ?? HasOwnVessel, content, session.Link.PartSets) { ReachedBody = ReachedBodyOf, DrawnOn = LoopTailOf, BodyOf = FlightBodyOf };
+                SyncMemory memory = syncMemory;
+                string player = session.Link.PlayerId;
+                exportSource.TheirFlags = () => RaceExportSource.FlagsOfRivals(memory.Board, player);
                 payloadNodes = content != null ? new PayloadPathNodes(content, session.Link.PartSets) : null;
                 syncKey = key;
             }

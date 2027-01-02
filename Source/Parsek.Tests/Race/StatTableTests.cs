@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Parsek.Tests.Generators;
 using Xunit;
 
 namespace Parsek.Tests.Race
@@ -23,10 +24,12 @@ namespace Parsek.Tests.Race
         {
             ParsekLog.ResetTestOverrides();
             ParsekLog.TestSinkForTesting = log.Add;
+            RaceContentTables.ResetGamesForTesting();
         }
 
         public void Dispose()
         {
+            RaceContentTables.ResetGamesForTesting();
             ParsekLog.ResetTestOverrides();
         }
 
@@ -40,17 +43,20 @@ namespace Parsek.Tests.Race
             foreach (StatEntry entry in StatTable.Entries)
             {
                 Assert.Matches("^[a-z0-9]+(-[a-z0-9]+)*$", entry.Id);
-                Assert.Same(entry, StatTable.Of(entry.RowId(entry.ForWorld != null ? "Mun" : null)));
+                Assert.Same(entry, StatTable.Of(entry.RowId(entry.HasMany ? "Mun" : null)));
                 Assert.True(entry.RuleNumber >= 1, entry.Id);
                 Assert.InRange(entry.Title.Length, 3, 40);
                 Assert.InRange(entry.Hover.Length, 20, SpaceRaceText.HoverMost);
                 Assert.EndsWith(".", entry.Hover);
                 Assert.DoesNotMatch(new Regex("[^ -~]"), entry.Title + entry.Hover);
-                // A total is on the one tab and a record, which has a date and a flight, on the other.
+                // A total is on the one tab; a record and a milestone have a date and a flight.
                 Assert.Equal(entry.IsTotal, entry.Tab == StatTab.Statistics);
+                Assert.Equal(entry.Tab == StatTab.Milestones, entry.Unit == StatUnit.Date);
+                Assert.Equal(entry.Tab == StatTab.Milestones, entry.Best == StatBest.Least && !entry.IsARecord && !entry.IsShame);
                 Assert.Equal(entry.Tab == StatTab.Records && entry.ForWorld == null, entry.Group != null);
                 // With no facts it answers and does not fail.
-                entry.Answer(new OwnFacts { Ships = new ShipFacts[0] }, "Mun");
+                Assert.Equal(0, entry.Answer(new OwnFacts { Ships = new ShipFacts[0] }, entry.HasMany ? "Mun" : null)?.Value ?? 0);
+                Assert.Empty(entry.Names?.Invoke(new OwnFacts { Ships = new ShipFacts[0] }) ?? new string[0]);
             }
         }
 
@@ -64,16 +70,64 @@ namespace Parsek.Tests.Race
         {
             Assert.Equal(new[]
             {
+                "splashdown 1 Date Least",
+                "supply-flight 1 Date Least",
+                "one-piece-orbit 1 Date Least",
+                "jetpack-orbit 1 Date Least",
                 "launches 1 Count None",
+                "landings 1 Count None",
+                "dockings 1 Count None",
+                "kerbals-outside 1 Count None",
+                "ships-recovered 1 Count None",
+                "ships-crashed 1 Count None",
+                "time-in-flight 1 Duration None",
+                "distance-driven 1 Distance None",
+                "debris-in-orbit 1 Count None",
+                "worlds-visited 1 Count None",
+                "worlds-landed 1 Count None",
                 "flags 1 Count None",
                 "anomalies 1 Count None",
+                "rival-flags 1 Count None",
+                "fleet-space 1 Count None",
+                "fleet-ground 1 Count None",
+                "supply-flights 1 Count None",
+                "routes 1 Count None",
+                "around-by-air 1 Duration Least",
+                "peak 1 Distance Most",
+                "lowest 1 Distance Least",
+                "dive 1 Distance Most",
+                "deep-in-air 1 Distance Least",
+                "fastest-ship 1 Speed Most",
+                "fastest-to-orbit 1 Duration Least",
+                "fastest-docking 1 Duration Least",
+                "fastest-on-wheels 1 Speed Most",
+                "farthest-from-sun 1 Distance Most",
+                "closest-to-sun 1 Distance Least",
+                "longest-drive 1 Distance Most",
+                "longest-glide 1 Distance Most",
+                "rover-jump 1 Distance Most",
+                "jetpack-hop 1 Distance Most",
+                "longest-mission 1 Duration Most",
+                "solid-boosters 1 Count Most",
+                "stages-home 1 Count Most",
                 "most-anomalies 1 Count Most",
+                "supply 1 Count Most",
+                "most-stops 1 Count Most",
+                "closest-to-pad 1 Distance Least",
+                "parachute-jump 1 Distance Most",
+                "kerbals-landed 1 Count Most",
+                "biggest-crash 1 Count Most",
+                "most-crashed 1 Count Most",
+                "most-debris 1 Count Most",
             }, StatTable.Entries.Select(e => e.Id + " " + e.RuleNumber + " " + e.Unit + " " + e.Best));
         }
 
         [Theory]
         [InlineData("launches", "launches")]
         [InlineData("launches/Mun", null)] // an entry of no world
+        [InlineData("peak", null)] // one of worlds
+        [InlineData("peak/Mun", "peak")]
+        [InlineData("supply/LiquidFuel", "supply")]
         [InlineData("later", null)]
         [InlineData("/Mun", null)]
         [InlineData("", null)]
@@ -88,7 +142,9 @@ namespace Parsek.Tests.Race
         [Fact]
         public void Nothing_IsNone_AndNoRecord()
         {
-            Assert.Equal("launches=0 flags=0 anomalies=0", Numbers());
+            Assert.Equal("landings=0 dockings=0 kerbals-outside=0 ships-recovered=0 ships-crashed=0 time-in-flight=0 distance-driven=0 debris-in-orbit=0 worlds-visited=0"
+                + " worlds-landed=0 rival-flags=0 fleet-space=0 fleet-ground=0 supply-flights=0", Numbers(Ask().Rows.Where(r => StatTable.Of(r.Id).ReadsShips)));
+            Assert.Equal("launches=0 flags=0 anomalies=0 routes=0", Numbers(Ask().Rows.Where(r => !StatTable.Of(r.Id).ReadsShips)));
         }
 
         [Fact]
@@ -201,6 +257,15 @@ namespace Parsek.Tests.Race
                 Text(OwnStats.Ask(new OwnFacts { Ships = new ShipFacts[0] }, Worlds(), default(GameCalendar), table)));
         }
 
+        /// <summary>A row for each name that the player's facts have; one that no standing can hold is left out, and the others stay.</summary>
+        [Fact]
+        public void ARow_ForEachName()
+        {
+            var supply = new StatEntry("cargo", StatTab.Records, StatGroups.Supply, facts => new[] { "Ore", "Kerosene (RP-1)", "../x|y\n", "None" }, "Cargo", StatUnit.Count, StatBest.Most, 1,
+                "Made up for a test.", (facts, name) => name == "None" ? (StatValue?)null : StatValue.Of(name.Length, 5, "a"));
+            Assert.Equal("cargo/Ore#1=3@5:a cargo/Kerosene (RP-1)#1=15@5:a|", Text(OwnStats.Ask(new OwnFacts(), Worlds("Mun"), default(GameCalendar), new[] { supply })));
+        }
+
         /// <summary>A standing must read back, whatever a rule answers.</summary>
         [Theory]
         [InlineData(double.NaN, 1, "a")]
@@ -211,6 +276,23 @@ namespace Parsek.Tests.Race
         public void ANumberThatNoStandingHolds_IsLeftOut(double value, double ut, string flight)
         {
             Assert.Equal("|", Text(OwnStats.Ask(new OwnFacts(), Worlds(), default(GameCalendar), new[] { Made("odd", StatBest.Most, facts => StatValue.Of(value, ut, flight)) })));
+        }
+
+        /// <summary>A record is counted up to the date from which on the board refuses a claim, in a test game with the tools.</summary>
+        [Theory]
+        [InlineData(false, 130)]
+        [InlineData(true, 150)]
+        public void WhatCounts_IsWhatTheBoardCounts(bool testGame, double until)
+        {
+            var tool = new StandingMark { MarkKind = FlightTools.TestTooling, UT = 130 };
+            flights.Add(new PublicRecording("a", "ta", 100, 190, "Ship", false, "h", "p", "h", false, "g", 2, 4, new[] { tool }, null, "LaunchPad"));
+            var state = new PublicState(flights, new List<PublicTree>(), new List<PublicTreeNotReady>(), milestones, null, flags,
+                new[] { new StandingMark { MarkKind = "k", Detail = "d", UT = 150 } }, completions);
+            OwnFacts facts = OwnFacts.Of(state, new StatWorld[0], testGame);
+            Assert.True(facts.Counts("a", until - 1));
+            Assert.False(facts.Counts("a", until + 1));
+            Assert.False(facts.Counts("b", 110));
+            Assert.False(facts.Counts(null, 110));
         }
 
         // ------------------------------------------------------------------ the worlds
@@ -226,6 +308,31 @@ namespace Parsek.Tests.Race
             Assert.Equal(new[] { "Eve", "Kerbin", "Duna", "Jool", "Laythe" }, worlds.Where(w => w.HasAir && !w.IsSun).Select(w => w.Name));
             Assert.Equal(new[] { "Sun", "Jool" }, worlds.Where(w => !w.HasGround).Select(w => w.Name));
             Assert.Equal(StatWorld.NamesOf(worlds), StatWorld.NamesOf(StatWorld.AllOf(new RaceManifest { ContentTableId = "no-such-table" })));
+        }
+
+        /// <summary>KSP's own are known. A planet of a mod is not, so its line comes with the first number.</summary>
+        [Fact]
+        public void TheSeas()
+        {
+            IReadOnlyList<StatWorld> worlds = StatWorld.AllOf((RaceContentTable)null);
+            Assert.Equal(new[] { "Eve", "Kerbin", "Laythe" }, worlds.Where(w => w.HasSea).Select(w => w.Name));
+            Assert.Equal(new[] { "Eve", "Kerbin", "Laythe" }, worlds.Where(w => w.MayHaveSea).Select(w => w.Name));
+
+            RaceContentSeen seen = SyntheticRaceContent.Seen();
+            RaceContentTable table = LadderWorldsTests.Table(seen, LadderWorldsTests.Outer(seen));
+            // Hale has no air, and Sarnus no ground.
+            Assert.Equal(new[] { "Kerbin", "Tekto" }, StatWorld.AllOf(table).Where(w => w.MayHaveSea).Select(w => w.Name));
+            Assert.Equal("Kerbin", Assert.Single(StatWorld.AllOf(table), w => w.HasSea).Name);
+
+            var race = new BoardFixture { ContentTable = table.Id };
+            Func<string, string[]> lines = id => race.Stats().Lines.Where(l => l.Entry.Id == id).Select(l => l.World).ToArray();
+            race.Flew(BoardFixture.Bogdan, "b1", "t", 100, 1000);
+            Assert.Equal(new[] { "Kerbin" }, lines("dive"));
+            Assert.Equal(new[] { "Kerbin" }, lines("splashdown"));
+            Assert.Contains("Tekto", lines("peak"));
+            race.Has(BoardFixture.Bogdan, "dive/Tekto", 20, 500, "b1");
+            Assert.Equal(new[] { "Kerbin", "Tekto" }, lines("dive").OrderBy(w => w));
+            Assert.Equal(new[] { "Kerbin" }, lines("splashdown"));
         }
 
         // ------------------------------------------------------------------ facts by hand
@@ -249,15 +356,13 @@ namespace Parsek.Tests.Race
         {
             var state = new PublicState(flights.ToList(), new List<PublicTree>(), new List<PublicTreeNotReady>(), milestones.ToList(), null, flags.ToList(),
                 null, completions);
-            OwnFacts facts = OwnFacts.Of(state, new ShipFacts[0], new string[0]);
+            OwnFacts facts = OwnFacts.Of(state, new StatWorld[0], false);
+            facts.Ships = new ShipFacts[0];
             facts.CountsUntil = countsUntil;
             return OwnStats.Ask(facts, new StatWorld[0], GameCalendar.StockKerbin);
         }
 
-        private string Numbers()
-        {
-            return string.Join(" ", Ask().Rows.Select(r => r.Id + "=" + r.Value));
-        }
+        private static string Numbers(IEnumerable<StandingStat> rows) => string.Join(" ", rows.Select(r => r.Id + "=" + r.Value));
 
         /// <summary>One entry's number, of a record with its date and its flight; null with none.</summary>
         private string Number(string id)

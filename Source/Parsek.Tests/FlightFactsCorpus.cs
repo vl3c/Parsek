@@ -9,7 +9,9 @@ namespace Parsek.Tests
     /// <summary>The committed fixture saves as the reading of flights sees them, and every rule asked over one of them.</summary>
     internal static class FlightFactsCorpus
     {
-        internal static readonly string[] RulesOfWorlds = { "splashdown", "jetpack-orbit", "around-by-air", "peak", "lowest", "dive", "deep-in-air" };
+        internal static readonly IReadOnlyList<StatWorld> Worlds = StatWorld.AllOf((RaceContentTable)null);
+
+        private static OwnFacts FactsOf(IReadOnlyList<ShipFacts> ships) => new OwnFacts { Ships = ships, Worlds = FlightFactsBodies.Names, StartWorld = "Kerbin" };
 
         /// <summary>The committed missions of a save, with their samples and craft.</summary>
         internal static List<RecordingTree> Load(string saveDir)
@@ -82,23 +84,20 @@ namespace Parsek.Tests
             return ShipJoin.Make(links, memory.Of, countsUntil ?? (id => double.PositiveInfinity));
         }
 
-        internal static StatValue? Ask(string rule, string world, IReadOnlyList<ShipFacts> ships)
-        {
-            return FlightRules.All.Single(r => r.id == rule).rule(new OwnFacts { Ships = ships, Worlds = FlightFactsBodies.Names }, world);
-        }
+        internal static StatValue? Ask(string entry, string name, IReadOnlyList<ShipFacts> ships) => StatTable.Entries.Single(e => e.Id == entry).Answer(FactsOf(ships), name);
 
-        /// <summary>Every answer of every rule, by rule and world.</summary>
+        /// <summary>Every answer of every entry that asks the flights, by the id of its row.</summary>
         internal static Dictionary<string, StatValue> AskAll(IReadOnlyList<ShipFacts> ships)
         {
-            var facts = new OwnFacts { Ships = ships, Worlds = FlightFactsBodies.Names };
+            OwnFacts facts = FactsOf(ships);
             var answers = new Dictionary<string, StatValue>();
-            foreach ((string id, Func<OwnFacts, string, StatValue?> rule) in FlightRules.All)
+            foreach (StatEntry entry in StatTable.Entries.Where(e => e.ReadsShips))
             {
-                foreach (string world in RulesOfWorlds.Contains(id) ? facts.Worlds : new string[] { null })
+                foreach (string name in entry.ForWorld != null ? Worlds.Where(entry.ForWorld).Select(w => w.Name) : entry.Names?.Invoke(facts) ?? new string[] { null })
                 {
-                    StatValue? answer = rule(facts, world);
+                    StatValue? answer = entry.Answer(facts, name);
                     if (answer != null)
-                        answers[world == null ? id : id + "/" + world] = answer.Value;
+                        answers[entry.RowId(name)] = answer.Value;
                 }
             }
             return answers;

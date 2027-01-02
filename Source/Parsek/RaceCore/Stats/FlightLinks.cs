@@ -20,6 +20,8 @@ namespace Parsek
         internal FlightKind CraftKind;
         /// <summary>It begins at a launch.</summary>
         internal bool IsLaunch;
+        /// <summary>It was let go by another ship and nobody flew it: it is recorded beside that one.</summary>
+        internal bool IsDropped;
         /// <summary>The flight that began with the launch its ship came up with, in one piece with others perhaps; null when none is known.</summary>
         internal string LaunchId;
     }

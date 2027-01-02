@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Parsek
 {
@@ -27,7 +28,7 @@ namespace Parsek
             var notAsked = new List<string>();
             foreach (StatEntry entry in table ?? StatTable.Entries)
             {
-                if (entry.ReadsShips && facts.Ships == null)
+                if (entry.ReadsShips && facts.Ships == null || entry.ChangesWithRivals && facts.TheirFlags == null)
                 {
                     notAsked.Add(entry.Id);
                     continue;
@@ -49,30 +50,30 @@ namespace Parsek
             return new OwnStats(rows.AsReadOnly(), notAsked.AsReadOnly());
         }
 
-        private static void Ask(StatEntry entry, OwnFacts facts, IReadOnlyList<StatWorld> worlds, GameCalendar calendar, List<StandingStat> rows)
+        /// <summary>Both together: each entry is asked in one of the two.</summary>
+        internal OwnStats With(OwnStats others)
         {
-            if (entry.ForWorld == null)
-            {
-                Add(entry, null, entry.Answer(facts, null), calendar, rows);
-                return;
-            }
-            foreach (StatWorld world in worlds)
-            {
-                if (entry.ForWorld(world))
-                    Add(entry, world.Name, entry.Answer(facts, world.Name), calendar, rows);
-            }
+            return new OwnStats(Rows.Concat(others.Rows).ToList().AsReadOnly(), NotAsked.Concat(others.NotAsked).ToList().AsReadOnly());
         }
 
-        private static void Add(StatEntry entry, string world, StatValue? answer, GameCalendar calendar, List<StandingStat> rows)
+        private static void Ask(StatEntry entry, OwnFacts facts, IReadOnlyList<StatWorld> worlds, GameCalendar calendar, List<StandingStat> rows)
+        {
+            IEnumerable<string> names = entry.ForWorld != null ? worlds.Where(entry.ForWorld).Select(w => w.Name)
+                : entry.Names != null ? entry.Names(facts) : new string[] { null };
+            foreach (string name in names)
+                Add(entry, name, entry.Answer(facts, name), calendar, rows);
+        }
+
+        private static void Add(StatEntry entry, string name, StatValue? answer, GameCalendar calendar, List<StandingStat> rows)
         {
             if (answer == null)
                 return;
             var row = new StandingStat
             {
-                Id = entry.RowId(world), RuleNumber = entry.RuleNumber, Value = StatUnits.Round(entry.Unit, answer.Value.Value, calendar),
+                Id = entry.RowId(name), RuleNumber = entry.RuleNumber, Value = StatUnits.Round(entry.Unit, answer.Value.Value, calendar),
                 UT = entry.IsTotal ? double.NaN : answer.Value.UT, RecordingId = entry.IsTotal ? null : answer.Value.RecordingId,
             };
-            // A planet pack names its worlds as it likes, and no number is worth a standing that does not read back.
+            // A planet pack names its worlds as it likes, a parts mod its resources, and no number is worth a standing that does not read back.
             if (StandingCodec.CanWriteStat(row))
                 rows.Add(row);
         }

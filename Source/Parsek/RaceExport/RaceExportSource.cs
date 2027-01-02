@@ -185,7 +185,7 @@ namespace Parsek
             }
             return new PublicStateResult { Shared = WithStats(new PublicState(recordings, trees, notReady, Milestones(reading.Missions.Keys),
                 Leftovers(recordings), Flags(reading.Visible, recordings, awaitingMerge.Count > 0),
-                SaveMarks(EffectiveState.ComputeELS()), DebugCompletions(), Loops())) };
+                SaveMarks(EffectiveState.ComputeELS()), DebugCompletions(), Loops()), reading) };
         }
 
         public bool HasPendingFlight()

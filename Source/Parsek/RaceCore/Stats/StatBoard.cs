@@ -14,7 +14,7 @@ namespace Parsek
         internal BoardEntry Claim;
         /// <summary>Another player's row goes by a newer rule: another version of Parsek wrote this one, and it holds nothing.</summary>
         internal bool HasOlderRule;
-        /// <summary>It can hold the record: its flight scores, and so does the player's game.</summary>
+        /// <summary>It can hold the record: a milestone of that flight at that date would score.</summary>
         internal bool Counts;
 
         internal StatCell(StandingStat shared)
@@ -23,23 +23,31 @@ namespace Parsek
         }
     }
 
-    /// <summary>One entry, or one world of an entry that has a row for each.</summary>
+    /// <summary>One entry, or one row of an entry that has many.</summary>
     internal sealed class StatLine
     {
         internal readonly StatEntry Entry;
-        /// <summary>Null for an entry of no world.</summary>
-        internal readonly string World;
+        /// <summary>The world, or the name of an entry with a row for each; null for an entry of one row.</summary>
+        internal readonly string Name;
         /// <summary>One per player, in the order of <see cref="StatBoard.PlayerIds"/>; null where he shared none.</summary>
         internal readonly StatCell[] Cells;
         /// <summary>Places in <see cref="StatBoard.PlayerIds"/>: more than one with the same value at the same second. Empty for a total.</summary>
         internal readonly List<int> Holders = new List<int>();
 
-        internal StatLine(StatEntry entry, string world, int players)
+        /// <summary>Nobody knows yet whether there can be a number at all (<see cref="StatEntry.NeedsSea"/>).</summary>
+        internal bool IsUnsure;
+
+        internal StatLine(StatEntry entry, string name, int players)
         {
             Entry = entry;
-            World = world;
+            Name = name;
             Cells = new StatCell[players];
         }
+
+        internal string RowId => Entry.RowId(Name);
+        internal string World => Entry.ForWorld != null ? Name : null;
+        /// <summary>What the line is called. One of an entry of worlds stands under its world.</summary>
+        internal string Title => Entry.Names != null ? Name : Entry.Title;
     }
 
     /// <summary>
@@ -51,9 +59,9 @@ namespace Parsek
     {
         /// <summary>In the order of <see cref="RacePlayerRecords.Build"/>, which the board has too.</summary>
         internal readonly string[] PlayerIds;
-        /// <summary>In the order of the table, of an entry of a world outward from the sun.</summary>
+        /// <summary>In the order of the table, of an entry of a world outward from the sun, of one with names by the name.</summary>
         internal readonly IReadOnlyList<StatLine> Lines;
-        /// <summary>One per player: the records held, shared ones too, without the hall of shame.</summary>
+        /// <summary>One per player: the records held, shared ones too, without the milestones and the hall of shame.</summary>
         internal readonly int[] HeldCounts;
 
         private readonly RaceManifest race;
@@ -80,29 +88,42 @@ namespace Parsek
         /// <param name="table">Null for <see cref="StatTable.Entries"/>.</param>
         internal static StatBoard Compute(RaceManifest race, IReadOnlyList<RacePlayerRecord> players, IReadOnlyList<StatEntry> table = null)
         {
-            var board = new StatBoard(race, players, LinesOf(table ?? StatTable.Entries, race, players.Count));
+            List<StatLine> lines = LinesOf(table ?? StatTable.Entries, race, players);
+            var board = new StatBoard(race, players, lines);
             for (int player = 0; player < players.Count; player++)
             {
                 if (players[player].Applied != null)
                     board.Enter(player, players[player]);
             }
-            foreach (StatLine line in board.Lines)
+            lines.RemoveAll(line => line.IsUnsure && Array.TrueForAll(line.Cells, cell => cell == null));
+            foreach (StatLine line in lines)
                 board.Award(line);
             return board;
         }
 
-        private static List<StatLine> LinesOf(IReadOnlyList<StatEntry> table, RaceManifest race, int players)
+        private static List<StatLine> LinesOf(IReadOnlyList<StatEntry> table, RaceManifest race, IReadOnlyList<RacePlayerRecord> players)
         {
             var lines = new List<StatLine>();
             IReadOnlyList<StatWorld> worlds = null;
             foreach (StatEntry entry in table)
             {
-                if (entry.ForWorld == null)
-                    lines.Add(new StatLine(entry, null, players));
+                if (entry.ForWorld != null)
+                    lines.AddRange((worlds = worlds ?? StatWorld.AllOf(race)).Where(entry.ForWorld)
+                        .Select(w => new StatLine(entry, w.Name, players.Count) { IsUnsure = entry.NeedsSea && !w.HasSea }));
+                else if (entry.Names != null)
+                    lines.AddRange(NamesIn(entry, players).Select(name => new StatLine(entry, name, players.Count)));
                 else
-                    lines.AddRange((worlds = worlds ?? StatWorld.AllOf(race)).Where(entry.ForWorld).Select(w => new StatLine(entry, w.Name, players)));
+                    lines.Add(new StatLine(entry, null, players.Count));
             }
             return lines;
+        }
+
+        /// <summary>Every name that a player has a row of.</summary>
+        private static IEnumerable<string> NamesIn(StatEntry entry, IReadOnlyList<RacePlayerRecord> players)
+        {
+            string head = entry.RowId("");
+            return players.Where(p => p.Applied != null).SelectMany(p => p.Applied.Stats).Where(row => row.Id.StartsWith(head, StringComparison.Ordinal))
+                .Select(row => row.Id.Substring(head.Length)).Distinct(StringComparer.Ordinal).OrderBy(name => name, StringComparer.Ordinal).ToList();
         }
 
         private void Enter(int player, RacePlayerRecord record)
@@ -110,13 +131,11 @@ namespace Parsek
             var rows = new Dictionary<string, StandingStat>(StringComparer.Ordinal);
             foreach (StandingStat row in record.Applied.Stats)
                 rows[row.Id] = row;
-            // A save mark takes what came after it from its date on. A game that is not the race's has no date that it began at.
-            bool scores = !RaceDisclosure.Of(record.Applied, race).HasOtherGame;
             var claims = new List<BoardEntry>();
             foreach (StatLine line in Lines)
             {
                 StandingStat row;
-                if (!rows.TryGetValue(line.Entry.RowId(line.World), out row))
+                if (!rows.TryGetValue(line.RowId, out row))
                     continue;
                 StatCell cell = line.Cells[player] = new StatCell(row);
                 if (line.Entry.IsTotal)
@@ -129,7 +148,7 @@ namespace Parsek
             {
                 StatCell cell = line.Cells[player];
                 if (cell?.Claim != null)
-                    cell.Counts = scores && cell.Claim.Scores;
+                    cell.Counts = cell.Claim.Scores;
             }
         }
 
@@ -162,7 +181,7 @@ namespace Parsek
                     || !RaceCalendar.SameSecond(cell.Shared.UT, best.Shared.UT))
                     continue;
                 line.Holders.Add(player);
-                if (!line.Entry.IsShame)
+                if (line.Entry.IsARecord)
                     HeldCounts[player]++;
             }
         }
@@ -172,7 +191,7 @@ namespace Parsek
         {
             var text = new StringBuilder();
             foreach (StatLine line in Lines.Where(l => l.Holders.Count > 0))
-                text.Append(text.Length > 0 ? " " : "").Append(line.Entry.RowId(line.World)).Append('=')
+                text.Append(text.Length > 0 ? " " : "").Append(line.RowId).Append('=')
                     .Append(string.Join(",", line.Holders.Select(p => PlayerIds[p]))).Append('@')
                     .Append(line.Cells[line.Holders[0]].Shared.Value.ToString("R", CultureInfo.InvariantCulture));
             return text.ToString();

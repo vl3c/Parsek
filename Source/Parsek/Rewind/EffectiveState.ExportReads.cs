@@ -15,6 +15,17 @@ namespace Parsek
             return !object.ReferenceEquals(null, scenario) && scenario.ActiveReFlySessionMarker != null;
         }
 
+        /// <summary>Which flights a merged Re-Fly replaced; never null.</summary>
+        internal static IReadOnlyList<RecordingSupersedeRelation> Supersedes
+        {
+            get
+            {
+                var scenario = ParsekScenario.Instance;
+                return !object.ReferenceEquals(null, scenario) && scenario.RecordingSupersedes != null ? scenario.RecordingSupersedes
+                    : (IReadOnlyList<RecordingSupersedeRelation>)System.Array.Empty<RecordingSupersedeRelation>();
+            }
+        }
+
         /// <summary>
         /// Whether a merged Re-Fly replaced a recording, or a rewind retired it. Asked by id, for one of a
         /// mission this build could not read: ComputeERS answers only for recordings that are loaded.

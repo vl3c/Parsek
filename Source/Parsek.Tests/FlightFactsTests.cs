@@ -33,7 +33,15 @@ namespace Parsek.Tests
         {
             List<ShipFacts> ships = FlightMaker.Ship(Launched().Air(off, 0, 0.1, 80).Roll(down, 0, 0.1, 70));
             Assert.Equal(landings, Value("landings", ships));
-            Assert.Equal(landings, Value("worlds-landed", ships));
+        }
+
+        /// <summary>The world it was launched from is none of them.</summary>
+        [Theory]
+        [InlineData("Mun", 1)]
+        [InlineData("Kerbin", 0)]
+        public void WorldsLandedOn(string world, int worlds)
+        {
+            Assert.Equal(worlds, Value("worlds-landed", FlightMaker.Ship(new FlightMaker("a").At(world, 0, 0, 3002).Near(60, 1002).Stand(12))));
         }
 
         [Fact]
@@ -350,7 +358,10 @@ namespace Parsek.Tests
         [Fact]
         public void WorldsVisited()
         {
-            Assert.Equal(2, Value("worlds-visited", FlightMaker.Ship(Up().Orbit(600, 80000, 90000).At("Mun", 0, 0, 9000).Orbit(600, 9000, 9000))));
+            Assert.Equal(0, Value("worlds-visited", FlightMaker.Ship(Up().Orbit(600, 80000, 90000))));
+            Assert.Equal(1, Value("worlds-visited", FlightMaker.Ship(Up().Orbit(600, 80000, 90000).At("Mun", 0, 0, 9000).Orbit(600, 9000, 9000))));
+            Assert.Equal(1, Value("worlds-visited", FlightMaker.Ship(new FlightMaker("a").At("Sun", 0, 0, 1e10).Orbit(1e8, 5e9, 9e9))));
+            Assert.Equal(0, Value("worlds-visited", FlightMaker.Ship(FlightKind.Debris, id => double.PositiveInfinity, new FlightMaker("a").At("Mun", 0, 0, 9000).Orbit(600, 9000, 9000))));
         }
 
         [Fact]
@@ -513,14 +524,6 @@ namespace Parsek.Tests
             ship.Rec.LoopPlayback = true;
             Assert.Equal(key, FlightFactsMemory.KeyOf(ship.Rec));
             Assert.Equal(1, Value("landings", FlightMaker.Ship(ship)));
-        }
-
-        [Fact]
-        public void EveryRuleHasItsOwnName_AndAnswersWithoutAFlight()
-        {
-            Assert.Equal(FlightRules.All.Length, FlightRules.All.Select(r => r.id).Distinct().Count());
-            foreach ((string id, Func<OwnFacts, string, StatValue?> rule) in FlightRules.All)
-                Assert.Equal(0, rule(new OwnFacts { Ships = new ShipFacts[0] }, "Mun")?.Value ?? 0);
         }
 
         // ------------------------------------------------------------------ steps

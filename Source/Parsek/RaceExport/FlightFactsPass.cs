@@ -38,8 +38,6 @@ namespace Parsek
         /// <param name="facts">Null for a flight that cannot be read as it is now.</param>
         internal void Keep(string recordingId, string key, FlightFacts facts) => byId[recordingId] = new Entry { Key = key, Facts = facts };
 
-        internal void Forget(string recordingId) => byId.Remove(recordingId);
-
         /// <summary>
         /// What the facts of a recording hang on besides its name: a field that a reader looks at and that is not here leaves old facts
         /// standing when it changes.
@@ -50,17 +48,20 @@ namespace Parsek
             var key = new StringBuilder(160);
             key.Append(rec.PrecHash).Append('|').Append(rec.GhostSnapshotHash).Append('|').Append(rec.VesselSnapshotHash).Append('|').Append(rec.EvaCrewName)
                 .Append('|').Append(rec.TerminalStateValue == null ? "-" : ((int)rec.TerminalStateValue.Value).ToString(ic)).Append(rec.TerminalPredicted ? "p" : "")
-                .Append('|').Append(rec.TerrainHeightAtEnd.ToString("R", ic)).Append('|').Append(rec.StartUT.ToString("R", ic)).Append('|').Append(rec.EndUT.ToString("R", ic))
-                .Append('|').Append(rec.TerminalOrbitBody).Append(' ').Append(rec.TerminalOrbitSemiMajorAxis.ToString("R", ic)).Append(' ').Append(rec.TerminalOrbitEccentricity.ToString("R", ic));
+                .Append('|').Append(Bits(rec.TerrainHeightAtEnd)).Append('|').Append(Bits(rec.StartUT)).Append('|').Append(Bits(rec.EndUT))
+                .Append('|').Append(rec.TerminalOrbitBody).Append(' ').Append(Bits(rec.TerminalOrbitSemiMajorAxis)).Append(' ').Append(Bits(rec.TerminalOrbitEccentricity));
             foreach (KeyValuePair<string, int> crew in rec.StartCrew ?? new Dictionary<string, int>())
                 key.Append('|').Append(crew.Key).Append(crew.Value.ToString(ic));
             foreach (CrewSeating seating in rec.CrewSeatings ?? new List<CrewSeating>())
-                key.Append('|').Append(seating.UT.ToString("R", ic)).Append(' ').Append(seating.Seats.Count.ToString(ic));
+                key.Append('|').Append(Bits(seating.UT)).Append(' ').Append(seating.Seats.Count.ToString(ic));
             // What a window says does not change once it is closed.
             foreach (RouteConnectionWindow window in rec.RouteConnectionWindows ?? new List<RouteConnectionWindow>())
-                key.Append('|').Append(window?.WindowId).Append(' ').Append((window?.UndockUT ?? 0).ToString("R", ic));
+                key.Append('|').Append(window?.WindowId).Append(' ').Append(Bits(window?.UndockUT ?? 0));
             return key.ToString();
         }
+
+        /// <summary>A number as it is held: every snapshot makes the key of every flight, and to write digits takes ten times as long.</summary>
+        internal static string Bits(double value) => BitConverter.DoubleToInt64Bits(value).ToString("x", CultureInfo.InvariantCulture);
     }
 
     /// <summary>

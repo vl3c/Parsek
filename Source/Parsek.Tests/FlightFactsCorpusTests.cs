@@ -82,11 +82,11 @@ namespace Parsek.Tests
         [InlineData("rover-relay-recorded", "dockings", 2, 0)]
         [InlineData("rover-relay-recorded", "supply-flight", 402.5, 0.1)]
         [InlineData("rover-relay-recorded", "distance-driven", 3398, 1)]
-        [InlineData("bdock-relative-recorded", "supply-LiquidFuel", 40, 0.01)]
+        [InlineData("bdock-relative-recorded", "supply/LiquidFuel", 40, 0.01)]
         [InlineData("bdock-relative-recorded", "fastest-to-orbit", 296, 1)]
         [InlineData("cs-career-mun4-vessel-repair", "kerbals-outside", 2, 0)]
         [InlineData("cs-career-mun4-vessel-repair", "ships-recovered", 5, 0)]
-        [InlineData("refly-split-crewed-merged", "ships-crashed", 1, 0)]
+        [InlineData("refly-split-crewed-merged", "ships-crashed", 0, 0)] // a stage with nobody aboard, let go on the way up
         [InlineData("dres-orbit-recorded", "debris-in-orbit", 2, 0)]
         public void WhatIsKnownOfASave(string save, string id, double value, double by)
         {
@@ -125,8 +125,83 @@ namespace Parsek.Tests
             FlightFactsCorpus.Read(flights);
             double us = clock.Elapsed.TotalMilliseconds * 1000;
             output.WriteLine("flights=" + flights.Count + " samples=" + samples + " us/sample=" + (us / samples).ToString("F2") + " us/flight=" + (us / flights.Count).ToString("F0"));
+            // What each snapshot asks of every flight, to know that nothing changed.
+            clock.Restart();
+            Assert.True(flights.Sum(r => FlightFactsMemory.KeyOf(r).Length) > 0);
+            output.WriteLine("us/key=" + (clock.Elapsed.TotalMilliseconds * 1000 / flights.Count).ToString("F1"));
             // About 2 here: ten times as much would still be read in the time the sharing has.
             Assert.True(us / samples < 50, us / samples + " us a sample");
+        }
+
+        /// <summary>The pass answers what the table answers when it is asked at once, and takes small steps for it.</summary>
+        [Fact]
+        public void ThePassAsksEveryEntry_InSmallSteps()
+        {
+            double all = 0, longest = 0;
+            int steps = 0;
+            ParsekLog.SuppressLogging = false;
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.TestSinkForTesting = log.Add;
+            foreach (string dir in FixtureCorpus.SaveDirs().Where((d, i) => i % 3 == 0))
+            {
+                List<RecordingTree> trees = FlightFactsCorpus.Load(dir);
+                List<Recording> flights = FlightFactsCorpus.FlightsOf(trees);
+                FlightFactsMemory memory = FlightFactsCorpus.Read(flights);
+                Dictionary<string, StatValue> asked = FlightFactsCorpus.AskAll(FlightFactsCorpus.ShipsOf(FlightFactsCorpus.LinksOf(dir, trees), memory));
+                log.Clear();
+                var pass = new OwnStatsPass("k", new FlightFactsPass(flights, memory, FlightFactsBodies.Of), memory, () => FlightLinkReader.Steps(trees, FlightFactsCorpus.SupersedesOf(dir), null),
+                    new OwnFacts { Worlds = FlightFactsBodies.Names, StartWorld = "Kerbin" }, FlightFactsCorpus.Worlds, GameCalendar.StockKerbin);
+                string slowest = "";
+                double slowestMs = 0, saveMs = 0;
+                bool goesOn;
+                do
+                {
+                    Assert.Null(pass.Done);
+                    Stopwatch clock = Stopwatch.StartNew();
+                    goesOn = pass.Step();
+                    double ms = clock.Elapsed.TotalMilliseconds;
+                    saveMs += ms;
+                    steps++;
+                    slowest = ms > slowestMs ? steps.ToString() : slowest;
+                    slowestMs = Math.Max(slowestMs, ms);
+                }
+                while (goesOn);
+                Assert.Empty(pass.Done.NotAsked);
+                Assert.Equal(asked.Keys.OrderBy(k => k), pass.Done.Rows.Select(r => r.Id).OrderBy(k => k));
+                all += saveMs;
+                longest = Math.Max(longest, slowestMs);
+                if (slowestMs > 2)
+                    output.WriteLine(Path.GetFileName(dir) + " flights=" + flights.Count + " ms=" + saveMs.ToString("F1") + " longest=" + slowestMs.ToString("F1"));
+                if (flights.Count > 50)
+                    output.WriteLine(Assert.Single(log, l => l.Contains("flights counted:")));
+            }
+            output.WriteLine("steps=" + steps + " ms=" + all.ToString("F1") + " longest=" + longest.ToString("F1"));
+            // The first save has the time of compiling in it; a frame has 16 ms.
+            Assert.True(all < 20000, all + " ms");
+        }
+
+        /// <summary>The missions of a third of the fixtures as one player's.</summary>
+        [Fact]
+        public void ALargeGameIsLinkedInSmallSteps()
+        {
+            List<RecordingTree> trees = FixtureCorpus.SaveDirs().Where((d, i) => i % 3 == 0).SelectMany(FlightFactsCorpus.Load).GroupBy(t => t.Id).Select(g => g.First()).ToList();
+            var ms = new List<double>();
+            for (int i = 0; i < 2; i++)
+            {
+                ms.Clear();
+                IEnumerator<FlightLinks> steps = FlightLinkReader.Steps(trees, new RecordingSupersedeRelation[0], null);
+                Stopwatch clock = Stopwatch.StartNew();
+                while (steps.MoveNext())
+                {
+                    ms.Add(clock.Elapsed.TotalMilliseconds);
+                    clock.Restart();
+                }
+            }
+            output.WriteLine("missions=" + trees.Count + " flights=" + FlightFactsCorpus.FlightsOf(trees).Count + " steps=" + ms.Count + " ms=" + ms.Sum().ToString("F1")
+                + " counting=" + ms.Take(trees.Count).Max().ToString("F1") + " ships=" + ms[trees.Count].ToString("F1") + " flights=" + ms[trees.Count + 1].ToString("F1") + " launches=" + ms[trees.Count + 2].ToString("F1")
+                + " branches=" + ms.Skip(trees.Count + 3).Max().ToString("F1") + " sum " + ms.Skip(trees.Count + 3).Sum().ToString("F1"));
+            Assert.Equal(2 * trees.Count + 3, ms.Count);
+            Assert.True(ms.Sum() < 5000, ms.Sum() + " ms");
         }
 
         // ------------------------------------------------------------------ the pass

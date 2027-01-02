@@ -23,6 +23,8 @@ namespace Parsek
         Pressure,
         /// <summary>100 for all of it.</summary>
         Percent,
+        /// <summary>When it was done, as the Milestones tab shows a date: the time of the game in seconds.</summary>
+        Date,
     }
 
     /// <summary>
@@ -77,6 +79,9 @@ namespace Parsek
         {
             if (unit == StatUnit.Duration)
                 return RoundTime(value, calendar.OrKerbin);
+            // Two dates within one second are one (RaceCalendar.SameSecond).
+            if (unit == StatUnit.Date)
+                return Math.Floor(value);
             Band band;
             return Round(unit, value, out band);
         }
@@ -85,6 +90,8 @@ namespace Parsek
         {
             if (unit == StatUnit.Duration)
                 return ShowTime(value, calendar.OrKerbin);
+            if (unit == StatUnit.Date)
+                return ShowDate(value, calendar.OrKerbin);
             Band band;
             double rounded = Round(unit, value, out band);
             return (rounded / band.Scale).ToString("N" + band.Decimals.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture) + band.Suffix;
@@ -111,6 +118,12 @@ namespace Parsek
                 : Math.Round(value, band.Decimals, MidpointRounding.AwayFromZero);
             // There is a minus zero.
             return rounded + 0.0;
+        }
+
+        private static string ShowDate(double ut, GameCalendar calendar)
+        {
+            RaceDate date = RaceDate.Of(ut, calendar);
+            return date.IsKnown ? string.Format(CultureInfo.InvariantCulture, "Day {0}, {1}:{2:00}:{3:00}", date.Day, date.Hour, date.Minute, date.Second) : "";
         }
 
         // ------------------------------------------------------------------ lengths of time

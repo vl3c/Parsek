@@ -137,3 +137,5 @@ allow Source/Parsek/RaceExport/RaceExportSource.Disclosure.cs LedgerHeldWindow r
 allow Source/Parsek/RaceExport/RacePublicNames.cs CrewReservationManager reads the stand-ins and the crew in a snapshot, whose names are never shared (R3E-02)
 allow Source/Parsek/RaceExport/RaceExportSource.Routes.cs RouteStore reads which launches of the supply routes stayed home and whether more leave, to share the ships that fly (R7-12); writes nothing
 allow Source/Parsek/RaceExport/RaceExportSource.Leftovers.cs VesselNameStore reads the vessel type the player chose, to share it; writes nothing
+allow Source/Parsek/RaceExport/RaceExportSource.Stats.cs RouteStore reads how many supply routes the player has, for the Statistics tab (R9-02); writes nothing
+allow Source/Parsek/RaceExport/RaceExportSource.Stats.cs VesselNameStore reads which launch guids are one ship, to count it once (R9-02); writes nothing

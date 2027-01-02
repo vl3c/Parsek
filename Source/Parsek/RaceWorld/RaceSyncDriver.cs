@@ -229,7 +229,10 @@ namespace Parsek
             if (IsPast(lastEndLook, LookEvery))
                 Guarded(TellTheEnd);
             if (!HasWork && !frozen && !requested && !IsTimeToLook())
+            {
+                CountSome();
                 return false;
+            }
             Guarded(() =>
             {
                 string reason;
@@ -261,7 +264,23 @@ namespace Parsek
                 if (noteSync && !HasWork)
                     NoteSync();
             });
+            if (!preparing && derive == null)
+                CountSome();
             return HasWork;
+        }
+
+        /// <summary>
+        /// The player's numbers, while nothing that is shared is being made. It is no <see cref="HasWork"/>: a share never waits for them, and
+        /// they go out with the next poll that finds them changed.
+        /// </summary>
+        private void CountSome()
+        {
+            if (frozen || inputs.Leaving)
+                return;
+            frame.Restart();
+            while (ports.Own.CountStats() && frame.Elapsed.TotalMilliseconds < StepMs)
+            {
+            }
         }
 
         /// <summary>

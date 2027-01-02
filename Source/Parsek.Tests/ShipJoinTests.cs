@@ -23,13 +23,13 @@ namespace Parsek.Tests
         private readonly FlightLinks links = new FlightLinks();
         private readonly Dictionary<string, FlightFacts> facts = new Dictionary<string, FlightFacts>();
 
-        private void Add(FlightMaker flight, string ship, string launch = null, FlightKind kind = FlightKind.Craft, bool isLaunch = false)
+        private void Add(FlightMaker flight, string ship, string launch = null, FlightKind kind = FlightKind.Craft, bool isLaunch = false, bool isDropped = false)
         {
             facts[flight.Rec.RecordingId] = flight.Facts();
-            links.Flights.Add(new FlightLink { RecordingId = flight.Rec.RecordingId, CraftKey = ship, CraftKind = kind, IsLaunch = isLaunch, LaunchId = launch });
+            links.Flights.Add(new FlightLink { RecordingId = flight.Rec.RecordingId, CraftKey = ship, CraftKind = kind, IsLaunch = isLaunch, LaunchId = launch, IsDropped = isDropped });
         }
 
-        private double? Value(string rule, Func<string, double> until = null) => FlightFactsCorpus.Ask(rule, null, Ships(until))?.Value;
+        private double? Value(string entry, Func<string, double> until = null, string name = null) => FlightFactsCorpus.Ask(entry, name, Ships(until))?.Value;
 
         private List<ShipFacts> Ships(Func<string, double> until = null)
         {
@@ -68,8 +68,8 @@ namespace Parsek.Tests
             Supply(200);
             Assert.Equal(1400, Value("supply-flight"));
             Assert.Equal(1, Value("supply-flights"));
-            Assert.Equal(200, Value("supply-LiquidFuel"));
-            Assert.Null(Value("supply-Ore"));
+            Assert.Equal(200, Value("supply", name: "LiquidFuel"));
+            Assert.Equal(new[] { "LiquidFuel" }, FlightRules.Given(new OwnFacts { Ships = Ships() }));
             Assert.Equal(1, Value("most-stops"));
             Assert.Equal(300, Value("fastest-docking"));
             Assert.Equal(new[] { "LiquidFuel" }, facts["t2"].Handovers.Single().Given.Keys);
@@ -163,6 +163,43 @@ namespace Parsek.Tests
             Assert.Equal(7, Value("biggest-crash"));
         }
 
+        /// <summary>A probe stage is a ship to Parsek. Let go on the way up it crashes by itself, which is nothing to be ashamed of.</summary>
+        [Theory]
+        [InlineData(false, 0, 0)]
+        [InlineData(true, 0, 1)]
+        [InlineData(false, 1, 1)]
+        public void AStageThatWasDroppedAndLeftToItself_IsNoCrashedShip(bool flownOn, int kerbals, int crashed)
+        {
+            var stage = new FlightMaker("stage").At("Kerbin", 0, 0, 900).Air(20, 0, 0, 500);
+            stage.Rec.StartCrew = new Dictionary<string, int> { { "Pilot", kerbals } };
+            var rest = new FlightMaker("rest", stage.UT).At("Kerbin", 0, 0, 500).Air(20, 0, 0, 72).Ends(TerminalState.Destroyed);
+            rest.Rec.StartCrew = stage.Rec.StartCrew;
+            Add(stage, "stage", "ship", isDropped: true);
+            Add(rest, "stage", "ship", isDropped: !flownOn);
+            Assert.Equal(crashed, Value("ships-crashed"));
+            Assert.Equal(crashed > 0 ? 1 : (double?)null, Value("most-crashed"));
+            Assert.Equal(crashed > 0 ? 1 : (double?)null, Value("biggest-crash"));
+        }
+
+        [Theory]
+        [InlineData(0, 2000, 1)]
+        [InlineData(1300, 2000, 0)] // planted after it was gone
+        [InlineData(0, 1008, 0)] // gone before it came
+        public void ARivalsFlag_IsVisitedWhileItStands(double planted, double gone, int visited)
+        {
+            Add(new FlightMaker("a").At("Mun", 0, 0, 1002).Stand(5).Roll(200, 0, 0.6, 1000), "ship");
+            double degree = Math.PI / 180 * 200000;
+            var flag = new StandingFlag { BodyName = "Mun", Longitude = 150 / degree, Latitude = 0.1 / degree, UT = planted, PickupUT = gone };
+            var facts = new OwnFacts { Ships = Ships(), StartWorld = "Kerbin", TheirFlags = new[] { flag } };
+            Assert.Equal(visited, StatTable.Of("rival-flags").Answer(facts, null).Value.Value);
+            facts.StartWorld = "Mun";
+            Assert.Equal(0, StatTable.Of("rival-flags").Answer(facts, null).Value.Value);
+            flag.Latitude = 110 / degree;
+            facts.StartWorld = "Kerbin";
+            facts.TheirFlags = new[] { flag };
+            Assert.Equal(0, StatTable.Of("rival-flags").Answer(facts, null).Value.Value);
+        }
+
         [Fact]
         public void TheFleetIsWhatStandsNow()
         {
@@ -175,8 +212,8 @@ namespace Parsek.Tests
                 Ships = Ships(),
                 Leftovers = new[] { "o", "l", "d" }.Select(id => new StandingLeftover { RecordingId = id }).Concat(new[] { new StandingLeftover { RecordingId = "gone", UntilUT = 2000 } }).ToList(),
             };
-            Assert.Equal(1, FlightRules.All.Single(r => r.id == "fleet-space").rule(own, null).Value.Value);
-            Assert.Equal(1, FlightRules.All.Single(r => r.id == "fleet-ground").rule(own, null).Value.Value);
+            Assert.Equal(1, StatTable.Of("fleet-space").Answer(own, null).Value.Value);
+            Assert.Equal(1, StatTable.Of("fleet-ground").Answer(own, null).Value.Value);
         }
 
         [Fact]

@@ -22,6 +22,8 @@ namespace Parsek.Tests.Race
         internal string Ladder = RaceFormat.LadderStandard1;
         internal bool TestGame;
         internal bool NoRetakes;
+        /// <summary>Null for a game with KSP's own planets.</summary>
+        internal string ContentTable;
 
         internal static double Day(int day)
         {
@@ -146,7 +148,7 @@ namespace Parsek.Tests.Race
 
         internal RaceManifest Race()
         {
-            return new RaceManifest { LadderId = Ladder, TestGame = TestGame, NoRetakes = NoRetakes };
+            return new RaceManifest { LadderId = Ladder, TestGame = TestGame, NoRetakes = NoRetakes, ContentTableId = ContentTable };
         }
 
         /// <summary>The players as the PC of this one reads them.</summary>

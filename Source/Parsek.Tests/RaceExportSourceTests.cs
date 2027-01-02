@@ -1916,7 +1916,7 @@ namespace Parsek.Tests
             AddTree("t-a", FromPad("a", 10), FromPad("a2", 20));
             AddTree("t-b", FromPad("b", 30));
             PublicState state = Snapshot();
-            Assert.Equal("launches=2 flags=0 anomalies=0", string.Join(" ", state.Stats.Rows.Select(r => r.Id + "=" + r.Value)));
+            Assert.Equal("launches=2 flags=0 anomalies=0 routes=0", string.Join(" ", state.Stats.Rows.Select(r => r.Id + "=" + r.Value)));
             Assert.Equal(StatTable.Entries.Where(e => e.ReadsShips).Select(e => e.Id), state.Stats.NotAsked);
         }
 

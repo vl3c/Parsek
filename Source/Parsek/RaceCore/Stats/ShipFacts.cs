@@ -9,12 +9,15 @@ namespace Parsek
     {
         internal readonly FlightFacts Facts;
         internal readonly bool IsLaunch;
+        /// <summary><see cref="FlightLink.IsDropped"/>.</summary>
+        internal readonly bool IsDropped;
         internal readonly double CountsUntil;
 
-        internal ShipFlight(FlightFacts facts, bool isLaunch, double countsUntil)
+        internal ShipFlight(FlightFacts facts, FlightLink link, double countsUntil)
         {
             Facts = facts;
-            IsLaunch = isLaunch;
+            IsLaunch = link.IsLaunch;
+            IsDropped = link.IsDropped;
             CountsUntil = countsUntil;
         }
 
@@ -98,6 +101,8 @@ namespace Parsek
         internal readonly List<FlightExit> Exits = new List<FlightExit>();
 
         internal bool IsShip => CraftKind == FlightKind.Craft;
+        /// <summary>The player flew it, or kerbals were aboard: no stage that was dropped and left to itself.</summary>
+        internal bool WasFlown => Flights.Any(f => !f.IsDropped || f.Facts.Stretches.Exists(s => s.Kerbals > 0));
         internal ShipFlight Last => Flights[Flights.Count - 1];
 
         /// <summary>The flight that began at its own launch; null for a ship that came up as a part of another.</summary>
