@@ -153,6 +153,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix: the quiet end stays for as long as another recording of the flight is beside that ship, by its Relative sections or, for a kerbal outside, by both recorded places (2.5 km), then goes with it (`RecordingOptimizer.RecordedBeside`, read by `CommittedListOptimizer.TrimBoringTailsForOptimization`). Rules: recorder design 9A.5.
 - Price: a station that a ship of the same flight has just left becomes real when that ship is out of range (2.5 km), not 10 s after the undocking.
 - Flights committed before this keep their short ship: a committed recording is not changed.
+- Left, low: a kerbal outside from an earlier flight whom the player flies on, before switching to the ship, has a recording without `EvaCrewName` (`SwitchSegmentBuilder`), so only a Relative section ties them together. The ship's segment is the younger one and no section can name it, so its quiet end is still cut.
 - Tests: `TailTrimBesideTests`; lane EVA-34 (no mod, a ladder), and EVA-33 asks for the ship too.
 
 ## ~~G3-MAGNET-BOOTS-ON-HULLS: on a replay a kerbal in magnetic boots keeps the pose he had before he stood on the hull~~ [2027-01-01, the owner installs the mod and asked what it needs from us; recorder, medium, looks only; FIXED 2027-01-01, unit tests; lane EVA-33 PASS `2027-01-01_2243` and `2027-01-02_0029`]
