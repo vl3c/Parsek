@@ -746,7 +746,8 @@ namespace Parsek
                 captured, CollectSurvivingVesselIdentities(protoVessels), landingUT, isRecorded, excludedPids,
                 name => ReadCrewFact(roster, name, aboard.Contains(name), landingUT),
                 name => PreRewindWorldCapture.TryGetVesselKerbal(name, out ConfigNode _),
-                context, surface, ReadBodyRadiusCore, CollectHeldShips());
+                context, surface, ReadBodyRadiusCore, CollectHeldShips(),
+                v => VesselSpawner.FindOrbitBlockerOfCopy(v, protoVessels, captured, landingUT));
             int copied = 0, failed = 0;
             var waiting = new List<RewindVesselHold.Hold>();
             for (int i = 0; i < plan.Decisions.Count; i++)

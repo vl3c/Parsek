@@ -61,8 +61,8 @@ namespace Parsek
             PidInUse,
             /// <summary>A kerbal on EVA whose kerbal the restored world has elsewhere (an empty EVA is no vessel).</summary>
             EvaKerbalElsewhere,
-            /// <summary>A vessel on a surface (landed, splashed or on its launch site) whose spot a
-            /// vessel of the restored world holds: it waits for its place
+            /// <summary>A vessel whose spot, on a surface (landed, splashed or on its launch site) or on
+            /// its orbit, a vessel of the restored world holds: it waits for its place
             /// (<see cref="RewindVesselHold.HoldForItsPlace"/>).</summary>
             SpotOccupied,
         }
@@ -89,7 +89,8 @@ namespace Parsek
         /// launch) stood there in the pre-rewind world too.</summary>
         internal const double SameSpotMeters = 1.0;
 
-        /// <summary>A vessel of the restored world standing on a body's surface.</summary>
+        /// <summary>A vessel of the restored world standing on a body's surface, or, as the blocker of a
+        /// copy, one that is where the copy's orbit would put it.</summary>
         internal struct SurfacePresence
         {
             internal uint Pid;
@@ -223,6 +224,29 @@ namespace Parsek
                     continue;
                 if (SurfaceDistanceMeters(c.Latitude, c.Longitude, w.Latitude, w.Longitude, radius) < SameSpotMeters)
                     return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Pure: was vessel (<paramref name="pid"/>, <paramref name="guid"/>) of the restored world, which is
+        /// at <paramref name="at"/> at the landing UT, in the pre-rewind world on that same orbit
+        /// (<paramref name="placeAtLanding"/>: where a captured vessel's own orbit has it then)? The two then
+        /// flew beside each other before the rewind.
+        /// </summary>
+        internal static bool FlewThereBeforeTheRewind(
+            uint pid, string guid, int bodyIndex, Vector3d at, IReadOnlyList<CapturedWorldVessel> captured,
+            Func<CapturedWorldVessel, Vector3d?> placeAtLanding)
+        {
+            string wg = VesselLaunchIdentity.NormalizeGuid(guid);
+            for (int i = 0; captured != null && i < captured.Count; i++)
+            {
+                CapturedWorldVessel c = captured[i];
+                if (c == null || c.Pid != pid || c.BodyIndex != bodyIndex) continue;
+                string cg = VesselLaunchIdentity.NormalizeGuid(c.Guid);
+                if (cg != null && wg != null && !string.Equals(cg, wg, StringComparison.Ordinal)) continue;
+                Vector3d? there = placeAtLanding(c);
+                if (there.HasValue && (there.Value - at).magnitude < SameSpotMeters) return true;
             }
             return false;
         }
@@ -641,7 +665,8 @@ namespace Parsek
         /// (<see cref="DecideCrewSeat"/>) through <paramref name="crewFactOf"/>, which sees the
         /// kerbals seated by earlier copies of the same pass as aboard. A surface copy (landed,
         /// splashed or PRELAUNCH) whose spot a vessel of <paramref name="surfaceWorld"/> holds waits for it
-        /// (<see cref="FindSurfaceBlocker"/>), unless that vessel is the ship itself; an earlier copy of the pass never holds a
+        /// (<see cref="FindSurfaceBlocker"/>), any other one when <paramref name="orbitBlockerOf"/> names a
+        /// vessel where its orbit has it at the landing, unless that vessel is the ship itself; an earlier copy of the pass never holds a
         /// later one's spot, because every copy stood at its captured spot in the pre-rewind
         /// world beside the others. Logs one Info
         /// line per copied or skipped vessel (debris and untracked space objects Verbose: there
@@ -658,7 +683,8 @@ namespace Parsek
             string context,
             IReadOnlyList<SurfacePresence> surfaceWorld = null,
             Func<int, double> bodyRadius = null,
-            IReadOnlyList<(uint pid, string guid)> held = null)
+            IReadOnlyList<(uint pid, string guid)> held = null,
+            Func<CapturedWorldVessel, (SurfacePresence blocker, double distance)?> orbitBlockerOf = null)
         {
             var plan = new CopyPlan();
             var seatedThisPass = new HashSet<string>(StringComparer.Ordinal);
@@ -679,6 +705,11 @@ namespace Parsek
                 if (d.Verdict == CopyVerdict.BringBack)
                 {
                     SurfacePresence? blocker = FindSurfaceBlocker(v, surfaceWorld, bodyRadius, captured, out double away);
+                    if (!v.IsOnSurface && orbitBlockerOf?.Invoke(v) is (SurfacePresence inOrbit, double apart))
+                    {
+                        blocker = inOrbit;
+                        away = apart;
+                    }
                     if (blocker.HasValue && VesselLaunchIdentity.NormalizeGuid(blocker.Value.Guid) is string there
                         && string.Equals(there, VesselLaunchIdentity.NormalizeGuid(v.Guid), StringComparison.OrdinalIgnoreCase))
                     {

@@ -225,6 +225,67 @@ namespace Parsek
             return place;
         }
 
+        /// <summary>
+        /// What is where the orbit of a ship no flight recorded has it at <paramref name="ut"/>, the landing of
+        /// a rewind, in the restored world <paramref name="world"/>: null when its place is free. A place that
+        /// cannot be read is not free. The load of that world is running, so only its saved ships are asked.
+        /// </summary>
+        internal static (UnrecordedWorldVessels.SurfacePresence blocker, double distance)? FindOrbitBlockerOfCopy(
+            CapturedWorldVessel v, List<ProtoVessel> world, IReadOnlyList<CapturedWorldVessel> captured, double ut)
+        {
+            string key = "copy-" + v.Pid.ToString(CultureInfo.InvariantCulture);
+            string shipText = string.Format(CultureInfo.InvariantCulture, "unrecorded ship '{0}' pid={1}", v.Name, v.Pid);
+            try
+            {
+                List<CelestialBody> bodies = FlightGlobals.Bodies;
+                CelestialBody body = bodies != null && v.BodyIndex >= 0 && v.BodyIndex < bodies.Count ? bodies[v.BodyIndex] : null;
+                Orbit orbit = body != null ? LoadCopyOrbit(v.Node.GetNode("ORBIT")) : null;
+                string unusable = null;
+                if (orbit == null || OrbitReseed.HasNonFiniteOrbitElement(orbit, out unusable))
+                    return UnknownOrbitOfCopy(key, shipText, unusable ?? (body == null ? "no body" : "no ORBIT node"));
+                Vector3d at = orbit.getPositionAtUT(ut);
+                SpawnBox box = ResolveSpawnBox(null, v.Node, null, body, placedByOrbit: true);
+                List<UnloadedShip> ships = SpawnCollisionDetector.GatherSavedShips(
+                    world, at, SpawnCollisionDetector.ReachOf(box), ut, body);
+                return PickOrbitBlockerOfCopy(v, at, box, ships, captured, c => c.IsOnSurface
+                    ? null : (Vector3d?)LoadCopyOrbit(c.Node?.GetNode("ORBIT"))?.getPositionAtUT(ut));
+            }
+            catch (Exception ex)
+            {
+                return UnknownOrbitOfCopy(key, shipText, "asking threw " + ex.GetType().Name + ": " + ex.Message);
+            }
+        }
+
+        private static (UnrecordedWorldVessels.SurfacePresence blocker, double distance)? UnknownOrbitOfCopy(
+            string key, string shipText, string why)
+        {
+            SpawnPlaceWait.WarnPlaceUnknown(key, shipText, why);
+            return (new UnrecordedWorldVessels.SurfacePresence { Name = "(place not known: " + why + ")" }, double.NaN);
+        }
+
+        /// <summary>
+        /// Which of <paramref name="ships"/> the copy of <paramref name="v"/> would be in, put at
+        /// <paramref name="at"/>? Not itself, and not a ship that flew beside it in the captured world
+        /// (<see cref="UnrecordedWorldVessels.FlewThereBeforeTheRewind"/>). Pure.
+        /// </summary>
+        internal static (UnrecordedWorldVessels.SurfacePresence blocker, double distance)? PickOrbitBlockerOfCopy(
+            CapturedWorldVessel v, Vector3d at, SpawnBox box, List<UnloadedShip> ships,
+            IReadOnlyList<CapturedWorldVessel> captured, Func<CapturedWorldVessel, Vector3d?> placeAtLanding)
+        {
+            List<UnloadedShip> others = ships.FindAll(s => s.Pid != v.Pid && !UnrecordedWorldVessels.IsGhostName(s.Name)
+                && !UnrecordedWorldVessels.FlewThereBeforeTheRewind(
+                    s.Pid, s.LaunchGuid, v.BodyIndex, s.Centre, captured, placeAtLanding));
+            if (!SpawnCollisionDetector.TryHitUnloadedShip(others, at, SpawnCollisionDetector.ReachOf(box),
+                    SpawnCollisionDetector.RecordedSpotMargin(box, OrbitRouteCollisionPadding),
+                    out UnloadedShip hit, out double distance, SpawnCollisionDetector.BoxesAbout(box)))
+                return null;
+            return (new UnrecordedWorldVessels.SurfacePresence
+            {
+                Pid = hit.Pid, Guid = hit.LaunchGuid, Name = hit.Name, BodyIndex = v.BodyIndex,
+                Latitude = double.NaN, Longitude = double.NaN,
+            }, distance);
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static Orbit LoadCopyOrbit(ConfigNode node) => node == null ? null : new OrbitSnapshot(node).Load();
 
@@ -279,8 +340,12 @@ namespace Parsek
         }
 
         private static bool IsOnLaunchSite(CelestialBody body, double lat, double lon)
+            => IsOnLaunchSite(body.name, body.isHomeWorld, body.Radius, lat, lon);
+
+        /// <summary>The start of any launch site, those of a runway's lower levels too.</summary>
+        internal static bool IsOnLaunchSite(string bodyName, bool isHomeWorld, double bodyRadius, double lat, double lon)
             => LaunchSiteExclusionZones.ClassifyOnBody(
-                body.name, body.isHomeWorld, lat, lon, body.Radius, SpawnCollisionDetector.DefaultKscExclusionRadiusMeters,
+                bodyName, isHomeWorld, lat, lon, bodyRadius, SpawnCollisionDetector.DefaultKscExclusionRadiusMeters,
                 LaunchSiteExclusionZones.WithEveryRunwayStart(LaunchSiteExclusionZones.GetAltSiteCircles())).IsHit;
     }
 }

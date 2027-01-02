@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using UnityEngine;
 using Xunit;
 
 namespace Parsek.Tests
@@ -357,6 +358,74 @@ namespace Parsek.Tests
         }
 
         /// <summary>Stock can give a ship another persistent id: it does not wait for itself.</summary>
+        private static CapturedWorldVessel InOrbit(uint pid, string guid)
+        {
+            CapturedWorldVessel v = Vessel(pid, guid, lct: T - 100.0, name: "Pod " + pid);
+            v.Situation = "ORBITING";
+            v.BodyIndex = 1;
+            return v;
+        }
+
+        private static UnrecordedWorldVessels.CopyDecision OrbitDecision(
+            CapturedWorldVessel v, Func<CapturedWorldVessel, (UnrecordedWorldVessels.SurfacePresence, double)?> ask)
+            => UnrecordedWorldVessels.ResolveCopyPlan(
+                new[] { v }, new List<(uint, string)>(), T, NotRecorded, null,
+                n => UnrecordedWorldVessels.CrewFact.Absent, n => false, "refly-start",
+                new List<UnrecordedWorldVessels.SurfacePresence>(), b => 600000.0, null, ask).Decisions[0];
+
+        // catches: a ship no flight recorded put back on its orbit without a look at what flies there now.
+        [Fact]
+        public void AnOrbitingShipWhosePlaceIsTaken_WaitsInAHold()
+        {
+            UnrecordedWorldVessels.CopyDecision d = OrbitDecision(InOrbit(30, GuidA), v => (At(99, GuidC, 1, 0, 0, "Station"), 12.0));
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.SpotOccupied, d.Verdict);
+            Assert.Equal(12.0, d.BlockerDistance);
+            Assert.Contains(logLines, l => l.Contains("hold pid=30") && l.Contains("(pid=99 'Station' at 12.0m)"));
+            Assert.True(RewindVesselHold.HoldForItsPlace(d, T).WaitsForPlace);
+
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, OrbitDecision(InOrbit(30, GuidA), v => null).Verdict);
+            // It is there already, under another number: it does not wait for itself.
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.InSave,
+                OrbitDecision(InOrbit(30, GuidA), v => (At(98, GuidA, 1, 0, 0), 0.0)).Verdict);
+            // One on the ground is asked for there.
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, OrbitDecision(
+                OnSurface(30, GuidA, "LANDED", 1, 2), v => throw new InvalidOperationException("not in orbit")).Verdict);
+        }
+
+        [Fact]
+        public void InOrbit_ANeighbourOfBeforeTheRewind_AndTheShipItself_AreNoBlockers()
+        {
+            CapturedWorldVessel pod = InOrbit(30, GuidA), station = InOrbit(40, GuidB);
+            var at = new Vector3d(700000, 0, 0);
+            var box = new SpawnBox(new Bounds(Vector3.zero, new Vector3(2f, 2f, 2f)), Quaternion.identity);
+            (UnrecordedWorldVessels.SurfacePresence blocker, double distance)? Pick(
+                uint pid, string guid, Vector3d there, Vector3d stationWasAt, string name = "Station")
+                => VesselSpawner.PickOrbitBlockerOfCopy(pod, at, box,
+                    new List<UnloadedShip> { new UnloadedShip { Centre = there, Radius = 6, Name = name, Pid = pid, LaunchGuid = guid } },
+                    new[] { pod, station }, c => c == station ? stationWasAt : at);
+            var beside = at + new Vector3d(0, 7, 0);
+            var elsewhere = at + new Vector3d(0, 9000, 0);
+
+            Assert.Equal(40u, Pick(40, GuidB, beside, elsewhere).Value.blocker.Pid);   // it came there since
+            Assert.Null(Pick(40, GuidB, beside, beside));                              // they flew side by side
+            Assert.NotNull(Pick(40, GuidC, beside, beside));                           // the same craft, launched again
+            Assert.Null(Pick(40, GuidB, at + new Vector3d(0, 60, 0), elsewhere));      // there is room
+            Assert.Null(Pick(30, GuidA, at, elsewhere));
+            Assert.Null(Pick(41, GuidC, at, elsewhere, "Ghost: Station"));
+        }
+
+        // No game here, so the place cannot be read: not known is not free.
+        [Fact]
+        public void InOrbit_APlaceThatCannotBeRead_IsNotFree()
+        {
+            SpawnPlaceWait.ResetForTesting();
+            for (int i = 0; i < 2; i++)
+                Assert.Contains("not known", VesselSpawner.FindOrbitBlockerOfCopy(
+                    InOrbit(30, GuidA), new List<ProtoVessel>(), new List<CapturedWorldVessel>(), T).Value.blocker.Name);
+            Assert.Single(logLines.FindAll(l => l.Contains("[WARN]") && l.Contains("unrecorded ship 'Pod 30' pid=30")));
+            SpawnPlaceWait.ResetForTesting();
+        }
+
         [Fact]
         public void TheShipItselfAtTheSpot_IsNoBlocker()
         {
