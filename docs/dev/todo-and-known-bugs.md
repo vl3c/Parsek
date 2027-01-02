@@ -5160,10 +5160,17 @@ Tests: `RaceExportStandsTests.WhatOtherShipsBrokeOffIt_...`, `StandingCodecTests
 
 ---
 
-## MP-STATISTICS-AND-RECORDS: two more tabs in the Space Race window, how many times and the best single one [owner request 2027-01-02, branch `multiplayer`; ruled, not built]
+## MP-STATISTICS-AND-RECORDS: two more tabs in the Space Race window, how many times and the best single one [owner request 2027-01-02, branch `multiplayer`; the counting of what flights save is built (R9-02), no tab yet]
 
 - Should: design 7.13 "Statistics and Records" and the rulings of 2027-01-02 in its section 0. Every entry and its rule: `docs/dev/plans/multiplayer/r9-statistics-and-records.md`.
 - Order: the counting first (R9-02 to R9-04), measured on a large save, then the tabs (R9-05), then a lane with two players (R9-06).
+- Built in R9-02: the table of entries (`RaceCore/Stats/StatTable.cs`), the shared block `STATS`, the comparison, and the reading of the flights in small steps beside the sharing (`OwnStatsPass`).
+- Known gaps, each with its reason in the plan, section 4a:
+  - A hop shorter than 0.5 s in air, or 3 s below 100 m on a world without air, is not seen: two landings or drives around it are one.
+  - A dropped stage that the player flies again with a Re-Fly and crashes is not counted as a crashed ship.
+  - The most science in one transmission is saved in no flight; it waits for the watch (R9-03).
+  - Telling the ships apart is one step of about 10 ms at 1,000 flights, once after each change. Measure on the owner's career; if it shows, `VesselIdentity.Resolve` needs steps.
+  - Not measured in the game yet: the first reading of a large career.
 
 ## ~~MP-RIVALS-BY-MAIN-6EF6: what main's loops and routes learned between 2026-12-31 and 2027-01-01 is drawn for rivals too~~ [BUILT 2027-01-02, branch `mp/main-into-mp-0101`, before any player had it]
 

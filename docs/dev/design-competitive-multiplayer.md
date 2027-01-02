@@ -1166,10 +1166,12 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                             - the player's own numbers for the tabs Statistics and
                               Records (7.13, R9), a row for each entry that has a
                               value: id = the entry, of an entry of a world with "/"
-                              and the world behind it (peak/Mun); r = the number of
+                              and the world behind it (peak/Mun), of one with names
+                              with the name (supply/LiquidFuel); r = the number of
                               its rule; v = the value in metres, seconds, tonnes and
-                              so on, rounded to what the tab shows. A record has the
-                              date and the flight that shows it too, a total neither.
+                              so on, rounded to what the tab shows, of a milestone
+                              without points its date. A record and a milestone have
+                              the date and the flight that shows it too, a total neither.
                               At most 1,000 rows. A row that does not read, or comes
                               second under one id, is left out alone; an id that a
                               build does not know is passed over. Optional: a
@@ -3689,13 +3691,16 @@ Station (owner, 2026-11-15).
 
 It shows nothing of anyone's ledger.
 
-**Statistics and Records** (owner, 2027-01-02; plan `docs/dev/plans/multiplayer/r9-statistics-and-records.md`, not built yet). Two more tabs: Milestones says when,
+**Statistics and Records** (owner, 2027-01-02; plan `docs/dev/plans/multiplayer/r9-statistics-and-records.md`; the counting is built, the tabs are not). Two more tabs: Milestones says when,
 Statistics how many, Records the best single one and who holds it. The rules for players:
 
 - Only what was flown by hand counts, never what a loop or a route repeats. Neither tab gives points.
 - A flight counts up to its first tool, uncounted part or mark on the save, as for a milestone.
 - Equal values: the earlier date holds the record; the same value at the same second: both hold it.
 - A landing is one that stays down for 10 s after at least 10 s off the ground. A dock counts once, for both ships together.
+- A stage that was dropped with nobody aboard and not flown afterwards is no crashed ship.
+- "First splashdown", "first supply flight", "into orbit in one piece" and "into orbit by jetpack" are milestones without points, and no records.
+- Each resource that a player delivered has a row of its own, mod resources too. Kerbin counts as no world visited or landed on.
 - Every player works out their own numbers and shares the results; the others only compare. Nothing else waits for the numbers.
 - A record nobody holds is an empty row, and its hover says "Nobody yet" and what the record is.
 - All tabs but Ranking show the current state, also after the end of a game.

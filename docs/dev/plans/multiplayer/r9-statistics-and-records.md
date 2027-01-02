@@ -1,6 +1,7 @@
 # R9: the Statistics and Records tabs
 
-Status: plan of 2027-01-02, reviewed the same night (15 findings, all worked in below). Nothing is built yet. The owner asked for the tabs in the night of 2027-01-02
+Status: plan of 2027-01-02, reviewed the same night (15 findings, all worked in below). R9-02 (the table, the shared
+numbers, the comparison and every entry that reads saved flights) is built 2027-01-02, with no window yet; what building it taught is worked in, the limits in 4a. The owner asked for the tabs in the night of 2027-01-02
 (words and times at the end). R9 because R8 is the name of the solo race in the design (section 14). He wants the counting "modular and fast".
 
 ## 1. What the player gets
@@ -54,8 +55,10 @@ ended. A stretch that runs on past the recording's end is left **open** ("down s
     crew and situation at the start, launch site, end, and the saved craft where parts are read). Read only when the recording's files are written. So a
     commit reads the new pieces alone, a rewind reads nothing, a Re-Fly reads what it changed. Results are kept too, under the same facts and links.
   - Not saved. Lost facts cost time alone. If the measurement (6) says the first reading of a large game takes too long, a cache file goes beside `own/index.cfg`.
-  - It works in steps inside the frame time the export already has (`RaceSyncDriver`: 2 ms), 500 samples a step. No thread.
-  - **Nothing waits for it.** Until the facts are there a share goes out with the last numbers, and the new ones follow with the next. Milestones, flights
+  - It works in steps inside the frame time the export already has (`RaceSyncDriver`: 2 ms), 500 samples a step, then one mission a step for the links, then one
+    entry a step (`OwnStatsPass`). It gets the frames in which nothing is prepared, derived or frozen. No thread.
+  - **Nothing waits for it.** Until the facts are there a share goes out with the last numbers, and the new ones follow with the next poll (an entry that was not
+    asked keeps its last number, `OwnStats.NotAsked`). In a flight they are counted and go out after it. Milestones, flights
     and the rivals' news are never held back by a statistic. A flight that cannot be read has no facts and one log line.
 
 **(3) The rules** (`RaceCore/Stats/StatTable*.cs`). One table. An entry is ONE row that holds everything about it:
@@ -67,7 +70,11 @@ ended. A stretch that runs on past the recording's end is left **open** ("down s
     value with its flight and date, or nothing. No rule reads a sample, the store or another rule. One rule a step, so all of them never fall in one frame.
   - Removing an entry is deleting its row and its test. Nothing else names it: the codec, the tabs, the hover, the "records held" and the logs
     run over the table.
-  - An entry of a world is one row for all worlds of the game's own planet list, so planet mods come free.
+  - An entry of a world is one row for all worlds of the game's own planet list, so planet mods come free. The list does not say which worlds have a sea: KSP's own
+    are known (`CelestialBody.ocean`: Kerbin, Eve, Laythe), and of a mod's world with ground and air the line appears with the first number in it.
+  - An entry with names has one row for each name the player's facts hold, such as the resources he delivered (`supply/LiquidFuel`). Every player's names together
+    make the lines, each under the name the game gives it. A mod's resource comes free too.
+  - A milestone without points is an entry as well (tab `Milestones`): its value is the date, the least is the best, and it is in no "records held".
   - **Trips.** An entry that needs several flights (Jool-5, the Mun and back) asks `Trips`, which follows one ship back through its docks and stages. RaceExport
     gives it the links as plain data: the branch points of `MissionCountingFlight` (flights that a Re-Fly replaced are out) and `MissionCrossTreeDock` (a
     dock with a ship of another mission). Written once, used by all of them.
@@ -88,10 +95,12 @@ ended. A stretch that runs on past the recording's end is left **open** ("down s
   - An unknown block and unknown ids are passed over, as the codec already does with every block, so the race format number stays, and a
     standing without `STATS` reads as "no numbers yet".
   - A record's row names its flight. The reader takes it only when that flight is in the same standing, has the date in it and scores by the same test as a
-    milestone. Totals are taken as stated, like the names.
+    milestone (`RaceBoard.CheckClaims`, nothing beside it: a player whose game differs from the race's is told beside his name, and his records count as his
+    milestones do). Totals are taken as stated, like the names.
   - Values are rounded to what the tab shows before they are written, so every PC compares the same digits.
   - Numbers make no news of their own: `STATS` stays out of the notes of what changed when (`NoteChanges`), so it can never move a flight's date of sharing past
     the end date. "Rivals' flags visited" also changes when a RIVAL plants a flag: it stays out of the digest and goes with the next own share.
+    Until the rivals' files are read after a start it is not asked.
   - A mission whose files cannot be read now keeps its shared rows (`CarriedRows`); its record rows and the last totals are repeated as well, so one damaged
     file takes nothing away.
   - `StatBoard.Compute` runs once for each new set of standings, beside `RaceBoard`. Opening a tab computes nothing.
@@ -124,16 +133,16 @@ W = one for each world that fits. Source: F the saved flight, N a note of the wa
 | Landings | down for 10 s after at least 10 s off the ground; a splashdown counts; kerbals and debris do not | F |
 | Dockings | two ships become one in space or on the ground, each once | F |
 | Kerbals outside | each time a kerbal left a ship | F |
-| Ships recovered, ships crashed | how a ship's last flight ended; debris and kerbals do not count | F |
+| Ships recovered, ships crashed | how a ship's last flight ended; debris and kerbals do not count, and neither does a crashed stage that was let go with nobody aboard and not flown afterwards (4a) | F |
 | Time in flight | of each ship the time off the ground, added up | F |
 | Distance driven | way over ground of a ship that has wheels, wheels down; a kerbal on foot, a sliding lander, the roll before a takeoff and after a landing do not count | F |
 | Debris left in orbit | each dropped stage or broken-off piece whose recording ends in a stable orbit, also when it was deleted later. Pieces that break off debris itself are not recorded and so not counted | F |
-| Worlds visited, worlds landed on | of the game's worlds | F |
+| Worlds visited, worlds landed on | of the game's worlds without the own one; visited = a ship or kerbal was in its sphere of influence, the Sun's too; landed = a ship was down for 10 s | F |
 | Flags planted | as shared | S |
 | Anomalies discovered | of those the game has; never which | S |
-| Rivals' flags visited | a ship or kerbal stood within 100 m of a rival's flag while it stood; each once, not on Kerbin | F |
+| Rivals' flags visited | a ship or kerbal stood within 100 m of a rival's flag while it stood; each once, not on Kerbin. The flags as the rivals' files have them | F, S |
 | Fleet: ships in space, on the ground | what stands there now, two own totals | F |
-| Supply flights flown, routes set up | the first as the milestone; the second the routes there are now | F |
+| Supply flights flown, routes set up | the first as the milestone; the second the routes there are now (`RouteStore`) | F, S |
 
 ### Records of a world
 | Entry | Rule | Source |
@@ -167,6 +176,26 @@ test; where the sketch notes already have one, that one is used.
 poor in another. A new game gives every player the seed made from the game's id, as `game.Seed` already is. Games created before have no "richest ore
 spot".
 
+### 4a. What a saved flight does not tell, and the limits that follow
+
+Found on the committed fixtures while building R9-02. Each limit has a test.
+
+- **Down or not.** The recorder's word changes late (`EnvironmentHysteresis`: 0.5 s between ground and air, 3 s on a world without air), and on a world without air it
+  says "down" of every ship below 100 m that is in no orbit. So the time of touch and start comes from the height over the ground, which is saved while the word is
+  "down". **A hop shorter than 0.5 s in air, or 3 s on a world without air, is not seen**: two landings or two drives around it are one.
+- **Splashdown.** No sample says "water", and no height over the water is saved. A ship is on water when it is down at sea level, on a world with a sea, with the ground
+  below it; a change between water and ground counts once it has held for 3 s.
+- **A dropped stage is a ship.** One with a probe core is no debris to Parsek, so a stage that falls back and breaks would make its player "most ships crashed".
+  The nearest thing the data has: such a recording names the ship it hung on (`ParentAnchorRecordingId`); one that was undocked, or that the player switched to, does not.
+  It counts as a ship once it was flown in a recording of its own or had a kerbal aboard. Gap: a Re-Fly of the stage keeps the name, so a crash in that one is not counted.
+- **Glide:** from the lowest third of the air to a landing within 5 s of the last sample, with no engine burning and no parachute open, at least 1 km, and at least twice as far as the ship
+  came down. Without the last limit every falling capsule glides.
+- **Round by air:** past 170 degrees from its start, back to within 50 km; more than 60 s between two samples in the air breaks it.
+- **A stable orbit** clears the air (or the ground) by 2 km, because an orbit read from two samples half a second apart is not exact.
+- **Deepest dive** is the depth of the ship's middle; under 10 m it is a hull that floats.
+- **Cargo:** less than one unit is what a tank loses by rounding; electric charge is no cargo. Stored parts are one row, "parts".
+- **Most science in one transmission** is in no recording (stock pays a transmission out in pieces), so it waits for the watch (R9-03).
+
 ## 5. The tabs
 
 As the sketches with all eight suggestions of the review the owner took (2027-01-02 01:24): five tabs of 88 px; one sentence under the tabs; the holder's cell is filled
@@ -189,6 +218,15 @@ Measured by the PC thread on a copy of the owner's big career (the save never le
 | Opening a tab | nothing computed; a built table is kept until a standing changes |
 | A flight's notes in the save | under 1 KB |
 | The shared file | under 25 KB more at the very most |
+
+Measured 2027-01-02 on the committed fixtures (mono, a cloud machine, so the PC is the one that decides):
+
+| | |
+|---|---|
+| Reading | 2 us a sample, 0.3 to 0.5 ms a flight: 1,000 flights about half a second of work |
+| Links | 137 steps and 14 ms for 67 missions with 359 flights; the longest step, telling the ships apart (`VesselIdentity.Resolve`), 4 ms, so about 10 ms at 1,000 flights. That is over the 2 ms, once after each change |
+| The join and all rules | 50 ms for a third of the fixtures (4,400 steps, the links with them); in the save with 110 flights under 1 ms |
+| Is anything new | 2.5 us a flight at each snapshot |
 
 ## 7. Steps, each a pull request
 
