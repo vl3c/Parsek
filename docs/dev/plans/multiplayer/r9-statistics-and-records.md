@@ -57,7 +57,7 @@ ended. A stretch that runs on past the recording's end is left **open** ("down s
   - Not saved. Lost facts cost time alone. If the measurement (6) says the first reading of a large game takes too long, a cache file goes beside `own/index.cfg`.
   - It works in steps inside the frame time the export already has (`RaceSyncDriver`: 2 ms), 500 samples a step, then one mission a step for the links, then one
     entry a step (`OwnStatsPass`). It gets the frames in which nothing is prepared, derived or frozen. No thread.
-  - **Nothing waits for it.** Until the facts are there a share goes out with the last numbers, and the new ones follow with the next poll (an entry that was not
+  - **Nothing waits for it.** Until the facts are there a share goes out with the last numbers, and the new ones follow in one more share, within a second of the count's end (an entry that was not
     asked keeps its last number, `OwnStats.NotAsked`). In a flight they are counted and go out after it. Milestones, flights
     and the rivals' news are never held back by a statistic. A flight that cannot be read has no facts and one log line.
 

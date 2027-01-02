@@ -143,7 +143,7 @@ namespace Parsek.Tests.Race
         [InlineData(Retake, "the mark is lost with the money", "notScoring=false saveMark=\\S+", "notScoring=false saveMark=none")]
         [InlineData(Retake, "the mark counts before its day", "notScoring=false", "notScoring=true")]
         [InlineData(Retake, "the mark never counts again", "(race25-shared[\\s\\S]*)notScoring=true", "$1notScoring=false")]
-        [InlineData(Retake, "the last share stays here", "copied out seq=3", "copied out seq=2")]
+        [InlineData(Retake, "the last share stays here", "copied out seq=\\d+", "copied out seq=1")]
         [InlineData(NoRetakes, "he takes the first", "names='Ana' ut=43720 (.*seen-first)", "names='Bob' ut=22141 $1")]
         [InlineData(NoRetakes, "his date goes without a word", "p_2{32}@22219\\.65:seen-first:p_1{32}@43760", "")]
         [InlineData(NoRetakes, "the mark names another flight", "seen-first:(p_1{32})@43760", "seen-first:$1@43761")]

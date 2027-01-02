@@ -264,7 +264,7 @@ namespace Parsek
                 syncMemory = new SyncMemory();
                 RaceContentTables.TryGet(session.Link.ContentTableId, out RaceContentTable content);
                 exportSource = new RaceExportSource(syncMemory.Files, GravParameterOf, FlownTree,
-                    OwnVesselForTesting ?? HasOwnVessel, content, session.Link.PartSets) { ReachedBody = ReachedBodyOf, DrawnOn = LoopTailOf, BodyOf = FlightBodyOf };
+                    OwnVesselForTesting ?? HasOwnVessel, content, session.Link.PartSets) { ReachedBody = ReachedBodyOf, DrawnOn = LoopTailOf, BodyOf = BodyForTesting ?? FlightBodyOf };
                 SyncMemory memory = syncMemory;
                 string player = session.Link.PlayerId;
                 exportSource.TheirFlags = () => RaceExportSource.FlagsOfRivals(memory.Board, player);
@@ -308,6 +308,9 @@ namespace Parsek
 
         /// <summary>Stands for <see cref="HasOwnVessel"/> in a test, which has no world.</summary>
         internal Func<bool> OwnVesselForTesting;
+
+        /// <summary>Stands for <see cref="FlightBodyOf"/> in a test, which has no planets; null counts no flight there.</summary>
+        internal Func<string, FlightBody?> BodyForTesting;
 
         /// <summary>
         /// A craft of the player is in the loaded game's world. An asteroid or comet is nobody's, and a ghost

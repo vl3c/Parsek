@@ -133,6 +133,17 @@ namespace Parsek.Tests
             Assert.Equal(1, Said("flights counted: "));
         }
 
+        /// <summary>A new game's first share has every number, so no second one follows it.</summary>
+        [Fact]
+        public void WithoutAFlight_TheyAreThereAtOnce()
+        {
+            OwnStats first = Share();
+            Assert.Empty(first.NotAsked);
+            Assert.Equal(0, Number(first, "landings"));
+            Assert.False(source.CountStats());
+            Assert.Equal(1, Said("flights counted: flights=0 "));
+        }
+
         [Fact]
         public void ACommit_ReadsTheNewFlightAlone()
         {

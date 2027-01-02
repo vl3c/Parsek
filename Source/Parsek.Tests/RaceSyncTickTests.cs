@@ -143,12 +143,18 @@ namespace Parsek.Tests
             int before = source.CountSteps;
             Assert.False(driver.Step());
             Assert.InRange(source.CountSteps, 1, before - 1);
+            Assert.True(driver.HasNumbersToShare);
             source.CountSteps = 2;
             Assert.False(driver.Step());
             Assert.Equal(0, source.CountSteps);
             Assert.Equal(1, Shared());
-            After(driver, 61);
+            Assert.True(driver.HasNumbersToShare);
+            int polls = transport.Polls;
+            After(driver, 1);
             Assert.Equal(2, Shared());
+            Assert.False(driver.HasNumbersToShare);
+            // For them alone the folder is not asked.
+            Assert.Equal(polls, transport.Polls);
             Assert.Equal(2, Own().Latest.Stats.Single().Value);
             for (int minute = 0; minute < 5; minute++)
                 After(driver, 61);

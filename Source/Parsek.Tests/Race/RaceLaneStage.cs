@@ -23,7 +23,7 @@ namespace Parsek.Tests.Race
         private const string Seam = "TestCommands";
         // Short, as in RaceLaneRig.
         private readonly string root = Path.Combine(Path.GetTempPath(), "prs-" + Guid.NewGuid().ToString("N").Substring(0, 12));
-        private readonly ParsekRaceBoot boot = new ParsekRaceBoot();
+        private readonly ParsekRaceBoot boot = new ParsekRaceBoot { BodyForTesting = FlightFactsBodies.Of };
         private readonly List<string> log = new List<string>();
         private RaceLink link;
         private string save;
@@ -461,7 +461,7 @@ namespace Parsek.Tests.Race
                 Assert.True((DateTime.UtcNow - began).TotalSeconds < 20, "the exchange does not end:\n" + string.Join("\n", log));
             }
             while (!TestCommandRaceCommand.IsSyncDone(session.Local.LastSyncRealTime, lastSync,
-                (DateTime.UtcNow - began).TotalSeconds + TestCommandRaceCommand.SyncMinSeconds, session.Sync.Step()));
+                (DateTime.UtcNow - began).TotalSeconds + TestCommandRaceCommand.SyncMinSeconds, session.Sync.Step() || session.Sync.HasNumbersToShare));
             ParsekRaceStageEnd.Tick(session);
             ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildSyncPayload(lastSync,
                 session.Runtime.ReadOwnStanding(), session.Runtime.ReadRivals())));
@@ -573,7 +573,7 @@ namespace Parsek.Tests.Race
             do
             {
                 Thread.Sleep(5);
-                works = session.Sync.Step();
+                works = session.Sync.Step() || session.Sync.HasNumbersToShare;
                 Assert.True((DateTime.UtcNow - began).TotalSeconds < 20, "the exchange does not end:\n" + string.Join("\n", log));
             }
             while (!TestCommandRaceCommand.IsRequestedSyncDone(session.Sync.IsSyncRequested, (DateTime.UtcNow - began).TotalSeconds + 0.5, works));

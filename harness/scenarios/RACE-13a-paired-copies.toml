@@ -49,6 +49,9 @@ tier = "operator"
 # PRE-REGISTERED READINGS:
 #   - PAIR-1 first when both halves read `partner-lost` or a barrier's `waited` is its timeout: that pair is
 #     the same wiring with no race in it. RACE-6 first when a flight step is red.
+#   - the pattern with `own numbers:`: the numbers of a flight are counted after it is shared and go out in one share
+#     more (plan R9), for which `sync` waits. Red there, the `rival1` of `met` and `quiet` may differ too: until
+#     2027-01-02 `sync` did not wait, and the second share fell between the two looks (run 2027-01-02_0325, half b).
 #   - `not copied out: ... io:`: a write into the shared folder met a lock. By this player's own poll or by the
 #     other game's read? Read both logs at that second. The next poll tries again, so the flight still goes
 #     out; the lane is red on purpose, because a player would see "waiting" for a minute.
@@ -188,6 +191,9 @@ required = [
 
   # ---- the flight goes out with every file. A second share from the Space Center finds the files there ----
   "MISSIONMARK label=race13-on-pad ut=[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=([1-9]\\d*) trees=1 [^\\n]* milestones=[1-9]\\d* withoutFlight=0 leftOut=0 [\\s\\S]*?copied out seq=\\1 files=([1-9]\\d*) of=\\3\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=\\2 rivals=1 [\\s\\S]*?MISSIONMARK label=race13-out ut=",
+
+  # ---- and so are the numbers of that flight, in a share of their own after it: what `out` lets the other read is final ----
+  "MISSIONMARK label=race13-on-pad ut=[\\s\\S]*?\\[RaceStats\\] own numbers: seq=(\\d+) rows=[1-9]\\d* repeated=\\d+ notAsked=none\\s[\\s\\S]*?copied out seq=\\1 files=\\d+ of=[1-9]\\d*\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\1 ownFlights=[1-9]\\d* (?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race13-out ut=",
 
   # ---- the other's flight is here with all its files ----
   "rival's standing applied: player=(p_[0-9a-f]{32}) seq=(\\d+) flights=([1-9]\\d*) [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=[1-9]\\d* rivals=1 rival1=\\1,\\2,\\3,([1-9]\\d*)/\\4\\s(?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race13-met ut=",
