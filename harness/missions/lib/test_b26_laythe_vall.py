@@ -926,14 +926,25 @@ class V17SeedTests(unittest.TestCase):
         self.assertGreater(self.PHASE_L0, self.ANCHOR_UT)
 
     def test_the_jump_table_is_derived_from_the_recorded_flight(self):
-        """Every stop is a place in the recorded flight, counted from the launch."""
+        """Every stop is a place in the recorded flight, counted from the launch.
+
+        Cycle 1 has two stops in place of the park epoch: the near watch needs
+        the ghost within 50 km, and at the park epoch it is 110 km away. Both lie
+        past the last recorded segment and before the park epoch, so the ghost is
+        on the same segment-less tail."""
         uts = self._jump_uts(self.m)
-        self.assertEqual(8, len(uts))
-        for cycle in (0, 1):
-            relaunch = self.TOUR_L0 + cycle * self.TOUR_EVERY
-            want = [relaunch + round(off) for off in (
-                self.SEAM_OFF - 180.0, self.SEAM_OFF - 60.0, self.SEAM_OFF + 140.0, self.PARK_OFF)]
-            self.assertEqual(want, uts[cycle * 4:cycle * 4 + 4], cycle)
+        self.assertEqual(9, len(uts))
+        seam_stops = (self.SEAM_OFF - 180.0, self.SEAM_OFF - 60.0, self.SEAM_OFF + 140.0)
+        first = [self.TOUR_L0 + round(off) for off in seam_stops]
+        self.assertEqual(first, uts[:3])
+        tail_off = self.LAST_SEG_END - self.UT0
+        refused, watched = uts[3] - self.TOUR_L0, uts[4] - self.TOUR_L0
+        self.assertLess(tail_off, refused)
+        self.assertLess(refused, watched)
+        self.assertLess(watched, self.PARK_OFF)
+        relaunch = self.TOUR_L0 + self.TOUR_EVERY
+        second = [relaunch + round(off) for off in seam_stops + (self.PARK_OFF,)]
+        self.assertEqual(second, uts[5:])
 
     def test_the_previous_H1_table_overshot_the_real_arrival(self):
         """THE EVIDENCE THAT THE NEW TABLE IS WORTH TRUSTING, kept as a cell
@@ -1014,11 +1025,12 @@ class V17SeedTests(unittest.TestCase):
         apart at this resonance, so the cell pins the period and rejects the
         span; it cannot tell the period from the synodic and does not try."""
         uts = self._jump_uts(self.m)
-        self.assertEqual(8, len(uts))
-        for c1, c2 in zip(uts[:4], uts[4:]):
+        # The three seam stops repeat; the stops after them differ by design.
+        self.assertEqual(9, len(uts))
+        for c1, c2 in zip(uts[:3], uts[5:8]):
             self.assertAlmostEqual(c2 - c1, self.P_VALL_LIVE, delta=1.5)
         # ... and NOT the H3 span cadence the previous table stepped by.
-        self.assertNotAlmostEqual(uts[4] - uts[0], self.UNIT_SPAN, delta=1000.0)
+        self.assertNotAlmostEqual(uts[5] - uts[0], self.UNIT_SPAN, delta=1000.0)
 
     def test_the_printed_cycle_two_seam_matches_the_cadence_it_claims(self):
         # Retained verbatim from the seed era: the header still prints both
@@ -1047,7 +1059,7 @@ class V17SeedTests(unittest.TestCase):
         # and the printed figure must agree with the jumps derived from it
         uts = self._jump_uts(self.m)
         # (the header's seam is the older clock's, 1.3 s later).
-        self.assertAlmostEqual(c2_seam - 180.0, uts[4], delta=2.0)
+        self.assertAlmostEqual(c2_seam - 180.0, uts[5], delta=2.0)
 
     def test_the_ts_ghost_forbid_is_retired_on_BOTH_lanes(self):
         """THE INVERSION of this cell's own pre-flight assertion, which required

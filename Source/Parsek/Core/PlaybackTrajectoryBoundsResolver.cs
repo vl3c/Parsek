@@ -139,6 +139,16 @@ namespace Parsek
                 found = true;
             }
 
+            // A recording that came off another ship is drawn inside its sections only, and its first one can
+            // hold a sample from before its own start (RecordingOptimizer.MeetAtCut, for the ones cut before that).
+            if (found && traj.ParentAnchorRecordingId != null && traj.LoopAnchorVesselId == 0u
+                && traj.TrackSections != null && traj.TrackSections.Count > 0
+                && traj.TrackSections[0].referenceFrame != ReferenceFrame.OrbitalCheckpoint
+                && HasPlayablePayload(traj.TrackSections[0])
+                && traj.TrackSections[0].frames[0].ut == startUT
+                && traj.TrackSections[0].startUT > startUT && traj.TrackSections[0].startUT < endUT)
+                startUT = traj.TrackSections[0].startUT;
+
             // The borrowed samples lead into the trajectory's own payload, so only the start moves.
             if (found && traj is IBorrowedPayloadStart borrowed
                 && borrowed.TryGetBorrowedPayloadStartUT(out double borrowedStartUT)

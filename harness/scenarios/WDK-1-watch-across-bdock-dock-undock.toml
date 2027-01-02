@@ -29,8 +29,16 @@ id = "WDK-1-watch-across-bdock-dock-undock"
 #
 # THE FLIGHT: rewind to the Interceptor separation (rp1, UT 691.87, the dropped probe re-flown
 # as slot 1), a rails warp to UT 8827, watch mode on the docking ship's ghost by index, then 1x
-# across the dock and the undock. The probe is about 75 km from the dock by the save's own
-# orbits at UT 8855.665. It has to COAST there: a TimeJump would shift its epoch and leave it.
+# across the dock and the undock. The probe has to COAST there: one TimeJump over the whole span
+# would shift its epoch and leave it about 1000 km away.
+#
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): a Re-Fly has
+# no far watch, and the probe came to the dock 5.7 degrees ahead of the docked pair, 73.8 to 75.4 km
+# away at the two watch steps (`2026-12-23_0720`; the save's own orbits give the same numbers). So
+# the attempt starts with a short TimeJump, from UT ~692.3 to 717: the jump keeps the probe's place
+# and moves the clock, which puts it about 25 s further back on its orbit for the rest of the
+# coast. By the same orbits it is then 25.8 km away at UT 8840, 26.7 km at 8854.8 and 27.1 km at
+# 8861 (22 to 35 km for any shift from 20 to 35 s).
 #
 # THE ROWS. The committed list keeps the save's order: tree 1 holds nine recordings, so in tree 2
 # be48cb1e (its 13th) is #21, the merged 9e845284 #17, the ship after the undock 7f40e4ac #18 and
@@ -50,7 +58,7 @@ id = "WDK-1-watch-across-bdock-dock-undock"
 # `2026-11-26_2236` and `2026-12-15_2337`.
 #
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
-#   1 reuse: LSD-1's host, RF-8's rewind recipe. 2 waits: explicit-UT WarpToUT only (the 165 s rails coast
+#   1 reuse: LSD-1's host, RF-8's rewind recipe. 2 waits: explicit-UT WarpToUT only, after the nudge (the 165 s rails coast
 #   is the price of a real position). 3 dwells: none.
 #   4 burns: none. 5 b5 coasts: none. 6 fail fast: every seam verb refuses in one frame.
 #   7 count: no [expectations.recordings] (nothing but the re-fly coast is recorded).
@@ -83,8 +91,10 @@ steps = [
   # ghost chains, the await until the re-fly recorder is live, so the jump never runs first.
   { cmd = "ListHandles",       args = { kind = "chains" },                                    expect = "OK" },
   { cmd = "RecordingState",    args = { awaitRecorderLive = "refly" },                        expect = "OK" },
-  # A warp, never TimeJump: the jump shifts the live vessel's epoch and leaves it where it
-  # is, about 1000 km from the dock. Rails at 50x for 8135 s (the parking orbit's altitude cap).
+  # The nudge of 25 s that brings the probe within the 50 km near watch at the dock (header).
+  { cmd = "TimeJump",          args = { ut = "717" },                                         expect = "OK", budget = 120 },
+  # The rest is a warp, never TimeJump: over the whole span the jump would leave the probe where it
+  # is, about 1000 km from the dock. Rails at 50x for 8110 s (the parking orbit's altitude cap).
   { cmd = "WarpToUT",          args = { ut = "8827" },                                        expect = "OK", budget = 540 },
   # At 1x: the ghost is spawned and placed before the watch asks for it.
   { cmd = "WarpToUT",          args = { ut = "8840", maxRate = "1" },                         expect = "OK", budget = 120 },
@@ -114,7 +124,10 @@ required = [
   "recordingstate recording=true tree=\\S+ points=[0-9]+ scene=FLIGHT awaitRecorderLive=refly reFlyMarker=true",
   # The warp ends about 0.2 s before its target, so the target is what is pinned.
   "warptout complete reachedUT=882[67][^\\r\\n]* ut=8827 [^\\r\\n]*ladder=auto",
+  "timejump complete reachedUT=71[0-9]",
   "enterwatchmode complete: index=21 recId=be48cb1e00854ae99cb77045cd996d56",
+  # The near watch, and how far it reached (computed 25.8 km): past 50 km a Re-Fly has no watch.
+  "Watch loop-phase decision: rec=#21 .*farWatch=F phaseDist=[1-4][0-9]\\.[0-9]km",
   # THE SUBJECT (WatchModeController.TryCommitWatchSessionStart): the docking ship's own guid,
   # so a split that moved the index cannot pass on another vessel.
   "\\[Watch\\] Watch session identity: #21 \"Kerbal X\" id=be48cb1e00854ae99cb77045cd996d56 identity=7b0f6fc6d76547c48de87f1fe6d92227",

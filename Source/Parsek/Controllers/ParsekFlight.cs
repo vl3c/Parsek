@@ -2305,12 +2305,42 @@ namespace Parsek
             };
         }
 
+        // What a far watch took along of a recorded supply run (a mined one's proof), held from a far watch's hand-over until the ship's recording
+        // goes on (FarWatchRunCarry). It lives with the scene: a load drops it, and the run stays unproven.
+        private FarWatchRunCarry farWatchRunCarry;
+
+        /// <summary>Keeps what the recorder took at the hand-over; a recorder that took nothing changes nothing.</summary>
+        private void HoldFarWatchRunCarry()
+        {
+            FarWatchRunCarry taken = recorder?.RunCarryForFarWatch;
+            if (taken == null)
+                return;
+            farWatchRunCarry = taken;
+            ParsekLog.Info("Recorder", "RouteRunManifest held for the far watch: recording=" + taken.RecordingId);
+        }
+
+        private void DropFarWatchRunCarry(string reason)
+        {
+            if (farWatchRunCarry == null)
+                return;
+            ParsekLog.Info("Recorder", "RouteRunManifest no longer held for the far watch: recording="
+                + farWatchRunCarry.RecordingId + " reason=" + reason);
+            farWatchRunCarry = null;
+        }
+
+        /// <summary>The far watch's tick: a cheat that makes drills work for nothing counts here too.</summary>
+        internal void NoteFreeInputsCheatForFarWatch()
+        {
+            farWatchRunCarry?.NoteFreeInputsCheat(FlightRecorder.IsFreeInputsCheatOn());
+        }
+
         /// <summary>
         /// The ship's structure changed while the drone held focus (design-far-watch.md 7.4):
         /// the run manifest its background recording kept across the hand-over is voided.
         /// </summary>
         internal void VoidShipRunManifestForFarWatch(uint shipPid, int partsAtHandover, int partsNow)
         {
+            DropFarWatchRunCarry("ship-changed");
             string recId = null;
             if (activeTree != null)
                 activeTree.BackgroundMap.TryGetValue(shipPid, out recId);
@@ -2327,6 +2357,7 @@ namespace Parsek
         /// </summary>
         internal void VoidShipRunManifestForEndSpawnSwitch(uint shipPid)
         {
+            DropFarWatchRunCarry("end-spawn-switch");
             string recId = null;
             if (activeTree != null)
                 activeTree.BackgroundMap.TryGetValue(shipPid, out recId);
@@ -3477,7 +3508,7 @@ namespace Parsek
         internal bool IsGhostWithinVisualRange(int index) => watchMode.IsGhostWithinVisualRange(index);
 
         /// <summary>
-        /// A Watch button's range term (design-far-watch.md 12.2): inside today's 200 km watch
+        /// A Watch button's range term (design-far-watch.md 12.2): inside today's 50 km watch
         /// range, or past it where a far watch can start. While a far watch runs it is the W
         /// decision alone (the active vessel is the drone, so today's range reads the wrong
         /// vessel). <paramref name="farRefusal"/> is the hover reason when the far watch refuses.
@@ -3605,14 +3636,6 @@ namespace Parsek
             if (!(distanceToShip >= FarWatchGroundView.EnterDistanceMeters)
                 || FarWatchDecisions.IsUnknownDistance(distanceToShip) || !IsGhostOnShipBody(index))
                 return false;
-            // A supply run that mines while it is recorded keeps its proof only in a near watch.
-            if (recorder != null && (farWatch == null || farWatch.State == FarWatchState.Idle)
-                && recorder.FarWatchWouldLoseMinedRun())
-            {
-                ParsekLog.VerboseRateLimited("FarWatch", "ground-view-mined-run",
-                    "near watch kept over a low ghost: the recorded supply run has mined", 30.0);
-                return false;
-            }
             GhostPlaybackState gs = WatchedGhostStateForFarWatch(index);
             if (gs == null || gs.ghost == null || string.IsNullOrEmpty(gs.lastInterpolatedBodyName))
                 return false;
@@ -3674,7 +3697,7 @@ namespace Parsek
             return ((Vector3d)ghost.position - ship.GetWorldPos3D()).magnitude;
         }
 
-        /// <summary>Watch entry with the 200 km entry guard skipped (the drone is moved to the ghost).</summary>
+        /// <summary>Watch entry with the 50 km entry guard skipped (the drone is moved to the ghost).</summary>
         internal void EnterWatchModeForFarWatch(int index) => watchMode.EnterWatchModeForFarWatch(index);
 
         /// <summary>

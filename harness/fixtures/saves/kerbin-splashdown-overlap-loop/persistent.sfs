@@ -1194,7 +1194,7 @@ GAME
 	{
 		version = 1.12.5
 		UT = 1276.6235614006234
-		activeVessel = 2
+		activeVessel = 1
 		mapViewFiltering = -1026
 		commNetUIModeTracking = Network
 		commNetUIModeFlight = Path
@@ -1325,8 +1325,8 @@ GAME
 			persistentId = 2708531065
 			name = #autoLOC_501232
 			type = Ship
-			sit = LANDED
-			landed = True
+			sit = ORBITING
+			landed = False
 			skipGroundPositioning = False
 			skipGroundPositioningForDroppedPart = False
 			vesselSpawning = False
@@ -1339,10 +1339,10 @@ GAME
 			lastUT = 1276.6235614006234
 			distanceTraveled = 1345297.9686857467
 			root = 0
-			lat = -0.12039427646756619
-			lon = 86.697704505109499
-			alt = 152.47606834024191
-			hgt = 0.553095758
+			lat = 0.0328524750362
+			lon = -167.466459008
+			alt = 82119.7531901
+			hgt = -1
 			nrm = -4.24087048E-05,1.00000012,4.86373901E-05
 			rot = -0.0156544372,0.689321339,0.723462939,-0.034532316
 			CoM = 1.28895044E-06,0.126612529,4.47034836E-08
@@ -1363,12 +1363,12 @@ GAME
 			cMod = 0
 			ORBIT
 			{
-				SMA = 300859.06923154864
-				ECC = 0.99479644749707807
+				SMA = 682000.0
+				ECC = 0.001
 				INC = 0.12039482270384154
-				LPE = 89.999463176403808
+				LPE = 116.004763396
 				LAN = 288.02523660385742
-				MNA = 3.1415926747498246
+				MNA = 4.53686718954
 				EPH = 1276.6235614006234
 				REF = 1
 			}
@@ -2768,7 +2768,7 @@ GAME
 			pid = e48897b58b624981b539b480c061cd90
 			persistentId = 1013365558
 			name = Kerbal X Debris
-			type = Ship
+			type = Debris
 			sit = LANDED
 			landed = True
 			skipGroundPositioning = False

@@ -1550,7 +1550,7 @@ flown for in a 1x stretch, every end watched at 1x just before and just after it
 from a flight has no such save: `--no-rewatch`. A flight a supply route was made from cannot be looped by hand, so stage a career with
 `stage_local_fixture.py --drop-routes` and give that staged copy as `--save-dir`. `--resumes` is for a ship in focus whose recording goes on after a load. Lanes go to
 `scenarios/local/`, which git ignores: a lane of a private save is not committed. `--focus-pid` names the ship the loop is
-seen from: far from the path (a watch ends by itself within 150 km of it, `GhostNearShip`, which the lane forbids), not on the ground (it is
+seen from: far from the path (a watch ends by itself within 30 km of it, `GhostNearShip`, which the lane forbids), not on the ground (it is
 put down anew after every watch; the tool refuses such a ship), and with no docking port beside another one's, or the watch is refused
 (`unsafe:DockingCapture`). Where the save has no such ship, `--focus-away` puts the one in focus on an orbit round the Sun first
 (`CheatTeleport op=orbit-direct`), with `--resumes` when its recording goes on after the load.

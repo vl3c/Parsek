@@ -5391,8 +5391,8 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     # FW-25's host, the same builder: the capsule on FW-4's arc re-timed for the snap-back.
     RECORDED_FIXTURES["kerbin-splashdown-pod-snapback"] = RECORDED_FIXTURES["kerbin-splashdown-recorded"]
     # FW-30's host, built by harness/tools/build_kerbin_splashdown_overlap_loop.py: the source with
-    # W1's Kerbal X loopPlayback / loopIntervalSeconds values set to a 600 s overlap loop; every
-    # other byte and every recording sidecar stay the source's (gated by
+    # W1's Kerbal X set to an overlap loop and the capsule put on an 82 km orbit as the active
+    # ship; every other byte and every recording sidecar stay the source's (gated by
     # lib/test_kerbin_splashdown_overlap_loop.py), so it pins its source's payload.
     RECORDED_FIXTURES["kerbin-splashdown-overlap-loop"] = RECORDED_FIXTURES["kerbin-splashdown-recorded"]
     # FW-15's host, built by harness/tools/build_refly_a_recorded_replay_scope.py: the source

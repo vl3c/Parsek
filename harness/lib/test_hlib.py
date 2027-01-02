@@ -28717,6 +28717,8 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         "RSC-19-heavy-station-from-the-owners-game.toml",
         # HCL-1, 2027-01-01. The same host; its subject is whether the game goes on after a load.
         "HCL-1-heavy-career-loaded-again-and-again.toml",
+        # HCL-2, 2027-01-02. The same host and subject, with a fresh game for every load.
+        "HCL-2-heavy-career-first-load-of-a-fresh-game.toml",
         # CLG-1, 2026-12-27. The host is the owner's whole career (`career-loops`); its subject is
         # the ghosts of a loop and a rewatch, and it adds no recording.
         "CLG-1-career-mun-landing-loop-and-rewatch.toml",

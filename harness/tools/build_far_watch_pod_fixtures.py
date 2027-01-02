@@ -52,12 +52,12 @@ LAN / MNA / EPH as below (INC and REF stay the source's).
     at SAVE_UT.
 
   kerbin-splashdown-pod-snapback (FW-25): the same arc, with its h_safe crossing at
-    SNAPBACK_CROSSING_UT = 22020 and its periapsis at SNAPBACK_PERIAPSIS_INERTIAL_LONGITUDE
-    (162 deg), which puts the capsule about 101 km up and about 114 km from the ascent ghost
-    when FW-25 starts the near watch at UT 21590, flying east faster than the ghost, so the
-    distance passes 190 km (the takeover, refused: the crossing is about 350 s away, inside
-    600 s) and then 200 km (the near watch's cutoff, the snap-back message) about 100 s
-    later, the capsule above the air throughout (the test file recomputes it).
+    SNAPBACK_CROSSING_UT = 21790 and its periapsis at SNAPBACK_PERIAPSIS_INERTIAL_LONGITUDE
+    (104.25 deg), which puts the capsule about 80 km up and 45 km from the climbing ghost
+    when FW-25 starts the near watch at UT 21700, flying east faster than the ghost, so the
+    distance passes 50 km (the takeover, refused: the crossing is about a minute away, inside
+    600 s) and then 55 km (the near watch's cutoff, the snap-back message) about 10 s
+    later, the capsule above h_safe throughout (the test file recomputes it).
 
 THE FRAME. KSP's inertial longitude is LAN + LPE + true anomaly (for these near-equatorial
 conics) and body-fixed longitude = inertial longitude - Kerbin's rotation angle,
@@ -117,11 +117,12 @@ CROSSING_UT = 22490.0
 PERIAPSIS_INERTIAL_LONGITUDE = 46.0
 
 # FW-25 (the snap-back): the same 60 x 106.4 km arc, timed and turned so the capsule flies
-# east above the air about 114 km from the ascent ghost at the near watch's start and draws
-# away from it past 200 km about 100 s later, while its fall through h_safe is about 350 s
-# after the 190 km takeover attempt (inside RefuseDangerWithinSeconds, so it is refused).
-SNAPBACK_CROSSING_UT = 22020.0
-SNAPBACK_PERIAPSIS_INERTIAL_LONGITUDE = 162.0
+# east above the climbing ghost, 45 km from it at the near watch's start, and draws away from it
+# past 50 km about 30 s later, while its fall through h_safe is about a minute after the takeover
+# attempt (inside RefuseDangerWithinSeconds, so it is refused). No arc of this shape leaves more:
+# within 50 km of a ghost still inside the air the capsule is about to enter it too.
+SNAPBACK_CROSSING_UT = 21790.0
+SNAPBACK_PERIAPSIS_INERTIAL_LONGITUDE = 104.25
 
 
 def _read(path: str) -> bytes:
