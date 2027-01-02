@@ -74,7 +74,7 @@ namespace Parsek
             bool fliesOn = !end.HasValue || end == TerminalState.Docked || end == TerminalState.Boarded;
             if (!isOnTheGround && (fliesOn || end == TerminalState.Orbiting || end == TerminalState.SubOrbital)
                 && RecordedEndOrbit.TryBuild(flight, out orbit, out _, out _, bodies)
-                && (end != TerminalState.SubOrbital || LeavesTheSun(flight, orbit, bodies)) && IsFlown(orbit, flight.EndUT, untilUT, fliesOn, bodies, out double coastsUntilUT))
+                && (end != TerminalState.SubOrbital || LeavesTheSun(orbit, flight.EndUT, bodies(orbit.bodyName))) && IsFlown(orbit, flight.EndUT, untilUT, fliesOn, bodies, out double coastsUntilUT))
             {
                 drawnUntilUT = coastsUntilUT;
                 return Coasts;
@@ -88,17 +88,15 @@ namespace Parsek
             return Stands;
         }
 
-        // Such a ship stays on its open orbit, as the own one does (EscapingEnding.HoldEnding). One that leaves a
-        // planet goes on around the next body, which that orbit does not say.
-        private static bool LeavesTheSun(IPlaybackTrajectory flight, OrbitSegment orbit, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+        // Such a ship stays on its open orbit, as the own one does (EscapingEnding.HoldEnding, whose rule this is). One
+        // that leaves a planet goes on around the next body, which that orbit does not say.
+        private static bool LeavesTheSun(OrbitSegment orbit, double endUT, UnrecordedCoastBridge.BridgeBody? body)
         {
-            UnrecordedCoastBridge.BridgeBody? body = bodies(orbit.bodyName);
-            return body.HasValue && double.IsPositiveInfinity(body.Value.SphereOfInfluence)
-                && EscapingEnding.Is(flight.TerminalStateValue, orbit, flight.EndUT, new RecordingOptimizer.BodyFacts
-                {
-                    Known = true, Radius = body.Value.Rotation.Radius, AtmosphereDepth = body.Value.AtmosphereTop,
-                    SoiRadius = body.Value.SphereOfInfluence, GravParameter = body.Value.Rotation.GravParameter,
-                });
+            if (!body.HasValue || !double.IsPositiveInfinity(body.Value.SphereOfInfluence) || !(orbit.eccentricity > 1.0))
+                return false;
+            double a = orbit.semiMajorAxis;
+            return a * (1.0 - orbit.eccentricity) > body.Value.Rotation.Radius + body.Value.AtmosphereTop
+                || orbit.meanAnomalyAtEpoch + Math.Sqrt(body.Value.Rotation.GravParameter / Math.Abs(a * a * a)) * (endUT - orbit.epoch) > 0.0;
         }
 
         // An orbit that comes down is no coast, unless the flight is known to have ended on it.

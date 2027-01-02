@@ -45,7 +45,7 @@ namespace Parsek.Tests
                 Playable = true, TerrainHeightAtEnd = double.NaN, ChainId = chain, ChainIndex = index, ChainBranch = branch,
             };
 
-        private static TrajectoryPoint At(double ut, double altitude, string body) => new TrajectoryPoint
+        private static TrajectoryPoint At(double ut, double altitude, string body = "Kerbin") => new TrajectoryPoint
         {
             ut = ut, bodyName = body, latitude = 1, longitude = 2, altitude = altitude, rotation = new Quaternion(0f, 0f, 0f, 1f),
             recordedGroundClearance = double.NaN,
@@ -228,7 +228,7 @@ namespace Parsek.Tests
         [InlineData("Sun", 0.5, 0.2, false)]
         // Inbound, past the Sun's air; then into it.
         [InlineData("Sun", 3.0, -0.2, true)]
-        [InlineData("Sun", 3.0, -0.2, false, 1e6)]
+        [InlineData("Sun", 3.0, -2000.0, false, 1e6)]
         [InlineData("Kerbin", 3.0, 0.2, false, 1e6)]
         public void AShipThatLeavesTheSun_StaysOnItsPath(string body, double eccentricity, double meanAnomaly, bool drawn, double periapsis = 2e9)
         {

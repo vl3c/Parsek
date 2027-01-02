@@ -555,6 +555,7 @@ namespace Parsek.Tests
             }
             Collect(PublicGhostProjection.Vessel);
             shared.UnionWith(PartPaint.Rows.SelectMany(row => PublicGhostProjection.FieldsOf(row.Module)));
+            shared.UnionWith(PublicGhostProjection.FieldsOf(SupercavityModule.DrawerModuleName));
             asked.ExceptWith(shared);
             string undecided = string.Join(" ", asked.Except(NotOfASavedCraft));
             Assert.True(undecided == "", "Read by the ghost, neither shared nor listed: " + undecided);

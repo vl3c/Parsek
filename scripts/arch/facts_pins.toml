@@ -72,7 +72,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 406
+bound = 405
 keys = [
     "Parsek.AlarmShipLinks::get_Rows()",
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
@@ -317,7 +317,6 @@ keys = [
     "Parsek.ParsekGameModeGate::FormatBackupHoldLogLine(string,GameScenes,string)",
     "Parsek.ParsekKSC::GetCareerLedgerAdvanceReasonForKscUT(float64,float64,float64)",
     "Parsek.ParsekKSC::GetLoopIntervalSeconds(Parsek.Recording,int32)",
-    "Parsek.ParsekKSC::ShouldShowInKSC(Parsek.Recording)",
     "Parsek.ParsekKSC::TryComputeLoopUT(Parsek.Recording,float64,float64&,int64&,bool&,int32)",
     "Parsek.ParsekKSC::TryGetLoopSchedule(Parsek.Recording,int32,float64&,float64&,float64&,float64&)",
     "Parsek.ParsekLog::ResetTestOverrides()",
@@ -541,8 +540,8 @@ keys = [
     "Parsek.MissionLoopUnitBuilder::TurnBothWays",
     "Parsek.MissionPeriodicity::ExtractConstraints",
     "Parsek.MissionStore::ReconcileSelections",
+    "Parsek.MissionTour::AimsAtItsMoons",
     "Parsek.MoonBends::Aimed",
-    "Parsek.MoonBends::TryRead",
     "Parsek.MoonTurn::ReadTourShare",
     "Parsek.ParsekFlight::ApplyCapturedLogisticsMetadataToRecording",
     "Parsek.ParsekFlight::ApplyZoneRenderingImpl",
