@@ -245,6 +245,8 @@ Not released yet.
   text field they still type. (WARP-KEYS-OVER-PARSEK-WINDOWS)
 - **A looped or supply ship on its way no longer jumps when its station is pushed,** and is still in
   its place after a save and load. (SHIP-UNDER-WAY-STEPS-WHEN-ITS-STATION-IS-PUSHED)
+- **A supply ship whose first station is pushed brings its cargo when it docks at the next one,** not
+  days before or after. (LOOP-MISSES-A-STATION-PUSHED-WHILE-ON-ITS-WAY)
 - **A click anywhere on a supply route's row opens or closes its details,** except on its buttons.
   The details now start with the next launch, above what each run delivers.
 - **The Create Route and Trim Route windows no longer list the cargo twice:** it stays in the Cargo

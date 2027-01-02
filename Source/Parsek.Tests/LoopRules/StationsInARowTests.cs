@@ -29,7 +29,7 @@ namespace Parsek.Tests.LoopRules
         }
 
         // "pad", "g:Ike" (its ground), "o:Ike:50" (two laps of an orbit there), or a station "D:Duna:100:3:0.05": its name, its body, its height in km, its tilt and its stretch.
-        private static Stop StopAt(string at)
+        internal static Stop StopAt(string at)
         {
             string[] said = at.Split(':');
             double Number(int i) => said.Length > i ? double.Parse(said[i], CultureInfo.InvariantCulture) : 0.0;
