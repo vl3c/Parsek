@@ -3356,13 +3356,8 @@ namespace Parsek
                 && WaitsForDamageAtKsc(recIdx, rec, Planetarium.GetUniversalTime()))
                 return;
 
-            // A ship whose place is taken is asked about again, but not every frame.
-            if (VesselSpawner.WaitsForNextAsk(rec))
-                return;
-
-            // Dedup: only attempt once per recording per scene session.
             // No logging — this fires every frame for every past-end recording (O(N*fps)).
-            if (rec.RecordingId != null && !kscSpawnAttempted.Add(rec.RecordingId))
+            if (!TakeEndSpawnTurn(rec, kscSpawnAttempted))
                 return;
 
             // Use the KSC-specific eligibility check
@@ -3392,8 +3387,22 @@ namespace Parsek
                     "KSCSpawn", "SPACECENTER", recIdx, rec, Planetarium.GetUniversalTime(), true);
 
             RunKscEndSpawn(rec, recIdx);
+            GiveTurnBackWhileItWaits(rec, kscSpawnAttempted);
+        }
+
+        /// <summary>
+        /// May the end spawn of <paramref name="rec"/> run now? Once per recording and scene
+        /// (<paramref name="attempted"/>), and a ship whose place is taken more than once, but not every
+        /// frame (<see cref="SpawnPlaceWait"/>).
+        /// </summary>
+        internal static bool TakeEndSpawnTurn(Recording rec, HashSet<string> attempted)
+            => !VesselSpawner.WaitsForNextAsk(rec) && (rec.RecordingId == null || attempted.Add(rec.RecordingId));
+
+        /// <summary>After the spawn ran: a ship that waits for its place has not had its one turn.</summary>
+        internal static void GiveTurnBackWhileItWaits(Recording rec, HashSet<string> attempted)
+        {
             if (VesselSpawner.WaitsForItsPlace(rec) && rec.RecordingId != null)
-                kscSpawnAttempted.Remove(rec.RecordingId);
+                attempted.Remove(rec.RecordingId);
         }
 
         /// <summary>Test seam replacing the Space Center end-spawn body (rec, recIdx, replacement in progress or null).</summary>

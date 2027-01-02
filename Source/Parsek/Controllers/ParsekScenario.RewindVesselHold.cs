@@ -741,6 +741,13 @@ namespace Parsek
             return ReFlyInvokeHold.CollectRescuePickupClaims(crewed, ledgerActions, rewindUT, rowReplays, out skipped);
         }
 
+        /// <summary>A held ship is due, and it has not been asked about yet or the time to ask again has
+        /// come.</summary>
+        internal static bool ShouldAskDueHolds(double currentUT)
+            => RewindVesselHold.HasDueRescuePod(RewindVesselHold.Holds, currentUT)
+                && (RewindVesselHold.HasDueHoldNotYetAsked(RewindVesselHold.Holds, currentUT)
+                    || SpawnPlaceWait.IsDue(HeldShipsAskKey));
+
         /// <summary>
         /// Brings back every rescue pod whose pickup the clock has reached as the empty
         /// derelict the committed timeline left (<see cref="RewindVesselHold.ReleaseDueRescuePods"/>), in every scene
@@ -754,9 +761,7 @@ namespace Parsek
         /// </summary>
         private static void ReleaseDueRescuePods(double currentUT)
         {
-            if (!RewindVesselHold.HasDueRescuePod(RewindVesselHold.Holds, currentUT)) return;
-            if (!RewindVesselHold.HasDueHoldNotYetAsked(RewindVesselHold.Holds, currentUT)
-                && !SpawnPlaceWait.IsDue(HeldShipsAskKey)) return;
+            if (!ShouldAskDueHolds(currentUT)) return;
             // A Warp to Real has moved the clock here and puts the player beside the ship in the next frame.
             if (TimeJumpManager.HasPendingPlacement) return;
             List<ProtoVessel> protoVessels = HighLogic.CurrentGame?.flightState?.protoVessels;
@@ -795,7 +800,7 @@ namespace Parsek
             }
         }
 
-        private const string HeldShipsAskKey = "held-ships";
+        internal const string HeldShipsAskKey = "held-ships";
 
         /// <summary>Where the ship of <paramref name="hold"/> can stand now (<see cref="VesselSpawner.AskHeldShipPlace"/>).
         /// A question that fails is no "free": the ship waits and is asked about again.</summary>

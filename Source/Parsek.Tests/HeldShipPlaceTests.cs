@@ -308,6 +308,35 @@ namespace Parsek.Tests
             finally { VesselNameStore.ResetForTesting(); }
         }
 
+        // ---- when the release pass runs ----
+
+        [Fact]
+        public void ADueShipIsAskedAtOnce_AWaitingOneByTheClock()
+        {
+            float now = 50f;
+            SpawnPlaceWait.RealTimeOverrideForTesting = () => now;
+            SpawnPlaceWait.VesselCountOverrideForTesting = () => 4;
+            try
+            {
+                RewindVesselHold.Replace(new List<RewindVesselHold.Hold> { Held(500) }, "test");
+                Assert.False(ParsekScenario.ShouldAskDueHolds(499));
+                Assert.True(ParsekScenario.ShouldAskDueHolds(500));
+                SpawnPlaceWait.NoteAsked(ParsekScenario.HeldShipsAskKey);
+                RewindVesselHold.Holds[0].WaitsForPlace = true;
+                Assert.False(ParsekScenario.ShouldAskDueHolds(501));
+                now += SpawnPlaceWait.RetrySeconds;
+                Assert.True(ParsekScenario.ShouldAskDueHolds(506));
+                // Another ship becomes due meanwhile: it does not wait for the clock of the first.
+                SpawnPlaceWait.NoteAsked(ParsekScenario.HeldShipsAskKey);
+                RewindVesselHold.Hold second = Held(507);
+                second.Entry.Pid = 5u;
+                RewindVesselHold.Replace(new List<RewindVesselHold.Hold> { RewindVesselHold.Holds[0], second }, "test");
+                Assert.False(ParsekScenario.ShouldAskDueHolds(506));
+                Assert.True(ParsekScenario.ShouldAskDueHolds(507));
+            }
+            finally { SpawnPlaceWait.ResetForTesting(); }
+        }
+
         // ---- the release pass fails ----
 
         [Fact]
@@ -368,7 +397,7 @@ namespace Parsek.Tests
         {
             string release = SourceScanText.ReadCode(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "Parsek", "Controllers", "ParsekScenario.RewindVesselHold.cs"));
-            Assert.Contains("&& !SpawnPlaceWait.IsDue(HeldShipsAskKey)) return;", release);
+            Assert.Contains("if (!ShouldAskDueHolds(currentUT)) return;", release);
             Assert.Contains("SpawnPlaceWait.NoteAsked(HeldShipsAskKey);", release);
             Assert.DoesNotContain("frameCount", release);
             Assert.Contains("RewindVesselHold.KeepDueHoldsWaiting(currentUT)", release);

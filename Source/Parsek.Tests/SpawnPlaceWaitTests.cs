@@ -155,6 +155,38 @@ namespace Parsek.Tests
         [Fact]
         public void TheSpotBesideIsNeverOnALaunchSite()
         {
+            // A taken place just outside the circle of the launch pad, on each side: nearest spots are in it.
+            const double padLat = HomeSpaceCenter.StockPadLatitude, padLon = HomeSpaceCenter.StockPadLongitude;
+            const double off = (SpawnCollisionDetector.DefaultKscExclusionRadiusMeters + 2.0) * 180.0 / (Math.PI * R);
+            LaunchSiteExclusionZones.AltSiteCirclesOverrideForTesting = () => new List<LaunchSiteCircle>();
+            try
+            {
+                int refused = 0;
+                bool OnSite(double la, double lo)
+                {
+                    bool on = VesselSpawner.IsOnLaunchSite("Kerbin", true, R, la, lo);
+                    if (on) refused++;
+                    return on;
+                }
+                Assert.True(OnSite(padLat, padLon));
+                Assert.False(VesselSpawner.IsOnLaunchSite("Mun", false, R, padLat, padLon));
+                refused = 0;
+                foreach (var side in new[] { (off, 0.0), (-off, 0.0), (0.0, off), (0.0, -off) })
+                    foreach (bool goodGround in new[] { true, false })
+                    {
+                        double lat = padLat + side.Item1, lon = padLon + side.Item2;
+                        var there = new List<LandedSpot> { new LandedSpot(lat, lon, default, takesPlace: true) };
+                        SpawnCollisionDetector.DeOverlapResult spot = VesselSpawner.ResolveLandedDeOverlap(
+                            lat, lon, there, new List<LandedSpot>(), R, default,
+                            (la, lo) => new SpawnCollisionDetector.SideSpot { Usable = !OnSite(la, lo) && goodGround }, OnSite);
+                        Assert.True(spot.Nudged && !spot.Exhausted);
+                        Assert.False(VesselSpawner.IsOnLaunchSite("Kerbin", true, R, spot.Latitude, spot.Longitude));
+                    }
+                Assert.True(refused > 0);
+            }
+            finally { LaunchSiteExclusionZones.AltSiteCirclesOverrideForTesting = null; }
+
+            // Text only: the live search asks that question of each spot.
             string beside = Code("Controllers", "VesselSpawner.SpotBeside.cs");
             Assert.Contains("if (IsOnLaunchSite(body, atLat, atLon)) { onLaunchSite++; return spot; }", beside);
             Assert.Contains("=> IsOnLaunchSite(body, atLat, atLon) || MeetsLoadedShip(", beside);
@@ -222,6 +254,37 @@ namespace Parsek.Tests
             Assert.False(CoexistingTreeSiblingSpawn.IsOfOwnFlight(null, 50u, stageGuid));
         }
 
+        // ---- the Space Center ----
+
+        [Fact]
+        public void AtTheSpaceCenter_AWaitingShipIsTriedAgainEveryFiveSeconds_AnyOtherOnce()
+        {
+            var attempted = new HashSet<string>();
+            Recording waits = Lander(), once = Lander("rec-once");
+            int spawns = 0;
+            bool taken = true;
+            void Frame(Recording rec)
+            {
+                if (!ParsekKSC.TakeEndSpawnTurn(rec, attempted)) return;
+                spawns++;
+                if (rec == waits && taken) VesselSpawner.WaitForItsPlace(rec, 0, "Base", "no clear spot");
+                ParsekKSC.GiveTurnBackWhileItWaits(rec, attempted);
+            }
+            for (int i = 0; i < 101; i++, now += 0.1f) Frame(waits);
+            Assert.InRange(spawns, 2, 3);
+            spawns = 0;
+            for (int i = 0; i < 101; i++, now += 0.1f) Frame(once);
+            Assert.Equal(1, spawns);
+
+            taken = false;
+            spawns = 0;
+            now += 5f;
+            waits.CollisionBlockCount = 0;   // what a free place does
+            Frame(waits);
+            Frame(waits);
+            Assert.Equal(1, spawns);
+        }
+
         // ---- the live halves ----
 
         private static string Code(string module, string file) => SourceScanText.ReadCode(Path.Combine(
@@ -241,7 +304,7 @@ namespace Parsek.Tests
             Assert.Contains("if (deOverlap.Exhausted)", ksc);
             Assert.Contains("VesselSpawner.TakePlaceOffTheGround(", ksc);
             Assert.Contains("VesselSpawner.TakeCopyPlace(", ksc);
-            Assert.Contains("if (VesselSpawner.WaitsForItsPlace(rec) && rec.RecordingId != null)\n                kscSpawnAttempted.Remove(rec.RecordingId);", ksc);
+            Assert.Contains("RunKscEndSpawn(rec, recIdx);\n            GiveTurnBackWhileItWaits(rec, kscSpawnAttempted);", ksc);
             string respawn = Code("Controllers", "VesselSpawner.Respawn.cs");
             Assert.Contains("if (!placeAsked && !TakeCopyPlace(rec, -1, ref snapshot, \"snapshot-place\"))\n                return 0;", respawn);
         }

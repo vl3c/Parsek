@@ -221,7 +221,7 @@ namespace Parsek.Tests
             string source = FarWatchMunFixTests.Read("Controllers/ParsekKSC.cs");
             int body = source.IndexOf("void TrySpawnAtRecordingEnd(", StringComparison.Ordinal);
             int wait = source.IndexOf("&& WaitsForDamageAtKsc(", body, StringComparison.Ordinal);
-            int latch = source.IndexOf("kscSpawnAttempted.Add(", body, StringComparison.Ordinal);
+            int latch = source.IndexOf("TakeEndSpawnTurn(rec, kscSpawnAttempted)", body, StringComparison.Ordinal);
             Assert.True(body > 0 && wait > body && latch > wait);
         }
 
