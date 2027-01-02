@@ -162,7 +162,7 @@ These are binding. Quotes are the owner's words.
 - A first is announced on screen only when a rival is involved (beaten, lost to, or tied with
   in the very same second); a first no rival had reached shows only on the board (Q-14; 7.8).
 - After the end date only final results are announced: one "The game has ended" message, and a
-  message when a late file changes the final board (Q-16; 7.8, 7.10).
+  message when a late file changes the final score (Q-16; 7.8, 7.10).
 - One message an hour before the end date and one when it passes, in every scene, also in a flight
   (owner, 2026-12-28; 7.10).
 - If the stock plaque window cannot show a rival flag's text (spike S7), one small Parsek popup
@@ -201,7 +201,7 @@ These are binding. Quotes are the owner's words.
   achieved instead of using this tie mechanism; it's simpler and more realistic". The
   earliest second holds the first with full points. There are no same-day ties; only the
   very same second is shared, its points split exactly among those players. Players level on
-  total points on the final board are joint winners, with no tiebreak step. The day length
+  total points on the final score are joint winners, with no tiebreak step. The day length
   now only sets how dates are displayed. The owner accepted the costs knowingly (6.6).
 - With "no retakes" on, any real, clean rival flight to a milestone that your game had
   already seen blocks you from taking that first earlier, even if that flight itself won
@@ -437,7 +437,7 @@ which end-game stage"). Built 2026-12-29 (7.10 "Stages", R7-16):
   values were edited stay guarded, and a game made before keeps its rule (7.2, 7.12). This replaces the ticks of 2026-11-15 and
   2026-12-22.
 
-**2027-01-02**, on counts and records (7.13, plan `docs/dev/plans/multiplayer/r9-statistics-and-records.md`; not built yet)
+**2027-01-02**, on counts and records (7.13, plan `docs/dev/plans/multiplayer/r9-statistics-and-records.md`; built, its lane is owed)
 
 - Two more tabs in the Space Race window: "i would separate Statistics and Records tabs".
 - What goes where: "milestones basically records the time when each player did the thing; statistics is how many times a player did the thing etc.
@@ -590,7 +590,7 @@ board is a comparison, not an economy.
    history. An importer never has to replay a log in order: ghosts and the present board
    need only each player's latest standing. History is read for exactly three things, and
    the few standings they need are kept on purpose (6.3): when a date first appeared (the
-   no-retakes rule), what was shared before the end date (the final board), and whether a
+   no-retakes rule), what was shared before the end date (the final score), and whether a
    file was changed after it was seen (7.15).
 4. **Same files, same board.** Every score is a function of the files the players wrote
    and of nothing else: not of when a file reached one machine, not of a player's calendar
@@ -1431,7 +1431,7 @@ module (`ParsekRaceScenario`), for two reasons the reviews found:
   also keeps for good so it can be put back: older standings are there for dates and receipts,
   which open no flight. The exporter deletes the rest 3 days of real time after it stopped being
   kept. Importers keep the same set in the rival cache, pruned at import ticks outside a flight, so
-  the board, the final board and the no-retakes rule are all computed from the local copy.
+  the board, the final score and the no-retakes rule are all computed from the local copy.
 - **Versioning.** `raceFormat` versions the exchange files. A race keeps the format it was created
   with, for good: a newer Parsek goes on writing the race's own format, and one layout for the
   shared trajectories, so one player's update never hides their new flights from friends who
@@ -1959,7 +1959,7 @@ at the next sync ("Dan joined the game"; none after the end date, Q-16). What a 
 - A first sync that may be large. It runs on in small steps, frame after frame, until it is
   done, with "still arriving" in the status text, and the game is playable meanwhile.
 
-A join after the end date is allowed: the final board is unchanged (a player with no
+A join after the end date is allowed: the final score is unchanged (a player with no
 standing from before the end date is not on it) and the newcomer plays "after the end"
 (7.10).
 
@@ -2575,7 +2575,7 @@ keeps online is waited for until it is here; a folder that cannot be read is giv
 One older standing is fetched too: when the race has an end date and a rival's newest standing
 is stamped after it, the copy step also brings the highest-numbered one stamped before it, if
 this machine does not have it. Without that, a machine that did not sync between the two would
-show another final board than the others (7.10).
+show another final score than the others (7.10).
 
 - **The board updates at once**, in any scene.
 - **Ghosts update at scene changes.** While the player is in flight the new rival ghosts wait
@@ -2894,7 +2894,7 @@ landing) is a later hardening (open question 13.C.4).
 
 **The board.** For every ladder milestone m and every player p, the date d(p, m) or nothing.
 Only a date that scores can hold a first. **A date scores** when all of these hold, and this
-one test is what the board, the "no retakes" rule (7.11), the final board (7.10) and the
+one test is what the board, the "no retakes" rule (7.11), the final score (7.10) and the
 window's hover (7.13) read:
 
 - it is verified (above);
@@ -3101,18 +3101,18 @@ empty (owner, 2026-11-15). When it has passed, the board is final: for each play
 it counts their last complete standing stamped before the end date, which is the one with the
 highest share number among those with an earlier stamp (6.5; a standing whose payload is not
 all in the folder never counts, 6.3). The Space Race window names who leads (the winner once that is final, "Stages")
-and shows the final board. Players level on total points are joint winners; there is no
+and shows the final score. Players level on total points are joint winners; there is no
 tiebreak step (owner, 2026-11-15). Everyone
 can keep playing and sharing; later standings still drive ghosts. A milestone reads "after the
 end" when it first appears in a share with a higher number than the player's counting one, so a
 wrong clock on one evening never puts that word on a milestone that counts.
 A player with no standing stamped before the end (one who joined after it, 7.2) is not on
-the final board.
+the final score.
 
-- **The final board is a function of the files.** It is computed from the standings in the
+- **The final score is a function of the files.** It is computed from the standings in the
   folder (each player's exporter keeps their last pre-end standing for good, and its payload,
   6.3), not from when a file happened to arrive on one machine. Every machine that has the
-  files, and a build that reads all of them (7.8), shows the same final board.
+  files, and a build that reads all of them (7.8), shows the same final score.
 - **Holding back is legal** (owner ruling 2026-11-14). A player may fly in private and
   share at the last hour; the race has no referee to say when a flight "should" have been
   shared. What a player risks by holding back is the sync itself: a standing that is not in
@@ -3251,7 +3251,7 @@ stage starts at once with the one the player sets. The button is greyed only unt
   - "Ana wants to play another stage, until 28 Feb 2027, 20:00. To join in: What next... in the Space Race window" in Ana's color.
   - When the stage starts "The next stage has started and ends on 28 Feb 2027, 20:00", and "Ana won stage 1" for who was not told a final winner before.
   - When a late share changes who won "A late share changed stage 1: Carol wins it now", one message with every stage it changed; before the next stage
-    "A late share changed the final board: ...".
+    "A late share changed the final score: ...".
 
 **What was weighed** (`docs/dev/plans/multiplayer/r7-owner-review.md`, R7-16, has the numbers). With points that go on adding up the winner of the first
 stage wins the second far more often than chance. With points gained in the stage that is close to chance, and a late joiner can win. The price is that ships kept
@@ -3620,8 +3620,9 @@ who has other planets than the game cannot join it (7.2).
 
 ### 7.13 The Space Race window
 
-**Ruled on 2026-12-26 and built** (R7-06 to R7-09): the three tabs below, from the sketch the owner picked ("Ranking looks nice",
-"first Timeline version is still the best"), and words in place of the one-letter marks.
+**Ruled on 2026-12-26 and built** (R7-06 to R7-09): Ranking, Timeline and Milestones, from the sketch the owner picked ("Ranking looks nice",
+"first Timeline version is still the best"), and words in place of the one-letter marks. **Ruled on 2027-01-02 and built** (R9-05): the
+tabs Statistics and Records, and the same look on all five.
 
 A new window, present only while a race is active (7.1), opened from a button in the main Parsek
 window. **It looks like every other Parsek window** (owner, 2026-12-29, in place of "like stock KSP" of 2026-12-22, which stays for the
@@ -3633,11 +3634,16 @@ four fixed text columns and cannot draw a column per player). Like every Parsek 
 the Flight and Space Center scenes, the two scenes that host the Parsek UI, and not in the Tracking
 Station (owner, 2026-11-15).
 
-- **Top line:** the tabs Ranking (which the window opens on), Timeline and Milestones; race name, followed by
-  the words "Test game" when the race is one (7.12); time left or "final".
-- **Ranking and Timeline** have the same four columns: the players by points, those level with the same number, then the free
-  places. Over a column stand the place, the name, the points and a bar as long as its part of the leader's.
-- **Ranking:** under the name how far the player's shared flights go ("flown to day 64", "you are on day 61") and when this
+- **Top line:** the tabs Ranking (which the window opens on), Timeline, Milestones, Statistics and Records; race name, followed by
+  the words "Test game" when the race is one (7.12); time left or "final". Under it one sentence says what the tab shows.
+- **The same on every tab:** four dark gray columns with the window's light gray between them, the players in the order of the Ranking and
+  then the free places. Beside a name stand "you" and the words "not scoring", "files changed" or "other settings" where one applies, in a
+  line of their own where a narrow column has no room. All tabs but Ranking have the names alone there: no points and no places. Who was
+  first or holds a record has the whole cell filled with their color, in black and bold; one of several in the same second has a pale one.
+- **After a game's end** Ranking, and only it, has the buttons "Final score", "Current score" and "What next...": "As it stood at the end date.
+  This decides the winner." and "With everything flown since. It doesn't change the winner." The other tabs always show the current state.
+- **Ranking:** over a column stand the place (those level have the same number), the name, the points and a bar as long as its part of the
+  leader's. Under it the space center and its height ("KSC B, 135 m"), how far the player's shared flights go ("flown to day 64", "you are on day 61") and when this
   PC got their last share, in days on the wall ("synced today", "synced 9 days ago"). The own column says "in your folder", since
   Parsek cannot know whether the others have it. Then what the points are made of: each world with its sum, a click folds
   it, and under it every milestone reached, with day, place and points. A date after the own day is tinted. At
@@ -3656,15 +3662,15 @@ Station (owner, 2026-11-15).
   flight flown on from the Tracking Station, a kerbal outside and debris are none. The standing says it (`launchSite`, 6.2).
 - **Pointing at a milestone** lights the same one in every column, and the hover says what the Milestones tab says. Where the date is ahead
   of the own day, a click offers Parsek's Warp to Time.
-- **Words, only where needed** (owner, 2026-12-26), the same in all three tabs and never more than one at a date or a player; every
+- **Words, only where needed** (owner, 2026-12-26), the same on every tab and never more than one at a date or a player; every
   reason is in the hover. A date that does not score says "0 points" ("0 points, day 31"; in the columns in the place of the place and
   the points). One first synced after the end that would score says "after the end", in the columns in the place of the day and the
   "1st". Without room the time of day goes first, then the day, and never the words; only a column with less than 80 px left for the
-  milestone's name leaves "after the end" to the hover. Behind the day under a player's name stands "not scoring", else
+  milestone's name leaves "after the end" to the hover. Beside a player's name stands "not scoring", else
   "files changed" (7.15), else "other settings" (7.12). Nothing stands there for a mod that changes no flight or another version of one.
-- **Milestones, header:** one block per player in their color: name, points, frontier ("at day
-  61"), their site and its height, the words above, the show toggle.
-- **Milestones, table:** ladder milestones as rows, grouped by body; one column per player. A cell shows
+- **Milestones, header:** a rival's name is the switch that shows or hides that rival's flights.
+- **Milestones, table:** ladder milestones as rows, grouped by body, and with those of their world the ones without points; one column per player.
+  The worlds nobody has been to share a line, "12 more worlds", and a click folds a world. A cell shows
   the game date that player reached the milestone, or nothing. The holder's cell is
   highlighted in their color. What is known against a date, or beside it (7.8), its hover says. A date
   reached with parts outside the counted sets is listed at its date with
@@ -3673,7 +3679,7 @@ Station (owner, 2026-11-15).
   for a counted part whose values differ. So is a docking on the ground ("0 points: a docking
   counts in orbit only."). A date that fails the test of 7.8 for several
   reasons lists every one. A player whose game differs from the race content table, in a
-  race that allows play without scoring, shows "not scoring" in their header block, with
+  race that allows play without scoring, shows "not scoring" beside their name, with
   what differs in its hover (7.2). So does a player whose game has come to a mark on the whole
   save, because nothing from its date on scores. A points column shows what the row is worth.
 - **Parts that do not count here:** the header says how many installed parts do not count
@@ -3691,7 +3697,7 @@ Station (owner, 2026-11-15).
 
 It shows nothing of anyone's ledger.
 
-**Statistics and Records** (owner, 2027-01-02; plan `docs/dev/plans/multiplayer/r9-statistics-and-records.md`; the counting is built, the tabs are not). Two more tabs: Milestones says when,
+**Statistics and Records** (owner, 2027-01-02; plan `docs/dev/plans/multiplayer/r9-statistics-and-records.md`; built). Two more tabs: Milestones says when,
 Statistics how many, Records the best single one and who holds it. The rules for players:
 
 - Only what was flown by hand counts, never what a loop or a route repeats. Neither tab gives points.
@@ -3705,6 +3711,22 @@ Statistics how many, Records the best single one and who holds it. The rules for
 - The ground holds the same ore for every player of a new game, so that "richest ore spot" compares; a game made before has no such record.
 - A record nobody holds is an empty row, and its hover says "Nobody yet" and what the record is.
 - All tabs but Ranking show the current state, also after the end of a game.
+
+How they look, as built (R9-05; the owner took all eight suggestions of a design review):
+
+- **Statistics** has the groups Flights, Explored, Fleet and Supply, all open. Nobody wins a count, so no cell is marked. What has a most says it, "5 of 16";
+  a 0 is a gray 0; a cell nobody counted yet is empty, and its hover says why.
+- **Records** opens folded and keeps what was opened while the game runs: "Records held", then a line for each group (Speed, Distance, Ships, Explored,
+  "Supply: most in one flight", Landings, Instruments, Hall of shame) with how many of its records each player holds, and nothing for none. The hall of
+  shame is in its own line alone, never in "Records held". Below a thin line the worlds, in the order of Milestones, each with the records that name it.
+- The holder's cell has the ship and the day at its left and the value at its right: a long name ends in "...", and where the day has no room either,
+  only the bottom line says them. The bottom line begins with the record: "Kerbin, highest peak: Bob, 4,030 m, with Mountaineer on day 60. Ana 2,210 m,
+  Cora 1,160 m. The highest ground that ...".
+- A number counted by an older rule, from a player with another version of Parsek, is gray, and its hover says so. A record that does not count reads "does
+  not count, 4,030 m" in gray, and its hover has the reason a milestone would have.
+- Resources have the names the game shows. Minutes are "min", because "m" is metres.
+- One routine draws all three tables from finished rows (`UI/SpaceRaceTable.cs`, pure), which are made again only when the board, the width or what is
+  open changes. What an entry is, its group, unit and order stand in `RaceCore/Stats/StatTable.cs` alone.
 
 ### 7.14 Career, Science and Sandbox
 
@@ -3857,8 +3879,8 @@ with no flight behind it, a quietly replaced history. What it does not catch, sa
   - *A replay viewer:* play any rival flight at any time, outside the local timeline, from
     the board. The first build can only show a rival flight while the local clock is inside
     it (7.7); the viewer makes "anyone can watch it" true without rewinding.
-- **B2. An end the clock cannot move.** The final board trusts each writer's own stamp
-  (7.10). A stricter rule for groups that want it: a standing counts for the final board
+- **B2. An end the clock cannot move.** The final score trusts each writer's own stamp
+  (7.10). A stricter rule for groups that want it: a standing counts for the final score
   only if another player's standing, itself stamped before the end, lists it as seen. That
   needs the others' games to run near the end, so it is a house rule, not the default.
 - **C. Parts against the clock** (Science and Career). Each standing could list the game
@@ -4374,7 +4396,7 @@ says how the phases map onto them.
 - The no-retakes rule over standing histories: blind dates, a date improved after seeing, a
   rival's claim that later disappears, a seen rival date that itself won nothing still
   blocking, a late joiner, export-before-import in one tick.
-- What is kept: the pruning rule never drops a standing the final board or the no-retakes
+- What is kept: the pruning rule never drops a standing the final score or the no-retakes
   rule still needs, nor payload such a standing names.
 - Leftover windows: a vessel flown again, recovered, deleted; a debris end state.
 - The launch-area predicate: positions inside, outside and on the margin of each pad and
@@ -4628,7 +4650,7 @@ S8 is about to run (listed again at the end of 13.C).
 | Q-12 | One player writes the race folder from two computers at once | DECIDED 2026-11-15: the game puts its files back twice, then stops and says so on screen (7.15, 8 case 3) |
 | Q-14 | Which firsts are announced on screen? | DECIDED 2026-11-15: only those where a rival is involved (beaten, lost to, or tied with in the very same second); a first no rival had reached shows only on the board (7.8) |
 | Q-15 | Under "no retakes", does a rival date that is itself "seen first" still block? | DECIDED 2026-11-15: yes; any real, clean rival flight your game had seen blocks you, even one that won nothing itself (7.11) |
-| Q-16 | Which messages appear after the end date? | DECIDED 2026-11-15: only final results: one "the race is over" message, and one when a late file changes the final board; later changes to the board of the present show in the window only (7.8, 7.10). While a later stage runs the game's messages come again (2026-12-28) |
+| Q-16 | Which messages appear after the end date? | DECIDED 2026-11-15: only final results: one "the race is over" message, and one when a late file changes the final score; later changes to the board of the present show in the window only (7.8, 7.10). While a later stage runs the game's messages come again (2026-12-28) |
 | Stages | What comes after a win? | DECIDED 2026-12-28: the winner is final when everybody has synced or the next stage starts, whichever is first; the next stage starts when two players have chosen it; what was finished before an end counts for that stage however late it arrives, and can change its winner; a later one is won by the points gained in it, with the whole game's leader beside it; a dialog with three choices at the end (7.10, R7-16) |
 | Q-17 | What does the creator get if the stock difficulty panel cannot be opened from the setup dialog? | DECIDED 2026-11-15: the full stock difficulty panel, with the four stock presets as the fallback if spike S6 shows the panel cannot be opened there; the manifest stores the full settings either way. S6 (2026-12-22): the panel opens there and every change comes back, so the panel ships (7.2, 12) |
 | Q-21 | If the stock plaque window cannot show a rival flag's text, may Parsek show its own popup? | DECIDED 2026-11-15: yes, one small popup, the fourth new-window exception, only if spike S7 shows the stock window cannot (0, 7.7) |
@@ -4641,7 +4663,7 @@ S8 is about to run (listed again at the end of 13.C).
 | Seats | Who may join, and what happens to a player who stops? | DECIDED 2026-11-15: anyone with the folder; no join password. A player who stops keeps seat and points, and nobody can remove a player (7.2, 8 cases 6, 7a) |
 | Window | Where does the Space Race window open? | DECIDED 2026-11-15: in the Flight and Space Center scenes, like every Parsek window; not in the Tracking Station (7.13) |
 | Suit | May players change a kerbal's suit in a race? | DECIDED 2026-11-15, against the recommendation: no; the race suit is locked, kerbals always wear the player's look, and the suit buttons of the stock suit picker are greyed with their reason and the suit choice is blocked in a race save; the helmet, neck ring and suit light stay free (owner, 2026-11-15) (7.4) |
-| Dates | How finely are game dates compared, and what does a tie give? | DECIDED 2026-11-15, replacing D1: to the exact second of game time ("we should just compare exact second when the milestone is achieved instead of using this tie mechanism; it's simpler and more realistic"). The earliest second holds the first with full points; only the very same second is shared, its points split exactly; players level on total points on the final board are joint winners, with no tiebreak. A tiebreak by the second for same-day ties, ruled earlier the same day, is moot. The owner accepted the costs: seat luck on the first Mun and Minmus flights, the opening firsts to the quickest launch, a seen date beaten by one second (6.6, 7.8, 7.10) |
+| Dates | How finely are game dates compared, and what does a tie give? | DECIDED 2026-11-15, replacing D1: to the exact second of game time ("we should just compare exact second when the milestone is achieved instead of using this tie mechanism; it's simpler and more realistic"). The earliest second holds the first with full points; only the very same second is shared, its points split exactly; players level on total points on the final score are joint winners, with no tiebreak. A tiebreak by the second for same-day ties, ruled earlier the same day, is moot. The owner accepted the costs: seat luck on the first Mun and Minmus flights, the opening firsts to the quickest launch, a seen date beaten by one second (6.6, 7.8, 7.10) |
 | Changed files | What does a hand-edited shared file do to its player? | DECIDED 2026-11-15: a neutral mark, "files in <player>'s folder were changed", visible to all; no points move; the last good state stays (7.15) |
 | Folder entry | How is the shared folder location entered? | DECIDED 2026-11-15: typed or pasted into a text field in the setup dialog and in Settings, checked on Validate; no browse button, no folder picker (7.2) |
 | Re-Fly | Is anything sent to rivals while a Re-Fly is in progress? | DECIDED 2026-11-15: no; sharing waits until it ends (7.5) |
@@ -4708,7 +4730,7 @@ also put to the owner, and the design follows it until the owner answers (13.C).
 | With play without scoring on, a flight recorded while the tree differs carries a mark like a tool's from its start, and a node bought meanwhile writes a dated save mark | 7.2, 7.12 |
 | "Carries a part" is the vessel's path: the named recording, its chain and split ancestors, a merged vessel from the merge on (not the absorbed partner's history), attached parts from the attach, cargo from the first snapshot showing it; not a sibling vessel; launch clamps never count; names in dot form | 7.12 |
 | The standing carries the uncounted parts per recording with their dates, the board reads only the standing, and each importer checks them against the payload, treating a mismatch as a changed file | 6.1, 7.12 |
-| One test says whether a date scores, and the board, "no retakes", the final board and the hover all read it | 7.8 |
+| One test says whether a date scores, and the board, "no retakes", the final score and the hover all read it | 7.8 |
 | A debug action that adds science, funds or reputation or unlocks technology, used outside a flight, marks the whole save from its date | 7.12 |
 | A flight that starts carrying an uncounted part, or gains one later, gets one screen message naming the parts; the window counts the installed parts that do not count; nothing is marked in the editor | 7.12, 7.13 |
 | A part whose mod is neither the game's nor a ticked set does not count whatever it does; since 2026-12-30 only in a game made before (owner: every part counts) | 7.12 |
@@ -4819,7 +4841,7 @@ meantime ship from main as 1.0.x. What is merged and what is left is in the plan
 | R3 | Export (standings, payload, digest) and import (the copy step, rival cache, rival store), with the race calendar, the ladder and the milestone tables the standing's milestones need; rival ghosts in flight, map view and the Tracking Station, in a neutral color until R5; leftovers, readable flags, launch areas kept clear, the isolation gates including the whole-save lane, and the simple tamper evidence of 7.15 (chain, witness log, receipts, self-heal), with the uncounted parts per recording in the standing and their check at import. The Watch camera on rival flights is not part of it | "See your rivals": a player's flights reach the shared folder and show up for rivals as ghosts, leftovers and flags. Every file access is on the main thread |
 | R4 | The board (dates compared to the exact second, 6.6), the Space Race window, holder-change messages | "Have a race" |
 | R5 | Looks: own roster, the locked race suit and the blocked suit choice of the stock suit picker, ghost kerbals, the player colors on labels, icons and orbit lines (replacing R3's neutral color); the replacement suit sets | |
-| R6 | End date and final board (level total points name joint winners), disclosure marks (naming the changed difficulty settings), the no-retakes house rule, missing-parts and newer-version notes, the uncounted-parts mark with its 0-point hover, the "not scoring" player mark and the count of installed parts that do not count. The copy worker (if the owner allows it, open: question Q-18, section 13) and the poll tuning wait for spike S8 and are the last pieces | |
+| R6 | End date and final score (level total points name joint winners), disclosure marks (naming the changed difficulty settings), the no-retakes house rule, missing-parts and newer-version notes, the uncounted-parts mark with its 0-point hover, the "not scoring" player mark and the count of installed parts that do not count. The copy worker (if the owner allows it, open: question Q-18, section 13) and the poll tuning wait for spike S8 and are the last pieces | |
 | R7 | Hardening of 7.15, as far as the owner wants it: signed standings, the flight check (claim, teleport, sky, launch), the any-time replay viewer, the sealed-race house rule | Optional and not planned for the first build; the formats reserve room from R3 |
 | R8 | Recorded opponents and the solo race (15.10): the `Opponents` folder, one more setup choice, a harness campaign that produces opponents | Optional and not planned for the first build. After R4, independent of R7; needs no change to R1 to R6 beyond the `kind` field and seat reservation they already carry |
 | R9 | The Statistics and Records tabs (7.13; owner, 2027-01-02) | After R4 and R7-06; independent of R7 and R8 of this table. Planned and ruled |

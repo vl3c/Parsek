@@ -572,7 +572,7 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("parts checked"));
         }
 
-        /// <summary>The one that the final board is made of is checked as well, though a newer one is in effect.</summary>
+        /// <summary>The one that the final score is made of is checked as well, though a newer one is in effect.</summary>
         [Fact]
         public void TheStandingFromBeforeTheEnd_IsCheckedToo()
         {

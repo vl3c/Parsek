@@ -21,7 +21,7 @@ namespace Parsek
         internal Standing Shared;
         /// <summary>
         /// The highest-numbered standing that is not stamped after the race's end, when <see cref="Shared"/>
-        /// is; the final board goes by it (design 7.10).
+        /// is; the final score goes by it (design 7.10).
         /// </summary>
         internal Standing BeforeEnd;
         /// <summary>The highest number of a standing in a race format this build does not read; 0 with none.</summary>

@@ -354,7 +354,7 @@ namespace Parsek.Tests.Race
 
         // ------------------------------------------------------------------ the end (R6-08)
 
-        /// <summary>The final board of a world written as in <see cref="World"/>; "carol -" is not on it.</summary>
+        /// <summary>The final score of a world written as in <see cref="World"/>; "carol -" is not on it.</summary>
         private static RaceFinal Final(string dates, params string[] absent)
         {
             var world = new BoardFixture();
@@ -398,11 +398,11 @@ namespace Parsek.Tests.Race
         }
 
         [Theory]
-        [InlineData("ana 42, carol 40", "A late share changed the final board: Carol wins now")]
-        [InlineData("ana 42, bogdan 42", "A late share changed the final board: you and Bogdan are joint winners now")]
-        [InlineData("ana 41", "A late share changed the final board")]
+        [InlineData("ana 42, carol 40", "A late share changed the final score: Carol wins now")]
+        [InlineData("ana 42, bogdan 42", "A late share changed the final score: you and Bogdan are joint winners now")]
+        [InlineData("ana 41", "A late share changed the final score")]
         [InlineData("ana 42", null)]
-        [InlineData("ana 42, bogdan 43", "A late share changed the final board")]
+        [InlineData("ana 42, bogdan 43", "A late share changed the final score")]
         public void ALateShare_IsSaidOnce_WhenItChangesTheFinalBoard(string late, string said)
         {
             RaceBoard board = World("ana 42");

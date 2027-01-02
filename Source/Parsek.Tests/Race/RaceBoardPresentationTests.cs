@@ -102,8 +102,8 @@ namespace Parsek.Tests.Race
             Assert.Equal("day 19", Text(view, "Mun/Flyby", Ana));
             Assert.Equal("", Text(view, "Mun/Flyby", Carol));
             Assert.Equal("", Hover(view, "Mun/Flyby", Carol));
-            Assert.Equal("Ana, day 20, 1:00:00. 1st: 25 points. A game day is 6 hours.", Hover(view, "Mun/Orbit", Ana));
-            Assert.Equal("Bogdan, day 20, 1:01:00. 2nd: 19 points. A game day is 6 hours.", Hover(view, "Mun/Orbit", Bogdan));
+            Assert.Equal("Mun orbit: Ana, day 20, 1:00:00. 1st: 25 points. A game day is 6 hours.", Hover(view, "Mun/Orbit", Ana));
+            Assert.Equal("Mun orbit: Bogdan, day 20, 1:01:00. 2nd: 19 points. A game day is 6 hours.", Hover(view, "Mun/Orbit", Bogdan));
         }
 
         [Fact]
@@ -111,7 +111,7 @@ namespace Parsek.Tests.Race
         {
             SpaceRaceView view = View(new BoardFixture().Reached(Ana, "ReachedSpace", 500).Reached(Bogdan, "ReachedSpace", 500.5)
                 .Reached(Carol, "ReachedSpace", 500.9));
-            Assert.Equal("Bogdan, day 1, 0:08:20. 1st in the same second as Ana and Carol: 12 points each. A game day is 6 hours.",
+            Assert.Equal("Reach space: Bogdan, day 1, 0:08:20. 1st in the same second as Ana and Carol: 12 points each. A game day is 6 hours.",
                 Hover(view, "ReachedSpace", Bogdan));
             Assert.All(new[] { Ana, Bogdan, Carol }, p => Assert.True(CellOf(view, "ReachedSpace", p).Date.Holds));
         }
@@ -138,7 +138,7 @@ namespace Parsek.Tests.Race
             Assert.Contains("0 points: no flight was recorded then.", Hover(view, "Kerbin/Orbit", Ana));
             Assert.False(CellOf(view, "Kerbin/Orbit", Ana).Date.Holds);
             Assert.Equal("0 points, unknown day", Text(view, "Kerbin/Orbit", Bogdan));
-            Assert.StartsWith("Bogdan, unknown day. 0 points: ", Hover(view, "Kerbin/Orbit", Bogdan));
+            Assert.StartsWith("Kerbin orbit: Bogdan, unknown day. 0 points: ", Hover(view, "Kerbin/Orbit", Bogdan));
             Assert.Equal("day 4", Text(view, "Mun/Orbit", Bogdan));
             Assert.Contains("You cannot watch it: your game does not have this planet or moon.", Hover(view, "Mun/Orbit", Bogdan));
         }
@@ -148,7 +148,7 @@ namespace Parsek.Tests.Race
         {
             SpaceRaceView view = View(new BoardFixture().Reached(Ana, "Kerbin/Docking", Day(3)).Reached(Bogdan, "Kerbin/Docking", Day(4)).InOrbit(Bogdan));
             Assert.Equal("0 points, day 3", Text(view, "Kerbin/Docking", Ana));
-            Assert.Equal("Ana, day 3, 1:00:00. 0 points: a docking counts in orbit only. A game day is 6 hours.", Hover(view, "Kerbin/Docking", Ana));
+            Assert.Equal("Docking: Ana, day 3, 1:00:00. 0 points: a docking counts in orbit only. A game day is 6 hours.", Hover(view, "Kerbin/Docking", Ana));
             Assert.Equal("day 4", Text(view, "Kerbin/Docking", Bogdan));
             Assert.Contains("1st: 5 points.", Hover(view, "Kerbin/Docking", Bogdan));
         }
@@ -184,7 +184,7 @@ namespace Parsek.Tests.Race
             Assert.Equal((RivalFlightSight)sight, seen);
             Assert.Equal(sentence, SpaceRaceText.SightSentence(seen, date.FlightDay));
             Assert.EndsWith("points. " + sentence + " A game day is 6 hours.", SpaceRaceText.DateHover(view, date, seen));
-            Assert.StartsWith("Bogdan, Mun orbit, day 20, 1:00:00. ", SpaceRaceText.DateHover(view, date, seen));
+            Assert.StartsWith("Mun orbit: Bogdan, day 20, 1:00:00. ", SpaceRaceText.DateHover(view, date, seen));
         }
 
         [Fact]
@@ -227,7 +227,6 @@ namespace Parsek.Tests.Race
             players.Of(Bogdan).Look.SiteSlot = 0;
             SpaceRaceView view = View(players, Bogdan, id => id != Ana);
             RacePlayerBlock ana = view.Players[Place(view, Ana)], own = view.Players[Place(view, Bogdan)];
-            Assert.Equal("22 points, 1 first place", SpaceRaceText.Score(ana));
             Assert.Equal("at day 61", SpaceRaceText.Frontier(ana));
             Assert.Equal("KSC C, 520 m", SpaceRaceText.Site(ana));
             Assert.Equal(3, ana.Look);
@@ -261,7 +260,6 @@ namespace Parsek.Tests.Race
             SpaceRaceView view = RaceBoardPresentation.Build(board, race, Ana, _ => true);
             Assert.Empty(view.Dates);
             Assert.Equal("", SpaceRaceText.Frontier(view.Players[0]));
-            Assert.Equal("0 points, 0 first places", SpaceRaceText.Score(view.Players[0]));
             Assert.Equal("You. Nothing in your folder yet.", SpaceRaceText.NameHover(view.Players[0], DateTime.UtcNow));
         }
 
@@ -299,7 +297,6 @@ namespace Parsek.Tests.Race
                 var players = new BoardFixture().Reached(Ana, "Mun/Orbit", Day(20)).Reached(Bogdan, "Mun/Orbit", Day(20));
                 players.Of(Ana).Look.SiteSlot = 2;
                 SpaceRaceView view = View(players);
-                Assert.Equal("22 points, 1 first place", SpaceRaceText.Score(view.Players[0]));
                 Assert.Equal("KSC C, 520 m", SpaceRaceText.Site(view.Players[0]));
                 Assert.Contains("22 points each.", Hover(view, "Mun/Orbit", Ana));
             }
@@ -329,17 +326,18 @@ namespace Parsek.Tests.Race
             return first + "-" + last;
         }
 
+        /// <summary>Four columns, taken or not, with the window's own grey between them.</summary>
         [Theory]
-        [InlineData(860f, 1)]
-        [InlineData(860f, 4)]
-        [InlineData(440f, 4)] // the narrowest window
-        [InlineData(720f, 0)]
-        public void TheColumnsFillTheWidth_AndDoNotOverlap(float width, int players)
+        [InlineData(1065f)]
+        [InlineData(603f)] // the narrowest window
+        public void TheColumnsFillTheWidth_AndDoNotOverlap(float width)
         {
-            SpaceRaceColumns columns = SpaceRaceColumns.For(width, players);
-            Assert.Equal(SpaceRaceColumns.MilestoneWidth, columns.PlayerX(0));
-            Assert.True(columns.PlayerX(players) <= columns.PointsX + 0.01f);
-            Assert.Equal(width, columns.PointsX + SpaceRaceColumns.PointsWidth);
+            SpaceRaceColumns with = SpaceRaceColumns.For(width, true), without = SpaceRaceColumns.For(width, false);
+            Assert.Equal(with.NameWidth + SpaceRaceColumns.Gap, with.PlayerX(0));
+            Assert.Equal(with.PlayerX(0) + with.PlayerWidth + SpaceRaceColumns.Gap, with.PlayerX(1));
+            Assert.Equal(width, with.PointsX + SpaceRaceColumns.PointsWidth, 0.01f);
+            Assert.Equal(width, without.PlayerX(3) + without.PlayerWidth, 0.01f);
+            Assert.True(with.PlayerWidth >= 85f);
         }
 
         [Theory]

@@ -2292,7 +2292,7 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   for none> event<j>points=<..> event<j>ship=<name, or none> event<j>site=<launch site, or none>`
   (`TestCommandListHandlesRaceTimeline.cs`, pure `TestCommandRaceTimelineReadback`; multiplayer
   R7-06). What the Ranking and Timeline tabs of the Space Race window are drawn from
-  (`RaceTimeline.Build` over the view the window builds, the final board after the end), with no day
+  (`RaceTimeline.Build` over the view the window builds, the final score after the end), with no day
   folded and no launch gathered, whether the window is open or not. Players from the left column on, events by day
   and column. Not `kind=timeline`, which is the single-player Timeline window. Outside a race and before
   the first run: `today=0`, no players, no events. Any scene, no defer. The summary line gains ` today=..

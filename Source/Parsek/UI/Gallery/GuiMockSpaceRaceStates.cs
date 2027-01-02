@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 
 namespace Parsek.UI.Gallery
 {
@@ -10,6 +12,8 @@ namespace Parsek.UI.Gallery
         internal SpaceRaceView View;
         /// <summary>The window is narrower than it opens, so its texts can be short of room.</summary>
         internal bool IsNarrow;
+        /// <summary>Every heading of a table stands open, as after clicks; else the window opens as it does by itself.</summary>
+        internal bool IsAllOpen;
     }
 
     /// <summary>
@@ -19,12 +23,15 @@ namespace Parsek.UI.Gallery
     ///
     /// <para>Only rows in view are drawn, so in the table every date is at Kerbin, the Mun or Minmus: those
     /// rows are in view at this size. The narrowest window is lower and shows little more than Kerbin's.</para>
+    ///
+    /// <para>The numbers of the Statistics and Records tabs are made for every entry of <c>StatTable</c> by its unit, so a new entry is
+    /// in the pictures by itself.</para>
     /// </summary>
     internal static class GuiMockSpaceRaceStates
     {
         private const int RectW = (int)SpaceRaceWindowUI.DefaultWindowWidth, RectH = 800;
         private const double DaySeconds = 21600;
-        private const string Ranking = "ranking", Timeline = "timeline", Milestones = "milestones";
+        private const string Ranking = "ranking", Timeline = "timeline", Milestones = "milestones", Statistics = "statistics", Records = "records";
         private const string Own = "p2";
 
         internal static void Append(List<GuiMockState> into)
@@ -45,12 +52,12 @@ namespace Parsek.UI.Gallery
                 "A race with no retakes after its end: a retake, one that cannot be checked, dates that came late, and one first shared after the end.",
                 new[] { "ClaimStatus.SeenFirst", "ClaimStatus.HistoryIncomplete", "ClaimStatus.AfterTheEnd", "ClaimStatus.ArrivedLate" }, AfterTheEnd));
             into.Add(New("spacerace.board.words", Milestones,
-                "After the end, the board of now: dates with 0 points and after the end, and a player each with other settings, changed files and not scoring.",
+                "After the end: dates with 0 points and after the end, and a player each with other settings, changed files and not scoring.",
                 new[] { "ClaimStatus.ToolMarked", "ClaimStatus.AfterTheEnd" }, Words));
             into.Add(New("spacerace.board.narrow", Milestones, "The same in the narrowest window: the time of day goes, the words stay.",
                 new[] { "ClaimStatus.ToolMarked", "ClaimStatus.AfterTheEnd" }, Words, SpaceRaceWindowUI.MinWindowWidth, 520));
-            into.Add(New("spacerace.board.final", Milestones, "The final board of a race with two winners.",
-                new string[0], FinalBoard));
+            into.Add(New("spacerace.board.numbers", Milestones, "The milestones that bring no points stand with the others of their world.",
+                new string[0], () => Numbers().Ends()));
             into.Add(New("spacerace.board.joint-lead", Milestones, "Two players with the same points.",
                 new string[0], JointLead));
             into.Add(New("spacerace.ranking.alone", Ranking, "One player who has nothing yet, and three free places.",
@@ -62,13 +69,13 @@ namespace Parsek.UI.Gallery
                 new string[0], Season));
             into.Add(New("spacerace.ranking.narrow", Ranking, "The same race and wide names in the narrowest window, as a UI Scale of 2 leaves it.",
                 new string[0], () => Season().Named("p3", "WWWWWWWW").Named("p4", "MMMMMMMM"), SpaceRaceWindowUI.MinWindowWidth, 520));
-            into.Add(New("spacerace.ranking.final", Ranking, "The final board of a race with two winners, by points.",
-                new string[0], FinalBoard));
+            into.Add(New("spacerace.ranking.final", Ranking, "The final score of a race with two winners, by points.",
+                new string[0], FinalScore));
             into.Add(New("spacerace.ranking.second-stage", Ranking, "The second stage runs: ranked by the points gained in it, with the stage before it on top.",
                 new string[0], SecondStage));
             into.Add(New("spacerace.ranking.fifth-stage", Ranking, "The fifth stage runs in the narrowest window: the stages before it.",
                 new string[0], FifthStage, SpaceRaceWindowUI.MinWindowWidth, 520));
-            into.Add(New("spacerace.ranking.second-stage-over", Ranking, "The board at the end of the second stage, which another player won than the first.",
+            into.Add(New("spacerace.ranking.second-stage-over", Ranking, "The score at the end of the second stage, which another player won than the first.",
                 new string[0], () => SecondStage().Ends(true)));
             into.Add(New("spacerace.ranking.test-game", Ranking, "A test game, in which a cheated flight counts.",
                 new string[0], () => JointLead().Cheated("p3").TestGame()));
@@ -84,10 +91,62 @@ namespace Parsek.UI.Gallery
                 new string[0], () => Season().At(Own, 62), SpaceRaceWindowUI.MinWindowWidth, 520));
             into.Add(New("spacerace.timeline.late", Timeline, "A late race: the days are folded by hundreds, and only the own ones are open.",
                 new string[0], Late));
+            AppendTable(into, Statistics);
+            AppendTable(into, Records);
+        }
+
+        private static void AppendTable(List<GuiMockState> into, string tab)
+        {
+            string id = "spacerace." + tab + ".";
+            into.Add(New(id + "empty", tab, "Two players, and nothing is counted yet.",
+                new string[0], () => new RaceInputs().Player("p1", "Val", 0, 0).Player(Own, "Bill", 1, 1)));
+            into.Add(New(id + "two", tab, "Two players, one of them with an older Parsek that shares no numbers, and two free places.",
+                new string[0], () => new RaceInputs().Player("p1", "Val", 0, 0).Player(Own, "Bill", 1, 1).At("p1", 20).At(Own, 24)
+                    .Launched("p1", "Flea", 1, 100, 9).On("p1", "ReachedSpace", 1, 420).Launched(Own, "Sparrow", 2, 100, 20).Numbers(Own, "Kerbin", "Mun"),
+                isAllOpen: true));
+            into.Add(New(id + "mid-race", tab, "Four players in a race under way, as the tab opens.",
+                new string[0], Numbers));
+            // Everything of the Statistics tab is open already.
+            if (tab == Records)
+                into.Add(New(id + "open", tab, "The same with every heading open.",
+                    new string[0], Numbers, height: 1000, isAllOpen: true));
+            into.Add(New(id + "after-the-end", tab, "The same after the end, with a flight flown since: this tab always shows how it stands now.",
+                new string[0], () => Numbers(true).Ends(), isAllOpen: true));
+            into.Add(New(id + "not-counting", tab, "A player whose Parsek counts by older rules, and one whose flight was flown with a cheat.",
+                new string[0], () => NumbersOf(new RaceInputs().Player("p1", "Bob", 1, 0).Player(Own, "Ana", 0, 1).Player("p3", "Carol", 2, 2).EndsIn(new TimeSpan(12, 4, 30, 0)), "p1").Cheated("p3"),
+                isAllOpen: true));
+            into.Add(New(id + "narrow", tab, "Four players in the narrowest window, every heading open.",
+                new string[0], Numbers, SpaceRaceWindowUI.MinWindowWidth, 520, true));
+        }
+
+        private static RaceInputs Numbers()
+        {
+            return Numbers(false);
+        }
+
+        private static RaceInputs Numbers(bool isFlownOn)
+        {
+            return NumbersOf(new RaceInputs().Player("p1", "Bob", 1, 0).Player(Own, "Ana", 0, 1).Player("p3", "Carol", 2, 2).Player("p4", "Jebediah", 3, 3)
+                .EndsIn(new TimeSpan(12, 4, 30, 0)), null, isFlownOn);
+        }
+
+        /// <param name="older">The player whose numbers are of older rules; null for none.</param>
+        private static RaceInputs NumbersOf(RaceInputs race, string older, bool isFlownOn = false)
+        {
+            race.At("p1", 640).At(Own, 612).At("p3", 455)
+                .Launched("p1", "Mountaineer", 1, 100, 90).On("p1", "ReachedSpace", 1, 220).On("p1", "Kerbin/Orbit", 1, 1200).On("p1", "Mun/Flyby", 5, 300)
+                .Launched("p1", "Tanker 2", 300, 100, 600)
+                .Launched(Own, "Mule", 1, 200, 200).On(Own, "ReachedSpace", 1, 760).On(Own, "Kerbin/Spacewalk", 2, 11050).On(Own, "Mun/Flyby", 6, 300)
+                .Launched(Own, "The Ship with the Longest Name of Them All", 210, 100, 610)
+                .Launched("p3", "Nautilus", 4, 100, 400).On("p3", "ReachedSpace", 4, 400);
+            if (isFlownOn)
+                race.Launched("p1", "Encore", 625, 100, 638);
+            race.Numbers("p1", older == "p1", "Kerbin", "Mun", "Duna").Numbers(Own, "Kerbin", "Mun", "Minmus").Numbers("p3", "Kerbin", "Mun");
+            return race.Has("p4") ? race.At("p4", 590).Launched("p4", "Peak Two", 2, 100, 580).On("p4", "ReachedSpace", 2, 900).Numbers("p4", "Kerbin", "Duna") : race;
         }
 
         private static GuiMockState New(string id, string tab, string note, string[] covers, Func<RaceInputs> build,
-            float width = RectW, float height = RectH)
+            float width = RectW, float height = RectH, bool isAllOpen = false)
         {
             return new GuiMockState
             {
@@ -104,7 +163,7 @@ namespace Parsek.UI.Gallery
                     return new GuiMockPayload
                     {
                         Window = GuiMockSession.SpaceRaceWindow,
-                        SpaceRace = new GuiMockSpaceRace { Title = race.Title, View = race.View(), IsNarrow = width < SpaceRaceWindowUI.DefaultWindowWidth },
+                        SpaceRace = new GuiMockSpaceRace { Title = race.Title, View = race.View(), IsNarrow = width < SpaceRaceWindowUI.DefaultWindowWidth, IsAllOpen = isAllOpen },
                     };
                 },
             };
@@ -219,7 +278,7 @@ namespace Parsek.UI.Gallery
                 .Launched(Own, "Magpie", 12, 100, 13).On(Own, "Mun/Flyby", 13, 2000);
         }
 
-        private static RaceInputs FinalBoard()
+        private static RaceInputs FinalScore()
         {
             return JointLead().Ends(true).NextShare().Reached("p4", "Mun/Flyby", 14, 2000);
         }
@@ -314,6 +373,64 @@ namespace Parsek.UI.Gallery
                 });
                 Of(player).VesselNames[id] = ship;
                 return this;
+            }
+
+            internal bool Has(string player)
+            {
+                return standings.Exists(s => s.PlayerId == player);
+            }
+
+            internal RaceInputs Numbers(string player, params string[] worlds)
+            {
+                return Numbers(player, false, worlds);
+            }
+
+            /// <summary>
+            /// A number of the player for the entries of the table, each on one of the flights so far: for an entry of a world on these
+            /// worlds, for one with names of two resources and of stored parts. Now and then there is none.
+            /// </summary>
+            internal RaceInputs Numbers(string player, bool byOlderRules, params string[] worlds)
+            {
+                foreach (StatEntry entry in StatTable.Entries)
+                {
+                    IEnumerable<string> names = entry.Names != null ? new[] { "LiquidFuel", "Oxidizer", FlightHandover.StoredParts }
+                        : entry.ForWorld == null ? new string[] { null }
+                        : StatWorld.AllOf((RaceContentTable)null).Where(w => Array.IndexOf(worlds, w.Name) >= 0 && entry.ForWorld(w)).Select(w => w.Name);
+                    foreach (string name in names)
+                        AddNumber(Of(player), entry, name, byOlderRules);
+                }
+                return this;
+            }
+
+            private static void AddNumber(Standing standing, StatEntry entry, string name, bool byOlderRules)
+            {
+                string row = entry.RowId(name);
+                // The same picture each time.
+                uint chance = 2166136261;
+                foreach (char c in row + standing.PlayerId + standing.Recordings.Count.ToString(CultureInfo.InvariantCulture) + byOlderRules)
+                    chance = (chance ^ c) * 16777619;
+                chance ^= chance >> 13;
+                if (chance % 4 == 0 && !entry.IsTotal)
+                    return;
+                StandingRecording flight = standing.Recordings[(int)(chance / 4 % (uint)standing.Recordings.Count)];
+                double share = chance / 64 % 1000 / 1000.0, ut = Math.Floor(flight.StartUT + 200 + share * (flight.EndUT - flight.StartUT - 400));
+                double value = entry.Unit == StatUnit.Date ? ut : entry.IsTotal && chance % 4 == 0 ? 0 : LowOf(entry.Unit) * Math.Pow(HighOf(entry.Unit) / LowOf(entry.Unit), share);
+                standing.Stats.Add(new StandingStat
+                {
+                    Id = row, RuleNumber = entry.RuleNumber - (byOlderRules ? 1 : 0), Value = StatUnits.Round(entry.Unit, value, GameCalendar.StockKerbin),
+                    UT = entry.IsTotal ? double.NaN : ut, RecordingId = entry.IsTotal ? null : flight.Id,
+                });
+            }
+
+            private static double LowOf(StatUnit unit)
+            {
+                return unit == StatUnit.Mass ? 0.5 : unit == StatUnit.Funds ? 8000 : unit == StatUnit.Duration ? 300 : unit == StatUnit.Distance ? 20 : 2;
+            }
+
+            private static double HighOf(StatUnit unit)
+            {
+                return unit == StatUnit.Count ? 14 : unit == StatUnit.Percent ? 100 : unit == StatUnit.GForce ? 30 : unit == StatUnit.Gravity ? 20
+                    : unit == StatUnit.Distance ? 900000 : unit == StatUnit.Duration ? 2000000 : unit == StatUnit.Funds ? 2500000 : 3000;
             }
 
             /// <summary>A date of the player's flight launched last.</summary>
@@ -490,6 +607,7 @@ namespace Parsek.UI.Gallery
                 foreach (string flight in s.VesselNames.Keys)
                     then.VesselNames[flight] = s.VesselNames[flight];
                 then.Milestones.AddRange(s.Milestones);
+                then.Stats.AddRange(s.Stats);
                 foreach (string rival in s.Seen.Keys)
                     then.Seen[rival] = s.Seen[rival];
                 return then;
@@ -561,7 +679,7 @@ namespace Parsek.UI.Gallery
                 if (isOver)
                     RaceFinal.NoteShares(board, end);
                 SpaceRaceView view = RaceBoardPresentation.Build(board, race, Own, player => player != "p4", finals, ends.CurrentEnd,
-                    isOver && !showFinal ? 0 : (int?)null);
+                    isOver && !showFinal ? 0 : (int?)null, StatBoard.Compute(race, players));
                 view.UncountedInstalled = uncountedInstalled;
                 return view;
             }

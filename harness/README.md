@@ -2059,9 +2059,9 @@ debug tool that costs the date its points, plays without retakes, flies past the
 starts from a committed folder in which somebody has flown must not declare the block:
 the oracle does not know those rules (it notices only a clock that ran back and a second
 award). With `final = true`, for a lane that only looks after the end date, each reading is
-also held against the last `Final board:` line of the log: the holders and their dates, the
+also held against the last `Final score:` line of the log: the holders and their dates, the
 winners (the highest sum by `LADDER`) and a counted share of every player who reached
-anything. When the last lane of every player passes, all of them had the same final board.
+anything. When the last lane of every player passes, all of them had the same final score.
 With `empty = true`, for a game whose flights reach no row (`science-two`), an empty board at every reading is
 the `PASS`, and a row that stock awarded to anybody the `FAIL`.
 The campaign lanes have the block; a lane that arms it names itself in
@@ -3164,9 +3164,9 @@ section 5. They use keys `race-mun` does not:
   before it in the table; a player's lane must have their own lane before in it.
 - `takes` left out: the rows of the ladder that the CS spec's own required milestones reach, by
   `raceboard.LADDER`.
-- `ends = true`: the game has an end date. Lanes that fly have it far off and may write no final board;
+- `ends = true`: the game has an end date. Lanes that fly have it far off and may write no final score;
   the lanes after them, without a flight, have it reached. Each of those must have every flight in its
-  folder, find the final board the oracle works out (`final = true`) and be told who won; the
+  folder, find the final score the oracle works out (`final = true`) and be told who won; the
   generator works the winner out from `raceboard.LADDER` and refuses a level end.
 
 **The science game** `science-two` (lanes `RACE-52<player><turn>`) is a fourth schedule, over CS-1 and CS-2: Bob flies the

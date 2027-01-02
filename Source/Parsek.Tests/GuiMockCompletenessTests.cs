@@ -96,7 +96,7 @@ namespace Parsek.Tests
                 EnumType = typeof(ClaimStatus),
                 ShortName = "ClaimStatus",
                 RelativePath = "UI/SpaceRaceText.cs",
-                MethodMarker = "private static string Hover(SpaceRaceView view, RaceDateView date, RivalFlightSight sight, string milestone, string click)",
+                MethodMarker = "private static void AppendClaim(StringBuilder text, SpaceRaceView view, BoardEntry entry, int player, string none)",
                 Why = "each is a sentence of a date's hover, and most make the date read 0 points",
             },
         };

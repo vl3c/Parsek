@@ -36,7 +36,7 @@ tier = "operator"
 #   - `cannot-watch-here` on a row: the game's bodies were not read. A product defect.
 #   - no `arrived-late`: the witness did not date what this PC saw first. A product defect.
 #
-# TO LOOK AT after the flight: `race14-marks`, the final board with its marks and Ada as the winner, and `race14-timeline`.
+# TO LOOK AT after the flight: `race14-marks`, the final score with its marks and Ada as the winner, and `race14-timeline`.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no lane has a race with these rules; one folder has
 # every mark, so that one new game does; (2)-(5) no waits, burns or coasts; (6) every step is
@@ -72,7 +72,7 @@ steps = [
   { cmd = "RaceCommand",       args = { action = "press", button = "Thanks, I've got it" },  expect = "OK", budget = 60 },
   { cmd = "RaceCommand",       args = { action = "press", button = "Play on without points" }, expect = "OK", budget = 60 },
 
-  # ---- the final board in the window; the third line of its Milestones tab says who is not scoring ----
+  # ---- the final score in the window; the third line of its Milestones tab says who is not scoring ----
   { cmd = "UiAction",          args = { op = "open", window = "main" },                      expect = "OK" },
   { cmd = "UiAction",          args = { op = "open", window = "spacerace" },                 expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "race14-ranking" },                          expect = "OK" },
@@ -119,7 +119,7 @@ required = [
   "listhandles board row index=5 id=Mun/SurfaceEVA holders=none names='' ut=none points=0\\.00 marks='p_1{32}@70300:save-mark:debug-progression@60000 p_1{32}@70300:arrived-late'\\s",
 
   # ---- the end: the standings from before it, and who won ----
-  "\\[RaceBoard\\] Final board: winners=p_1{32} cutoffs=p_1{32}:2,p_2{32}:2,p_3{32}:2 held ReachedSpace=p_3{32}@760 Kerbin/Orbit=p_1{32}@3200\\s[\\s\\S]*?\\[RaceSync\\] Message (?:posted|left to the dialog): The game has ended: so far Ada leads\\s[\\s\\S]*?MISSIONMARK label=race14-board ut=",
+  "\\[RaceBoard\\] Final score: winners=p_1{32} cutoffs=p_1{32}:2,p_2{32}:2,p_3{32}:2 held ReachedSpace=p_3{32}@760 Kerbin/Orbit=p_1{32}@3200\\s[\\s\\S]*?\\[RaceSync\\] Message (?:posted|left to the dialog): The game has ended: so far Ada leads\\s[\\s\\S]*?MISSIONMARK label=race14-board ut=",
 
   # ---- the header of the window ----
   "MISSIONMARK label=race14-board ut=[\\s\\S]*?uiaction state window=spacerace key=racePlayers want=Ada, day 4, not scoring; Bela, at day 1; Cora, day 2, not scoring after=Ada, day 4, not scoring; Bela, at day 1; Cora, day 2, not scoring changed=false [\\s\\S]*?MISSIONMARK label=race14-window ut=",

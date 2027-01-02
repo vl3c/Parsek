@@ -29,7 +29,7 @@ get 75, 50 and 25 percent of its points, and what the ``ListHandles kind=board``
 held against that: who holds each row, that no other row is on the board, the places and points
 of each row and each player's sum.
 
-With ``final = true`` each reading is also held against the last ``Final board:`` line before it,
+With ``final = true`` each reading is also held against the last ``Final score:`` line before it,
 which the game writes from the date of the race's end on: the same holders at the same dates, a
 share of every player who reached anything, and as winners the players with the highest sum.
 Every player's save works that board out for itself, so the lanes in which each of them looks
@@ -202,9 +202,9 @@ _PLAYER_RE = re.compile(r"listhandles board player index=\d+ id=(?P<id>\S+) name
 _ROW_RE = re.compile(r"listhandles board row index=\d+ id=(?P<id>\S+) holders=(?P<holders>\S+) "
                      r"names='.*?' ut=\S+ points=(?P<points>\S+) marks='.*?' later=(?P<later>\S+)")
 NOBODY = "none"
-_FINAL_RE = re.compile(r"\[RaceBoard\] Final board: winners=(?P<winners>\S+) cutoffs=(?P<cutoffs>\S*) "
+_FINAL_RE = re.compile(r"\[RaceBoard\] Final score: winners=(?P<winners>\S+) cutoffs=(?P<cutoffs>\S*) "
                        r"held(?P<held>(?: \S+=\S+@-?[0-9]+)*)\s*$")
-_FINAL_HEAD = "[RaceBoard] Final board: "
+_FINAL_HEAD = "[RaceBoard] Final score: "
 
 
 @dataclass(frozen=True)
@@ -231,7 +231,7 @@ class Reading:
     later: Dict[str, str] = field(default_factory=dict)  # id -> "player:place:points,..." or none
     line: int = 0                             # where the board and each row stand in the log
     row_lines: Dict[str, int] = field(default_factory=dict)
-    final: str = ""                           # the last "Final board:" line before it
+    final: str = ""                           # the last "Final score:" line before it
 
 
 def awards_from(value: Any) -> Optional[Tuple[Award, ...]]:
@@ -468,8 +468,8 @@ def expected_winners(awards: Sequence[Award]) -> Tuple[str, ...]:
 
 
 def check_final(reading: Reading) -> Tuple[List[str], List[str]]:
-    """``(mismatches, errors)`` of the final board the game had before one reading."""
-    where = "%s: the final board " % reading.label
+    """``(mismatches, errors)`` of the final score the game had before one reading."""
+    where = "%s: the final score " % reading.label
     if not reading.final:
         return [where + "was not written: the race has not ended for this save"], []
     m = _FINAL_RE.search(reading.final)
@@ -532,7 +532,7 @@ def validate(block: Any, prefix: str, steps: Sequence[Any]) -> List[str]:
     errors += ["%s.%s must be true or false, got %r" % (prefix, key, block[key])
                for key in (GATING_KEY, FINAL_KEY, EMPTY_KEY) if not isinstance(block.get(key, False), bool)]
     if block.get(FINAL_KEY) is True and block.get(EMPTY_KEY) is True:
-        errors.append("%s: a final board has winners, so it is not empty" % prefix)
+        errors.append("%s: a final score has winners, so it is not empty" % prefix)
     labels = block.get(READINGS_KEY)
     if not isinstance(labels, list) or not labels or not all(isinstance(x, str) for x in labels) \
             or len(set(labels)) != len(labels):

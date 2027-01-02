@@ -171,11 +171,11 @@ namespace Parsek.Tests.Race
         {
             source.Milestones.Add(new PublicMilestone { MilestoneId = "Mun/Orbit", UT = a.EndUT - 1, RecordingId = "a" });
             Share(2);
-            Assert.DoesNotContain(logLines, l => l.Contains("Final board"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Final score"));
             race.EndRealTime = clock.UtcNow.AddMinutes(1);
             source.Milestones.Add(new PublicMilestone { MilestoneId = "Mun/Landing", UT = a.EndUT - 1, RecordingId = "a" });
             Share(2);
-            string final = "[RaceBoard] Final board: winners=" + Me + " cutoffs=" + Me + ":2 held Mun/Orbit=" + Me + "@";
+            string final = "[RaceBoard] Final score: winners=" + Me + " cutoffs=" + Me + ":2 held Mun/Orbit=" + Me + "@";
             Assert.Contains(logLines, l => l.Contains(final) && !l.Contains("Mun/Landing"));
             StartGame();
             Scene(loadedSave: true);

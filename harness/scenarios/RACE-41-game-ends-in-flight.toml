@@ -16,13 +16,13 @@ tier = "operator"
 #
 # WHAT IT DOES NOT PROVE. The message a full hour before the end: the game is opened inside that hour, and then the first
 # message comes at once with the time that is left (RaceEndNoticesTests has the hour). The teleport marks her date as well
-# (`tool:CheatTeleport`), so it is the mark `after-the-end` and the final board that prove the end, not the holder.
+# (`tool:CheatTeleport`), so it is the mark `after-the-end` and the final score that prove the end, not the holder.
 #
 # HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race41LaneLogTests (xUnit) plays the steps on copies of the same
 # save, overlay and folder with an end that passes in the middle; each kind of defect turns a pattern red.
 #
 # PRE-REGISTERED READINGS:
-#   - `Final board` before `race41-flying`: the boot took longer than the 300 s. A harness matter: give `endDate` more
+#   - `Final score` before `race41-flying`: the boot took longer than the 300 s. A harness matter: give `endDate` more
 #     and the wait on the pad as much more.
 #   - no `after-the-end` mark, and her launch less than 60 s after the staging: the 270 s on the pad ended before the
 #     end. The same.
@@ -115,12 +115,12 @@ required = [
 
   # ---- too late: her date is marked, and he keeps the first ----
   "MISSIONMARK label=race41-in-orbit ut=[\\s\\S]*?board row index=\\d id=Kerbin/Orbit holders=p_2{32} names='Bob' ut=1200 points=\\S+ marks='[^'\\n]*p_1{32}@[0-9.]+:after-the-end[^\\n]*\\s[\\s\\S]*?MISSIONMARK label=race41-after ut=",
-  "MISSIONMARK label=race41-in-orbit ut=[\\s\\S]*?\\[RaceBoard\\] Final board: winners=p_2{32} cutoffs=p_1{32}:1,p_2{32}:3 held [^\\n]*Kerbin/Orbit=p_2{32}@1200[\\s\\S]*?\\[RaceSync\\] Message (?:posted|left to the dialog): The game has ended: so far Bob leads\\s[\\s\\S]*?MISSIONMARK label=race41-after ut=",
+  "MISSIONMARK label=race41-in-orbit ut=[\\s\\S]*?\\[RaceBoard\\] Final score: winners=p_2{32} cutoffs=p_1{32}:1,p_2{32}:3 held [^\\n]*Kerbin/Orbit=p_2{32}@1200[\\s\\S]*?\\[RaceSync\\] Message (?:posted|left to the dialog): The game has ended: so far Bob leads\\s[\\s\\S]*?MISSIONMARK label=race41-after ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   # The end is not there before the flight, and is told once.
-  "(?:Final board: | has ended: )[\\s\\S]*MISSIONMARK label=race41-flying ut=",
+  "(?:Final score: | has ended: )[\\s\\S]*MISSIONMARK label=race41-flying ut=",
   " has ended: [\\s\\S]* has ended: ",
   "Message posted: This game ends in [\\s\\S]*Message posted: This game ends in ",
   "Message posted: Time is up[\\s\\S]*Message posted: Time is up",

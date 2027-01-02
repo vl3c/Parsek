@@ -483,10 +483,10 @@ In the order to build them.
 | Id | Task | Size | Needs | PC | State |
 |---|---|---|---|---|---|
 | R9-01 | The plan and the rulings in the design | S | - | - | with this row |
-| R9-02 | The table, the block `STATS`, the comparison; the walk, the join and the simple entries; measured | L | R9-01 | measuring | next |
-| R9-03 | The watch while flying, its notes and their entries; the same ore for all in new games | M-L | R9-02 | in-game | - |
-| R9-04 | Trips, rounds of a world, formation | L | R9-02 | - | - |
-| R9-05 | The two tabs, Ranking's buttons and header, the gallery's pictures | M-L | R9-02 | pictures | - |
+| R9-02 | The table, the block `STATS`, the comparison; the walk, the join and the simple entries; measured | L | R9-01 | measuring | built |
+| R9-03 | The watch while flying, its notes and their entries; the same ore for all in new games | M-L | R9-02 | in-game | built |
+| R9-04 | Trips, rounds of a world, formation | L | R9-02 | - | built |
+| R9-05 | The two tabs, Ranking's buttons and header, the gallery's pictures | M-L | R9-02 | pictures | built, pictures owed |
 | R9-06 | The lane: two scripted players, the numbers computed by the harness as well | M | R9-03 to R9-05 | RACE lane | - |
 
 Total without A.12: 269 task headings in 11 plans, each listed once: 17 dropped, 252 live, 224 merged, 11 spikes

@@ -963,6 +963,7 @@ namespace Parsek.Tests
             "RaceColumn", "RaceTimeline", "TimelineRowKind", "PlayerManifest", "RaceDisclosure", "UncountedPathWalk",
             "RaceBoardPresentation", "RaceBoard", "RaceFinal", "RaceStages", "RacePlayerRecords", "RacePlayerRecord", "RaceCalendar", "GameCalendar",
             "RaceFormat", "RaceFormatClass", "Array",
+            "SpaceRaceTab", "SpaceRaceTable", "SpaceRaceColumns", "StatBoard", "StatTable", "StatWorld", "StatUnit", "StatUnits", "FlightHandover",
 
             "ParsekLog", "GuiTreeRecorder", "GuiTreeResult", "GuiTreeNode",
             "GuiTreeAssembler",

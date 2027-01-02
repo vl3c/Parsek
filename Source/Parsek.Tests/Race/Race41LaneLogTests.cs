@@ -51,11 +51,11 @@ namespace Parsek.Tests.Race
 
         /// <summary>What each kind of defect would write instead; every one turns the lane red.</summary>
         [Theory]
-        [InlineData("the game is over before she flies", "(MISSIONMARK label=race41-before)", "[RaceBoard] Final board: winners=p_2\n$1")]
+        [InlineData("the game is over before she flies", "(MISSIONMARK label=race41-before)", "[RaceBoard] Final score: winners=p_2\n$1")]
         [InlineData("her flight is not shared", "ownSeq=\\d+ ownFlights=[1-9]\\d*", "ownSeq=1 ownFlights=0")]
         [InlineData("her date is not marked", ":after-the-end", ":x")]
         [InlineData("her late orbit takes the first", "(race41-in-orbit[\\s\\S]*?id=Kerbin/Orbit holders=)p_2{32} names='Bob' ut=1200", "$1p_1 names='Ana' ut=269")]
-        [InlineData("the end is not noticed", ".*Final board: [^\n]*\n", "")]
+        [InlineData("the end is not noticed", ".*Final score: [^\n]*\n", "")]
         [InlineData("another one wins", "winners=p_2{32}", "winners=p_1")]
         [InlineData("she is not told", ".* has ended: [^\n]*\n", "")]
         [InlineData("nobody warns her of the end", ".*Message posted: This game ends in [^\n]*\n", "")]

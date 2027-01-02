@@ -653,7 +653,7 @@ namespace Parsek.Tests.Race
 
         /// <summary>
         /// <c>UiAction op=state window=spacerace key=racePlayers</c> over the window as it opens: after the race's end on
-        /// the final board. Names are never cut.
+        /// the final score. Names are never cut.
         /// </summary>
         protected void ReadPlayers(string want)
         {

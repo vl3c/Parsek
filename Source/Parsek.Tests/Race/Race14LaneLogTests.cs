@@ -74,7 +74,7 @@ namespace Parsek.Tests.Race
         [InlineData("Bela holds a first", "name='Bela' seq=3 points=26.00 held=0", "name='Bela' seq=3 points=42.00 held=1")]
         [InlineData("the later places give nothing", "later=" + Ada + ":2:12.00," + Bela + ":3:8.00", "later=none")]
         [InlineData("another winner", "winners=" + Ada, "winners=" + Cora)]
-        [InlineData("a share after the end is in the final board", Bela + ":2,", Bela + ":3,")]
+        [InlineData("a share after the end is in the final score", Bela + ":2,", Bela + ":3,")]
         [InlineData("nobody is told", ".*Message posted: .*\n", "")]
         [InlineData("the header does not say it", "after=Ada, day 4, not scoring", "after=Ada, at day 4")]
         public void ADefect_TurnsTheLaneRed(string defect, string line, string instead)

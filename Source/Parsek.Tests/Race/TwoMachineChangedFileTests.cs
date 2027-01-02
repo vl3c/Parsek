@@ -258,7 +258,7 @@ namespace Parsek.Tests.Race
 
         /// <summary>
         /// Ana shares so often after the end that her game deletes older standings, and the files of the one that counts are
-        /// there only by the rule for it. The PC that looked all along and the one whose first look is weeks later have the same final board.
+        /// there only by the rule for it. The PC that looked all along and the one whose first look is weeks later have the same final score.
         /// </summary>
         [Theory]
         [InlineData(1)]

@@ -8,7 +8,7 @@
 #   4. Dan gets both folders put together, joins, and flies it on day 2: he takes both firsts from Bob.
 #   5. Cora, who has not heard of Bob or Dan, passes the Mun on day 7 and is the first there.
 #   6. The end date comes. Ana, Bob, Cora and Dan load their saves one after another and each must find
-#      the same final board, with Dan as the winner.
+#      the same final score, with Dan as the winner.
 #
 # Every player starts from what others left, so the game is flown in turns: one copy is enough. Turns 2
 # and 3 can fly at once, and so can 4 and 5, so a second copy saves some time; a third saves none. The four
@@ -16,7 +16,7 @@
 #
 # In a real game nobody can move the end date. Here the flights have one far off (2099) and the harness puts
 # the date of the first look into the game's file (`endDate`, harness/README.md), so that nobody has to wait.
-# The keys: race-mun.toml and game-three.toml; `ends = true` is what makes the last lanes the final board's.
+# The keys: race-mun.toml and game-three.toml; `ends = true` is what makes the last lanes the final score's.
 # Change this table, never a generated file, then run
 #
 #   cd harness && python tools/build_race_campaign.py
@@ -25,7 +25,7 @@ schema = 1
 name = "game-four"
 prefix = "RACE-35"
 ends = true
-description = "Four players at the four space centers play a game up to its end date and see one final board."
+description = "Four players at the four space centers play a game up to its end date and see one final score."
 startFolder = "fixtures/race/campaign-start"
 overlay = "fixtures/race-overlay/cs-career"
 

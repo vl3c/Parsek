@@ -693,7 +693,7 @@ namespace Parsek.TestCommands
             // SpaceRaceWindowUI, "Parsek - Space Race": the board of a multiplayer game.
             // Its launcher stands between Kerbals and Settings, in a
             // running race only.
-            NewSpec(SpaceRaceWindow, true, true, "ranking", "timeline", "milestones"),
+            NewSpec(SpaceRaceWindow, true, true, "ranking", "timeline", "milestones", "statistics", "records"),
 
             // SettingsWindowUI. NO tabs: its six sections all draw in one pass, and three
             // of them are hidden in Basic - so the Basic/Advanced pair of captures IS the

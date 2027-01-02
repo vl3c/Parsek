@@ -101,12 +101,17 @@ namespace Parsek.Tests.Race
             Assert.InRange(SpaceRaceText.FlownToHover(all).Length, 1, SpaceRaceText.HoverMost);
         }
 
+        /// <summary>"you" and "not scoring" stand beside a name on every tab; a rival like the others has nothing there.</summary>
         [Fact]
-        public void WithoutRoom_ThePointsStay()
+        public void BesideAName_StandsWhoItIs()
         {
-            var player = new RacePlayerBlock { Points = RacePoints.FromWhole(12), Held = 2 };
-            Assert.Equal("12 points, 2 first places", SpaceRaceText.Score(player));
-            Assert.Equal("12 points", SpaceRaceText.Score(player, t => t.Length < 20));
+            Assert.Equal("", SpaceRaceText.BesideName(Player(false, false, false)));
+            Assert.Equal("not scoring", SpaceRaceText.BesideName(Player(true, false, false)));
+            RacePlayerBlock own = Player(true, false, false);
+            own.IsLocal = true;
+            Assert.Equal("you, not scoring", SpaceRaceText.BesideName(own));
+            // Where it stands beside the name the line below does not say it again.
+            Assert.Equal("you are on day 40", SpaceRaceText.FlownTo(own, 40, null, false));
         }
 
         // --- the line of a milestone in the columns ---
@@ -154,10 +159,10 @@ namespace Parsek.Tests.Race
             Assert.InRange(timeline.Rows.Sum(r => r.Lines * 20 + 2), 100, 430);
         }
 
-        /// <summary>The table's rows are 20 px high; the title, the tabs, the end line, the players and the frame take 253 px.</summary>
+        /// <summary>The table's rows are 20 px high; the title, the tabs, the sentence, the names and the frame take 190 px.</summary>
         private static IEnumerable<RaceLineView> RowsInView(GuiMockState state, SpaceRaceView view)
         {
-            return view.Lines.Take((state.RectH - 253) / 20);
+            return SpaceRaceTableTests.Rows(view, SpaceRaceTab.Milestones).Take((state.RectH - 190) / 20).Where(r => r.Ladder != null).Select(r => r.Ladder);
         }
 
         [Fact]

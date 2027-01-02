@@ -899,7 +899,7 @@ namespace Parsek.TestCommands
             SpaceRaceWindowUI w = ParsekWindowSet.Of(ui).GetSpaceRaceUI();
             // Without the mock the window goes back to the running race, or closes itself.
             undo.Add(() => w.ShowGalleryView(null, null));
-            w.ShowGalleryView(payload.SpaceRace.Title, payload.SpaceRace.View);
+            w.ShowGalleryView(payload.SpaceRace.Title, payload.SpaceRace.View, payload.SpaceRace.IsAllOpen);
         }
 
         /// <summary>

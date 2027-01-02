@@ -233,12 +233,13 @@ namespace Parsek.InGameTests
                     GuiMockSpaceRace mock = state.Build().SpaceRace;
                     window.WindowRectForTesting = new Rect(20f, 20f, state.RectW, state.RectH);
                     window.SelectedTabForTesting = (int)System.Enum.Parse(typeof(SpaceRaceTab), state.Tab, true);
-                    window.ShowGalleryView(mock.Title, mock.View);
+                    window.ShowGalleryView(mock.Title, mock.View, mock.IsAllOpen);
                     yield return RaceSetupMenuTests.Frames(5);
                     InGameAssert.IsTrue(window.IsOpen, state.Id + " stays open");
                     int drawn = window.DatesDrawnForTesting;
-                    InGameAssert.IsTrue(mock.View.Dates.Count == 0 ? drawn == 0 : drawn > 0,
-                        state.Id + " drew " + drawn + " of " + mock.View.Dates.Count + " dates");
+                    bool isNumbers = window.SelectedTabForTesting == (int)SpaceRaceTab.Statistics || window.SelectedTabForTesting == (int)SpaceRaceTab.Records;
+                    int toDraw = isNumbers ? mock.View.Players.FindAll(p => p.HasFlown).Count : mock.View.Dates.Count;
+                    InGameAssert.IsTrue(toDraw == 0 ? drawn == 0 : drawn > 0, state.Id + " drew " + drawn + " of " + toDraw + " dates or players");
                     InGameAssert.IsTrue(Mathf.Abs(window.ColumnsOffForTesting) <= 0.5f,
                         state.Id + " has its columns " + window.ColumnsOffForTesting.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + " px off their headers");
                     if (window.CutForTesting.Count > 0)
@@ -248,8 +249,8 @@ namespace Parsek.InGameTests
                     foreach (RaceColumn column in RaceColumn.Of(mock.View))
                     {
                         RacePlayerBlock player = mock.View.Players[column.Player];
-                        string name = window.SelectedTabForTesting == (int)SpaceRaceTab.Milestones ? SpaceRaceText.Name(player)
-                            : SpaceRaceText.ColumnName(player, column.Rank), shown = window.NameDrawnForTesting(player) ?? "";
+                        string name = window.SelectedTabForTesting == (int)SpaceRaceTab.Ranking ? SpaceRaceText.ColumnName(player, column.Rank)
+                            : SpaceRaceText.Name(player), shown = window.NameDrawnForTesting(player) ?? "";
                         InGameAssert.IsTrue(shown == name || (shown.EndsWith("...") && shown.Length > 7 && name.StartsWith(shown.Substring(0, shown.Length - 3))),
                             state.Id + " shows '" + name + "' as '" + shown + "'");
                     }

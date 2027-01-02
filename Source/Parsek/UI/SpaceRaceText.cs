@@ -20,10 +20,10 @@ namespace Parsek
         internal const string NoGoodShare = "Nothing usable synced yet.";
         internal const string NewerParsek = " Plays with a newer Parsek: update yours to see everything.";
         internal const string TestTooling = " Parsek's test tools ran in this game.";
-        internal const string FinalBoard = "Final board";
-        internal const string FinalBoardHover = "What everybody had synced when the game ended. It decides who wins.";
-        internal const string BoardNow = "Now";
-        internal const string BoardNowHover = "What everybody has by now. What says \"after the end\" does not change who won.";
+        internal const string FinalScore = "Final score";
+        internal const string FinalScoreHover = "As it stood at the end date. This decides the winner.";
+        internal const string CurrentScore = "Current score";
+        internal const string CurrentScoreHover = "With everything flown since. It doesn't change the winner.";
 
         /// <summary>The words of a date (<see cref="DateWord"/>).</summary>
         internal const string ZeroPoints = "0 points", AfterTheEnd = "after the end";
@@ -66,7 +66,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// What a date shows beside itself, in all three tabs; empty for one that simply counts. Never more than one
+        /// What a date shows beside itself, on every tab; empty for one that simply counts. Never more than one
         /// of them (owner, 2026-12-26): every reason is in the hover.
         /// </summary>
         internal static string DateWord(BoardEntry entry)
@@ -75,7 +75,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// What stands under a player's name when their game is not like the others, never more than one; the hover
+        /// What stands beside a player's name when their game is not like the others, never more than one; the hover
         /// says why. A mod that changes no flight and another version of one are in the hover alone.
         /// </summary>
         internal static string PlayerWord(RacePlayerBlock player)
@@ -114,54 +114,34 @@ namespace Parsek
             return rules != null && RaceLadder.IsKnown(rules.LadderId) ? NoBoardYet : NoBoard;
         }
 
+        /// <summary>The bottom line begins with what it is about, as on every tab.</summary>
         /// <param name="sight">Of the cell's date (<see cref="WatchCellDecision"/>).</param>
         internal static string CellHover(SpaceRaceView view, RaceCellView cell, RivalFlightSight sight)
         {
-            return cell.Date == null ? "" : Hover(view, cell.Date, sight, "", null);
+            return cell.Date == null ? "" : DateHover(view, cell.Date, sight);
         }
 
-        /// <summary><see cref="CellHover"/> with the milestone's name, for the columns, which do not stand beside it.</summary>
         /// <param name="canWarp">A click offers a warp to the day.</param>
         internal static string DateHover(SpaceRaceView view, RaceDateView date, RivalFlightSight sight, bool canWarp = false)
         {
-            return Hover(view, date, sight, MilestoneWords.WithWorld(date.Row.LadderRow.Id) + ", ", canWarp ? WarpHover : null);
+            return Hover(view, date, sight, canWarp ? WarpHover : null);
         }
 
         /// <summary>
         /// What decides the points is always said. The rest is said as far as the strip holds it, the
         /// useful first.
         /// </summary>
-        private static string Hover(SpaceRaceView view, RaceDateView date, RivalFlightSight sight, string milestone, string click)
+        private static string Hover(SpaceRaceView view, RaceDateView date, RivalFlightSight sight, string click)
         {
             var text = new StringBuilder();
-            text.Append(Name(view.Players[date.Player])).Append(", ").Append(milestone).Append(RaceText.DayAndTime(date.When)).Append('.');
+            text.Append(MilestoneWords.WithWorld(date.Row.LadderRow.Id)).Append(": ").Append(Name(view.Players[date.Player])).Append(", ")
+                .Append(RaceText.DayAndTime(date.When)).Append('.');
             if (date.PlaceTaken > 0)
                 text.Append(' ').Append(PlaceSentence(view, date));
             ClaimStatus marks = date.Entry.Marks;
-            if ((marks & ClaimStatus.BadDate) != 0)
-                text.Append(" 0 points: this is not a date a game can have.");
-            if ((marks & ClaimStatus.Unverified) != 0)
-                text.Append(' ').Append(UnprovedSentence(date.Entry.Unproved));
-            if ((marks & ClaimStatus.NotInOrbit) != 0)
-                text.Append(" 0 points: a docking counts in orbit only.");
-            string tool = date.Entry.Tool != null ? ToolWords(date.Entry.Tool.Value) : null;
-            if ((marks & ClaimStatus.ToolMarked) != 0)
-                text.Append(" 0 points: flown with ").Append(tool).Append('.');
-            if ((marks & ClaimStatus.AfterSaveMark) != 0)
-                text.Append(" 0 points: after ").Append(SaveMarkWords(date.Entry.SaveMark.Value)).Append(" on ")
-                    .Append(RaceText.Day(RaceDate.Of(date.Entry.SaveMark.Value.UT, view.Calendar))).Append('.');
-            if ((marks & ClaimStatus.SeenFirst) != 0)
-                text.Append(" Not 1st: this game has no retakes, and ").Append(Name(view.Players[date.Entry.SeenFirstOf])).Append("'s ")
-                    .Append(RaceText.Day(RaceDate.Of(date.Entry.SeenFirst.Reached.UT, view.Calendar))).Append(" was already known.");
-            if ((marks & ClaimStatus.NotCheckedHere) != 0)
-                text.Append(" Not checked: ").Append(Name(view.Players[date.Player])).Append(" has a newer Parsek than you.");
-            if ((marks & ClaimStatus.CannotWatchHere) != 0)
-                text.Append(" You cannot watch it: your game does not have this planet or moon.");
-            // Behind the others, whose length does not change, so that it names as many as there is room for.
-            if ((marks & ClaimStatus.UncountedParts) != 0)
-                AppendParts(text, date.Entry);
+            AppendClaim(text, view, date.Entry, date.Player, ZeroPoints);
             string dayLength = date.When.IsKnown ? "A game day is " + DayLength(view.Calendar) + "." : null;
-            string allowedTool = tool != null && (marks & ClaimStatus.ToolMarked) == 0 ? "Flown with " + tool + "." : null;
+            string allowedTool = date.Entry.Tool != null && (marks & ClaimStatus.ToolMarked) == 0 ? "Flown with " + ToolWords(date.Entry.Tool.Value) + "." : null;
             string late = (marks & ClaimStatus.AfterTheEnd) != 0 ? "Synced after the end: it does not change who won."
                 : (marks & ClaimStatus.ArrivedLate) != 0 ? "Synced before the end, but it reached you only after it." : null;
             string unknown = (marks & ClaimStatus.HistoryIncomplete) != 0 ? "Whether it is a retake cannot be checked: an older sync is missing." : null;
@@ -174,9 +154,37 @@ namespace Parsek
             return text.ToString();
         }
 
-        private static void AppendParts(StringBuilder text, BoardEntry entry)
+        /// <summary>A sentence for each reason that a date, or a record, counts for less than it says.</summary>
+        /// <param name="none">What that comes to: no points, or no record.</param>
+        private static void AppendClaim(StringBuilder text, SpaceRaceView view, BoardEntry entry, int player, string none)
         {
-            const string outside = "0 points: flown with parts outside this game's list: ", changed = "0 points: flown with parts with changed values: ";
+            ClaimStatus marks = entry.Marks;
+            if ((marks & ClaimStatus.BadDate) != 0)
+                text.Append(' ').Append(none).Append(": this is not a date a game can have.");
+            if ((marks & ClaimStatus.Unverified) != 0)
+                text.Append(' ').Append(UnprovedSentence(entry.Unproved, none));
+            if ((marks & ClaimStatus.NotInOrbit) != 0)
+                text.Append(' ').Append(none).Append(": a docking counts in orbit only.");
+            if ((marks & ClaimStatus.ToolMarked) != 0)
+                text.Append(' ').Append(none).Append(": flown with ").Append(ToolWords(entry.Tool.Value)).Append('.');
+            if ((marks & ClaimStatus.AfterSaveMark) != 0)
+                text.Append(' ').Append(none).Append(": after ").Append(SaveMarkWords(entry.SaveMark.Value)).Append(" on ")
+                    .Append(RaceText.Day(RaceDate.Of(entry.SaveMark.Value.UT, view.Calendar))).Append('.');
+            if ((marks & ClaimStatus.SeenFirst) != 0)
+                text.Append(" Not 1st: this game has no retakes, and ").Append(Name(view.Players[entry.SeenFirstOf])).Append("'s ")
+                    .Append(RaceText.Day(RaceDate.Of(entry.SeenFirst.Reached.UT, view.Calendar))).Append(" was already known.");
+            if ((marks & ClaimStatus.NotCheckedHere) != 0)
+                text.Append(" Not checked: ").Append(Name(view.Players[player])).Append(" has a newer Parsek than you.");
+            if ((marks & ClaimStatus.CannotWatchHere) != 0)
+                text.Append(" You cannot watch it: your game does not have this planet or moon.");
+            // Behind the others, whose length does not change, so that it names as many as there is room for.
+            if ((marks & ClaimStatus.UncountedParts) != 0)
+                AppendParts(text, entry, none);
+        }
+
+        private static void AppendParts(StringBuilder text, BoardEntry entry, string none)
+        {
+            string outside = none + ": flown with parts outside this game's list: ", changed = none + ": flown with parts with changed values: ";
             int outsideCount, changedCount;
             List<string> outsideNames = PartsFor(entry, false, out outsideCount), changedNames = PartsFor(entry, true, out changedCount);
             // A flight's list ends there, whatever else was aboard.
@@ -237,11 +245,12 @@ namespace Parsek
         }
 
         /// <param name="why">One of <see cref="FlightCover"/>'s reasons.</param>
-        internal static string UnprovedSentence(string why)
+        /// <param name="none">As of <see cref="AppendClaim"/>.</param>
+        internal static string UnprovedSentence(string why, string none = ZeroPoints)
         {
-            return why == FlightCover.NoFlight ? "0 points: no flight was recorded then."
-                : why == FlightCover.NotCovered ? "0 points: the synced flight does not show that moment."
-                : "0 points: the flight was not synced.";
+            return none + (why == FlightCover.NoFlight ? ": no flight was recorded then."
+                : why == FlightCover.NotCovered ? ": the synced flight does not show that moment."
+                : ": the flight was not synced.");
         }
 
         /// <param name="tool">Of the name of a <see cref="ToolKind"/>, or of what a newer Parsek calls its own.</param>
@@ -317,13 +326,6 @@ namespace Parsek
         internal static string OpenFirsts(int count)
         {
             return Count(count, "milestone") + " still open";
-        }
-
-        /// <param name="fits">As of <see cref="Cell"/>.</param>
-        internal static string Score(RacePlayerBlock player, Func<string, bool> fits = null)
-        {
-            string points = player.Points.ToShort() + " points";
-            return FirstThatFits(fits, points + ", " + Count(player.Held, "first place"), points);
         }
 
         /// <summary>

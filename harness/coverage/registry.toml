@@ -839,7 +839,7 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # RCB-1-earlier-orbit and RCA-2-mun-flyby): two careers fly the scripted career's own flights in one race, in
 # turn, and a first changes hands because the later turn flew it on an earlier day. RCB-2 to RCB-5 and
 # RCA-3 to RCA-5 (T-57) carry both careers on to the Mun. RACE-34 and RACE-35: the same with three and four
-# players, some of whom join with their first turn, and an end date with one final board for all.
+# players, some of whom join with their first turn, and an end date with one final score for all.
 # `import` (multiplayer T-24, claimed by RACE-2-import-generator-folder): a shared folder with conflict
 # copies, a half-synced share and one of a newer Parsek is taken in as far as it can be trusted.
 # `rival-ghosts` (multiplayer T-26, claimed by RACE-3-rival-ghosts-flight): a rival's shared flights fly in
@@ -856,7 +856,7 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # `holder-change` (multiplayer T-32, claimed by RACE-7-holder-change-folder-update): a rival's newer share
 # arrives while the Space Center is open and takes a first this player held; the board, one message.
 # `scoring-marks` (multiplayer T-40, claimed by RACE-14-scoring-marks): what keeps a date from scoring
-# in a normal race, each named on the final board and in the window.
+# in a normal race, each named on the final score and in the window.
 # `paired-copies` (multiplayer T-34, claimed by RACE-13a and RACE-13b): two games that run at the same time
 # share into one folder and read each other's files there.
 # `synced-folders` (claimed by RACE-31a/b and RACE-32a/b): the same with a folder for each game and a small

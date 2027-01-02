@@ -10,59 +10,14 @@ namespace Parsek
         Ranking = 0,
         Timeline = 1,
         Milestones = 2,
-    }
-
-    /// <summary>Where the columns of the Space Race window stand, for one width. Pure.</summary>
-    internal struct SpaceRaceColumns
-    {
-        internal const float MilestoneWidth = 172f, PointsWidth = 52f;
-
-        internal float Width;
-        /// <summary>Each player's.</summary>
-        internal float PlayerWidth;
-
-        internal static SpaceRaceColumns For(float width, int players)
-        {
-            return new SpaceRaceColumns
-            {
-                Width = width,
-                PlayerWidth = players == 0 ? 0f : Mathf.Max(0f, width - MilestoneWidth - PointsWidth) / players,
-            };
-        }
-
-        internal float PlayerX(int player)
-        {
-            return MilestoneWidth + player * PlayerWidth;
-        }
-
-        internal float PointsX => Mathf.Max(MilestoneWidth, Width - PointsWidth);
-
-        /// <summary>The first and the last of <paramref name="count"/> rows that show in a view of this height; none: (0, -1).</summary>
-        internal static void VisibleRows(float scrollY, float viewHeight, float rowHeight, int count, out int first, out int last)
-        {
-            first = Mathf.Clamp(Mathf.FloorToInt(scrollY / rowHeight), 0, Mathf.Max(0, count - 1));
-            last = Mathf.Min(count - 1, Mathf.FloorToInt((scrollY + viewHeight) / rowHeight));
-        }
-
-        /// <summary>The text, or its beginning and three dots when it is wider than <paramref name="width"/>.</summary>
-        internal static string Shortened(string text, float width, Func<string, float> measure)
-        {
-            if (measure(text) <= width)
-                return text;
-            for (int kept = text.Length - 1; kept > 0; kept--)
-            {
-                string shorter = text.Substring(0, kept).TrimEnd() + "...";
-                if (measure(shorter) <= width)
-                    return shorter;
-            }
-            return "...";
-        }
+        Statistics = 3,
+        Records = 4,
     }
 
     /// <summary>
     /// The Space Race window (design 7.13): the players by points with what each reached, what happened on
-    /// every game day, and the table of every milestone. It looks like every other Parsek window (owner, 2026-12-29) and
-    /// reads the race only through <see cref="RaceRuntime"/>.
+    /// every game day, and the tables of every milestone, of how often each player did what, and of who holds which record. It looks
+    /// like every other Parsek window (owner, 2026-12-29) and reads the race only through <see cref="RaceRuntime"/>.
     ///
     /// <para>A rival's file can hold thousands of dates, so only the rows in view are drawn.</para>
     /// </summary>
@@ -80,10 +35,10 @@ namespace Parsek
         private const float CascadeOffset = 40f;
 
         private const float RowHeight = 20f, SwitchHeight = 20f;
-        private const int HeaderLines = 4;
-        private const float TabButtonWidth = 110f, BoardButtonWidth = 100f;
-        private const float CellInset = 4f, StepIndent = 12f;
-        private const float HeldAlpha = 0.9f, SharedAlpha = 0.22f;
+        /// <summary>Five of these leave room for the name of the game and the time left in the smallest window.</summary>
+        private const float TabButtonWidth = 88f, ScoreButtonWidth = 100f;
+        internal const float StepIndent = 12f;
+        private const float CellInset = 4f, SharedAlpha = 0.22f;
         /// <summary>Of black over the window's grey, on which half of the players' colors cannot be read.</summary>
         private const float PanelAlpha = 0.6f;
         private const float RuleAlpha = 0.25f;
@@ -97,23 +52,25 @@ namespace Parsek
         private Vector2 scroll;
         private float scrollViewHeight;
 
-        private GUIStyle title, cell, muted, onHeld, bold, right, nameLine, nameSwitch, panel;
+        private GUIStyle title, cell, muted, bold, right, small, nameSwitch, bigSwitch;
         private GUIStyle center, big, bigRight, mutedRight, boldRight, dayLine;
 
-        private SpaceRaceView view;
+        /// <summary>The score of the chosen <see cref="stage"/>, for the Ranking, and what every other tab shows: how it stands now.</summary>
+        private SpaceRaceView scoreView, nowView;
+        private SpaceRaceView view => tab == SpaceRaceTab.Ranking ? scoreView : nowView;
         /// <summary>The text and hover of each player and date of <see cref="view"/> drawn since <see cref="textsSince"/>.</summary>
         private readonly Dictionary<object, GUIContent> texts = new Dictionary<object, GUIContent>();
-        private readonly Dictionary<RacePlayerBlock, GUIContent[]> underNames = new Dictionary<RacePlayerBlock, GUIContent[]>();
         /// <summary>Real time in seconds: a hover says what flies now.</summary>
         private float textsSince;
         private const float TextsLast = 1f;
         private RaceBoard viewOf;
-        /// <summary>The stage whose board at its end the player chose, 0 for the board of now; null for what the window opens on.</summary>
+        /// <summary>The stage whose board at its end the player chose, 0 for the current one; null for what the window opens on.</summary>
         private int? stage;
         private GUIContent timeLeft = GUIContent.none;
         private string gameName;
         /// <summary>A synthetic board (<c>UiAction op=mock</c>); null in every player's game.</summary>
         private SpaceRaceView galleryView;
+        private bool galleryIsOpen;
 
         private readonly ITimelineWindow warps;
 
@@ -203,15 +160,16 @@ namespace Parsek
             }));
         }
 
-        private float headerLeft;
-
         /// <summary>
         /// Opens the window on a synthetic board, also outside a race; null goes back to the running one.
         /// Only the armed test seam calls it.
         /// </summary>
-        internal void ShowGalleryView(string name, SpaceRaceView mocked)
+        /// <param name="isAllOpen">Every heading of the tables stands open.</param>
+        internal void ShowGalleryView(string name, SpaceRaceView mocked, bool isAllOpen = false)
         {
-            galleryView = view = mocked;
+            galleryView = scoreView = nowView = mocked;
+            galleryIsOpen = isAllOpen;
+            table = null;
             viewOf = null;
             gameName = name;
             ForgetTexts();
@@ -253,7 +211,6 @@ namespace Parsek
         {
             texts.Clear();
             lineTexts.Clear();
-            underNames.Clear();
         }
 
         private void SelectTab(SpaceRaceTab to)
@@ -301,8 +258,12 @@ namespace Parsek
                     ForgetTexts();
                     timeLeft = null;
                     if (race != null && view != null)
-                        foreach (RacePlayerBlock player in view.Players)
-                            player.Notes.MissingParts = race.MissingPartsOf(player.PlayerId);
+                    {
+                        // The tab can change before the next time.
+                        TellMissingParts(race, scoreView);
+                        if (nowView != scoreView)
+                            TellMissingParts(race, nowView);
+                    }
                 }
                 if (timeLeft == null)
                     timeLeft = view?.End == null ? GUIContent.none
@@ -316,30 +277,21 @@ namespace Parsek
                 GUILayout.FlexibleSpace();
                 return;
             }
-            if (view.Winners != null || view.IsFinal)
+            if (tab == SpaceRaceTab.Ranking && (view.Winners != null || view.IsFinal))
                 DrawEnd(race);
-            if (tab == SpaceRaceTab.Milestones)
-                DrawMilestones(race);
-            else
+            if (tab == SpaceRaceTab.Ranking && SpaceRaceText.HasStages(view))
+                DrawStages();
+            DrawTabSays();
+            if (tab == SpaceRaceTab.Ranking || tab == SpaceRaceTab.Timeline)
                 DrawColumns();
+            else
+                DrawTable(race);
         }
 
-        private void DrawMilestones(RaceRuntime race)
+        private static void TellMissingParts(RaceRuntime race, SpaceRaceView of)
         {
-            Color background = GUI.backgroundColor;
-            GUI.backgroundColor = new Color(0f, 0f, 0f, PanelAlpha);
-            GUILayout.BeginVertical(panel, GUILayout.ExpandHeight(true));
-            GUI.backgroundColor = background;
-            Rect header = GUILayoutUtility.GetRect(0f, HeaderLines * RowHeight, GUILayout.ExpandWidth(true));
-            header.width -= ScrollbarWidth();
-            SpaceRaceColumns columns = SpaceRaceColumns.For(header.width, view.Players.Count);
-            headerLeft = GUIUtility.GUIToScreenPoint(header.position).x;
-            GUI.BeginGroup(header);
-            DrawHeader(columns, race);
-            GUI.EndGroup();
-            Rule(new Rect(header.x, header.yMax - 1f, header.width, 1f));
-            DrawTable(columns);
-            GUILayout.EndVertical();
+            foreach (RacePlayerBlock player in of.Players)
+                player.Notes.MissingParts = race.MissingPartsOf(player.PlayerId);
         }
 
         /// <param name="race">Null for a synthetic board.</param>
@@ -347,18 +299,18 @@ namespace Parsek
         {
             Rect line = GUILayoutUtility.GetRect(0f, RowHeight, GUILayout.ExpandWidth(true));
             bool hasNext = view.Winners != null;
-            float buttons = line.xMax - (hasNext ? 3f : 2f) * BoardButtonWidth;
+            float buttons = line.xMax - (hasNext ? 3f : 2f) * ScoreButtonWidth;
             Text(new Rect(line.x, line.y, Mathf.Max(0f, buttons - line.x), line.height), WinnerText(buttons - line.x), bold);
             if (hasNext)
             {
-                DrawWhatNext(new Rect(buttons, line.y, BoardButtonWidth, line.height), race);
-                buttons += BoardButtonWidth;
+                DrawWhatNext(new Rect(buttons, line.y, ScoreButtonWidth, line.height), race);
+                buttons += ScoreButtonWidth;
             }
             // While a stage runs it is the older one that was clicked.
-            DrawBoardButton(new Rect(buttons, line.y, BoardButtonWidth, line.height), hasNext ? view.Stages.Count : view.ShownStage,
-                SpaceRaceText.FinalBoard, SpaceRaceText.FinalBoardHover);
-            DrawBoardButton(new Rect(buttons + BoardButtonWidth, line.y, BoardButtonWidth, line.height), 0,
-                SpaceRaceText.BoardNow, SpaceRaceText.BoardNowHover);
+            DrawScoreButton(new Rect(buttons, line.y, ScoreButtonWidth, line.height), hasNext ? view.Stages.Count : view.ShownStage,
+                SpaceRaceText.FinalScore, SpaceRaceText.FinalScoreHover);
+            DrawScoreButton(new Rect(buttons + ScoreButtonWidth, line.y, ScoreButtonWidth, line.height), 0,
+                SpaceRaceText.CurrentScore, SpaceRaceText.CurrentScoreHover);
         }
 
         private void DrawWhatNext(Rect at, RaceRuntime race)
@@ -375,15 +327,15 @@ namespace Parsek
                 RaceSetupDialog.InGame(race.Session).AskWhatNext();
         }
 
-        private void DrawBoardButton(Rect at, int which, string text, string hover)
+        private void DrawScoreButton(Rect at, int which, string text, string hover)
         {
             NoteIfCut(at, new GUIContent(text), GUI.skin.button);
             if (GUI.Toggle(at, view.ShownStage == which, new GUIContent(text, hover), GUI.skin.button))
-                ShowBoard(which);
+                ShowScore(which);
         }
 
         /// <param name="which"><see cref="SpaceRaceView.ShownStage"/>.</param>
-        private void ShowBoard(int which)
+        private void ShowScore(int which)
         {
             if (view.ShownStage == which || stage == which || galleryView != null)
                 return;
@@ -408,17 +360,18 @@ namespace Parsek
             timeline = null;
             ForgetTexts();
             timeLeft = null;
-            SpaceRaceView before = view;
-            view = race.View(stage);
+            SpaceRaceView before = scoreView;
+            scoreView = race.View(stage);
             // When a stage ends or the next one starts, the window goes to what it opens on.
-            if (stage != null && before != null && view != null
-                && (view.Stages.Count != before.Stages.Count || view.Winners == null != (before.Winners == null)))
+            if (stage != null && before != null && scoreView != null
+                && (scoreView.Stages.Count != before.Stages.Count || scoreView.Winners == null != (before.Winners == null)))
             {
                 stage = null;
-                view = race.View();
+                scoreView = race.View();
             }
-            if (view != null)
-                view.UncountedInstalled = race.UncountedInstalledParts;
+            nowView = scoreView == null || !scoreView.IsFinal ? scoreView : race.View(0);
+            if (nowView != null)
+                nowView.UncountedInstalled = race.UncountedInstalledParts;
             // Last, so that a fault in it is seen in every frame and not as a race without a board.
             viewOf = board;
         }
@@ -433,19 +386,6 @@ namespace Parsek
         {
             GUIStyle bar = GUI.skin.verticalScrollbar;
             return bar.fixedWidth + bar.margin.left;
-        }
-
-        private void DrawHeader(SpaceRaceColumns columns, RaceRuntime race)
-        {
-            Text(new Rect(0f, (HeaderLines - 2) * RowHeight, SpaceRaceColumns.MilestoneWidth, RowHeight),
-                new GUIContent(SpaceRaceText.UncountedInstalled(view.UncountedInstalled),
-                    SpaceRaceText.UncountedInstalledHover(view.UncountedInstalled)), cell);
-            Text(new Rect(0f, (HeaderLines - 1) * RowHeight, SpaceRaceColumns.MilestoneWidth, RowHeight),
-                SpaceRaceText.OpenFirsts(view.OpenFirsts), cell);
-            Text(new Rect(columns.PointsX, (HeaderLines - 1) * RowHeight, SpaceRaceColumns.PointsWidth, RowHeight),
-                new GUIContent(SpaceRaceText.PointsHeader, SpaceRaceText.PointsHover), right);
-            for (int i = 0; i < view.Players.Count; i++)
-                DrawPlayer(new Rect(columns.PlayerX(i), 0f, columns.PlayerWidth, RowHeight), view.Players[i], race);
         }
 
         private void Text(Rect at, string text, GUIStyle style)
@@ -488,42 +428,6 @@ namespace Parsek
         /// <summary>The layout pass has no real widths yet, and an event a control has used none at all.</summary>
         private static bool HasNoWidths => Event.current.type == EventType.Layout || Event.current.type == EventType.Used;
 
-        private void DrawPlayer(Rect line, RacePlayerBlock player, RaceRuntime race)
-        {
-            GUIContent name = TextOf(player, line.width);
-            Color before = GUI.contentColor;
-            GUI.contentColor = ColorOf(player.Look, 1f);
-            if (player.IsLocal)
-                Text(line, name, nameLine);
-            else
-                DrawShowSwitch(line, name, player, race);
-            GUI.contentColor = before;
-            // As in TextOf of a player.
-            if (HasNoWidths)
-                return;
-            GUIContent[] under = UnderName(player, line.width);
-            foreach (GUIContent text in under)
-            {
-                line.y += RowHeight;
-                Text(line, text, cell);
-            }
-        }
-
-        /// <summary>The points, the day and the space center.</summary>
-        private GUIContent[] UnderName(RacePlayerBlock player, float width)
-        {
-            GUIContent[] lines;
-            if (underNames.TryGetValue(player, out lines))
-                return lines;
-            Func<string, bool> fits = Fits(width, cell);
-            return underNames[player] = new[]
-            {
-                new GUIContent(Shortened(SpaceRaceText.Score(player, fits), width, cell)),
-                new GUIContent(Shortened(SpaceRaceText.Frontier(player, fits), width, cell), SpaceRaceText.FrontierHover(player)),
-                new GUIContent(Shortened(SpaceRaceText.Site(player), width, cell), SpaceRaceText.SiteHover),
-            };
-        }
-
         /// <param name="race">Null for a synthetic board, whose switches do nothing.</param>
         private void DrawShowSwitch(Rect at, GUIContent name, RacePlayerBlock player, RaceRuntime race)
         {
@@ -531,9 +435,8 @@ namespace Parsek
             bool may = race == null || RaceFreeze.WritesAllowed(out freeze);
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && may;
-            at.height = SwitchHeight;
-            NoteIfCut(at, name, nameSwitch);
-            bool shown = GUI.Toggle(at, player.FlightsShown, name, nameSwitch);
+            NoteIfCut(at, name, bigSwitch);
+            bool shown = GUI.Toggle(at, player.FlightsShown, name, bigSwitch);
             GUI.enabled = enabled;
             DisabledHoverEcho.Carry(at, may, RaceSettingsText.WhyBlocked(freeze));
             if (shown == player.FlightsShown || !may || race == null)
@@ -542,96 +445,9 @@ namespace Parsek
             player.FlightsShown = race.IsRivalShown(player.PlayerId);
         }
 
-        // ------------------------------------------------------------------ the table
-
-        private void DrawTable(SpaceRaceColumns columns)
-        {
-            int lines = view.Lines.Count;
-            // No frame of the skin's own: its padding would move the columns off their headers.
-            scroll = GUILayout.BeginScrollView(scroll, false, true, GUIStyle.none, GUI.skin.verticalScrollbar, GUIStyle.none,
-                GUILayout.ExpandHeight(true));
-            if (lines == 0)
-            {
-                GUILayout.Label(SpaceRaceText.NoMilestones, muted);
-                GUILayout.EndScrollView();
-                return;
-            }
-            Rect all = GUILayoutUtility.GetRect(0f, lines * RowHeight, GUILayout.ExpandWidth(true));
-            if (Event.current.type == EventType.Repaint)
-                ColumnsOffForTesting = Mathf.Max(Mathf.Abs(GUIUtility.GUIToScreenPoint(all.position).x - headerLeft), columns.Width - all.width);
-            int first, last;
-            SpaceRaceColumns.VisibleRows(scroll.y, scrollViewHeight, RowHeight, lines, out first, out last);
-            for (int i = first; i <= last; i++)
-            {
-                DrawLine(new Rect(all.x, all.y + i * RowHeight, columns.Width, RowHeight), columns, view.Lines[i]);
-            }
-            GUILayout.EndScrollView();
-            if (Event.current.type == EventType.Repaint)
-                scrollViewHeight = GUILayoutUtility.GetLastRect().height;
-        }
-
-        private void DrawLine(Rect line, SpaceRaceColumns columns, RaceLineView row)
-        {
-            if (row.Row == null)
-            {
-                Text(line, row.World, bold);
-                Rule(new Rect(line.x, line.yMax - 1f, line.width, 1f));
-                return;
-            }
-            Text(new Rect(line.x + StepIndent, line.y, SpaceRaceColumns.MilestoneWidth - StepIndent, line.height),
-                new GUIContent(MilestoneWords.Step(row.Row.LadderRow.Id), SpaceRaceText.StepHover(row.Row.LadderRow.Id)), cell);
-            for (int i = 0; i < row.Cells.Length; i++)
-            {
-                if (row.Cells[i].Date != null)
-                    DrawCell(new Rect(line.x + columns.PlayerX(i), line.y, columns.PlayerWidth, line.height),
-                        row.Cells[i].Date, TextOf(row.Cells[i], columns.PlayerWidth));
-            }
-            Text(new Rect(line.x + columns.PointsX, line.y, SpaceRaceColumns.PointsWidth, line.height),
-                RacePoints.FromWhole(row.Row.LadderRow.Points).ToShort(), right);
-        }
-
-        /// <summary>A date, on its player's color when it holds the first (every one of them is light enough for black), dimmed when the first is shared.</summary>
-        private void DrawCell(Rect at, RaceDateView date, GUIContent text)
-        {
-            bool alone = date.Holds && date.Row.Holders.Count == 1;
-            if (date.Holds)
-                Fill(new Rect(at.x + 1f, at.y + 1f, at.width - 2f, at.height - 2f),
-                    ColorOf(view.Players[date.Player].Look, alone ? HeldAlpha : SharedAlpha));
-            Text(at, text, alone ? onHeld : date.Entry.Scores ? cell : muted);
-            NoteDateWord(SpaceRaceText.DateWord(date.Entry), text.text);
-            datesDrawn++;
-        }
-
-        /// <param name="width">Of the player's column.</param>
-        private GUIContent TextOf(RaceCellView cellView, float width)
-        {
-            // As in TextOf of a player.
-            if (HasNoWidths)
-                return GUIContent.none;
-            GUIContent text;
-            if (!texts.TryGetValue(cellView, out text))
-                texts[cellView] = text = new GUIContent(Shortened(SpaceRaceText.Cell(cellView, Fits(width, cell)), width, cell),
-                    SpaceRaceText.CellHover(view, cellView, SightOf(cellView.Date)));
-            return text;
-        }
-
-        /// <param name="width">Of the player's column.</param>
-        private GUIContent TextOf(RacePlayerBlock player, float width)
-        {
-            // What it cut short would stay for the repaint.
-            if (HasNoWidths)
-                return GUIContent.none;
-            GUIContent text;
-            if (!texts.TryGetValue(player, out text))
-                texts[player] = text = new GUIContent(
-                    Shortened(SpaceRaceText.Name(player), width - CellInset, player.IsLocal ? nameLine : nameSwitch),
-                    SpaceRaceText.NameHover(player, DateTime.UtcNow));
-            return text;
-        }
-
         private GUIContent WinnerText(float width)
         {
-            // As in TextOf of a player.
+            // What it cut short would stay for the repaint.
             if (HasNoWidths)
                 return GUIContent.none;
             GUIContent text;
@@ -669,13 +485,11 @@ namespace Parsek
             cell.normal.textColor = Color.white;
             // A style without a size of its own has its font's.
             int size = cell.fontSize > 0 ? cell.fontSize : cell.font != null ? cell.font.fontSize : GUI.skin.font != null ? GUI.skin.font.fontSize : 13;
-            nameLine = new GUIStyle(cell) { fontStyle = FontStyle.Bold };
             bold = new GUIStyle(cell) { fontStyle = FontStyle.Bold };
             title = new GUIStyle(cell) { fontStyle = FontStyle.Bold, fontSize = size + 2 };
             muted = new GUIStyle(cell);
             muted.normal.textColor = MutedText;
-            onHeld = new GUIStyle(cell);
-            onHeld.normal.textColor = Color.black;
+            small = new GUIStyle(cell) { fontSize = Math.Max(8, size - 1) };
             right = new GUIStyle(cell) { alignment = TextAnchor.MiddleRight };
             center = new GUIStyle(bold) { alignment = TextAnchor.MiddleCenter, padding = new RectOffset(0, 0, 0, 0) };
             big = new GUIStyle(bold) { fontSize = size + 4 };
@@ -689,8 +503,7 @@ namespace Parsek
             foreach (GUIStyleState state in new[] { nameSwitch.normal, nameSwitch.hover, nameSwitch.active, nameSwitch.focused,
                 nameSwitch.onNormal, nameSwitch.onHover, nameSwitch.onActive, nameSwitch.onFocused })
                 state.textColor = Color.white;
-            panel = new GUIStyle { padding = new RectOffset((int)CellInset, (int)CellInset, (int)CellInset, (int)CellInset) };
-            panel.normal.background = Texture2D.whiteTexture;
+            bigSwitch = new GUIStyle(nameSwitch) { fontStyle = FontStyle.Bold, fontSize = size + 4, alignment = TextAnchor.MiddleLeft, wordWrap = false };
         }
 
         /// <summary>A date that does not count. Darker than <see cref="ParsekUI.MutedTextColor"/>, which is too near white here.</summary>
@@ -701,11 +514,6 @@ namespace Parsek
             // A player without a look yet is drawn white.
             int rgb = look < 0 ? 0xFFFFFF : RaceLookTable.LookAt(look).UiRgb;
             return new Color((rgb >> 16 & 0xFF) / 255f, (rgb >> 8 & 0xFF) / 255f, (rgb & 0xFF) / 255f, alpha);
-        }
-
-        private static void Rule(Rect at)
-        {
-            Fill(at, new Color(1f, 1f, 1f, RuleAlpha));
         }
 
         private static void Fill(Rect at, Color color)

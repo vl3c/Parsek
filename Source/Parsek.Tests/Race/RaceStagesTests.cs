@@ -310,7 +310,7 @@ namespace Parsek.Tests.Race
             Assert.Equal("Whole game: Ana leads, 191 points", SpaceRaceText.WholeGame(view));
             RaceStageView stage = view.Stages[0];
             Assert.Equal("To " + First.ToLocalTime().ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture) + ": Bogdan won, 115 points", SpaceRaceText.StageLine(stage));
-            Assert.Equal("Ana 69, Vera 31. Click to see the board as it was then.", SpaceRaceText.StageLineHover(stage, false));
+            Assert.Equal("Ana 69, Vera 31. Click to see the score as it was then.", SpaceRaceText.StageLineHover(stage, false));
             stage.Winners.Clear();
             Assert.EndsWith(": nobody gained points", SpaceRaceText.StageLine(stage));
         }
