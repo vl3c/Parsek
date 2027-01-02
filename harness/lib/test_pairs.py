@@ -395,7 +395,8 @@ class CommittedPairSpecTests(unittest.TestCase):
                           "RACE-13a-paired-copies", "RACE-13b-paired-copies",
                           "RACE-30a-first-evening", "RACE-30b-first-evening",
                           "RACE-31a-same-first-retaken", "RACE-31b-same-first-retaken",
-                          "RACE-32a-two-synced-folders", "RACE-32b-two-synced-folders"}, ids)
+                          "RACE-32a-two-synced-folders", "RACE-32b-two-synced-folders",
+                          "RACE-66a-numbers-counted", "RACE-66b-numbers-counted"}, ids)
 
     def test_the_handshake_fixture_has_the_entry_both_halves_name(self):
         by_id = {s["id"]: s for s in self.paired}

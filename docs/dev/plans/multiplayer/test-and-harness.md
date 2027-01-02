@@ -2449,6 +2449,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-63-rivals-ship-circles-from-beside | R7-12 | operator | no (launch) | about 260 s expected; green 2026-12-31 | The ship of a rival's route circles right after its undock: near mine behind the station it left, not 327 m to the side, and on its own orbit when its laps end |
 | RACE-64-rivals-ship-circles-aside | R7-12 | operator | no (launch) | 289 s; green 2026-12-31 | The ship of a rival's loop leaves a pushed station far from its own path: near mine while it circles beside its planned orbit, no jump as it starts back, and on its own path afterwards |
 | RACE-65-rivals-filter-buttons | R7-18 | operator | no (launch) | about 150 s; green 2027-01-01 | One filter button per rival behind the CommNet button, in map view and in the Tracking Station, three rivals with six ships in orbit: each click, the type filters, two window sizes, eight pictures |
+| RACE-66a/b-numbers-counted | R9-06 | operator (two slots) | no (kRPC, one hop) | 8 to 10 min expected, not flown yet | Two careers in one game: the numbers of Statistics and Records counted in the game, shared, and worked out again by the harness from the flights; both boards name the same holders; a synced folder each |
 | SITES-1 to SITES-3 | R2-12 to R2-14 | operator (SITES-2 on stock-minimal) | mixed | unestimated | The four sites (r2) |
 
 Every race lane carries the tag `race`. The estimates are from the reference p50s of section 3

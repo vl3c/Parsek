@@ -5167,6 +5167,8 @@ Tests: `RaceExportStandsTests.WhatOtherShipsBrokeOffIt_...`, `StandingCodecTests
 - Built in R9-02: the table of entries (`RaceCore/Stats/StatTable.cs`), the shared block `STATS`, the comparison, and the reading of the flights in small steps beside the sharing (`OwnStatsPass`).
 - Built in R9-04: trips through docks, stages and kerbals (`RaceCore/Stats/ShipTrips.cs`), and with them the fastest landing, around by land, Mun and back, Mun and Minmus, Jool-5, worlds and anomalies in one trip; formation and launches at once.
 - Built in R9-03: the watch over the flown ship (`FlightNoteWatch`, in a multiplayer game only), its notes in the save (`FLIGHT_NOTES`), 17 entries from them, and one ore map for all players of a new game (`RaceOreMap`). Its in-game test (category `RaceStats`), its notes and its cost a tick are in RACE-54 (R9-06). Owed: that lane flown, and a flight with every instrument.
+- Built in R9-06: the pair RACE-66a/b, two players with flown careers on two KSP copies. The harness works 15 entries out again from the shared flights (`harness/lib/racestats.py`) and holds both players' numbers and both boards against them. Owed: the pair flown.
+- To look at in the game: a player's numbers go out with the look after the one that shared the flight, so a lane that asks for "nothing more to share" right after a flight (RACE-8, perhaps RACE-6) may meet one more share than before R9-02.
 - Known gaps, each with its reason in the plan, section 4a:
   - A hop shorter than 0.5 s in air, or 3 s below 100 m on a world without air, is not seen: two landings or drives around it are one.
   - A dropped stage that the player flies again with a Re-Fly and crashes is not counted as a crashed ship.

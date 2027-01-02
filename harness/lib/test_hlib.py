@@ -36,6 +36,7 @@ import hlib
 import partparity
 import raceboard
 import raceparse
+import racestats
 import rendercompose
 import saveparse
 import statusdoc
@@ -36728,6 +36729,7 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
                          "RACE-30a-first-evening.toml", "RACE-30b-first-evening.toml",
                          "RACE-31a-same-first-retaken.toml", "RACE-31b-same-first-retaken.toml",
                          "RACE-32a-two-synced-folders.toml", "RACE-32b-two-synced-folders.toml",
+                         "RACE-66a-numbers-counted.toml", "RACE-66b-numbers-counted.toml",
                          "RACE-12-flown-rival-campaign.toml",
                          "RACE-19-setup-screens.toml",
                          "SITES-1-four-sites.toml", "SITES-2-sites-restore.toml",
@@ -37287,13 +37289,14 @@ class RaceFolderHarnessStepSpecTests(unittest.TestCase):
 
     # The committed specs that carry a pair-folder harness step: the paired-lane proof
     # pair (multiplayer T-54), whose raceFolder and barrier steps are its subject, and the
-    # paired race lanes RACE-13 (T-34) and RACE-30 to RACE-32 (two of them on a folder each).
+    # paired race lanes RACE-13 (T-34), RACE-30 to RACE-32 and RACE-66 (three of them on a folder each).
     HARNESS_STEP_SPECS = {"PAIR-1a-shared-folder-handshake.toml",
                           "PAIR-1b-shared-folder-handshake.toml",
                           "RACE-13a-paired-copies.toml", "RACE-13b-paired-copies.toml",
                           "RACE-30a-first-evening.toml", "RACE-30b-first-evening.toml",
                           "RACE-31a-same-first-retaken.toml", "RACE-31b-same-first-retaken.toml",
-                          "RACE-32a-two-synced-folders.toml", "RACE-32b-two-synced-folders.toml"}
+                          "RACE-32a-two-synced-folders.toml", "RACE-32b-two-synced-folders.toml",
+                          "RACE-66a-numbers-counted.toml", "RACE-66b-numbers-counted.toml"}
     # The committed specs that spoil a race save of their own, or look whether a refused load
     # left it alone (`raceSave`).
     RACE_SAVE_STEP_SPECS = {"RACE-19-setup-screens.toml", "RACE-16-refused-load-modded-kerbin.toml",
@@ -37373,6 +37376,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # RACE-43 (R7-12): first flown and green 2026-12-27. RACE-44, RACE-45: authored that day, never flown.
     # RACE-46 to RACE-48 (R7-12): authored 2026-12-27, never flown.
     # RACE-54 (R7-15): authored 2026-12-28, GREEN 2026-12-28_2138.
+    # RACE-66a and RACE-66b (R9-06): authored 2027-01-02, not flown yet.
     RACEPARSE_ARMED_SPECS = {"RACE-1-setup-create-join.toml", "RACE-6-two-saves-in-turn.toml",
                              "RACE-36-beside-a-friends-station.toml",
                              "RACE-37-beside-a-friends-lander.toml",
@@ -37400,6 +37404,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
                              "RACE-30a-first-evening.toml", "RACE-30b-first-evening.toml",
                              "RACE-31a-same-first-retaken.toml", "RACE-31b-same-first-retaken.toml",
                              "RACE-32a-two-synced-folders.toml", "RACE-32b-two-synced-folders.toml",
+                             "RACE-66a-numbers-counted.toml", "RACE-66b-numbers-counted.toml",
                              "RACE-25-retake-by-rewind.toml",
                              "RACE-26-no-retakes-rewind.toml",
                              "RACE-27-refly-seen-by-rival.toml",
@@ -37482,6 +37487,11 @@ class RaceParseRowSpecTests(unittest.TestCase):
                         "RCB-4-mun-science.toml",
                         "RCA-5-mun-landing.toml",
                         "RCB-5-last-look.toml"} | RACE_GAME_SPECS
+
+    # The committed specs that hold the numbers of Statistics and Records against the flights
+    # (`[expectations.race.stats]`, R9-06). Armed without a reading run: the same comparison is green
+    # over the folder that the game's own code writes of both lanes (Race66LaneLogTests).
+    RACE_STATS_ARMED_SPECS = {"RACE-66a-numbers-counted.toml", "RACE-66b-numbers-counted.toml"}
 
     def _spec(self, race_exp=None, race_fixture=True):
         spec = {
@@ -37636,6 +37646,19 @@ class RaceParseRowSpecTests(unittest.TestCase):
             with self.subTest(other=other):
                 self.assertEqual(subkind, self._classify(dict(flag, **{other: True})).subkind)
 
+    def test_an_armed_row_of_numbers_reds_right_after_the_board(self):
+        flag = {racestats.FLAG_STATS: True}
+        alone = self._classify(flag)
+        self.assertEqual((hlib.VERDICT_PARSEK_FAIL, hlib.RACE_STATS_SUBKIND),
+                         (alone.verdict, alone.subkind))
+        self.assertFalse(hlib.should_retry(alone, 1, "once"))
+        for other, subkind in ((raceboard.FLAG_BOARD, hlib.RACE_BOARD_SUBKIND),
+                               ("expectation_mismatch", "expectation"),
+                               ("ledger_drift", hlib.RACE_STATS_SUBKIND),
+                               (raceparse.FLAG_UNEVALUABLE, hlib.RACE_STATS_SUBKIND)):
+            with self.subTest(other=other):
+                self.assertEqual(subkind, self._classify(dict(flag, **{other: True})).subkind)
+
     def test_an_unevaluable_armed_scan_only_turns_a_pass(self):
         alone = self._classify({raceparse.FLAG_UNEVALUABLE: True})
         self.assertEqual((hlib.VERDICT_INVALID, hlib.RACE_PARSE_INVALID_SUBKIND),
@@ -37678,6 +37701,17 @@ class RaceParseRowSpecTests(unittest.TestCase):
             if raceboard.armed(block):
                 armed.add(name)
         self.assertEqual((self.RACE_BOARD_SPECS, self.RACE_BOARD_ARMED_SPECS), (has, armed))
+
+    def test_the_specs_that_check_the_numbers_arm_it(self):
+        has, armed = set(), set()
+        for name in (n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+            block = (load_toml(os.path.join(SCENARIOS_DIR, name)).get("expectations")
+                     or {}).get("race")
+            if racestats.stats_block(block) is not None:
+                has.add(name)
+            if racestats.armed(block):
+                armed.add(name)
+        self.assertEqual((self.RACE_STATS_ARMED_SPECS, self.RACE_STATS_ARMED_SPECS), (has, armed))
 
     def test_only_the_race_lanes_run_the_row(self):
         # The row runs only for a spec with [fixture.race]: the lanes that arm it, and the

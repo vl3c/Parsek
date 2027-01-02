@@ -58,7 +58,7 @@ from __future__ import annotations
 import re
 import struct
 import zlib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Dict, FrozenSet, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 import resourceq
@@ -519,7 +519,7 @@ class Trajectory:
     noted_events: Tuple[Tuple[int, str], ...] = ()
 
 
-class _Reader:
+class Reader:
     def __init__(self, data: bytes, at: int = 0):
         self.data, self.at = data, at
 
@@ -567,17 +567,17 @@ class _Reader:
         return ["%s.%s" % (label, name) for name in held]
 
 
-def read_trajectory(data: bytes, header_only: bool = False) -> Trajectory:
-    """Raises ``ValueError`` for a file that is no whole trajectory. One in another layout than
-    the race's is returned with its header alone, as any is with ``header_only``."""
+def open_trajectory(data: bytes, header_only: bool = False) -> Tuple[Trajectory, Optional[bytes]]:
+    """The header of a trajectory file and its unpacked body, which is checked against it; no body
+    for a file in another layout than the race's, or with ``header_only``. Raises ``ValueError``."""
     try:
-        head = _Reader(data)
+        head = Reader(data)
         if head.take(4) != TRAJECTORY_MAGIC:
             raise ValueError("no trajectory file")
         layout, generation, counter = head.int32(), head.int32(), head.int32()
-        recording_id = head.string()
+        header = Trajectory(layout, generation, counter, head.string())
         if header_only or layout != SHARED_LAYOUT:
-            return Trajectory(layout, generation, counter, recording_id)
+            return header, None
         flags, codec, length, packed, crc = _V2_HEADER.unpack(head.take(_V2_HEADER.size))
         if codec != 1 or packed != len(data) - head.at or not 0 < length <= MAX_BODY_BYTES:
             raise ValueError("a header that does not fit the file")
@@ -586,8 +586,20 @@ def read_trajectory(data: bytes, header_only: bool = False) -> Trajectory:
         if (len(body) != length or inflater.unused_data
                 or zlib.crc32(body, zlib.crc32(bytes([flags]))) != crc):
             raise ValueError("a body that does not match its header")
+        return header, body
+    except UnicodeDecodeError:
+        raise ValueError("a string that is not text")
+    except (struct.error, zlib.error) as exc:
+        raise ValueError(str(exc))
 
-        r = _Reader(body)
+
+def read_trajectory(data: bytes, header_only: bool = False) -> Trajectory:
+    """What the scan reads of a trajectory. Raises ``ValueError`` for a file that is no whole one."""
+    header, body = open_trajectory(data, header_only)
+    if body is None:
+        return header
+    try:
+        r = Reader(body)
         count = r.int32()
         if count < 0 or count > len(body):
             raise ValueError("a string table that does not fit")
@@ -623,11 +635,11 @@ def read_trajectory(data: bytes, header_only: bool = False) -> Trajectory:
             r.rows(_ORBIT_SEGMENT_BYTES)
         if r.at != len(body):
             raise ValueError("bytes left over behind the last section")
-        return Trajectory(layout, generation, counter, recording_id, strings,
-                          frozenset(flag_strings), tuple(money), tuple(noted))
+        return replace(header, strings=strings, flag_strings=frozenset(flag_strings),
+                       money=tuple(money), noted_events=tuple(noted))
     except UnicodeDecodeError:
         raise ValueError("a string that is not text")
-    except (struct.error, zlib.error) as exc:
+    except struct.error as exc:
         raise ValueError(str(exc))
 
 

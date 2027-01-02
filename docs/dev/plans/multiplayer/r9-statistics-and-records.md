@@ -299,9 +299,13 @@ numbers, no names (`dotnet test --logger "console;verbosity=detailed"`; of the m
 3. **R9-03** the watch and its notes, with their entries (N), and the ore seed of new games. Built.
 4. **R9-04** trips, rounds of a world, formation (T and the pairs). Built.
 5. **R9-05** the two tabs, the changed header and Ranking, KSC heights, the gallery's pictures.
-6. **R9-06** lanes: one scripted game with two players flies a landing, a dock with cargo, a splashdown and a dropped stage, and the
-   harness computes the same numbers from the files by itself (`racefolder.py`). Before it, in RACE-54: the watch in the game against what stock
-   reads (`RaceStats`), its notes, its cost, and the flight counted.
+6. **R9-06** lanes. Built, not flown yet. In RACE-54: the watch in the game against what stock reads (`RaceStats`), its notes, its cost, and the flight
+   counted. **RACE-66a/b**: two players with flown careers (Ana's has landings, a splashdown after a fly-by of the Mun and dropped stages, Bob's a dock with fuel handed over),
+   each in a KSP of its own, and one short hop flown live for the notes. The harness works 15 entries out again from the shared samples and ends, by rules of its own
+   (`harness/lib/racestats.py`, over `racefolder.py`), and compares them for both players: `PARSEK-FAIL(race-stats)` on a wrong number, a missing row or another holder than the board names.
+
+   **What the harness does not work out.** What needs a flight's private notes, or cargo, parts and instruments, which no shared file has: the lane asks five such rows to be there and in a sane range.
+   Trips, pairs, drives and glides: a second copy of those rules would repeat the first, and their table tests hold them. And where a ship came down on a world with no air (4a).
 
 **Tests.** Each entry has one table test: a flight that counts, one just under the limit, one that does not score. One test holds that every entry has a rule,
 a unit, a hover within the tooltip budget and a unique id, that ids and rule numbers only ever grow (a pinned list), and that no module but the table names an
