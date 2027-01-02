@@ -32,7 +32,7 @@ id = "SGH-3-section-tail-hole"
 # another one that no recording holds, 4 s and 1.3 s past its last samples there: its ghost is drawn and its map icon is on it.
 # The sixth (todo SHIP-GONE-IN-A-CHAIN-PAUSE) puts two pieces of one flight into the scene's own list, 6 s before the second
 # begins and 20 s after the first ended on the ground: the ship stands there until the second is drawn.
-# WIDENED 2027-01-02, NOT FLOWN YET (todo SECOND-PIECE-STARTS-BEFORE-ITS-SECTION): the seventh plays a probe whose recording is
+# WIDENED 2027-01-02, LIVE-PROVEN 2027-01-02_0530, 7 of 7 (todo SECOND-PIECE-STARTS-BEFORE-ITS-SECTION): the seventh plays a probe whose recording is
 # cut where it leaves the air, 0.14 s after its last sample there, as the optimizer cuts it now and as an older save holds
 # it: drawn once in every frame, within 1 m of its path. Before the fix it stood still for the 0.14 s, up to 24 m behind.
 #

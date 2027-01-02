@@ -7,4 +7,6 @@ a made-up probe that came off another ship and whose recording is cut 0.14 s aft
 cuts it now and once as a save from before the fix holds it. It is drawn once in every frame, within 1 m of its path
 (`CutInTheAir: saved=F` and `saved=T`). Before the fix it stood still for the 0.14 s, up to 24 m behind.
 
-The pin is 7 of 7. Owed: SGH-3, and GS-8 on a build with the fix, its list of allowed reasons unchanged.
+The pin is 7 of 7. SGH-3 flew green on 2027-01-02 (`2027-01-02_0530`, 91 s, on 5cf9b894): in both 7 of 63 frames before the cut, none
+without the probe or with two, 0.000 m off the path in the new recording and 0.003 m in the saved one. GS-8 is green again on the same
+commit (`2027-01-02_0518`), its list of allowed reasons unchanged.
