@@ -376,6 +376,7 @@ namespace Parsek
                 els, cutoffUT, id => !byId.ContainsKey(id), out lossesSkipped,
                 id => byId.TryGetValue(id, out Recording lost) ? lost : null);
             changeClaims.AddRange(lossClaims);
+            changeClaims.AddRange(ReFlyInvokeHold.CollectPieceLossClaims(lossClaims, rootPartByPid));
             if (lossClaims.Count + lossesSkipped > 0)
                 ParsekLog.VerboseRateLimited(RewindVesselHold.Tag, "loss-claims", string.Format(
                     CultureInfo.InvariantCulture,
@@ -806,7 +807,8 @@ namespace Parsek
                 new List<(uint pid, string guid, IList<string> crew)> { (pid, guid, null) }, null,
                 new Dictionary<uint, ReFlyInvokeHold.RootPartWitness>
                 {
-                    [pid] = new ReFlyInvokeHold.RootPartWitness(guid, rootUid),
+                    [pid] = new ReFlyInvokeHold.RootPartWitness(guid, rootUid)
+                        { PieceOf = DamagedShips.ShipOfPiece(hold.Snapshot) },
                 },
                 afterUT, includeChains: true, changeClaims: out _);
             // A chain is keyed on the pid, which every launch of one craft shares.

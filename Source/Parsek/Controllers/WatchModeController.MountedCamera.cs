@@ -226,7 +226,7 @@ namespace Parsek
                 mountedCamerasSnapshot = null;
                 return;
             }
-            List<CrewSeating> seatings = WatchedCrewSeatings(state, out double playbackUT);
+            List<CrewSeating> seatings = WatchedCrewSeatings(state, out double playbackUT, out ConfigNode endSnapshot);
             int seating = CrewSeatingList.IndexAt(seatings, playbackUT);
             if (ReferenceEquals(ghost, mountedCamerasGhost) && ReferenceEquals(snapshot, mountedCamerasSnapshot)
                 && ReferenceEquals(seatings, mountedCamerasSeatings) && seating == mountedCamerasSeating)
@@ -235,33 +235,37 @@ namespace Parsek
             mountedCamerasSeating = seating;
             mountedCamerasGhost = ghost;
             mountedCamerasSnapshot = snapshot;
+            List<CrewSeating> named = CrewOwnNames.Seatings(seatings, snapshot, endSnapshot);
+            int opening = CrewSeatingList.FirstReadable(named);
             mountedCameras = hullcam.IsLoaded
                 ? WatchMountedCameraRules.ReadShipCameras(snapshot, GhostVisualBuilder.TryExtractPartName,
                     WatchKerbalView.ExceptOnKerbals(hullcam.CamerasOfPart))
                 : new List<WatchMountedCamera>();
             int hullCameras = mountedCameras.Count;
             mountedCameras.AddRange(cabinView.ReadCabinCameras(snapshot, GhostVisualBuilder.TryExtractPartName,
-                GhostCabinRules.SeatingAt(seatings, playbackUT, snapshot)));
+                GhostCabinRules.SeatingAt(named, playbackUT, snapshot)));
             int inCabins = mountedCameras.Count - hullCameras;
             var cabins = new HashSet<uint>();
             for (int i = hullCameras; i < mountedCameras.Count; i++) cabins.Add(mountedCameras[i].PartPid);
             mountedCameras.AddRange(WatchKerbalView.ReadKerbalCameras(snapshot, GhostVisualBuilder.TryExtractPartName,
-                state.vesselName, WatchCabinView.ReadRestLens()));
+                state.vesselName, WatchCabinView.ReadRestLens(), opening >= 0 ? named[opening] : null));
             ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
                 "Watch mounted cameras read: rec=#{0} vessel='{1}' cameras={2} cabins={3} crewSeatings={4} inForce={5} playbackUT={6:F2} outside={7} inCabins={8}",
                 watchedRecordingIndex, state.vesselName, hullCameras, cabins.Count,
                 seatings != null ? seatings.Count : 0, seating, playbackUT, mountedCameras.Count - hullCameras - inCabins, inCabins));
         }
 
-        // The recorded seats of the watched flight and the moment of it the replay shows.
-        private List<CrewSeating> WatchedCrewSeatings(GhostPlaybackState state, out double playbackUT)
+        // The recorded seats of the watched flight, the moment of it the replay shows and the ship at its end.
+        private List<CrewSeating> WatchedCrewSeatings(GhostPlaybackState state, out double playbackUT, out ConfigNode endSnapshot)
         {
             playbackUT = 0;
+            endSnapshot = null;
             IReadOnlyList<Recording> rows = PlaybackRows.All;
             Recording rec = watchedRecordingIndex >= 0 && watchedRecordingIndex < rows.Count
                 ? rows[watchedRecordingIndex] : null;
             if (rec == null || rec.CrewSeatings == null) return null;
             playbackUT = ResolveWatchPlaybackUT(rec, state, CurrentUTNow(), watchedRecordingIndex);
+            endSnapshot = rec.VesselSnapshot;
             return rec.CrewSeatings;
         }
 

@@ -2623,7 +2623,8 @@ def _pinned_mod_unpacked_bytes(ctx: ProvisionContext, key: str) -> Optional[int]
     except (OSError, zipfile.BadZipFile):
         return None
     return sum(sizes[e] for e, _dest in provlib.plan_pinned_mod_install(
-        list(sizes), pin.get("gamedataFolders") or [], pin.get("gamedataRoot")))
+        list(sizes), pin.get("gamedataFolders") or [], pin.get("gamedataRoot"),
+        bool(pin.get("gamedataRootIsFolder"))))
 
 
 def _clone_mutable_surface(ctx: ProvisionContext) -> None:
@@ -3191,7 +3192,8 @@ def _install_pinned_mods(ctx: ProvisionContext) -> None:
         gd_instance = os.path.join(ctx.instance_dir, "GameData")
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
             names = zf.namelist()
-        plan = provlib.plan_pinned_mod_install(names, folders, pin.get("gamedataRoot"))
+        plan = provlib.plan_pinned_mod_install(
+            names, folders, pin.get("gamedataRoot"), bool(pin.get("gamedataRootIsFolder")))
         missing = provlib.pinned_mod_missing_entries(plan, folders)
         if missing:
             abort(ctx, "Install", "EC-3", "pinned mod %s: zip carries nothing for the declared %s "

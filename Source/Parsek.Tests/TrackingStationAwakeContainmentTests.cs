@@ -46,6 +46,8 @@ namespace Parsek.Tests
             RecordingStore.ClearCommittedInternal();
             RecordingStore.CommittedTrees.Clear();
             SceneEntryVesselScope.ResetForTesting();
+            // The Tracking Station tick reads the held ships; one left by another class sends it into FlightGlobals.
+            RewindVesselHold.ResetForTesting();
             PlaybackScopeTracker.ResetForTesting();
             GhostPlaybackLogic.ResetVesselCacheForTesting();
             ParsekSettingsPersistence.ResetForTesting();

@@ -298,8 +298,8 @@ class ModdedFerramProfileTests(unittest.TestCase):
 
 class ModdedPartsProfileTests(unittest.TestCase):
     """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92,
-    PP-100, PP-101, PP-105, PP-116, PP-120, PP-124 to PP-126, SCN-1, TRJ-1, KER-1, EVS-1, KAC-1, KAC-2, BLN-1, PP-117, PP-118,
-    PP-132, PP-133, CRM-1 to CRM-3) is modded-restock
+    PP-100, PP-101, PP-105, PP-116, PP-120, PP-124 to PP-126, SCN-1, TRJ-1, KER-1, EVS-1, KAC-1, KAC-2, EVA-33, BLN-1, PP-117, PP-118,
+    PP-132, PP-133, PP-187, CRM-1 to CRM-3) is modded-restock
     plus EXACTLY the pinned part mods, appended after modded-restock's own optional mods."""
 
     ADDED = ["tweakscale_rescaled", "stationpartsexpansionredux", "systemheat",
@@ -314,7 +314,8 @@ class ModdedPartsProfileTests(unittest.TestCase):
              "impact", "crewmanifest", "freeiva", "shipmanifest", "trphire", "shabby", "conformaldecals", "flexibledocking", "dockrotate",
              "kerballoons",
              "ksptethers", "felineutilityrovers", "orbitalmaterialscience",
-             "haystack", "trackingstationevolved", "kerbalalarmclock"]
+             "haystack", "trackingstationevolved", "kerbalalarmclock", "g3magnetboots",
+             "commnetantennasextension", "remotetechredevantennas"]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -620,12 +621,13 @@ class ModdedPlanetsProfileTests(unittest.TestCase):
 
 
 class ModdedNerteaProfileTests(unittest.TestCase):
-    """modded-nertea (todo NERTEA-PARTS-2, lanes PP-53 to PP-56) is modded-compat plus EXACTLY
-    Nertea's engine and tank packs and what they need, each folder owned by one pin."""
+    """modded-nertea (todo NERTEA-PARTS-2, lanes PP-53 to PP-56 and MINE-25) is modded-compat plus
+    EXACTLY Nertea's engine and tank packs, what they need and SpaceDustNext, each folder owned by one pin."""
 
     ADDED = [("KerbalAtomics", "kerbalatomics"), ("CryoEngines", "cryoengines"),
              ("CryoTanks", "cryotanks"), ("FarFutureTechnologies", "farfuturetechnologies"),
-             ("SpaceDust", "spacedust"), ("SystemHeat", "systemheat")]
+             ("SpaceDust", "spacedust"), ("SystemHeat", "systemheat"),
+             ("SpaceDustNext", "spacedustnext")]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -1105,6 +1107,24 @@ class ModdedBuffaloProfileTests(unittest.TestCase):
         for key in set(sm) | set(mb):
             if key not in ("name", "instanceDir", "optionalMods"):
                 self.assertEqual(sm.get(key), mb.get(key), key)
+
+
+class ModdedSunkWorksProfileTests(unittest.TestCase):
+    """modded-sunkworks (todo SUNK-WORKS-MARITIME) is stock-minimal plus EXACTLY Sunk Works Maritime."""
+
+    def test_it_adds_exactly_the_mod_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-sunkworks.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, sw = loaded
+        self.assertEqual(["sunkworks"], [o.get("pin") for o in sw["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in sw["optionalMods"]))
+        self.assertEqual("modded-sunkworks", sw["name"])
+        self.assertEqual("automation/modded-sunkworks", sw["instanceDir"])
+        for key in set(sm) | set(sw):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), sw.get(key), key)
 
 
 class C1CareerProfileTests(unittest.TestCase):

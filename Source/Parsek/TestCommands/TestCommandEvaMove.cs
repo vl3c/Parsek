@@ -9,8 +9,21 @@ namespace Parsek.TestCommands
         /// <summary>The jetpack: deploy it if stowed, thrust for the duration, optionally stow.</summary>
         Jetpack,
 
-        /// <summary>A walk on the ground in the kerbal's own horizontal frame.</summary>
+        /// <summary>A walk on the ground, or on a hull, in the kerbal's own horizontal frame.</summary>
         Walk,
+
+        /// <summary>G3 Magnet Boots: put on the hull of the nearest ship, to stand there.</summary>
+        Hull,
+
+        /// <summary>G3 Magnet Boots: the jump off the hull he stands on.</summary>
+        Jump,
+
+        /// <summary>G3 Magnet Boots: a flag planted on the hull he stands on, then its Take Down pressed.</summary>
+        Flag,
+
+        /// <summary>G3 Magnet Boots: proof that the boots hold him where he stands; off the hull he is put
+        /// on it first, as <see cref="Hull"/> does.</summary>
+        Hold,
     }
 
     /// <summary>A direction in the kerbal's own frame, frozen in world space at the arm.</summary>
@@ -94,7 +107,20 @@ namespace Parsek.TestCommands
     /// the ground FSM walks while <c>tgtRpos</c> is non-zero.</item>
     /// </list>
     ///
-    /// <para>GRAMMAR: <c>EvaMove mode=jetpack|walk dir=forward|back|left|right|up|down
+    /// <para>ON A HULL (the mod G3 Magnet Boots, which adds three states to <c>KerbalEVA</c>): <c>mode=hull</c>
+    /// puts a floating kerbal with the boots in his inventory on the side <c>dir</c> of the nearest ship, in
+    /// that ship's own frame, facing its nose and moving with it, switches the boots on (the Gear action group)
+    /// and proves that they hold him: a second on the hull without a break. Boots that already hold him elsewhere
+    /// are switched off first and he is moved while he floats; a put that does not hold is done once more.
+    /// <c>mode=hold</c> is the same proof where he stands, and puts him on the hull only when he is not. A walk may then start
+    /// from the hull: the mod reads the movement keys themselves, so those are held
+    /// (<see cref="EvaMoveKeyPatch"/>), in his own frame, and the move is measured against the ship.
+    /// <c>mode=jump dir=up</c> holds the jump and run keys. <c>mode=flag dir=forward</c> plants a flag on the
+    /// hull with the two calls of the mod's own button (which its settings keep off by default), leaves it
+    /// unnamed, makes it a part of the ship (the mod's 0.8.2 means to and does not), and presses the flag's Take
+    /// Down: its proof is that the ship and the flag are still there.</para>
+    ///
+    /// <para>GRAMMAR: <c>EvaMove mode=jetpack|walk|hull|jump|flag|hold dir=forward|back|left|right|up|down
     /// seconds=&lt;0.1..30&gt; [stow=true|false] [lamp=on|off] [helmet=on|off]</c>. <c>up</c> / <c>down</c> are jetpack only;
     /// <c>stow</c> is jetpack only (default false). <c>lamp</c> switches the helmet lamp as he sets off, by the
     /// call the lights key makes (<c>KerbalEVA.ToggleLamp</c>), unless it already is as asked. <c>helmet</c> does
@@ -122,7 +148,7 @@ namespace Parsek.TestCommands
         internal const string HelmetKey = "helmet";
 
         internal static readonly string[] ArgKeys = { "mode", "dir", "seconds", "stow", "lamp", "helmet" };
-        internal static readonly string[] ModeValues = { "jetpack", "walk" };
+        internal static readonly string[] ModeValues = { "jetpack", "walk", "hull", "jump", "flag", "hold" };
         internal static readonly string[] DirValues = { "forward", "back", "left", "right", "up", "down" };
 
         internal const double MinSeconds = 0.1;
@@ -137,6 +163,17 @@ namespace Parsek.TestCommands
         /// <summary>The walk's proof of effect: the kerbal moved at least this far.</summary>
         internal const double MinWalkMeters = 0.2;
 
+        /// <summary>The boots' proof of effect: this long on the hull without a break, at no more than this
+        /// speed against the ship.</summary>
+        internal const double HeldSeconds = 1.0;
+        internal const double HeldMaxSpeed = 1.0;
+
+        /// <summary>How often a kerbal is put on the hull before the verb gives up.</summary>
+        internal const int MaxHullPuts = 2;
+
+        /// <summary>How long boots may take to grip after a put.</summary>
+        internal const double HullGripSeconds = 1.0;
+
         // ----- Refusals (REJECTED, nothing changed) -----
         internal const string ModeInvalidReason = "evamove-mode-invalid";
         internal const string DirInvalidReason = "evamove-dir-invalid";
@@ -149,6 +186,8 @@ namespace Parsek.TestCommands
         internal const string NoFuelReason = "evamove-no-fuel";
         internal const string RagdollReason = "evamove-ragdoll";
         internal const string NotOnGroundReason = "evamove-not-on-ground";
+        internal const string NotOnHullReason = "evamove-not-on-hull";
+        internal const string NoHullReason = "evamove-no-hull";
         internal const string PackRefusedReason = "evamove-pack-refused";
         internal const string HelmetRefusedReason = "evamove-helmet-refused";
 
@@ -177,6 +216,8 @@ namespace Parsek.TestCommands
             "evamove-no-fuel",
             "evamove-ragdoll",
             "evamove-not-on-ground",
+            "evamove-not-on-hull",
+            "evamove-no-hull",
             "evamove-pack-refused",
             "evamove-helmet-refused",
         };
@@ -227,10 +268,18 @@ namespace Parsek.TestCommands
             args = default(Args);
             if (mode == "jetpack") args.Mode = EvaMoveMode.Jetpack;
             else if (mode == "walk") args.Mode = EvaMoveMode.Walk;
+            else if (mode == "hull") args.Mode = EvaMoveMode.Hull;
+            else if (mode == "jump") args.Mode = EvaMoveMode.Jump;
+            else if (mode == "flag") args.Mode = EvaMoveMode.Flag;
+            else if (mode == "hold") args.Mode = EvaMoveMode.Hold;
             else return ModeInvalidReason;
 
             if (!TryParseDir(dir, out args.Dir)) return DirInvalidReason;
             if (args.Mode == EvaMoveMode.Walk && (args.Dir == EvaMoveDir.Up || args.Dir == EvaMoveDir.Down))
+                return DirInvalidReason;
+            if (args.Mode == EvaMoveMode.Jump && args.Dir != EvaMoveDir.Up)
+                return DirInvalidReason;
+            if (args.Mode == EvaMoveMode.Flag && args.Dir != EvaMoveDir.Forward)
                 return DirInvalidReason;
 
             if (seconds == null
@@ -291,7 +340,7 @@ namespace Parsek.TestCommands
         /// fuel check: a stowed pack is deployed by the verb.
         /// </summary>
         internal static string DecideArmRefusal(EvaMoveMode mode, bool activeIsEva, bool ragdoll,
-            bool hasJetpack, double fuel, bool onGround)
+            bool hasJetpack, double fuel, bool onGround, bool onHull)
         {
             if (!activeIsEva) return NotEvaReason;
             if (ragdoll) return RagdollReason;
@@ -301,9 +350,24 @@ namespace Parsek.TestCommands
                 if (!(fuel > 0.0)) return NoFuelReason;
                 return null;
             }
-            if (!onGround) return NotOnGroundReason;
+            if (mode == EvaMoveMode.Hull || mode == EvaMoveMode.Hold) return null;
+            if (mode == EvaMoveMode.Jump || mode == EvaMoveMode.Flag) return onHull ? null : NotOnHullReason;
+            if (!onGround && !onHull) return NotOnGroundReason;
             return null;
         }
+
+        /// <summary>One poll of a kerbal the boots are to hold: when he began to be held (NaN: he is not), and
+        /// whether that is long enough.</summary>
+        internal static bool IsHeld(bool onHull, double speed, double ut, ref double heldSinceUT)
+        {
+            if (!onHull || !(speed <= HeldMaxSpeed)) heldSinceUT = double.NaN;
+            else if (double.IsNaN(heldSinceUT)) heldSinceUT = ut;
+            return ut - heldSinceUT >= HeldSeconds;
+        }
+
+        /// <summary>Whether he is to be put on the hull again: he came off, or the boots never gripped.</summary>
+        internal static bool ShouldPutAgain(bool onHull, double ut, double putUT, int puts)
+            => !onHull && puts < MaxHullPuts && ut - putUT >= HullGripSeconds;
 
         /// <summary>
         /// One completion poll. Ordering: the lost kerbal beats everything, then the held

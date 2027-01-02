@@ -87,8 +87,10 @@ namespace Parsek
                 internal MemberWindow(double startUT, double endUT) : this(startUT, endUT, double.NaN, null) { }
 
                 internal MemberWindow(double startUT, double endUT, double recordedEndUT, string nextRecordingId,
-                    double seamFromUT = double.NaN, double seamUntilUT = double.NaN, LoopStationApproachPlan stationTail = null)
+                    double seamFromUT = double.NaN, double seamUntilUT = double.NaN, LoopStationApproachPlan stationTail = null,
+                    int[] takenOverBy = null)
                 {
+                    TakenOverBy = takenOverBy;
                     StationTail = stationTail;
                     StartUT = startUT;
                     EndUT = endUT;
@@ -99,10 +101,16 @@ namespace Parsek
                 }
 
                 internal MemberWindow Held(double seamFromUT, double seamUntilUT)
-                    => new MemberWindow(StartUT, EndUT, RecordedEndUT, NextRecordingId, seamFromUT, seamUntilUT, StationTail);
+                    => new MemberWindow(StartUT, EndUT, RecordedEndUT, NextRecordingId, seamFromUT, seamUntilUT, StationTail, TakenOverBy);
 
                 internal MemberWindow BeginningAt(double startUT)
-                    => new MemberWindow(System.Math.Min(EndUT, System.Math.Max(StartUT, startUT)), EndUT, RecordedEndUT, NextRecordingId, SeamFromUT, SeamUntilUT, StationTail);
+                    => new MemberWindow(System.Math.Min(EndUT, System.Math.Max(StartUT, startUT)), EndUT, RecordedEndUT, NextRecordingId, SeamFromUT, SeamUntilUT, StationTail, TakenOverBy);
+
+                internal MemberWindow TakenOverAtItsEnd(int[] by)
+                    => new MemberWindow(StartUT, EndUT, RecordedEndUT, NextRecordingId, SeamFromUT, SeamUntilUT, StationTail, by);
+
+                internal MemberWindow WithRowsMoved(int by)
+                    => TakenOverBy == null ? this : TakenOverAtItsEnd(Moved(TakenOverBy, by));
 
                 internal double StartUT { get; }
                 internal double EndUT { get; }
@@ -122,6 +130,10 @@ namespace Parsek
                 /// later (<see cref="SeamCarry"/>); NaN for a member that does not end at a seam.</summary>
                 internal double SeamFromUT { get; }
                 internal double SeamUntilUT { get; }
+
+                /// <summary>The members whose windows have begun where this one ends and that its ship goes on in
+                /// (<see cref="LoopUnit.TakenOverAtItsEnd"/>); null for a member nothing takes over.</summary>
+                internal int[] TakenOverBy { get; }
             }
 
             // committed index -> trimmed render window. Null / absent = no trim (the member renders
@@ -342,7 +354,7 @@ namespace Parsek
                 OwnerIndex += rowsMovedBy;
                 flightOwnerIndex += rowsMovedBy;
                 MemberIndices = Moved(from.MemberIndices, rowsMovedBy);
-                memberWindows = Moved(from.memberWindows, rowsMovedBy);
+                memberWindows = Moved(from.memberWindows, rowsMovedBy, w => w.WithRowsMoved(rowsMovedBy));
                 memberHiddenPartPids = Moved(from.memberHiddenPartPids, rowsMovedBy);
                 DescentMemberIndices = Moved(from.DescentMemberIndices, rowsMovedBy);
                 LaunchSideMemberIndices = Moved(from.LaunchSideMemberIndices, rowsMovedBy);
@@ -424,13 +436,13 @@ namespace Parsek
 
             private static int[] Moved(int[] rows, int by) => rows == null ? null : System.Array.ConvertAll(rows, i => i + by);
 
-            private static IReadOnlyDictionary<int, T> Moved<T>(IReadOnlyDictionary<int, T> byRow, int by)
+            private static IReadOnlyDictionary<int, T> Moved<T>(IReadOnlyDictionary<int, T> byRow, int by, System.Func<T, T> each = null)
             {
                 if (byRow == null)
                     return null;
                 var moved = new Dictionary<int, T>(byRow.Count);
                 foreach (KeyValuePair<int, T> row in byRow)
-                    moved[row.Key + by] = row.Value;
+                    moved[row.Key + by] = each == null ? row.Value : each(row.Value);
                 return moved;
             }
 
@@ -810,6 +822,14 @@ namespace Parsek
                 heldUT = held ? w.SeamFromUT : double.NaN;
                 return held;
             }
+
+            /// <summary>
+            /// The members that take this one's ship over, when the clock stands at the very end of its window; null anywhere
+            /// else. The end belongs to both windows, so a ship that waits there is in the two of them for as long as it waits.
+            /// </summary>
+            internal int[] TakenOverAtItsEnd(int committedIndex, double loopUT)
+                => memberWindows != null && memberWindows.TryGetValue(committedIndex, out MemberWindow w) && w.TakenOverBy != null
+                    && System.Math.Abs(loopUT - w.EndUT) <= LoopTiming.BoundaryEpsilon ? w.TakenOverBy : null;
 
             /// <summary>True when a member is drawn past the end of its recording (<see cref="LoopTails"/>):
             /// until <paramref name="untilUT"/>, where <paramref name="nextRecordingId"/> takes over.</summary>

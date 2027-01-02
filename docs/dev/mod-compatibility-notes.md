@@ -258,6 +258,31 @@ Angel-125's Buffalo 2 1.12.1, DSEV 3.35.2 and Airships 2.22.0 (folder `Heisenber
 
 **Status:** xUnit-proven (`WildBlueMotionTests`, over stand-in modules). PP-159 to PP-161 flew on `modded-buffalo` on 2026-12-29 and found six faults, which are fixed (todo WILD-BLUE-MOTIONS); all three flew green the same day.
 
+## Sunk Works Maritime (read on 2027-01-01)
+
+Angel-125's Sunk Works Maritime 1.4.4, read from its public source after the owner's go of 2027-01-01 (todo SUNK-WORKS-MARITIME). Code GPL-3; art all rights reserved, sounds licensed to the mod alone: Parsek carries nothing of it. The zip holds its own WildBlueCore 1.7.1, byte for byte Buffalo 2's. It needs ModuleManager and, for WildBlueCore, Harmony.
+
+- **No clash found.** Nothing of it pays, charges or saves data of its own beside the parts. Its boats and submarines are stock vessels in stock's water.
+- **Under water.** A submarine is SPLASHED at any depth, so it is recorded and replayed like a boat. The real one comes back at its recorded depth, never below the sea floor. Buoyancy and tank contents are in the part's saved modules, which the mod applies itself on load.
+- **Divers.** The mod adds its gear and its faster swimming to a kerbal from what he carries. Replayed kerbals follow the recorded path and clips, so the speed needs nothing.
+
+**How the parts replay.** Rows of `ModPartModuleTable` and the classes named here, read by reflection; no new event type.
+
+| Module | Recorded as | On the ghost |
+| --- | --- | --- |
+| `WBIModuleProceduralHull` (boat hull) | nothing (shaped in the editor) | the hull, deck and railings as the mod's own builders make them from the saved numbers (`ProceduralPartCopy`) |
+| `WBIModulePartSubvariants` (its colours) | nothing | the chosen pictures on each named piece (`GhostMeshSwitches`) |
+| `WBIAquaticEngine` | as `ModuleEnginesFX`; `isReverseThrust`: ModulePoseSet | the thrust transform turned by 180 degrees at once, the jet with it |
+| `WBIAquaticRCS` | as `ModuleRCSFX` | the screw turns at `propellerRPM` and the nozzle's power, above 0.1 of it (`GhostModSpin`) |
+| `WBISupercavitator` + `WBISupercavitatorFX` | `CavityScale`, in tenths: ModulePoseSet, below 0 while the bubble is hidden | `GhostSupercavity`: a bubble of the same outline in the colours of the config, foam running along it, the jets at the nose |
+| `WBIBallastTank` | `ventState` VentingBallast: ModulePoseSet | the particles of `ventBallastEffect` |
+| `WBIModuleWearableItem` (WildBlueCore; scuba gear, liquid breathing pack, fins) | nothing (the inventory in the snapshot) | `GhostWornGear`: each model on its bone, stock's packs but the jetpack hidden where it asks for it |
+| `ModuleParafoil` (WildBlueCore) | as a stock parachute | as a stock parachute |
+
+- Known gaps: a vent left open out of the water, or with the flow switched off, sprays on (the mod stops the spray, not the vent); foam switched in flight keeps its look from the start; the sounds of pumps, flooding, sonar and the dive computer are not replayed; gear changed during a flight shows from the next recording on.
+
+**Status:** xUnit-proven (`SunkWorksTests`). Lanes PP-190 to PP-193 on `modded-sunkworks` are green (2027-01-01): every part stowed and deployed, all 8 hull colour choices, the bubble, reverse thrust, the vent and the screw beside real parts, every piece of diving gear on a real kerbal, and a submarine that came back at its recorded depth.
+
 ## Part mods to support next, and KIS
 The owner's ranked list of popular part mods, what is done and what is left, and the per-mod
 gaps are in `docs/dev/plans/part-mod-support-priority.md` (todo PART-MOD-SUPPORT-PRIORITY).
@@ -600,6 +625,12 @@ Todo NERTEA-PARTS-2. Read from the configs and the decompiled plugins of Far Fut
 - **Waterfall's `custom` controllers.** The plumes of the pulsed engines hang on controllers Waterfall leaves to other modules. The plume reader draws them only when a pulse engine of the part names them (`WaterfallPlumeInput.Pushed`); any other custom controller still leaves its effect out.
 - **High warp.** When one frame covers more than a quarter of a cycle the pulses cannot be seen apart, and the engine burns steadily at the brightest of each curve (`GhostPlaybackLogic.PulseSteadyShare`), as every steady flame does under warp.
 
+**What a scoop gathers is mined cargo** (todo SPACEDUST-SCOOPS-NO-ROUTE, `GasScoops.cs`). `ModuleSpaceDustHarvester` is on SpaceDust's two processors and on Far Future Technologies' atmosphere and exosphere scoops. It is a plain `PartModule`, not a stock `BaseConverter`, and keeps no clock.
+
+- While its `Enabled` is on, a harvest window is open, like a drill's (supply routes design 19.4 M2). How much a scoop gathers hangs on speed, height and heading, so while it is on its gases have no limit in the window's `PlausibleRates` (one a refinery aboard makes too only where the scoop finds it); the rate read from the mod's own map at the opening, closing and part changes stands in `UncappedRates` and serves the edge slack alone.
+- Over a Parsek jump the mod's own code gathers: a loaded scoop's `DoFocusedHarvesting` once with the seconds of the jump, an unloaded ship's `SpaceDustHarvesterBackground.Process` (recorder design 15.7). Not Parsek's: for a ship far away in an atmosphere that code leaves out the gas's density, so it gathers far less than the loaded scoop.
+- SpaceDustNext (commit `17050f0`) and SpaceDust Unbound (2022, its forerunner) are configs: more gases and bands for the same modules, nothing of their own. Parsek reads the gases off the part and the mod's map, so both need nothing. SpaceDustNext is on the test install (lane MINE-25); Unbound was read, not run. The regolith scoops both change are `ModuleSystemHeatHarvester`, a stock drill by inheritance.
+
 Known gaps, all small:
 
 - The ghost's pulses start at the recorded ignition, or where the ghost comes into view, so a replay is not flash for flash the flight.
@@ -610,6 +641,7 @@ Known gaps, all small:
 - Not Parsek's: the thin steering rods of Kerbal Atomics' smallest engine (`ntr-sc-0625-1`) stand along the part's axis, the one direction in which stock's look-at leaves the turn about the rod open. The shine on them can sit on another side than on the ship.
 - The Orion's plate moves by its own stroke all the time it burns, so a picture of the ship and one of its replay show it at two heights.
 - Not Parsek's: the Harrier of Cryogenic Engines draws its old particle flames and its Waterfall plume together, because the pack's patch does not remove the first (`!EFFECTS` without braces).
+- Parsek's record of a scoop's work is the ship's own tanks over the time it ran. A scoop that overheats switches itself off, which is recorded as a retract like one the player switched off.
 - SpaceDust's found resource bands (`SpaceDustScenario`) come back as of the rewind point like the state of any mod without an adapter ("Any mod with its own saved state").
 
 ## Station, shuttle and surface part packs (HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies, Universal Storage 2)
@@ -1037,6 +1069,45 @@ Todo FLEXIBLE-DOCKING-TUBE, version 8.0.1.1 (DMagic, now linuxgurugamer, MIT, ne
 - **Speeds.** The module moves by drawn frames, so the real tube is faster at 100 frames a second than at 50. The ghost runs at the speed of 60, or as fast as the recorded events follow each other when that is faster.
 
 **Status:** xUnit (`FlexoTubeTests`). In-game cells `FlexoTube` (2, FLIGHT, each skips without the mod) pass in lane PP-126 on `modded-parts` (run `2026-12-28_2123`), which also photographs the parts beside their ghosts. In the picture comparison, report only, all meshes pair and `dmFlexoTubeJr` passes, `dmFlexoTubeSr` warns (`event:color-blob-px:side-b=249`) and `dmFlexoTube` fails (`start:color-blob-px:side-a=377`). On `dmFlexoTube` the length, folds and end rings look the same and the shade differs slightly; the cause was not traced.
+
+## G3 Magnet Boots - kerbals who stand and walk on a ship's hull
+G3 Magnet Boots 0.8.2 (misterblusky9, CC BY-NC-ND 4.0, on CKAN, needs Module Manager and Harmony), read 2027-01-01 from its public source and from the released DLL. Safe to install, no serious clash. The licence allows no changed copies, so nothing of it is in Parsek.
+
+With the boots in his inventory (17 l) a kerbal holds on to a hull in space: he stands, walks, plays golf, builds and jumps off. The landing gear key switches them.
+
+| What happens in the game | What KSP and Parsek see |
+| --- | --- |
+| He stands, walks or jumps on a hull | three more states of `KerbalEVA` (`Idle (On Hull)`, `Walk (On Hull)`, `Jumping (On Hull)`) with stock's own clips. Recorded as what he does (`EvaMotionRules`, recorder design 4.16) |
+| The boots hold | while he stands, a Unity joint between him and the part; else forces. No `Part.Couple`, no dock event, still two vessels. His place is recorded against the ship, turning or not |
+| Golf and welding | stock's own states, entered from the hull. Recorded as on the ground |
+| A flag on the hull (option, off by default, "WIP" in the mod's own words) | the flag stays a vessel of its own, tied to the hull by a Unity joint, and goes round with the ship. It has no spot on the ground, so no flag event (`ParsekFlightSurfaceCapture.HasNoFixedPlace`) and no flag on the replay |
+| The switch | the Gear action group of the kerbal. Parsek records no action groups, so nothing replays it |
+
+- **Code in the mod that 0.8.2 never reaches: the flag as a part of the ship.** Its `flagPlant_OnLeave` prefix would call `flag.part.Couple(hullPart)`, but only while `_flagStartedFromHull` is set. Its own hook on `On_flagPlantComplete` clears that, and stock's `KerbalFSM.RunEvent` runs the event's hook before the state's `OnLeave` (both decompiled). A later release may mend it, so Parsek is ready: such a coupling is no dock and no flag event (`ConnectionProducerClassifier.IsFlagSetOnShip`, `FlagIsPartOfShip`).
+- **Taking down a flag that is part of a ship is refused (owner, 2027-01-01).** Stock's `FlagSite.PickUp` ends in `vessel.Die()` (decompiled), which would then be the whole ship. `TakeDown` and a failed planting call `PickUp` too; knocking the flag over only shows the `Pick Up` button. `FlagPickUpCapturePatch` refuses `PickUp` when the flag's vessel has more than one part, with one message. With 0.8.2 a flag on a hull is taken down alone, as on the ground.
+- **She leaves the hull while she plants a flag, in the mod and stock, not in Parsek.** Stock zeroes a planting kerbal's velocity on every physics step (`st_flagPlant`, `ZeroRBVelocity`, decompiled), which is right on the ground. The mod adds its hull hold (`flag_hull_OnFixedUpdate`) but leaves that running, and the hold wins back only a little on each step (4 m/s2 towards the hull). In orbit she and the ship part: 24 m/s at the end in EVA-33. Golf has the same hold without stock's zeroing, and she stays. The replay shows the drift as it was flown.
+- **Replayed ships are left alone.** The boots look for a real `Part` under his feet, and a ghost has none.
+- **Status:** xUnit (`EvaMotionRecordingTests`, `CoupleEventRecordedVesselTests`); `SurfaceCaptureUnitTests`; lane EVA-33 on `modded-parts`, PASS in `2027-01-01_2243` and, with pictures live and replayed from the same place, in `2027-01-02_0029`.
+
+## CommNet Antennas Extension - six antennas, and the signal of a replayed ship
+Todo COMMNET-ANTENNAS-EXTENSION, version 2.1.9 (yalov, GPL-3.0, configs and models only), read in full 2027-01-01. It needs RemoteTech Redev Antennas (0.1.1, GPL-3.0, parts only, folder `RemoteTechRedev`) and ModuleManager, and cannot be installed with RemoteTech. It renames and retunes five of that mod's parts, removes the sixth (`RTLongAntenna2`) and adds one of its own.
+
+| Part | Kind | Power | Folds | Clip |
+| --- | --- | --- | --- | --- |
+| `caeDeployableAntenna` (HG-32) | relay | 32M | yes | `LongAntennaDeploy` |
+| `RTLongAntenna3` (EXP-VR-2T) | direct | 5M | yes | `EXTantenna` |
+| `RTShortDish2` (RA-7) | relay | 7G | no | |
+| `RTLongDish2` (RA-25) | relay | 25G | no | |
+| `RTGigaDish1` ("Tigger") | direct | 500G | yes | `Default Take` |
+| `RTGigaDish2` (RelayTech One) | relay | 500G | no | |
+
+- **Stock modules throughout.** The dishes fold on stock's `ModuleDeployableAntenna` and the signal is stock's `ModuleDataTransmitter`, both recorded and replayed like stock antennas.
+- **No code of ours is needed.** One dish looked as if it did. The model of `RTGigaDish1` is built unfolded (up to 0.93 m and 158 degrees from the folded end of its clip), and stock's `ModuleDeployablePart.startFSM` stops a RETRACTED part's clip in the step that enables it, as the light does to the doors of Ven's docking ports. But the real dish stands folded from the start (PP-187 `2027-01-01_2131`, flown with a rule that showed the replay open: the real part a closed drum, the replay a whole dish). The rule is taken back: a folded deployable shows the folded end of its clip, whatever its model's own pose.
+- **With Near Future Exploration** the five RemoteTech parts transmit through `ModuleDataTransmitterFeedeable` (so do that mod's own antennas and five stock ones). It hides stock's `CommPowerUnloaded` with one that answers `savedAntennaPower` from the saved part. The class names `ICommAntenna` again, so a call through the interface, which is how `GhostCommNetDerivation.DeriveSpec` asks, reaches the mod's answer. A dish fed by an extended reflector therefore relays with its raised power.
+- **Known gaps.** The power is the one saved when the recording starts: a reflector unfolded later in the flight does not raise it. The tip lights of the HG-32 blink while it sends (`LongAntennaTransmitPulse`, a `ProgressFxModules` clip); a part that folds on `ModuleDeployablePart` has no other clip recorded, so they stay dark on the replay.
+- **CommNet Antennas Consumptor** (3.5.8, by the same author, a plugin) is another mod and not supported. Its `ModuleAntennaToggler` gives every antenna that does not fold an on / off button, by standing in as the module the transmitter waits for (`DeployFxModules`), and `ModuleGeneratorAntenna` drains charge while the antenna can send. Parsek reads the state at the start of a recording right (stock saves `canComm`), but not a press of the button during it. To support it: record a change of `AntennaEnabled` as the deploy event of that module's index (a row of `ModPartModuleTable` with no clip), which `GhostCommNetMath.DeployGatedCanCommAt` already follows.
+
+**Status:** install `modded-parts` (pins `commnetantennasextension` and `remotetechredevantennas`). Lane PP-187 photographs the six antennas beside their ghosts, as built, out and in motion, and runs the in-game cell `ModAntennas` (skips without the mod): each real antenna's relay and transmit power from stock's own `CommNetVessel`, the replay's and the config's are one number, folded and out, and the dish of a recording stands, folds out and folds in to where the real one does (place, turn and size). It compares Near Future Exploration's three relay dishes too. Green 2027-01-01 (`2027-01-01_2218`): 12 of 12 pictures match, every signal equal.
 
 ## KSP Tethers - EVA lines and cables between ships
 KSP Tethers 1.1.0 (CritZitGaming, MIT, on CKAN, needs Module Manager), read 2026-12-28 from its public source. Safe to install, no serious clash. Its lines and cables are recorded and drawn on replays (`docs/parsek-flight-recorder-design.md` 4.17, todo KSP-TETHERS-NOT-ON-REPLAYS).

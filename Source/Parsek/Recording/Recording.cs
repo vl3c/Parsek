@@ -1135,6 +1135,37 @@ namespace Parsek
             return true;
         }
 
+        internal bool HasStartAmounts => StartResources != null || StartInventory != null || StartCrew != null;
+
+        internal bool HasEndAmounts => EndResources != null || EndInventory != null || EndCrew != null;
+
+        /// <summary>
+        /// Reads the end resources, stored parts and crew from a snapshot taken at this
+        /// recording's end (the caller decides whether it was). Returns the counts, for its log.
+        /// </summary>
+        internal string TakeEndAmounts(ConfigNode endSnapshot, Func<ConfigNode, Dictionary<string, int>> crewOf)
+        {
+            EndResources = VesselSnapshotOps.ExtractResourceManifest(endSnapshot);
+            EndInventory = VesselSnapshotOps.ExtractInventoryManifest(endSnapshot, out int slots);
+            EndInventorySlots = slots;
+            EndCrew = crewOf(endSnapshot);
+            return $"resources={EndResources?.Count ?? 0} inventory={EndInventory?.Count ?? 0} " +
+                $"slots={slots} crew={EndCrew?.Count ?? 0}";
+        }
+
+        /// <summary>
+        /// Drops the end biome and amounts together with the ending they belong to: the ship flies
+        /// on, or a predicted landing turned into a loss.
+        /// </summary>
+        internal void ClearEndFacts()
+        {
+            EndBiome = null;
+            EndResources = null;
+            EndInventory = null;
+            EndInventorySlots = 0;
+            EndCrew = null;
+        }
+
         /// <summary>
         /// Adopts a captured per-trait start-crew manifest only when this recording does not
         /// already carry one. Mirrors <see cref="AdoptControllersIfEmpty"/>'s no-overwrite

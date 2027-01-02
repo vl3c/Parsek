@@ -42,11 +42,14 @@ namespace Parsek
             return null;
         }
 
-        internal static void Call(object target, string method, params object[] args)
+        internal static void Call(object target, string method, params object[] args) => Ask(target, method, args);
+
+        /// <summary><see cref="Call"/> with the method's answer.</summary>
+        internal static object Ask(object target, string method, params object[] args)
         {
             MethodInfo m = MethodOf(target.GetType(), method, args);
             if (m == null) throw new MissingMethodException(target.GetType().Name, method);
-            m.Invoke(target, args);
+            return m.Invoke(target, args);
         }
     }
 }

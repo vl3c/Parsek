@@ -63,14 +63,16 @@ namespace Parsek.TestCommands
                 // another mod's direct call, and the PostOrbitSet postfix (CheatTeleportPatch)
                 // hands it to the recorder.
                 string fromBody = active.mainBody != null ? active.mainBody.name : null;
-                FlightGlobals.fetch.SetShipOrbit(bodyIndex, 0.0, sma, 0.0, 0.0, 0.0, 0.0, 0.0);
+                double ecc = TestCommandCheatTeleport.DirectEccentricity(opArg);
+                double stockSma = TestCommandCheatTeleport.DirectSma(opArg, sma);
+                FlightGlobals.fetch.SetShipOrbit(bodyIndex, ecc, stockSma, 0.0, 0.0, 0.0, 0.0, 0.0);
                 // Stock moves the active vessel it read itself; it never switches vessels.
                 string toBody = active.mainBody != null ? active.mainBody.name : null;
                 string vesselName = active.vesselName;
                 double directUt = Planetarium.GetUniversalTime();
                 ParsekLog.Info(Tag, TestCommandCheatTeleport.FormatDirectLine(vesselName, fromBody, toBody,
-                    bodyIndex, sma, directUt));
-                SetExecResult("OK", TestCommandCheatTeleport.BuildDirectOkPayload(body, sma, vesselName,
+                    bodyIndex, stockSma, directUt));
+                SetExecResult("OK", TestCommandCheatTeleport.BuildDirectOkPayload(opArg, body, sma, vesselName,
                     fromBody, toBody, directUt), null);
                 return;
             }

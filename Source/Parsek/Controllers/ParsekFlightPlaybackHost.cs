@@ -4197,7 +4197,7 @@ namespace Parsek
                     GhostPlaybackState state;
                     bool visuals = host.engine.TryGetGhostState(index, out state) && state != null
                         && GhostPlaybackEngine.HasLoadedGhostVisuals(state);
-                    string skip = ParsekPlaybackPolicy.DecideHeldGhostEndOrbit(rec.TerminalStateValue,
+                    string skip = ParsekPlaybackPolicy.DecideHeldGhostEndOrbit(EscapingEnding.HoldEnding(rec),
                         IsChainTipHeldGhost(id), visuals);
                     if (skip != null)
                         continue;
@@ -4457,7 +4457,7 @@ namespace Parsek
                 && UnfinishedClearOrbitFor(rec);
             WatchedHoldPlacement placement = ParsekPlaybackPolicy.DecideWatchedHoldPlacement(
                 true, pastEnd, coasting, GhostPlaybackEngine.HasLoadedGhostVisuals(state),
-                placedThisFrame, rec.TerminalStateValue, out reason, unfinishedOnClearOrbit);
+                placedThisFrame, EscapingEnding.HoldEnding(rec), out reason, unfinishedOnClearOrbit);
             if (placement == WatchedHoldPlacement.None)
             {
                 // A frame something else placed the ghost: its Unity position is current, so

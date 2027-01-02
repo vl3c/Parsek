@@ -15,6 +15,8 @@ namespace Parsek
         /// <summary>The state name the motion was settled for, and that motion.</summary>
         public string stateName;
         public EvaMotion stateMotion;
+        /// <summary>That state is on a ship's hull, in magnetic boots.</summary>
+        public bool onHull;
     }
 
     /// <summary>
@@ -97,7 +99,10 @@ namespace Parsek
                 motion = track.stateMotion;
             else
             {
-                motion = EvaMotionRules.Resolve(state.name, Read(eva));
+                EvaMotionReading reading = Read(eva);
+                reading.onHull = EvaMotionRules.IsOnHull(state.name, track.onHull);
+                motion = EvaMotionRules.Resolve(state.name, reading);
+                track.onHull = reading.onHull;
                 track.stateName = state.name;
                 track.stateMotion = motion;
                 tracks[pid] = track;
@@ -129,6 +134,7 @@ namespace Parsek
                 inputRight = Vector3.Dot(walk, t.right),
                 headingDelta = Field(ref headingRef, "deltaHdg", eva),
                 horizontalSpeed = v != null ? v.horizontalSrfSpeed : 0.0,
+                walkSpeed = Field(ref walkSpeedRef, "tgtSpeed", eva),
                 landedOrSplashed = v != null && v.LandedOrSplashed,
                 splashed = v != null && v.Splashed && !v.Landed,
                 faceUp = Vector3.Dot(t.forward, up) > 0f,
@@ -147,6 +153,7 @@ namespace Parsek
         private static AccessTools.FieldRef<KerbalEVA, Vector3> ladderInputRef;
         private static AccessTools.FieldRef<KerbalEVA, Vector3> chuteInputRef;
         private static AccessTools.FieldRef<KerbalEVA, float> headingRef;
+        private static AccessTools.FieldRef<KerbalEVA, float> walkSpeedRef;
         private static AccessTools.FieldRef<KerbalEVA, int> idleIndexRef;
         private static AccessTools.FieldRef<KerbalEVA, bool> helmetRef;
         private static AccessTools.FieldRef<KerbalEVA, bool> neckRingRef;

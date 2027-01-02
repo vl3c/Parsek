@@ -1167,6 +1167,7 @@ namespace Parsek
         private sealed class ManifestSummaryCacheEntry
         {
             internal object StartResources, EndResources, StartInventory, EndInventory, StartCrew, EndCrew;
+            internal int StoreVersion;
             internal string Text;
         }
 
@@ -1176,7 +1177,10 @@ namespace Parsek
         private string GetOrComputeManifestSummary(Recording rec)
         {
             if (rec == null) return null;
+            // The start amounts of a flight cut into pieces are on another row, so an answer
+            // holds for one state of the committed list.
             if (manifestSummaryCache.TryGetValue(rec, out var cached)
+                && cached.StoreVersion == RecordingStore.StateVersion
                 && ReferenceEquals(cached.StartResources, rec.StartResources)
                 && ReferenceEquals(cached.EndResources, rec.EndResources)
                 && ReferenceEquals(cached.StartInventory, rec.StartInventory)
@@ -1187,10 +1191,11 @@ namespace Parsek
 
             if (manifestSummaryCache.Count > 4096)
                 manifestSummaryCache.Clear();
+            Recording start = EndFacts.StartOf(rec, RecordingChainQueries.GetChainPredecessor);
             string text = RecordingsTableFormatters.FormatManifestChangeSummary(
-                rec.StartResources, rec.EndResources,
-                rec.StartInventory, rec.EndInventory,
-                rec.StartCrew, rec.EndCrew,
+                start?.StartResources, rec.EndResources,
+                start?.StartInventory, rec.EndInventory,
+                start?.StartCrew, rec.EndCrew,
                 ResolveResourceDisplayName, ResolvePartDisplayName);
             manifestSummaryCache[rec] = new ManifestSummaryCacheEntry
             {
@@ -1200,6 +1205,7 @@ namespace Parsek
                 EndInventory = rec.EndInventory,
                 StartCrew = rec.StartCrew,
                 EndCrew = rec.EndCrew,
+                StoreVersion = RecordingStore.StateVersion,
                 Text = text,
             };
             ParsekLog.VerboseRateLimited("UI", "recordings-manifest-summary",

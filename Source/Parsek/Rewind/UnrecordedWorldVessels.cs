@@ -43,6 +43,8 @@ namespace Parsek
             InSave,
             /// <summary>A Parsek recording covers it, or a committed flight docks, boards or rescues from it.</summary>
             Recorded,
+            /// <summary>It is held out of the restored world until a later flight needs it.</summary>
+            Held,
             /// <summary>A vessel a recording's end spawn made: its recording spawns it again.</summary>
             ParsekSpawn,
             /// <summary>A flag: a recorded flag comes back through its replay.</summary>
@@ -240,7 +242,8 @@ namespace Parsek
             IReadOnlyList<(uint pid, string guid)> restoredWorld,
             double landingUT,
             Func<uint, string, bool> isRecorded,
-            ICollection<uint> excludedPids)
+            ICollection<uint> excludedPids,
+            IReadOnlyList<(uint pid, string guid)> held = null)
         {
             if (v == null || v.IsGhost || IsGhostName(v.Name))
                 return CopyVerdict.Ghost;
@@ -252,6 +255,8 @@ namespace Parsek
                 return CopyVerdict.Excluded;
             if (FindInWorld(restoredWorld, v.Pid, v.Guid, sameLaunch: true))
                 return CopyVerdict.InSave;
+            if (FindInWorld(held, v.Pid, v.Guid, sameLaunch: true))
+                return CopyVerdict.Held;
             if (v.IsParsekSpawn)
                 return CopyVerdict.ParsekSpawn;
             if (isRecorded != null && isRecorded(v.Pid, v.Guid))
@@ -330,6 +335,7 @@ namespace Parsek
                 case CopyVerdict.Excluded: return "stripped or re-flown by the Re-Fly start";
                 case CopyVerdict.InSave: return "the restored world holds it";
                 case CopyVerdict.Recorded: return "a Parsek recording covers or claims it";
+                case CopyVerdict.Held: return "it is held until a later flight needs it";
                 case CopyVerdict.ParsekSpawn: return "a recording's end spawn made it (its recording spawns it again)";
                 case CopyVerdict.Flag: return "a flag (recorded flags come back through replay)";
                 case CopyVerdict.Debris: return "debris (follows its recorded parent, never copied alone)";
@@ -641,7 +647,8 @@ namespace Parsek
             Func<string, bool> hasCapturedKerbal,
             string context,
             IReadOnlyList<SurfacePresence> surfaceWorld = null,
-            Func<int, double> bodyRadius = null)
+            Func<int, double> bodyRadius = null,
+            IReadOnlyList<(uint pid, string guid)> held = null)
         {
             var plan = new CopyPlan();
             var seatedThisPass = new HashSet<string>(StringComparer.Ordinal);
@@ -657,7 +664,7 @@ namespace Parsek
                 var d = new CopyDecision
                 {
                     Vessel = v,
-                    Verdict = ClassifyCapturedWorldVessel(v, world, landingUT, isRecorded, excludedPids),
+                    Verdict = ClassifyCapturedWorldVessel(v, world, landingUT, isRecorded, excludedPids, held),
                 };
                 if (d.Verdict == CopyVerdict.BringBack)
                 {

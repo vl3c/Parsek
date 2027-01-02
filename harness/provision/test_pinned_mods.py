@@ -85,6 +85,13 @@ class PinnedModPinTests(unittest.TestCase):
             self.assertIn("gamedataRoot", provlib.validate_pinned_mod_pin(
                 "x", dict(self.GOOD, gamedataRoot=root)) or "", root)
 
+    def test_a_root_that_is_the_folder_needs_a_root_and_one_folder(self):
+        good = dict(self.GOOD, gamedataRoot="Mod-1.0", gamedataRootIsFolder=True)
+        self.assertIsNone(provlib.validate_pinned_mod_pin("x", good))
+        for bad in (dict(self.GOOD, gamedataRootIsFolder=True),
+                    dict(good, gamedataFolders=["A", "B"]), dict(good, gamedataFolders=["A.dll"])):
+            self.assertIn("gamedataRootIsFolder", provlib.validate_pinned_mod_pin("x", bad) or "", bad)
+
     def test_profile_pinned_mods_keeps_profile_order_and_skips_unpinned(self):
         prof = {"optionalMods": [
             {"name": "B", "pin": "b"}, {"name": "Dev", "required": False}, {"name": "A", "pin": "a"}]}
@@ -302,6 +309,10 @@ class PinnedModArtifactTests(unittest.TestCase):
                              ["IRKinematics"]),
             "dockrotate": ("1.12.1.57", "bd8168fc57b02fd5664c373c4772fccca61db194745901b1fe70326787df5aff",
                            ["DockRotate"]),
+            "commnetantennasextension": ("2.1.9", "6ec2c948da4928aee3d952477a99b5d805daaaf10852add8e3f96794af6fb05a",
+                                         ["CommNetAntennasExtension"]),
+            "remotetechredevantennas": ("0.1.1", "274561e3c3b34bca223d992ea594867bdad3e8caffbd713b8b71a17f3646000e",
+                                        ["RemoteTechRedev"]),
         }
         for key, (version, sha, folders) in want.items():
             pin = self.pins[key]
@@ -487,6 +498,13 @@ class PinnedModArtifactTests(unittest.TestCase):
             pin = self.pins[key]
             self.assertEqual((version, sha, folders),
                              (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+        # No release and not in CKAN with a digest: the archive of one commit, downloaded 2027-01-01.
+        pin, commit = self.pins["spacedustnext"], "17050f066f5b02f2e2089ac0c47b86d87d59426c"
+        self.assertEqual("https://codeload.github.com/NerdyBoy709/SpaceDustNext/zip/" + commit, pin["downloadUrl"])
+        self.assertEqual("SpaceDustNext-" + commit, pin["gamedataRoot"])
+        self.assertEqual("690b74e95c993917fe71f6ccb3e4bd26a03dd3b94193ee5ae3a651679c484c34", pin["sha256"])
+        self.assertTrue(commit.startswith(pin["version"]))
+        want["spacedustnext"] = None
         opts = {o["pin"] for o in _load("profiles/modded-nertea.toml")["optionalMods"] if "pin" in o}
         self.assertLessEqual(set(want), opts)
 
@@ -1060,6 +1078,15 @@ class PinnedModArtifactTests(unittest.TestCase):
                                                       for o in _load("profiles/" + n).get("optionalMods", []))], key)
         self.assertEqual([], provlib.pinned_mod_conflicts(self.pins, _load("profiles/modded-buffalo.toml")))
 
+    def test_the_sunk_works_pin_is_the_build_whose_source_was_read(self):
+        # Downloaded and hashed 2027-01-01.
+        pin = self.pins["sunkworks"]
+        self.assertEqual(
+            ("1.4.4", "1f7fe232fdc851d2490f9378ceedf28ed465c2623018d854ce4924a1312e865a",
+             ["WildBlueIndustries/00WildBlueCore", "WildBlueIndustries/SunkWorks"]),
+            (pin["version"], pin["sha256"], pin["gamedataFolders"]))
+        self.assertEqual([], provlib.pinned_mod_conflicts(self.pins, _load("profiles/modded-sunkworks.toml")))
+
     def test_the_kronometer_pin_carries_ckans_newest_1_12_build(self):
         # Downloaded and hashed on the owner's PC 2026-12-22, equal to CKAN's recorded digest.
         pin = self.pins["kronometer"]
@@ -1172,6 +1199,13 @@ class PinnedModZipPlanTests(unittest.TestCase):
         # Rooted without GameData/, the same file is wrapped.
         self.assertEqual([("999_Scale_Redist.dll", "GameData/999_Scale_Redist.dll")],
                          provlib.plan_pinned_mod_install(["999_Scale_Redist.dll"], folders))
+
+    def test_a_root_that_is_the_folder_lands_in_the_declared_folder(self):
+        names = ["Mod-1.0/", "Mod-1.0/Parts/a/part.cfg", "Mod-1.0/Mod.cfg", "Mod-1.0/../up.cfg", "Other/b.cfg"]
+        self.assertEqual([("Mod-1.0/Parts/a/part.cfg", "GameData/Real/Parts/a/part.cfg"),
+                          ("Mod-1.0/Mod.cfg", "GameData/Real/Mod.cfg")],
+                         provlib.plan_pinned_mod_install(names, ["Real"], "Mod-1.0", True))
+        self.assertEqual([], provlib.plan_pinned_mod_install(names, ["Real"], "Mod-1.0"))
 
     def test_a_nested_or_respelled_root_is_stripped_and_nothing_else_is_read(self):
         names = ["Pack-1.0/GameData/Pack/a.cfg", "Pack-1.0/GameData/B9PartSwitch/b.cfg",

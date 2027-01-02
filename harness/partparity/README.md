@@ -85,6 +85,7 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-125 | modded-parts | `pp125` (Feline Utility Rovers, deployed states) | read list |
 | PP-116 | modded-parts | `pp116` (Orbital Material Science, stowed, every skin) | no |
 | PP-126 | modded-parts | `pp126` (Flexible Docking, three docking tubes out) | read list |
+| PP-187 | modded-parts | `pp187` (CommNet Antennas Extension, six antennas as built), `pp187s` (the three that fold, out), `pp187m` (in motion) | no |
 | PP-142 | modded-paint | `pp142` (every part Textures Unlimited can paint, in loud colours, `skins=painted`), `pp142v` (Making History panels, every variant), `pp142d` (pods as they come) | read list |
 | PP-143 | modded-paint | `pp143st` (painted parts, deployed states), `pp143fx` (painted parts, plumes and glow) | read list |
 | PP-157 | modded-paint | `pp157` (Procedural Parts, B9 Procedural Wings, Decoupler Shroud, in loud colours), `pp157s` (the same and Procedural Fairings, reshaped), `pp157f` (stock fairings with a test set, closed and open) | read list |
@@ -93,6 +94,8 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-146 | modded-kiu | `pp146` (KIU Pack, effects) | no |
 | PP-159 | modded-buffalo | `pp159` (Buffalo 2, DSEV, Airships, stowed, every skin) | no |
 | PP-160 | modded-buffalo | `pp160` (the same packs, deployed states) | no |
+| PP-190 | modded-sunkworks | `pp190` (Sunk Works Maritime, stowed, every skin) | no |
+| PP-191 | modded-sunkworks | `pp191` (the same pack, deployed states) | no |
 | PP-181 | modded-wheels | `pp181` (REKT, Recycled Parts, Retro Future, PLANA, Critter Crawler, stowed, every skin) | no |
 | PP-182 | modded-wheels | `pp182` (the same packs, deployed states) | no |
 | PP-183 | modded-wheels | `pp183` (the same packs, motion) | no |

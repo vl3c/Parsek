@@ -49,6 +49,10 @@ def build():
         text("push-pictures.js"),
         text("push-view.js"),
         "});",
+        "const shared = (() => {",
+        text("depot.js"),
+        text("depot-view.js"),
+        "});",
         text("routes-view.js"),
         "})();",
     ])

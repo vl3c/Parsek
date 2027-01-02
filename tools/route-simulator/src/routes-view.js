@@ -1669,6 +1669,7 @@ function leave() {
 function toLink() {
   if (tab == "t") return address("#trips" + tripAddress());
   if (tab == "p") return address("#pushed" + PUSHED.link() + (SYS == STOCK ? "" : "&" + SYS) + (REP == "loop" ? "&loop" : "") + (mo == "old" ? "&today" : ""));
+  if (tab == "d") return address("#depot" + DEPOTS.link());
   if (tab == "e") return address("#examples" + (SYS == STOCK ? "" : "&" + SYS) + (REP == "loop" ? "&loop" : ""));
   const bit = (v) => (v == null ? "" : +v);
   const s = ST.map((s) =>
@@ -1687,9 +1688,9 @@ function fromLink() {
   return goTo(h);
 }
 // h: an address. The number of an example alone, as in #59, or with &loop, &today, &two= and other planets, as in #5&x25; one of the lists, #examples or #trips; the
-// pushed station, #pushed; or a whole setup
+// pushed station, #pushed; the shared depot, #depot; or a whole setup
 function goTo(h) {
-  if (/^#(trips|examples|pushed)(&|$)/.test(h)) return listFrom(h);
+  if (/^#(trips|examples|pushed|depot)(&|$)/.test(h)) return listFrom(h);
   let m = /^#(\d+)(&|$)/.exec(h);
   if (m && NUM[m[1] - 1]) {
     REP = /&loop(&|$)/.test(h) ? "loop" : "route";
@@ -1715,7 +1716,7 @@ function goTo(h) {
   system(was);
   return false;
 }
-// #examples, #trips or #pushed, with &loop, &opm (or another planet system) and what the trips are narrowed to or what became of the station
+// #examples, #trips, #pushed or #depot, with &loop, &opm (or another planet system) and what the trips are narrowed to or what became of the station
 function listFrom(h) {
   const y = (history.state || {}).y || 0;
   system(Object.keys(SYSTEMS).find((k) => new RegExp(`&${k}(&|$)`).test(h)) || STOCK);
@@ -1730,7 +1731,8 @@ function listFrom(h) {
     modes();
     PUSHED.read(h);
   }
-  open(h.startsWith("#trips") ? "t" : h.startsWith("#pushed") ? "p" : "e");
+  if (h.startsWith("#depot")) DEPOTS.read(h);
+  open({ "#trips": "t", "#pushed": "p", "#depot": "d" }[h.split("&")[0]] || "e");
   scrollTo(0, y);
   return true;
 }
@@ -1805,7 +1807,8 @@ const copy = async (e) => {
 };
 document.querySelectorAll(".lk button").forEach((b) => (b.onclick = copy));
 let tab = "r";
-const PUSHED = pushed();
+const PUSHED = pushed(),
+  DEPOTS = shared();
 // which rules the ships fly by: those of loops only for the route part of the page (route.js has them when it has useReplay)
 const engine = () => typeof useReplay == "function" && useReplay(loop() ? "loop" : "route"),
   replays = () =>
@@ -1831,14 +1834,17 @@ const engine = () => typeof useReplay == "function" && useReplay(loop() ? "loop"
 function view(v) {
   tab = v;
   engine();
-  E("rep").parentNode.hidden = v == "s";
-  for (const [i, k] of [["vR", "r"], ["vE", "e"], ["vT", "t"], ["vP", "p"], ["vS", "s"]]) E(i).hidden = v != k;
+  E("rep").parentNode.hidden = v == "s" || v == "d";
+  E("sys").parentNode.hidden = v == "d"; // a depot is the same round every planet
+  E("sysn").hidden = v == "d" || !E("sysn").textContent;
+  for (const [i, k] of [["vR", "r"], ["vE", "e"], ["vT", "t"], ["vP", "p"], ["vD", "d"], ["vS", "s"]]) E(i).hidden = v != k;
   stopR();
   stop();
   PUSHED.halt();
   if (v == "r") show();
   else if (v == "t") tripsShow();
   else if (v == "p") PUSHED.show();
+  else if (v == "d") DEPOTS.show();
   else if (v == "s") use(now2());
   if (toLink.on) toLink();
 }
@@ -1850,6 +1856,7 @@ const tabs = () =>
       ["e", "Examples"],
       ["t", "All trips"],
       ["p", "Pushed station"],
+      ["d", "Shared depot"],
       ["s", "Two stations in detail"],
     ],
     tab,
@@ -1929,6 +1936,9 @@ if (!fromLink()) load(first());
 setTimeout(() => (toLink.on = true), 400); // the plain address stays until something is changed
 window.RT = {
   blind: false,
+  get depot() {
+    return { link: DEPOTS.link() };
+  },
   get trips() {
     return allTrips();
   },

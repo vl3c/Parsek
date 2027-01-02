@@ -156,6 +156,11 @@ namespace Parsek.TestCommands
                 CurrentField = "AoAcurrentFlap", Refresh = "AoAOffsetFromSpoilerDeflection", NeedsControl = true,
                 Authored = new[] { "isFlap", "False", "isSpoiler", "True", "flapDeflectionLevel", "0" },
             },
+            new PartParityPosePress
+            {
+                Module = ModPartModuleTable.AquaticEngineModuleName, TargetField = "isReverseThrust",
+                Action = "ToggleReverseThrustAction", CurrentField = "isReverseThrust",
+            },
         };
 
         /// <summary>The frame rate the ghost replays a per-frame module at.</summary>
@@ -594,7 +599,7 @@ namespace Parsek.TestCommands
         }
 
         internal static double Current(PartModule module, PartParityPoseOption o)
-            => ModPartMember.TryReadFloat(module, o.Press.CurrentField, out float current) ? current : double.NaN;
+            => ModPartPoses.ParseTarget(ModPartMember.ReadText(module, o.Press.CurrentField)) ?? double.NaN;
 
         /// <summary>The family's done signal; false without a run (the read before the press).</summary>
         internal static bool AtTarget(PartParityStateRun run)

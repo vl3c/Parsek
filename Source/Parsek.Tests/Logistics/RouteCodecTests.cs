@@ -842,7 +842,7 @@ namespace Parsek.Tests.Logistics
             var defNode = new ConfigNode("ROUTE");
             defaultRoute.SerializeInto(defNode);
             Assert.False(defNode.HasValue("dispatchPriority"),
-                "dispatchPriority must be omitted when 0 (the floor / default)");
+                "dispatchPriority must be omitted when 0 (the default)");
             Route defLoaded = Route.DeserializeFrom(defNode);
             Assert.NotNull(defLoaded);
             Assert.Equal(0, defLoaded.DispatchPriority);
@@ -917,15 +917,18 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(5, linkedLoaded.LastConsumedPartnerCycle);
         }
 
-        // catches: a hand-edited save with a negative dispatch priority landing a
-        // sub-floor value instead of being clamped up to 0 on load.
-        [Fact]
-        public void Load_NegativeDispatchPriority_ClampedToZero()
+        // catches: a more important route (a negative number) losing it over a save and load, or a
+        // number beyond what the window sets.
+        [Theory]
+        [InlineData("-3", -3)]
+        [InlineData("-1000", -1000)]
+        [InlineData("-2147483648", -2147483647)]
+        public void Load_NegativeDispatchPriority_IsKept(string saved, int expected)
         {
             var node = new ConfigNode("ROUTE");
             node.AddValue("id", "bad-priority-route");
             node.AddValue("status", "Active");
-            node.AddValue("dispatchPriority", "-3");
+            node.AddValue("dispatchPriority", saved);
             ConfigNode origin = node.AddNode(RouteCodec.OriginNode);
             origin.AddValue("bodyName", "Kerbin");
             origin.AddValue("latitude", "0");
@@ -947,7 +950,10 @@ namespace Parsek.Tests.Logistics
 
             Route route = Route.DeserializeFrom(node);
             Assert.NotNull(route);
-            Assert.Equal(0, route.DispatchPriority);
+            Assert.Equal(expected, route.DispatchPriority);
+            var again = new ConfigNode("ROUTE");
+            route.SerializeInto(again);
+            Assert.Equal(expected.ToString(System.Globalization.CultureInfo.InvariantCulture), again.GetValue("dispatchPriority"));
         }
 
         // catches (ROUTE-HOLD-SHORTFALL-DROPPED): an OriginLacksCargo hold's measured

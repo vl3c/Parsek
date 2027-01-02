@@ -283,7 +283,8 @@ namespace Parsek
 
         /// <summary><c>WBIModulePartSubvariants.OnStart</c> (WildBlueCore in Buffalo 2 1.12.1): each object the
         /// chosen variant lists is shown or hidden, the others stay. A part saved before anything was
-        /// chosen has the base variant. Its textures and mesh sets, which no Buffalo 2 part has, are not read.
+        /// chosen has the base variant. The textures go on the first object of each name (Sunk Works Maritime's
+        /// boat hulls); its mesh sets, which no part read has, are not followed.
         /// In the game every module of a part offers the variants of its first one (lane PP-160: a cargo bay's
         /// second selector, for its end caps, logs the door sets and never hides a cap), so
         /// <paramref name="listed"/> is that first module's config; a base variant not among them is not
@@ -293,8 +294,16 @@ namespace Parsek
             ConfigNode[] variants = Array.FindAll(listed.GetNodes("VARIANT"), v => !string.IsNullOrEmpty(v.GetValue("name")));
             int chosen = IsTrue(saved?.GetValue("variantApplied")) ? ReadIndex("variantIndex", config, saved)
                 : Array.FindIndex(variants, v => v.GetValue("name") == config.GetValue("baseVariant"));
-            ConfigNode objects = chosen >= 0 && chosen < variants.Length ? variants[chosen].GetNode("GAMEOBJECTS") : null;
-            AddListed(plan, WildBlueSubvariants, objects);
+            if (chosen < 0 || chosen >= variants.Length) return;
+            AddListed(plan, WildBlueSubvariants, variants[chosen].GetNode("GAMEOBJECTS"));
+            ConfigNode textures = variants[chosen].GetNode("TEXTURES");
+            if (textures == null) return;
+            string picture = textures.GetValue("mainTextureURL"), bumps = textures.GetValue("bumpMapURL");
+            foreach (string target in textures.GetValues("transformName"))
+            {
+                if (!string.IsNullOrEmpty(picture)) AddTexture(plan, WildBlueSubvariants, target.Trim(), false, "_MainTex", picture, false);
+                if (!string.IsNullOrEmpty(bumps)) AddTexture(plan, WildBlueSubvariants, target.Trim(), false, "_BumpMap", bumps, true);
+            }
         }
 
         /// <summary><c>WBIModuleDecal.OnStart</c> (WildBlueCore in Buffalo 2 1.12.1): the flags or logos of one

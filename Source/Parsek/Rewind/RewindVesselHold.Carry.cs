@@ -184,7 +184,8 @@ namespace Parsek
                 world.Add((pid, guid, ship.Crew));
                 if (string.Equals(ship.TypeName, "SpaceObject", StringComparison.Ordinal) && guid != null)
                     spaceObjects[pid] = guid;
-                rootParts[pid] = new ReFlyInvokeHold.RootPartWitness(guid, ReadRootPartUid(h.Snapshot));
+                rootParts[pid] = new ReFlyInvokeHold.RootPartWitness(guid, ReadRootPartUid(h.Snapshot))
+                    { PieceOf = DamagedShips.ShipOfPiece(h.Snapshot) };
             }
             return world;
         }

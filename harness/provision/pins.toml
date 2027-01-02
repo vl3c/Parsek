@@ -1839,6 +1839,17 @@ downloadUrl = "https://github.com/Angel-125/Airships/releases/download/v2.22.0/H
 sha256 = "199509fa9b720508a36ab92e468f7787365bcd0d67f0456466372240ac36ad8c"
 gamedataFolders = ["WildBlueIndustries/Heisenberg"]
 
+[sunkworks]
+# Sunk Works Maritime 1.4.4 (Angel-125) with its own copy of WildBlueCore 1.7.1 (byte for byte
+# [buffalo2]'s), GPL-3.0, art all rights reserved: the added mod of modded-sunkworks (2027-01-01, todo
+# SUNK-WORKS-MARITIME). Source read. 49320087 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.4.4"
+downloadUrl = "https://github.com/Angel-125/SunkWorks/releases/download/v1.4.4/SunkWorks_1_4_4.zip"
+sha256 = "1f7fe232fdc851d2490f9378ceedf28ed465c2623018d854ce4924a1312e865a"
+gamedataFolders = ["WildBlueIndustries/00WildBlueCore", "WildBlueIndustries/SunkWorks"]
+
 [mk33]
 # Mk-33 1.3.2 (Angel-125), parts only, GPL-3.0: on modded-wildblue beside the Wild Blue plugins and on
 # modded-lights without them (2026-12-28, todo WILD-BLUE-LOOKS-ON-REPLAYS). It needs only
@@ -1957,6 +1968,18 @@ version = "0.5.5"
 downloadUrl = "https://github.com/KSPModStewards/SpaceDust/releases/download/0.5.5/SpaceDust_0_5_5.zip"
 sha256 = "a54f83cbb048cf666162febf5d330b74eae8a10154f811e324146c4abb654add"
 gamedataFolders = ["SpaceDust"]
+
+[spacedustnext]
+# SpaceDustNext (NerdyBoy709): more gases in more atmospheres for SpaceDust's scoops, configs only.
+# MIT. GitHub has no release, so this is the repository's archive at the commit of 2027-01-01
+# (downloaded twice, same hash). 159158 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "17050f0"
+downloadUrl = "https://codeload.github.com/NerdyBoy709/SpaceDustNext/zip/17050f066f5b02f2e2089ac0c47b86d87d59426c"
+sha256 = "690b74e95c993917fe71f6ccb3e4bd26a03dd3b94193ee5ae3a651679c484c34"
+gamedataRoot = "SpaceDustNext-17050f066f5b02f2e2089ac0c47b86d87d59426c"
+gamedataFolders = ["SpaceDustNext"]
 
 [aviationlights]
 # Aviation Lights /L 4.2.1.2 (LisiasT), CC-BY-NC-SA-4.0 (todo
@@ -2584,3 +2607,44 @@ seedOnly = true
 downloadUrl = "https://github.com/AMAYORI-git/Contrails/archive/fe279f151f5dc65e497475cf378f7d3a04aa8196.zip"
 sha256 = "e23e2d8219e22fe595cd5489ec3280b3789be4fe8907dc20334249b45b786490"
 gamedataFolders = ["Contrails"]
+
+[g3magnetboots]
+# G3 Magnet Boots 0.8.2 (misterblusky9, CC BY-NC-ND 4.0, so nothing of it is committed here): a kerbal with
+# the boots in his inventory stands and walks on a ship's hull (todo G3-MAGNET-BOOTS-ON-HULLS). It needs
+# ModuleManager and Harmony, which the dev install has. CKAN carries the same version.
+# Hashed from the download 2027-01-01. 7016914 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.8.2"
+downloadUrl = "https://github.com/misterblusky9/G3MagnetBoots/releases/download/0.8.2/G3MagnetBoots-0.8.2.zip"
+sha256 = "0e69ceedb135e60cc7c8d2025220ef5c938717e57fd3b0fb51e7cd95e8bbfee6"
+gamedataRoot = "G3MagnetBoots-0.8.2/GameData"
+gamedataFolders = ["G3MagnetBoots"]
+
+[commnetantennasextension]
+# CommNet Antennas Extension 2.1.9 (yalov): six antennas for stock's CommNet, one of its own and
+# five of RemoteTech Redev Antennas under new names and ranges; on modded-parts (2027-01-01, todo
+# COMMNET-ANTENNAS-EXTENSION). GPL-3.0, configs and models only, read in full. GitHub's archive of
+# the commit the tag 2.1.9 names; the ModuleManager it bundles is left out. Downloaded twice for
+# this digest. 2781179 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.1.9"
+downloadUrl = "https://codeload.github.com/yalov/CommNetAntennasExtension/zip/8432fda17a424042e89a5d465378f666a5cc873d"
+sha256 = "6ec2c948da4928aee3d952477a99b5d805daaaf10852add8e3f96794af6fb05a"
+gamedataRoot = "CommNetAntennasExtension-8432fda17a424042e89a5d465378f666a5cc873d/GameData"
+gamedataFolders = ["CommNetAntennasExtension"]
+
+[remotetechredevantennas]
+# RemoteTech Redev Antennas 0.1.1 (RemoteTechnologiesGroup): the antenna parts alone, without
+# RemoteTech. CommNet Antennas Extension needs it. GPL-3.0, configs and models only, read in full.
+# GitHub's archive of the commit the tag 0.1.1 names; the repository is the content of the folder
+# players have as RemoteTechRedev. Downloaded twice for this digest. 3164552 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.1.1"
+downloadUrl = "https://codeload.github.com/RemoteTechnologiesGroup/RemoteTech-Antennas/zip/00ff2acd8227be25e70f0b304bc54142770d7344"
+sha256 = "274561e3c3b34bca223d992ea594867bdad3e8caffbd713b8b71a17f3646000e"
+gamedataRoot = "RemoteTech-Antennas-00ff2acd8227be25e70f0b304bc54142770d7344"
+gamedataRootIsFolder = true
+gamedataFolders = ["RemoteTechRedev"]

@@ -266,6 +266,7 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 | Losket (marks, no parts) | not looked up | DONE 2026-12-29 (todo LOSKET-MARKS-ON-REPLAYS, install `modded-realchute`, lane PP-151; how, and the limits: compatibility notes, "Losket"). |
 | RealPlume | 1.10M | BUILT 2026-12-28 (section 9) |
 | Resurfaced with Technicolor (shaders and a paint tool); ReStockPBR (alpha, not on CKAN); MirrorShields (one mirror part) | 0.24M / none / 0.09M | READ 2026-12-28 (compatibility notes, same names). No clash found. MirrorShields needs nothing. Technicolor paint, which ReStockPBR puts on most stock and ReStock parts, shows on replays: owner's go 2026-12-28, DONE 2026-12-29, flown green in PP-113 and PP-114 (todo TECHNICOLOR-PAINT-ON-REPLAYS) |
+| CommNet Antennas Extension | not looked up | BUILT 2027-01-01 on the owner's go (todo COMMNET-ANTENNAS-EXTENSION, install `modded-parts`, lane PP-187; compatibility notes, same name). No code needed |
 | RemoteTech | 0.69M | Replayed relays stand down (built in, not tried in game) |
 
 Kerbal Engineer Redux: its source was read on 2026-12-24 (owner's question). It works beside Parsek by
@@ -316,6 +317,7 @@ per row:
 | Feline Utility Rovers | Its own part motions |
 | Buffalo 2, DSEV, Airships (Wild Blue) | DONE 2026-12-29, flown green (todo WILD-BLUE-MOTIONS, install `modded-buffalo`, lanes PP-159 to PP-161) |
 | Flexible Docking | The tube that extends |
+| Sunk Works Maritime (asked 2027-01-01) | Boat hulls, the supercavitation bubble, divers' gear. Built 2027-01-01 (todo SUNK-WORKS-MARITIME, install `modded-sunkworks`, lanes PP-190 to PP-193 green) |
 | REKT, Recycled Parts, Retro Future, PLANA, Critter Crawler (picked 2026-12-31) | The KSPWheel wheels beside Kerbal Foundries. Built 2026-12-31 (todo KSPWHEEL-PACKS, install `modded-wheels`, lanes PP-181 to PP-184 green); the small differences left are in the todo entry |
 | Stockalike Mining Extension (asked for 2027-01-01) | Stock modules alone, no code of its own; one fix, for a model whose pieces share a name (the 2.5 m drill's flaps). Short test on the install `modded-wheels`, lanes PP-188 and MINE-24 (todo STOCKALIKE-MINING-EXTENSION) |
 | Kerbal Aircraft Expansion | Done 2026-12-28 (PP-127): only Firespitter modules, nothing of its own needed |

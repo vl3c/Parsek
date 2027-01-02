@@ -138,7 +138,8 @@ namespace Parsek
                 if (!futureArm) return false;
                 Vessel live = FutureUseOverrideForTesting == null ? FlightRecorder.FindVesselByPid(pid) : null;
                 ReFlyHoldEntry use = ReadFutureUse(
-                    pid, liveGuid, ReadCrew(live), IsSpaceObject(live), ReadRootPartUid(live), now);
+                    pid, liveGuid, ReadCrew(live), IsSpaceObject(live), ReadRootPartUid(live), now,
+                    DamagedShips.ShipOfPiece(live?.protoVessel));
                 if (use == null) return false;
                 LogFutureUseHold(site, pid, use);
                 return true;
@@ -284,7 +285,8 @@ namespace Parsek
         /// then <see cref="SelectFutureUse"/>.
         /// </summary>
         private static ReFlyHoldEntry ReadFutureUse(
-            uint pid, string liveGuid, IList<string> crew, bool spaceObject, uint rootPartUid, double now)
+            uint pid, string liveGuid, IList<string> crew, bool spaceObject, uint rootPartUid, double now,
+            DamagedShip pieceOf)
         {
             if (FutureUseOverrideForTesting != null)
                 return FutureUseOverrideForTesting(pid, liveGuid, crew, spaceObject, now);
@@ -299,7 +301,7 @@ namespace Parsek
                 spaceObjects = new Dictionary<uint, string> { { pid, liveGuid } };
             var rootParts = new Dictionary<uint, ReFlyInvokeHold.RootPartWitness>
             {
-                { pid, new ReFlyInvokeHold.RootPartWitness(liveGuid, rootPartUid) }
+                { pid, new ReFlyInvokeHold.RootPartWitness(liveGuid, rootPartUid) { PieceOf = pieceOf } }
             };
             ParsekScenario.CommittedFutureUseScan scan = ParsekScenario.ScanLiveCommittedFutureUses(
                 world, spaceObjects, rootParts, now, includeChains: false, changeClaims: out _);

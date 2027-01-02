@@ -124,7 +124,7 @@ namespace Parsek.Tests
                     parkedVesselPid: 0u, hasParked: false));
         }
 
-        // ---- WireBreakupIntoTree / ShouldKeepLaterChildBranchLink ----
+        // ---- WireBreakupIntoTree / ShouldKeepEndingBranchLink ----
 
         [Fact]
         public void WireBreakup_ParentAlreadyEndsAtALaterBranch_KeepsThatLink()
@@ -142,7 +142,7 @@ namespace Parsek.Tests
             Assert.Equal("switch", parent.ChildBranchPointId);
             Assert.Contains("p", breakup.ParentRecordingIds);
             Assert.Contains(breakup, tree.BranchPoints);
-            Assert.Contains(logLines, l => l.Contains("[Coalescer]") && l.Contains("keeps its later child branch"));
+            Assert.Contains(logLines, l => l.Contains("[Coalescer]") && l.Contains("keeps the child branch it ends at"));
         }
 
         [Fact]
@@ -157,6 +157,39 @@ namespace Parsek.Tests
             ParsekFlight.WireBreakupIntoTree(tree, "p", parent, breakup);
 
             Assert.Equal("brk", parent.ChildBranchPointId);
+        }
+
+        // A part torn off in the frame of a dock: the dock ends the recording, the breakup does not.
+        [Fact]
+        public void WireBreakup_ParentDocksAtTheSameTime_KeepsTheDock()
+        {
+            var tree = new RecordingTree { Id = "t" };
+            var station = new Recording { RecordingId = "station", ChildBranchPointId = "dock" };
+            tree.Recordings["station"] = station;
+            tree.BranchPoints.Add(new BranchPoint { Id = "dock", UT = 100.0, Type = BranchPointType.Dock });
+            var breakup = new BranchPoint { Id = "brk", UT = 100.0, Type = BranchPointType.Breakup };
+
+            ParsekFlight.WireBreakupIntoTree(tree, "station", station, breakup);
+
+            Assert.Equal("dock", station.ChildBranchPointId);
+            Assert.Contains("station", breakup.ParentRecordingIds);
+            Assert.Contains(logLines, l => l.Contains("[Coalescer]") && l.Contains("keeps the child branch it ends at"));
+        }
+
+        // Two breakups at one time both leave the recording running: the newer one takes the link.
+        [Fact]
+        public void WireBreakup_AnotherBreakupAtTheSameTime_RepointsTheLink()
+        {
+            var tree = new RecordingTree { Id = "t" };
+            var parent = new Recording { RecordingId = "p" };
+            tree.Recordings["p"] = parent;
+
+            ParsekFlight.WireBreakupIntoTree(tree, "p", parent,
+                new BranchPoint { Id = "first", UT = 100.0, Type = BranchPointType.Breakup });
+            ParsekFlight.WireBreakupIntoTree(tree, "p", parent,
+                new BranchPoint { Id = "second", UT = 100.0, Type = BranchPointType.JointBreak });
+
+            Assert.Equal("second", parent.ChildBranchPointId);
         }
 
         // ---- SelectUnprocessedDecoupleCaptures (decoupler + docking port in one frame) ----

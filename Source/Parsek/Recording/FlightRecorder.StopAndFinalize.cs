@@ -1300,6 +1300,20 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: whether the timed backup is taken at all. Only a recording that started as a
+        /// kerbal reads it: one who boards is gone from the world when the capture is built
+        /// (<see cref="HandleVesselSwitchDuringRecording"/>). A ship is either in the world at the
+        /// stop, which copies it then, or destroyed, which takes its own copy in
+        /// <see cref="OnVesselWillDestroy"/>; a dock copies both ships before they join. Every copy
+        /// of a ship of 180 parts stalls the game for 25 ms and more. A recording whose start copy
+        /// failed still tries again here.
+        /// </summary>
+        internal static bool PeriodicBackupIsNeeded(bool startedAsEva, bool hasBackup)
+        {
+            return startedAsEva || !hasBackup;
+        }
+
+        /// <summary>
         /// Whether the backup snapshot is taken again. A packed ship keeps the one it has, in orbit
         /// (which takes no sample on rails) and on the ground alike: a copy of a large ship takes
         /// about 0.1 s, and in high warp the interval, game time, is over at every step. The
