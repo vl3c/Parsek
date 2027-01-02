@@ -26,6 +26,8 @@ Not released yet.
   and the Tracking Station. Your target stays visible. (MAP-FILTER-LEAVES-REPLAY-LINES)
 - **A replayed probe, station or rover keeps its own icon and filter button for its whole flight:**
   parts of a longer flight and crashed ships showed as a "Ship". (GHOST-TYPE-SHIP-ON-EARLIER-PIECES)
+- **After a rewind, a contract penalty no longer leaves a later purchase unpaid** when that purchase
+  was made right after the income that pays for it. (DEBT-TAKEN-BEFORE-A-PURCHASE)
 - **The ship you watch far away or in a rewatch always shows on the map,** as the ship you fly does,
   whatever the type filters hide. (WATCHED-SHIP-HIDDEN-BY-THE-MAP-FILTER)
 - **The map's CommNet view stays as you set it while you watch a replay,** and shows the links of

@@ -397,6 +397,30 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("Reserved floor plans built"));
         }
 
+        /// <summary>A committed recovery and the purchase it pays for share one UT. A fail after
+        /// a rewind leaves a debt, which must wait until that purchase is paid: collected from
+        /// the recovery it left funds at -1000 (found by ReFlyValueFuzzerTests, career 900301).</summary>
+        [Fact]
+        public void RewindShape_AGainAndAPurchaseAtOneUT_TheDebtWaitsForThePurchase()
+        {
+            ledger.Add(FundsSeed(5000));
+            ledger.Add(Earn("recovery", 50, 3000f, seq: 2));
+            ledger.Add(Upgrade("up", 50, 7000f, seq: 3));
+            ledger.Add(Fail("f", 20, 2000f, seq: 4));
+
+            RecalculationEngine.Recalculate(modules, new List<GameAction>(ledger));
+
+            Assert.Equal(0.0, funds.GetRunningBalance(), 6);
+            Assert.Equal(1000.0, funds.GetOutstandingDebt(), 6);
+            Assert.True(ledger[2].Affordable);
+
+            // The next gain repays it.
+            ledger.Add(Earn("later", 60, 1500f, seq: 5));
+            RecalculationEngine.Recalculate(modules, new List<GameAction>(ledger));
+            Assert.Equal(500.0, funds.GetRunningBalance(), 6);
+            Assert.Equal(0.0, funds.GetOutstandingDebt(), 6);
+        }
+
         // ------------------------------------------------------------------
         // The coordinator's worked check (L1.2, funds)
         // ------------------------------------------------------------------
