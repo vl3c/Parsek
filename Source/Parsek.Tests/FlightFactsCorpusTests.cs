@@ -184,7 +184,8 @@ namespace Parsek.Tests
 
         /// <summary>
         /// The times of one pass over a save that is not in the repository: set PARSEK_STATS_SAVE to its folder. It says how long and
-        /// how many, and never what anything is called.
+        /// how many, and never what anything is called. What took long says too how often memory was tidied in that time, each time with
+        /// everything this test holds loaded, and how long the processor worked on it: less than it took, and the test waited.
         /// </summary>
         [Fact]
         public void TheTimesOfASaveOfYourOwn()
@@ -214,12 +215,12 @@ namespace Parsek.Tests
                 double all = 0;
                 foreach (StatEntry entry in StatTable.Entries.Where(e => e.ReadsShips))
                 {
-                    Stopwatch clock = Stopwatch.StartNew();
+                    var clock = new Took();
                     OwnStats.Ask(facts, FlightFactsCorpus.Worlds, GameCalendar.StockKerbin, new[] { entry });
-                    double ms = clock.Elapsed.TotalMilliseconds;
+                    double ms = clock.Ms;
                     all += ms;
                     if (ms > 1)
-                        output.WriteLine("  rule " + entry.Id + " ms=" + ms.ToString("F1"));
+                        output.WriteLine("  rule " + entry.Id + " ms=" + ms.ToString("F1") + clock.Why);
                 }
                 output.WriteLine("  ships=" + ships.Count + " trips=" + facts.Trips.Count + " meetings=" + facts.Meetings.Count + " rules ms=" + all.ToString("F1"));
             }
@@ -227,20 +228,40 @@ namespace Parsek.Tests
 
         private void Time(string what, Func<bool> step)
         {
-            double all = 0, longest = 0;
-            int steps = 0;
+            double all = 0, longest = 0, longestAlone = 0;
+            string why = "";
+            int steps = 0, tidied = 0;
             bool goesOn;
             do
             {
-                Stopwatch clock = Stopwatch.StartNew();
+                var clock = new Took();
                 goesOn = step();
-                double ms = clock.Elapsed.TotalMilliseconds;
+                double ms = clock.Ms;
                 all += ms;
+                why = ms > longest ? clock.Why : why;
                 longest = Math.Max(longest, ms);
+                if (clock.Tidied)
+                    tidied++;
+                else
+                    longestAlone = Math.Max(longestAlone, ms);
                 steps++;
             }
             while (goesOn);
-            output.WriteLine("  " + what + ": steps=" + steps + " ms=" + all.ToString("F1") + " longestStepMs=" + longest.ToString("F1"));
+            output.WriteLine("  " + what + ": steps=" + steps + " ms=" + all.ToString("F1") + " longestStepMs=" + longest.ToString("F1") + why
+                + (tidied > 0 ? " stepsWithTidying=" + tidied + " longestOther=" + longestAlone.ToString("F1") : ""));
+        }
+
+        /// <summary>How long something took, and of what.</summary>
+        private sealed class Took
+        {
+            private readonly TimeSpan worked = Process.GetCurrentProcess().TotalProcessorTime;
+            private readonly int[] before = { GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2) };
+            private readonly Stopwatch clock = Stopwatch.StartNew();
+
+            internal double Ms => clock.Elapsed.TotalMilliseconds;
+            internal bool Tidied => GC.CollectionCount(0) != before[0];
+            internal string Why => Ms < 10 ? "" : " (processor " + (Process.GetCurrentProcess().TotalProcessorTime - worked).TotalMilliseconds.ToString("F0") + " ms, tidied "
+                + string.Join("/", before.Select((n, i) => GC.CollectionCount(i) - n)) + ")";
         }
 
         private T Time<T>(string what, IEnumerator<T> steps) where T : class

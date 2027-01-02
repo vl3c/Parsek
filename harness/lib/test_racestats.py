@@ -211,6 +211,15 @@ class TheGamesOwnFolderTests(unittest.TestCase):
         alone = {k: v for k, v in FOLDER.items() if BOB not in k}
         self.assertIn("1 players shared numbers, declared 2", judge(alone).mismatches)
 
+    def test_a_flight_flown_by_a_lane_counts_and_one_with_a_cheat_is_not_judged(self):
+        def with_tool(kind):
+            return judge(resaid(ANA, r"(\n\t\tREC\n\t\t\{\n(?:\t\t\t[^\n]*\n)*)",
+                                r"\1\t\t\tTOOL\n\t\t\t{\n\t\t\t\tkind = %s\n\t\t\t\tdetail = x\n\t\t\t\tut = 1\n\t\t\t}\n" % kind))
+        self.assertEqual((rs.STATUS_PASS, ()), (with_tool("TestTooling").status, tuple(with_tool("TestTooling").errors)))
+        cheat = with_tool("HackGravity")
+        self.assertEqual(rs.STATUS_ERROR, cheat.status)
+        self.assertTrue(any("does not count whole" in e for e in cheat.errors), cheat.errors)
+
     def test_unarmed_it_only_reports(self):
         res = judge(resaid(ANA, row_text("landings"), ""), block=dict(BLOCK, gating=False))
         self.assertEqual(rs.STATUS_FAIL, res.status)
