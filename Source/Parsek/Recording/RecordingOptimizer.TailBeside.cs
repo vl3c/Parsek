@@ -27,6 +27,8 @@ namespace Parsek
             private const double MaxSampleGapSeconds = 10.0;
 
             private readonly IReadOnlyList<Recording> recordings;
+            // Metres between two places over the ground; NaN when they cannot be compared.
+            private readonly Func<TrajectoryPoint, TrajectoryPoint, double> distance;
             private readonly Dictionary<string, Recording> byId =
                 new Dictionary<string, Recording>(StringComparer.Ordinal);
             // The ship (its chain of recordings) -> the rows recorded as an offset from it.
@@ -35,9 +37,11 @@ namespace Parsek
             private readonly List<int> kerbals = new List<int>();
 
             internal RecordedBeside(
-                IReadOnlyList<Recording> recordings, IReadOnlyList<RecordingSupersedeRelation> supersedes)
+                IReadOnlyList<Recording> recordings, IReadOnlyList<RecordingSupersedeRelation> supersedes,
+                Func<TrajectoryPoint, TrajectoryPoint, double> distance)
             {
                 this.recordings = recordings;
+                this.distance = distance;
                 for (int i = 0; i < recordings.Count; i++)
                 {
                     Recording rec = recordings[i];
@@ -148,7 +152,7 @@ namespace Parsek
 
             // The kerbal's samples from the last one back, to the first in range of the ship: she is beside it until
             // her next sample. NaN when that is no later than knownUT.
-            private static double LastUTInRange(Recording kerbal, List<TrajectoryPoint> ship, double knownUT)
+            private double LastUTInRange(Recording kerbal, List<TrajectoryPoint> ship, double knownUT)
             {
                 if (ship.Count < 2)
                     return double.NaN;
@@ -161,7 +165,7 @@ namespace Parsek
                     if (nextUT <= knownUT || place.ut < ship[0].ut)
                         return double.NaN;
                     if (TryPlaceAt(ship, place.ut, out TrajectoryPoint at)
-                        && SessionMerger.BodyFixedDistanceMeters(at, place) <= range)
+                        && distance(at, place) <= range)
                         return nextUT;
                     nextUT = place.ut;
                 }

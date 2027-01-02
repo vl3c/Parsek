@@ -918,7 +918,8 @@ namespace Parsek
                 : null;
             Dictionary<string, string> heldByLiveReFlyMerge = CollectLiveReFlyMergeHeldIds();
             // A ship's quiet end stays while a kerbal or another ship of the flight is recorded beside it.
-            var beside = new RecordingOptimizer.RecordedBeside(recordings, supersedes);
+            var beside = new RecordingOptimizer.RecordedBeside(recordings, supersedes,
+                SessionMerger.BodyFixedDistanceMeters);
             foreach (int i in beside.TrimOrder())
             {
                 double endBeforeTrim = recordings[i] != null ? recordings[i].EndUT : double.NaN;
