@@ -845,8 +845,11 @@ namespace Parsek
                 return false;
             if (units.IsMember(index))
             {
+                // A ship that waits where two of its recordings meet is drawn by the later one alone.
+                bool isTakenOver = GhostPlaybackLogic.IsTakenOverAtItsEnd(unit, index, ut, at, rows, GhostPlaybackLogic.SceneStationApproachLiveQuery,
+                    isDrawnNow: false, isSkipped: null, isDrawn: null);
                 at = GhostPlaybackLogic.ResolveTrackingStationSampleUT(index, rec.StartUT, rec.EndUT, ut, units, out bool hidden);
-                return !hidden;
+                return !hidden && !isTakenOver;
             }
             // A stage dropped between two planets of a tour falls for as long as the launch lets it.
             return Decide(unit.DrawsEachLaunch ? OfTheWindow(index, rec) : rec, ut, out at, out _)

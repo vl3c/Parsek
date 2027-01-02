@@ -20,7 +20,7 @@ STANDING
 			startUT = 100615.65704197306
 			endUT = 102398.04635866193
 			prec = 4eb766ad148847d6
-			ghost = 5dc0e28a2198ff2d
+			ghost = 3e0e2eb802c164b9
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -31,7 +31,7 @@ STANDING
 			startUT = 125409.33389798675
 			endUT = 125609.33389798675
 			prec = 8602db3ec15fbacd
-			ghost = 5dc0e28a2198ff2d
+			ghost = 3e0e2eb802c164b9
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -42,7 +42,7 @@ STANDING
 			startUT = 126209.33389798675
 			endUT = 126269.33389798675
 			prec = 06834a3a95b1a4de
-			ghost = 5dc0e28a2198ff2d
+			ghost = 3e0e2eb802c164b9
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -53,7 +53,7 @@ STANDING
 			startUT = 125609.33389798675
 			endUT = 126209.33389798675
 			prec = e3be91c1246f04d9
-			ghost = 59581a32a5b65088
+			ghost = 21c170143c2e2b10
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -64,7 +64,7 @@ STANDING
 			startUT = 102398.04635866193
 			endUT = 125409.33389798675
 			prec = 1edf6f1cea3971f0
-			ghost = 5dc0e28a2198ff2d
+			ghost = 3e0e2eb802c164b9
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -75,7 +75,7 @@ STANDING
 			startUT = 126209.33389798675
 			endUT = 126219.33389798675
 			prec = fdced21645d2fa74
-			ghost = 1e08f1166e561258
+			ghost = 4aaa5e10a8257b85
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -86,7 +86,7 @@ STANDING
 			startUT = 100422.37990467428
 			endUT = 100615.65704197306
 			prec = 40bcbe219f1fcfb8
-			ghost = 5dc0e28a2198ff2d
+			ghost = 3e0e2eb802c164b9
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 			launchSite = Launch Pad
@@ -97,8 +97,8 @@ STANDING
 		TREE
 		{
 			id = ec2943631efa4b6eb9285ca25c865393
-			hash = f66d079a39896bca
-			proof = 765b6e0d19a0dbeb3495abe63d2b761383a24b46c616809c7f4bd911a308c9a8
+			hash = 0e3e462e2fab7676
+			proof = d1dddf436753f950043d461039018d63903d8fd9e6d18142274b655140fe65a9
 		}
 	}
 	LEFTOVERS
@@ -132,7 +132,6 @@ STANDING
 				{
 					recordingId = 49853ffe048bf7e7eb4d60cadd57c119
 					part = 193.27713729877723 100615.65704197306 1782.3886084224505 0 -
-					part = 1975.6665766601509 102398.04648133443 1835.3165193837194 0 0
 				}
 				SHIP
 				{
@@ -310,7 +309,6 @@ STANDING
 				{
 					recordingId = 49853ffe048bf7e7eb4d60cadd57c119
 					part = 193.27713729877723 100615.65704197306 1782.3886084224796 0 -
-					part = 1975.6665766601509 102398.04648133443 1607.2376486480644 0 0
 				}
 				SHIP
 				{
@@ -487,7 +485,6 @@ STANDING
 				{
 					recordingId = 49853ffe048bf7e7eb4d60cadd57c119
 					part = 193.27713729877723 100615.65704197306 1782.3886084224796 0 -
-					part = 1975.6665766601509 102398.04648133443 1379.1454112195643 0 0
 				}
 				SHIP
 				{
@@ -664,7 +661,6 @@ STANDING
 				{
 					recordingId = 49853ffe048bf7e7eb4d60cadd57c119
 					part = 193.27713729877723 100615.65704197306 1782.3886084224796 0 -
-					part = 1975.6665766601509 102398.04648133443 1151.0573241797101 0 0
 				}
 				SHIP
 				{
@@ -841,7 +837,6 @@ STANDING
 				{
 					recordingId = 49853ffe048bf7e7eb4d60cadd57c119
 					part = 193.27713729877723 100615.65704197306 1782.3886084224796 0 -
-					part = 1975.6665766601509 102398.04648133443 668.36558525255532 0 0
 				}
 				SHIP
 				{
@@ -1019,7 +1014,6 @@ STANDING
 				{
 					recordingId = 49853ffe048bf7e7eb4d60cadd57c119
 					part = 193.27713729877723 100615.65704197306 1782.3886084225378 0 -
-					part = 1975.66657666018 102398.04648133446 440.28664752299665 0 0
 				}
 				SHIP
 				{
@@ -1196,7 +1190,6 @@ STANDING
 				{
 					recordingId = 49853ffe048bf7e7eb4d60cadd57c119
 					part = 193.27713729877723 100615.65704197306 1782.3886084225378 0 -
-					part = 1975.66657666018 102398.04648133446 212.20611139328685 0 0
 				}
 				SHIP
 				{
@@ -1373,7 +1366,6 @@ STANDING
 				{
 					recordingId = 49853ffe048bf7e7eb4d60cadd57c119
 					part = 193.27713729877723 100615.65704197306 1782.3886084224796 0 -
-					part = 1975.66657666018 102398.04648133446 2047.5086179096252 0 0
 				}
 				SHIP
 				{
@@ -1550,7 +1542,6 @@ STANDING
 				{
 					recordingId = 49853ffe048bf7e7eb4d60cadd57c119
 					part = 193.27713729877723 100615.65704197306 1782.3886084224796 0 -
-					part = 1975.66657666018 102398.04648133446 1819.4227891694754 0 0
 				}
 				SHIP
 				{
@@ -1727,7 +1718,6 @@ STANDING
 				{
 					recordingId = 49853ffe048bf7e7eb4d60cadd57c119
 					part = 193.27713729877723 100615.65704197306 1782.3886084225378 0 -
-					part = 1975.66657666018 102398.04648133446 1591.3444677499938 0 0
 				}
 				SHIP
 				{
@@ -1905,7 +1895,6 @@ STANDING
 				{
 					recordingId = 49853ffe048bf7e7eb4d60cadd57c119
 					part = 193.27713729877723 100615.65704197306 1782.3886084225378 0 -
-					part = 1975.66657666018 102398.04648133446 1363.2656580494368 0 0
 				}
 				SHIP
 				{
@@ -2082,7 +2071,6 @@ STANDING
 				{
 					recordingId = 49853ffe048bf7e7eb4d60cadd57c119
 					part = 193.27713729877723 100615.65704197306 1782.3886084225378 0 -
-					part = 1975.66657666018 102398.04648133446 1135.1852614356321 0 0
 				}
 				SHIP
 				{
@@ -2405,6 +2393,33 @@ STANDING
 			}
 		}
 	}
+	STATS
+	{
+		S
+		{
+			id = anomalies
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = flags
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = launches
+			r = 1
+			v = 1
+		}
+		S
+		{
+			id = routes
+			r = 1
+			v = 0
+		}
+	}
 	NAMES
 	{
 		VESSEL
@@ -2449,4 +2464,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 164999 aa5119e36a3873c73846743040ea9931f7768b71c25458c2bd12f90cbd2502a4
+// parsek-proof 164334 04814e3f54335df822d5cc4ee0359f186ffa3f3e828a1c3a01b949657ba545d5

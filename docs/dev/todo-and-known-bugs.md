@@ -1961,6 +1961,10 @@ Main up to 90901a823c (#4309) is in `multiplayer`. What a rival's game needed of
 - **A ship that leaves the Sun** (main's ESCAPE-END-SHIP-NOT-SHOWN-WHILE-IT-WAITS) stays on its open path between two pieces of its flight (`RivalPauses.LeavesTheSun`). It was gone for the whole time between.
 - **Sunk Works Maritime**: a shared craft says how a boat hull is shaped and how a supercavitator's bubble looks. The mod has no upper limit for a hull's width and depth, and stock takes the mod's own limits from a saved craft too, so a rival's hull is built from the sizes the mod saves alone, each with a most of its own (`RacePayloadLimits.MayShapeHull`).
 - Diving gear and magnet boots need nothing: what a kerbal carries is shared, and the rest is the part's config.
+- **A ship that waits where two of its recordings meet** (main's LOOPED-SHIP-DRAWN-TWICE-IN-A-WAIT, #4265) is drawn by the later
+  recording alone. Its owner's game still told both, so a rival saw it twice at one place: 65 of the 589 cases of `LaunchListTests`,
+  all with stations of Mun or Minmus. What is told now asks the same rule (`LaunchStretchReader.TrySampleUT`). The race folders
+  `friend-mun-station-loop` and `rival-pushed-station-loop` are written again for it, twelve waits fewer in each.
 
 ---
 
