@@ -28,3 +28,5 @@ No new lane here.
 - `MRW-5-rewatch-jump` (`2027-01-01_1852`): everything as before, but the map opened 1.96 s after V, before the camera's 2.0 s ease had ended, so
   the view it came back to (the ease's end, pitch -69.5) differed by 0.3 degrees from the last one (-69.2). Earlier runs had 2.0 to 3.2 s
   there. The map opens one second later now.
+- `RVR-36-route-base-driven-away` (`2027-01-02_0442`): both deliveries and the hold as before; the message now says how far the base stands from
+  its place, `(105 m away)` (owner, 2026-12-29). The lane was last flown the day before that ruling was built. The pin reads the distance too.
