@@ -24,7 +24,7 @@ namespace Parsek
         internal sealed class RecordedBeside
         {
             /// <summary>The longest gap between two samples of a ship its place is read across.</summary>
-            private const double MaxSampleGapSeconds = 10.0;
+            internal const double MaxSampleGapSeconds = 10.0;
 
             private readonly IReadOnlyList<Recording> recordings;
             // Metres between two places over the ground; NaN when they cannot be compared.
@@ -265,16 +265,17 @@ namespace Parsek
             }
         }
 
-        /// <summary>The first sample at or after <paramref name="ut"/>, so that a ship ends no sample
-        /// before whoever is beside it; the recording's end when there is none.</summary>
-        internal static double FirstPointUTAtOrAfter(Recording rec, double ut)
+        /// <summary>Where a ship ends that was last in company at <paramref name="ut"/>: at its next sample, so
+        /// that it ends no sample before the other. On rails the next sample can be the end of the mission,
+        /// months later; then its orbit is cut at <paramref name="ut"/> itself.</summary>
+        internal static double CutUTAfterCompany(Recording rec, double ut)
         {
             for (int i = 0; i < rec.Points.Count; i++)
             {
                 if (rec.Points[i].ut >= ut)
-                    return rec.Points[i].ut;
+                    return rec.Points[i].ut - ut <= RecordedBeside.MaxSampleGapSeconds ? rec.Points[i].ut : ut;
             }
-            return rec.EndUT;
+            return ut;
         }
 
         /// <summary>The samples up to and including <paramref name="trimUT"/>; 0 when none lies past it.</summary>

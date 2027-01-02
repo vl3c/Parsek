@@ -207,6 +207,32 @@ namespace Parsek.Tests
             Assert.Equal(300.0, EndAfterTrim(ship, kerbal));
         }
 
+        // A probe let go in orbit: on rails from 200 on, with or without one more sample at the far end.
+        // It is real once the ship has left it, not at the end of the mission.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void OnRailsWhenTheOtherLeaves_ItsOrbitIsCutThere(bool sampleAtTheEnd)
+        {
+            Recording probe = Ship();
+            probe.Points.RemoveAll(p => p.ut > 200.0 && !(sampleAtTheEnd && p.ut == 300.0));
+            TrackSection coast = probe.TrackSections[1];
+            coast.frames = coast.frames.Where(p => p.ut <= 200.0).ToList();
+            coast.endUT = 200.0;
+            probe.TrackSections[1] = coast;
+            OrbitSegment rails = probe.OrbitSegments[0];
+            rails.startUT = 200.0;
+            probe.OrbitSegments[0] = rails;
+            probe.TrackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.OrbitalCheckpoint,
+                source = TrackSectionSource.Checkpoint, startUT = 200.0, endUT = 300.0,
+                frames = new List<TrajectoryPoint>(), checkpoints = new List<OrbitSegment> { rails },
+            });
+            Assert.Equal(220.0, EndAfterTrim(probe, Kerbal("ship", 220.0, 300.0)));
+            Assert.Equal(220.0, EndAfterTrim(probe, Kerbal("ship", 220.0, 300.0)));
+        }
+
         [Fact]
         public void OnTheGround_AKerbalNearbyKeepsNothing()
         {

@@ -952,9 +952,12 @@ namespace Parsek
             double besideUntilUT = besideUntil != null ? besideUntil() : double.NaN;
             if (besideUntilUT > trimUT)
             {
-                trimUT = FirstPointUTAtOrAfter(rec, besideUntilUT);
+                trimUT = CutUTAfterCompany(rec, besideUntilUT);
                 keepCount = CountPointsToKeep(rec, trimUT);
-                if (trimUT >= rec.EndUT || keepCount == 0
+                // No sample past the cut: it was on rails by then, and its orbit is cut alone.
+                if (keepCount == 0)
+                    keepCount = rec.Points.Count;
+                if (trimUT >= rec.EndUT
                     || !TailPreservesTerminalSpawnStateInternal(
                         rec, trimUT, logUnstableRefusal: logSkipReason, unstableTerminal: out _))
                 {
