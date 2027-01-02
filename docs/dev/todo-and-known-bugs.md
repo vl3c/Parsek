@@ -741,6 +741,15 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
+## SECOND-PIECE-STARTS-BEFORE-ITS-SECTION: a probe or lander's flight cut where it leaves the air has a second piece that starts a moment before anything in it can be drawn [FOUND 2027-01-02, lane GS-8 red (`2027-01-02_0230`), not from PR #4279 which flew it; OPEN; recordings and replay, low]
+
+- What happens: for up to one sampling gap (here 0.14 s, at most about 0.5 s) the second piece counts as under way and is hidden as `coverage-retired` (`no-covering-section`). The first piece still runs for that moment, so nothing should be missing on screen; not checked close up, in GS-8 both pieces are 81 km away and hidden by distance.
+- Cause: when a probe recorded in the background leaves the air, its new section opens at the moment of the change (UT 162.76) but takes the sample before it along (`Boundary point seeded: ... ut=162.62`). The cut is at 162.76 and the optimizer puts an interpolated sample there, then rebuilds the flat list from the sections, which brings the 162.62 sample back, and `StampExplicitBoundsFromPayload` takes it as the second piece's start. A piece of a ship that came off another is only drawn inside its sections.
+- Older than this find: the green GS-8 `2026-12-26_0538` has the same hole (starts 162.46, section from 162.52, the same `recorded-relative-retired` line). It lasted one or two frames there and the census did not look in them. Whether the lane is red hangs on where the last sample falls before the edge of the air.
+- To do, in a PR of its own: the second piece of a cut starts at the cut. Flights already recorded keep their bounds, so the replay should also not count such a piece before its first section. GS-8's list of allowed reasons stays as it is.
+
+---
+
 ## TWO-STATIONS-OF-ONE-MOON: some loops and routes to two stations round one moon still miss them, step or leave seldom [the fault itself FIXED 2026-12-31 (1.0.7), lanes FFL-188, FFL-189, FFL-192 and FFL-197 green; OPEN: the shapes below; mission loops and supply routes, low]
 
 - Built: the ship waits at each stop until the next is in place (the row `each-stop`, "Where a wait goes" of `route-and-loop-rules.md`), also with a low orbit on the way home and with a stop at both moons. A Kerbin station some 10 km or less from the height of the low orbit, or a second ship beside it there, keeps the old timing.
