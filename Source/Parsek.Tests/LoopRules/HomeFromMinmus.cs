@@ -21,8 +21,9 @@ namespace Parsek.Tests.LoopRules
         private const double HomeUT = 291905609.0;
 
         /// <summary><paramref name="burnAfter"/>: how long after the edge of Minmus' space it burns for home, as far as the same
-        /// place at the same time; not a number for the hour it took.</summary>
-        internal static ForgedFlight Make(LoopWorld world, double burnAfter = double.NaN)
+        /// place at the same time; not a number for the hour it took. <paramref name="endsInOrbit"/>: it ends in a round low orbit
+        /// of Kerbin, docks with nothing there and <paramref name="stays"/> that many seconds longer.</summary>
+        internal static ForgedFlight Make(LoopWorld world, double burnAfter = double.NaN, bool endsInOrbit = false, double stays = 0.0)
         {
             ForgeConic Orbit(string body, double inc, double ecc, double sma, double lan, double argPe, double mna, double epoch)
                 => ForgeConic.FromElements(world.Row(body).Mu, sma, ecc, inc, lan, argPe, mna, epoch);
@@ -43,6 +44,12 @@ namespace Parsek.Tests.LoopRules
                         out Vector3d leaves, out _))
                     throw new ArgumentException("no way home " + burnAfter + " s after the edge");
                 wayHome = ForgeConic.FromState(mu, from, leaves, burnUT);
+            }
+            if (endsInOrbit)
+            {
+                double mu = world.Row("Kerbin").Mu;
+                Vector3d at = wayHome.Pos(HomeUT);
+                low = lower = ForgeConic.FromState(mu, at, Vector3d.Cross(new Vector3d(0.0, 0.0, 1.0), at).normalized * Math.Sqrt(mu / at.magnitude), HomeUT);
             }
             ForgedStation StationAt(string name, string body, uint number, ForgeConic orbit) => new ForgedStation
             {
@@ -82,17 +89,26 @@ namespace Parsek.Tests.LoopRules
             Coast("Kerbin", high, EdgeUT, burnUT);
             Coast("Kerbin", wayHome, burnUT, HomeUT, 250.0);
             Coast("Kerbin", low, HomeUT, 291908883.0, 800.0);
-            Coast("Kerbin", lower, 291908883.0, 291910880.4, 50.0);
-            Approach(lab, lower, 291910880.4, LastDockUT);
-            Docked(lab, LastDockUT, LastDockUT + 110.0);
-            Coast("Kerbin", labOrbit, LastDockUT + 110.0, LastDockUT + 170.0);
+            if (endsInOrbit)
+                Coast("Kerbin", lower, 291908883.0, LastDockUT + 170.0 + stays);
+            else
+            {
+                Coast("Kerbin", lower, 291908883.0, 291910880.4, 50.0);
+                Approach(lab, lower, 291910880.4, LastDockUT);
+                Docked(lab, LastDockUT, LastDockUT + 110.0);
+                Coast("Kerbin", labOrbit, LastDockUT + 110.0, LastDockUT + 170.0);
+            }
 
             ForgedEvent At(ForgedEventKind kind, double ut, ForgedStation station)
                 => new ForgedEvent { Kind = kind, UT = ut, Body = station.Body, StationPid = station.Pid, Place = station.Conic.Pos(ut) };
-            ForgedFlight made = ForgeWriter.Write(
-                world, new ForgeSky(world), pieces,
-                new List<ForgedEvent> { At(ForgedEventKind.Dock, FirstDockUT, depot), At(ForgedEventKind.Undock, UndockUT, depot), At(ForgedEventKind.Dock, LastDockUT, lab) },
-                new List<ForgedStation> { depot, lab }, Name);
+            var events = new List<ForgedEvent> { At(ForgedEventKind.Dock, FirstDockUT, depot), At(ForgedEventKind.Undock, UndockUT, depot) };
+            var stations = new List<ForgedStation> { depot };
+            if (!endsInOrbit)
+            {
+                events.Add(At(ForgedEventKind.Dock, LastDockUT, lab));
+                stations.Add(lab);
+            }
+            ForgedFlight made = ForgeWriter.Write(world, new ForgeSky(world), pieces, events, stations, Name);
             made.Name = Name;
             foreach (double before in new[] { 2381921.0, 2381921.0, 2381730.0 })
                 AddStage(world, made, FirstDockUT - before);

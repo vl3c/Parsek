@@ -2,7 +2,7 @@
 
 The one list of how a replayed flight is timed and shaped. The owner decides here and on the
 [simulator](https://vl3c.github.io/Parsek/); then the design docs are updated, then the game is built.
-Last changed: 2027-01-01.
+Last changed: 2027-01-02.
 
 How to read it:
 
@@ -692,7 +692,7 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
   orbit brings the station's pass up to half a minute sooner or later, and the coast is made to last until it). At a station tilted by 10 degrees every 2.0 from the Mun, by 20 to 35 degrees every 3.2; from some 45 degrees on
   once per lap of the Mun, as before: from any other place of it the plane costs too much to change. From Minmus every 10 up to 20 degrees, 12.5 to 35 and 25 to 60. One that leaves
   Minmus into a high orbit and burns for home an hour later keeps that burn (2027-01-01, section 16): every 12 to 38 days, where it took 49 to 427. One that lets a stage go between
-  the edge and that burn, or within some hours after it, is aimed before the burn and leaves as rarely as it did (section 16). A flight that did more round the planet
+  the edge and that burn, or within some four hours after it, is aimed before the burn and leaves as rarely as it did (section 16). A flight that did more round the planet
   before the moon is not turned so: a ship that undocks from the station again then docks only on passes where the station is within 45 km of the turned path as it leaves, from where it is
   handed back to its own path without a jump (12-26: a station at 500 km). One that goes on to a second station
   of the planet after that (12-26) keeps the older way: once per lap of the Mun, docking with both. So does one that began docked at the station it comes back to
@@ -920,9 +920,12 @@ of jumping at the planet's edge (section 11), also a choice of the build.
 **As built, a burn soon after the moon** (12-27, loops). A ship that leaves the moon into a high orbit and burns for home a little later
 keeps that burn, at its recorded instant. The few minutes before it cannot turn the path, so the coast after the burn is the new one, and the burn itself is made
 a little different. The change has the limits above. Only for a flight that nothing else turns, and only when the burn comes in the first tenth of the way home.
-Since 2027-01-01 also for a loop or route that meets a station round the moon or round the planet, where the launches come at least a tenth closer together that way:
-the coast after the burn makes up for the station too (section 6), and is flown longer or shorter only after the burn. Else the coast before the burn is aimed. That is so where the ship lets
-a stage go that the launch shows before that burn or within some hours after it: they part as recorded, so the ship has to be back on its recorded path by then. It docks exactly all the same,
+Since 2027-01-01 also for a loop or route that meets a station round the moon or round the planet: the coast after the burn makes up for the station too (section 6), and is flown longer or
+shorter only after the burn. **Which of the two coasts is aimed is read from the recorded flight alone** (2027-01-02), so it is the same for every launch, after a load and wherever the stations are
+now: the one after the burn when the burn comes in the first 7.5% of the way home (from Minmus: 3.9 hours) and the ship then has at least 8% of that way to itself; else the one before it. The other is taken only where the
+first gives no launch at all. The way home ends where the ship first comes down to the planet, however long it stays there. (For one day the coast with the more frequent launches was taken. Every dock nudges a station,
+which changed the answer, and moved a ship under way by up to 2,900 km.) When the aim of a launch under way does change, the ship finishes its run as it left.
+A ship does not have that room where it lets a stage go that the launch shows before that burn or within some four hours after it: they part as recorded, so the ship has to be back on its recorded path by then. It docks exactly all the same,
 but leaves rarely: from Minmus first after 210 days, not 33. One let go within some 20 minutes of the edge leaves nothing to aim, as before. A big burn shortly before the ship arrives at the moon is not kept so yet (todo MOON-BIG-BURN-SHORTLY-BEFORE-THE-MOON).
 
 **As built, stages no launch shows** (2027-01-01, loops and routes). Only what a launch draws has a say in when it leaves and how it is turned. A stage

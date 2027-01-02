@@ -117,16 +117,15 @@ namespace Parsek
             return turn;
         }
 
-        /// <summary>Whether a ship of <paramref name="trip"/> makes a burn soon after the moon that is dearer than any on the way may
-        /// be (<see cref="MoonBend.Burn"/>). Pure.</summary>
-        internal static bool MakesAnEarlyBurn(
+        /// <summary><see cref="MoonBends.KeepsAnEarlyBurn"/> for the ships of <paramref name="trip"/> and its one moon. Pure.</summary>
+        internal static bool? KeepsAnEarlyBurn(
             in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, in StationLiveOrbit moonOrbit, double moonGravParameter, SpeedLimits limits)
         {
             if (!moonOrbit.Found || !(moonOrbit.Elements.eccentricity < 1.0)
                 || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(moonOrbit.Elements, moonOrbit.BodyGravParameter, out TwoBodyOrbit moon)
                 || !(moon.Period > 0.0))
-                return false;
-            return MoonBends.MakesAnEarlyBurn(trip, pieces, moonOrbit.BodyGravParameter, new MoonBends.Target
+                return null;
+            return MoonBends.KeepsAnEarlyBurn(trip, pieces, moonOrbit.BodyGravParameter, new MoonBends.Target
             {
                 Name = trip.MoonName, GravParameter = moonGravParameter,
                 Limit = new MoonBend.Limits(MoonBends.BurnLimitFor(

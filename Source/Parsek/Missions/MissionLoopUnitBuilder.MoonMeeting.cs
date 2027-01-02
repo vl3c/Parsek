@@ -117,9 +117,9 @@ namespace Parsek
                 Trip = trip, Pieces = pieces, Riders = riders, FirstOut = firstOut, From = from, Back = back, LastHome = lastHome, Met = several ? null : met,
                 DocksBack = backThere > 0, Stops = stops, DocksAt = first == null ? MoonDock.AtTheMoon : DockAt(first.Lock.Meeting.UT), LaterDocks = laterDocks.ToArray(),
             };
-            MoonMeeting meeting = MeetStations(request, ends, false, out refusal, out reason);
-            if (request.Settings.KeepsEarlyBurns && MakesAnEarlyBurn(request, trip, pieces))
-                meeting = AfterItsBurnIfSooner(request, trip, meeting, MeetStations(request, ends, true, out _, out _));
+            bool? keepsEarlyBurn = KeepsItsEarlyBurn(request, trip, pieces);
+            MoonMeeting meeting = MeetStations(request, ends, keepsEarlyBurn == true, out refusal, out reason)
+                ?? (keepsEarlyBurn.HasValue ? MeetStations(request, ends, !keepsEarlyBurn.Value, out _, out _) : null);
             if (meeting == null)
                 return null;
             refusal = null;
@@ -155,31 +155,21 @@ namespace Parsek
             return onThePath != null && (meeting == null || onThePath.ShareOverALap() > meeting.ShareOverALap()) ? onThePath : meeting;
         }
 
-        // Whether the ship makes a big burn soon after the moon, which a launch may keep.
-        private static bool MakesAnEarlyBurn(in LaunchPlanRequest request, in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces)
-            => !trip.VisitsSeveralMoons && MoonTurn.MakesAnEarlyBurn(
+        /// <summary>Test hook: what <see cref="KeepsItsEarlyBurn"/> says; null for the rule.</summary>
+        internal static bool? KeepsEarlyBurnForTesting;
+
+        // Whether a big burn soon after the moon stays and the ship is aimed after it, null for a flight without one. The recorded flight
+        // alone says it (MoonBends.KeepsAnEarlyBurn): a comparison of the launches would change its mind with each nudge of a
+        // station, and take a ship under way to the other path. The other way is flown only where this one has no launch at all.
+        private static bool? KeepsItsEarlyBurn(in LaunchPlanRequest request, in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces)
+        {
+            bool? keeps = !request.Settings.KeepsEarlyBurns || trip.VisitsSeveralMoons ? null : KeepsEarlyBurnForTesting ?? MoonTurn.KeepsAnEarlyBurn(
                 trip, pieces, ((IMoonOrbitSource)request.Bodies).ReadBodyOrbit(trip.MoonName),
                 ((IStationGeometrySource)request.Bodies).BodyRotationOf(trip.MoonName)?.GravParameter ?? double.NaN, request.Limits);
-
-        // How many flights long the launches with and without such a burn kept are compared: a year for one home from Minmus.
-        private const int BurnSpansLookedAt = 30;
-
-        // `after`, the flight aimed after its big burn soon after the moon, where its launches come clearly closer together than
-        // those of `before`, aimed on the short way to that burn. A ship that parts from another one near the burn has to be back on
-        // its recorded path by then, so it can only be aimed before it. Either may be null.
-        private static MoonMeeting AfterItsBurnIfSooner(in LaunchPlanRequest request, in MoonTrip trip, MoonMeeting before, MoonMeeting after)
-        {
-            double span = request.Span, gapAfter = GapOf(after), gapBefore = GapOf(before);
-            bool sooner = after != null && (before == null || gapAfter < SoonerShare * gapBefore);
-            if (!SuppressLogging)
-                ParsekLog.VerboseRateLimited("Mission", "early-burn|" + request.Mission.Id,
-                    $"MissionLoopUnit: mission='{request.Mission.Name}' is aimed {(sooner ? "after" : "before")} its burn soon after {trip.MoonName}: " +
-                    string.Format(CultureInfo.InvariantCulture, "a launch every {0:F0} s after it, every {1:F0} s before it", gapAfter, gapBefore), 60.0);
-            return sooner ? after : before;
-
-            double GapOf(MoonMeeting meeting)
-                => meeting == null ? double.PositiveInfinity : MeanGapSeconds(meeting,
-                    step => meeting.TryReadLaunch(step, out LowOrbitMeeting.Launch at) ? at.LeavesAfterSeconds : double.NaN, span, BurnSpansLookedAt);
+            if (keeps.HasValue && !SuppressLogging)
+                ParsekLog.VerboseRateLimited("Mission", "early-burn|" + request.Mission.Id + "|" + keeps.Value,
+                    $"MissionLoopUnit: mission='{request.Mission.Name}' is aimed {(keeps.Value ? "after" : "before")} its burn soon after {trip.MoonName}", 60.0);
+            return keeps;
         }
 
         // What is timed on a flight that docks with no station: the moon.
