@@ -146,6 +146,11 @@ namespace Parsek.Tests
             o = seg; o.eccentricity += 0.001; differs(o);
             // The turned copy of a looped tail differs in its node alone.
             o = seg; o.longitudeOfAscendingNode += 0.5; differs(o);
+            o = seg; o.argumentOfPeriapsis += 0.5; differs(o);
+            o = seg; o.inclination += 0.5; differs(o);
+            o = seg; o.meanAnomalyAtEpoch += 0.001; differs(o);
+            o = seg; o.epoch += 1; differs(o);
+            o = seg; o.bodyName = "Mun"; differs(o);
 
             if (AllocatedBytes == null)
                 return;
@@ -155,6 +160,34 @@ namespace Parsek.Tests
             for (int i = 0; i < Calls; i++)
                 cache.TryGetValue(new GhostTrajectoryPolylineRenderer.BridgeConicKey("rec", seg, false), out _);
             Assert.True((AllocatedBytes() - before) / Calls < 8);
+        }
+
+        // catches: the second launch of a loop reading the first one's samples. An orbit in the plane of
+        // the equator has no node, so its whole turn goes into the argument of periapsis.
+        [Fact]
+        public void BridgeConicKey_TellsTwoLaunchesOfALoopApart_OnAnOrbitOverTheEquator()
+        {
+            var flown = new OrbitSegment
+            {
+                startUT = 5291031.1, endUT = 5474812.1, semiMajorAxis = 23210101.9, eccentricity = 0.965362,
+                argumentOfPeriapsis = 200.0, meanAnomalyAtEpoch = 3.2, epoch = 5291031.1, bodyName = "Kerbin",
+            };
+            var pole = new Vector3d(0.0, 0.0, 1.0);
+            OrbitSegment first = TrajectoryMath.AxisTurn.About(pole, 64.3).Turn(flown);
+            OrbitSegment second = TrajectoryMath.AxisTurn.About(pole, 113.7).Turn(flown);
+            Assert.Equal(first.longitudeOfAscendingNode, second.longitudeOfAscendingNode);
+            Assert.Equal(49.4, second.argumentOfPeriapsis - first.argumentOfPeriapsis, 6);
+
+            Func<OrbitSegment, GhostTrajectoryPolylineRenderer.BridgeConicKey> key =
+                s => new GhostTrajectoryPolylineRenderer.BridgeConicKey("rec", s, tail: true, halvings: 5);
+            Assert.False(key(first).Equals(key(second)));
+
+            // One launch keeps its samples: its elements are the same frame after frame but for the last
+            // bits of a turned node.
+            OrbitSegment nextFrame = first;
+            nextFrame.longitudeOfAscendingNode += 1e-10;
+            Assert.True(key(first).Equals(key(nextFrame)));
+            Assert.Equal(key(first).GetHashCode(), key(nextFrame).GetHashCode());
         }
     }
 }

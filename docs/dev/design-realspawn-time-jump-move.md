@@ -226,22 +226,41 @@ list on 2026-12-31, and with them this rule, which reads all their flights:
 
 ### 4.4 Making room for the reference's spawn (ruling Q7b)
 
-Before the jump, the existing spawn collision guard (`SpawnCollisionDetector`: the reference's
-bounding box from its end snapshot via `ComputeVesselBounds`, `BoundsOverlap` with the spawn
-check's own padding) is run against each group vessel's bounding box at its placed T1 spot. No
-new collision test is written. If any overlap, the whole group is slid back along the reference's
-orbit, away from B (along-track; for an offset that is purely radial or sideways, behind B),
-by the smallest distance that clears the overlap plus a few metres, at most 250 m; beyond that the Destination gate refuses the Warp. The group's internal
-layout and its velocities in the local frame are unchanged. The slide is logged with the
-distance. The ordinary spawn collision check still runs at the spawn and stays the backstop;
-after a slide it should find nothing.
+The player's rule: at a Warp to Real two ships never overlap, and the player is moved no farther than
+that needs. Where no part of the ship that becomes real is within 2 m of one of his, he stays where
+he is: between the arms of a big station, above it or beside it. Otherwise his group is moved back
+along the orbit until the nearest parts are 5 m apart.
 
-What the player sees today: both boxes are cubes that hold the ship at any attitude, with 5 m around
-each and 5 m more after the slide. A player who stands nearer than that, along, across and above the
-orbit alike, ends at least the station's reach, half his own ship and 15 m away along the orbit:
-about 26 m from a small station, 43 m from one of more than a hundred parts (lane RSC-19, he stood
-14.7 m from its middle). One who stands farther out in any one of the three directions is not moved.
-Free space beside a long arm counts as taken; todo WARP-TO-REAL-ROOM-LARGER-THAN-THE-STATION.
+Before the jump, every part of every group vessel at its placed T1 spot is tested against every
+part of the reference, both in the attitude they have then (`SpawnRoomCheck`, built by
+`TimeJumpManager.BuildSpawnRoomCheck`). If any two are closer than 2 m, the whole group is slid back
+along the reference's orbit, away from B (along-track; for an offset that is purely radial or
+sideways, behind B), by the smallest distance that clears them all plus 3 m, at most 250 m; beyond
+that the Destination gate refuses the Warp. The group's internal layout and its velocities in the
+local frame are unchanged. The slide is logged with the distance (`Placement spawn room:`, which ends
+`by=parts stationParts=N`).
+
+**What a part takes up** (todo WARP-TO-REAL-ROOM-LARGER-THAN-THE-STATION, 2027-01-01):
+
+- The reference is read from its end snapshot (`SpawnCollisionDetector.ReadOrbitShape`): a box per
+  part from the sizes stock keeps for each state of a part (its drag cubes), in the state the
+  snapshot saved. An open solar panel, antenna, radiator, leg, parachute or bay door is open; a broken
+  panel is gone. A panel that follows the Sun takes the room of a whole turn, because it turns
+  after the ship is real. A closed fairing is its shell. The boxes lie about the centre of mass,
+  which is the point an orbit holds.
+- The player's ships are read live (`ReadLiveShape`): the same boxes in the state each part is in now,
+  and the box of every collider, which covers arms and turned parts.
+- A ship whose parts cannot be read is the cube that holds it at any attitude, with 5 m around each
+  ship and 5 m more after a slide, as every ship was until then (`by=cube`).
+
+**The check at the spawn reads the same shape.** An orbit spawn on its recorded spot is tested by the
+station's own parts with 1 m (`CheckRecordedPlace`), less than the 2 m of the click, so a place the
+click left clear is not moved by the spawn. Another spot along the orbit, tried when the recorded one is
+taken, keeps 5 m. A ship held by a rewind comes back with no check of its own; there the slide is
+the only guard.
+
+Known limit: a mod's panel that gives stock no size for its open state is read at the size of its
+prefab on the reference's side.
 
 ### 4.5 Other ghosts (ruling Q3)
 

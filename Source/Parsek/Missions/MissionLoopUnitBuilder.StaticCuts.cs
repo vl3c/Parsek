@@ -20,7 +20,7 @@ namespace Parsek
         private static IReadOnlyList<GhostPlaybackLogic.LoopCut> ResolveStayCuts(
             Mission mission, RecordingTree tree, IReadOnlyList<Recording> committed, List<int> memberIndices,
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
-            double spanStartUT, double spanEndUT, IBodyInfo bodyInfo, out int leadCuts)
+            double spanStartUT, double spanEndUT, IBodyInfo bodyInfo, in LaunchSettings settings, out int leadCuts)
         {
             leadCuts = mission.DockedStayLeadCuts;
             if (mission.IsRouteOwned || mission.DockedStayCuts != null || bodyInfo == null)
@@ -39,7 +39,8 @@ namespace Parsek
             }
             // Dropped stages and the like ride on a member's clock: they would jump too. One linked
             // to a recording the loop leaves out is not drawn.
-            List<Recording> riders = CollectLoopRiders(committed, memberIndices, tree);
+            List<Recording> riders = CollectLoopRiders(
+                committed, memberIndices, tree, settings.LeavesOutStagesNotDrawn ? memberWindows : null);
             for (int i = 0; i < riders.Count; i++)
             {
                 if (riders[i].LoopSyncParentIdx < 0 || memberWindows.ContainsKey(riders[i].LoopSyncParentIdx))

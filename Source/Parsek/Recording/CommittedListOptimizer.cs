@@ -917,7 +917,10 @@ namespace Parsek
                 ? scenario.ActiveReFlySessionMarker?.ActiveReFlyRecordingId
                 : null;
             Dictionary<string, string> heldByLiveReFlyMerge = CollectLiveReFlyMergeHeldIds();
-            for (int i = 0; i < recordings.Count; i++)
+            // A ship's quiet end stays while a kerbal or another ship of the flight is recorded beside it.
+            var beside = new RecordingOptimizer.RecordedBeside(recordings, supersedes,
+                SessionMerger.BodyFixedDistanceMeters);
+            foreach (int i in beside.TrimOrder())
             {
                 double endBeforeTrim = recordings[i] != null ? recordings[i].EndUT : double.NaN;
                 bool trimmed;
@@ -953,12 +956,27 @@ namespace Parsek
                 }
                 else
                 {
+                    double besideUntilUT = double.NaN, ordinaryCutUT = double.NaN;
+                    Recording companion = null;
+                    Recording ship = recordings[i];
                     trimmed = RecordingOptimizer.TrimBoringTailInternal(
                         recordings[i],
                         recordings,
                         RecordingOptimizer.DefaultTailBufferSeconds,
                         logSkipReason: false,
-                        skipCategory: out skipCategory);
+                        skipCategory: out skipCategory,
+                        besideUntil: cutUT =>
+                        {
+                            ordinaryCutUT = cutUT;
+                            return besideUntilUT = beside.LastUT(ship, out companion);
+                        });
+                    if (skipCategory == "recorded-beside" || (trimmed && besideUntilUT > ordinaryCutUT))
+                        ParsekLog.Info("RecordingStore",
+                            $"Optimization pass: quiet end of '{recordings[i].VesselName}' ({recordings[i].RecordingId}) " +
+                            (trimmed ? "cut later" : "kept") + $": '{companion?.VesselName}' ({companion?.RecordingId}) is recorded beside it until " +
+                            $"ut={besideUntilUT.ToString("F1", CultureInfo.InvariantCulture)}, its end is " +
+                            $"ut={ship.EndUT.ToString("F1", CultureInfo.InvariantCulture)} " +
+                            $"instead of {ordinaryCutUT.ToString("F1", CultureInfo.InvariantCulture)}");
                 }
                 if (trimmed)
                 {
@@ -1110,6 +1128,8 @@ namespace Parsek
                 return;
             int eventsRetagged = GameStateStore.RetagEventsForRecording(
                 absorbed.RecordingId, target.RecordingId);
+            MilestoneStore.RetagBundledEvents(
+                absorbed.RecordingId, target.RecordingId, double.NegativeInfinity);
             int scienceRetagged = GameStateRecorder.RetagPendingScienceForRecording(
                 absorbed.RecordingId, target.RecordingId);
             if (eventsRetagged > 0 || scienceRetagged > 0)
@@ -1126,7 +1146,8 @@ namespace Parsek
         /// carriers hold the original id, and all three are partitioned at the same cut:
         /// the ledger rows (<see cref="Ledger.RetagActionsForSplitSecondHalf"/>, the same
         /// predicate as the Re-Fly split's step 2.9), the captured events
-        /// (<see cref="GameStateStore.RetagEventsForSplitSecondHalf"/>) and the pending
+        /// (<see cref="GameStateStore.RetagEventsForSplitSecondHalf"/>, and
+        /// <see cref="MilestoneStore.RetagBundledEvents"/> for those already bundled) and the pending
         /// science subjects (<see cref="GameStateRecorder.RetagPendingScienceForSplitSecondHalf"/>).
         /// The last two matter at a fresh commit, where this pass runs BEFORE
         /// <c>LedgerOrchestrator.NotifyLedgerTreeCommitted</c> converts the flight's events
@@ -1158,6 +1179,8 @@ namespace Parsek
             Ledger.AddSeedPendingRecordingForSplit(original.RecordingId, second.RecordingId);
             int eventsRetagged = GameStateStore.RetagEventsForSplitSecondHalf(
                 original.RecordingId, second.RecordingId, splitUT, deathLossesFollowCrew);
+            // A save flushes a flight's events into milestone bundles before the flight is cut.
+            MilestoneStore.RetagBundledEvents(original.RecordingId, second.RecordingId, splitUT);
             int scienceRetagged = GameStateRecorder.RetagPendingScienceForSplitSecondHalf(
                 original.RecordingId, second.RecordingId, splitUT);
             if (eventsRetagged > 0 || scienceRetagged > 0)

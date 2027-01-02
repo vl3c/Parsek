@@ -4,7 +4,8 @@ using UnityEngine;
 
 namespace Parsek
 {
-    /// <summary>One part's box, about the root part and in its axes.</summary>
+    /// <summary>One part's box, about the root part (or, for a ship an orbit holds, its centre of mass) and
+    /// in the root part's axes.</summary>
     internal struct ShapeBox
     {
         public Vector3 Center;
@@ -20,7 +21,7 @@ namespace Parsek
     {
         internal readonly List<ShapeBox> Boxes = new List<ShapeBox>();
 
-        /// <summary>No point of any box lies farther than this from the root part.</summary>
+        /// <summary>No point of any box lies farther than this from the point the boxes are about.</summary>
         internal float Reach;
     }
 
@@ -52,12 +53,18 @@ namespace Parsek
         /// <summary>
         /// The shape a VESSEL node describes. A part is as large as its prefab's drag cube (stock
         /// <c>DragCube.Center</c> / <c>Size</c>, the box of its rendered model), at its place and
-        /// attitude on the ship. A boat hull has the size its player gave it. An asteroid, a comet and any other procedural part keep the cube of
+        /// attitude on the ship. A boat hull has the size its player gave it. An asteroid, a comet and any
+        /// other procedural part keep the cube of
         /// <see cref="ResolvePartHalfExtent"/>, because their prefab does not say their size, and so
         /// does a part without a drag cube. Null without a readable part.
         /// </summary>
         internal static StandingShape ReadStandingShape(
             ConfigNode vesselSnapshot, GhostPlaybackLogic.SplashBoxLookup lookup = null)
+            => ReadShape(vesselSnapshot, part => GhostPlaybackLogic.ResolveSplashPartBox(part.GetValue("name"), lookup));
+
+        /// <summary>A box per part, sized by <paramref name="boxOf"/> (a PART node's box in the part's axes).</summary>
+        private static StandingShape ReadShape(
+            ConfigNode vesselSnapshot, Func<ConfigNode, GhostPlaybackLogic.GhostSplashBox> boxOf)
         {
             ConfigNode[] parts = vesselSnapshot?.GetNodes("PART");
             if (parts == null)
@@ -68,7 +75,7 @@ namespace Parsek
             {
                 if (!TryParsePartPosition(part, out Vector3 position))
                     continue;
-                ShapeBox box = ReadPartBox(part, vesselSnapshot, position, lookup, out bool sized);
+                ShapeBox box = ReadPartBox(part, vesselSnapshot, position, boxOf, out bool sized);
                 if (sized) bySize++;
                 shape.Boxes.Add(box);
                 shape.Reach = Math.Max(shape.Reach, box.Center.magnitude + box.HalfExtents.magnitude);
@@ -82,7 +89,7 @@ namespace Parsek
 
         private static ShapeBox ReadPartBox(
             ConfigNode part, ConfigNode vesselSnapshot, Vector3 position,
-            GhostPlaybackLogic.SplashBoxLookup lookup, out bool sized)
+            Func<ConfigNode, GhostPlaybackLogic.GhostSplashBox> boxOf, out bool sized)
         {
             sized = false;
             if (ProceduralPartShape.TryReadHullHalfSize(part, out float halfWidth, out float halfLength, out float depth))
@@ -99,9 +106,7 @@ namespace Parsek
                 };
             }
             bool ownSize = !VesselSnapshotOps.IsRockPartNode(part) && !ProceduralPartShape.TryReadReach(part, out _);
-            GhostPlaybackLogic.GhostSplashBox cube = ownSize
-                ? GhostPlaybackLogic.ResolveSplashPartBox(part.GetValue("name"), lookup)
-                : default;
+            GhostPlaybackLogic.GhostSplashBox cube = ownSize ? boxOf(part) : default;
             if (!cube.found)
                 return new ShapeBox
                 {
@@ -220,15 +225,19 @@ namespace Parsek
         /// The loaded ships' side of the same question: does the ship, put at <paramref name="placeWorldPos"/>
         /// where it was recorded, meet a collider of a loaded one? By its own shape when that and its
         /// attitude are known; else the box around it with the 5 m of every other spawn check.
-        /// <paramref name="standing"/> false (an end that is not on the surface) takes the 5 m too.
+        /// A ship placed by its orbit is tested by its own shape too
+        /// (<see cref="SpawnBox.OrbitShapeKnown"/>); any other end that is not on the surface
+        /// (<paramref name="standing"/> false) takes the 5 m.
         /// </summary>
         internal static (bool overlap, float closestDistance, string blockerName, Vessel blockerVessel) CheckRecordedPlace(
             Vector3d placeWorldPos, SpawnBox spawnBox, bool standing, uint exemptVesselPid,
             Recording spawningRecording, string site)
         {
-            bool ownShape = standing && spawnBox.Shape != null && spawnBox.WorldRotation.HasValue;
+            bool ownShape = spawnBox.OrbitShapeKnown
+                || (standing && !spawnBox.PlacedByOrbit && spawnBox.Shape != null && spawnBox.WorldRotation.HasValue);
             return CheckOverlapAgainstLoadedVessels(placeWorldPos, spawnBox,
-                ownShape ? OwnShapeMarginMeters : VesselGhoster.SpawnCollisionPadding,
+                !ownShape ? VesselGhoster.SpawnCollisionPadding
+                    : spawnBox.PlacedByOrbit ? OrbitShapeMarginMeters : OwnShapeMarginMeters,
                 exemptVesselPid, spawningRecording, site, byOwnShape: ownShape);
         }
 

@@ -89,6 +89,10 @@ namespace Parsek
         internal string BodyName;
         internal string SeedSource;
         internal double SpawnHalfExtent;
+        /// <summary>The ship part by part as its orbit will place it, and its attitude over the body's
+        /// axes; null when not known.</summary>
+        internal StandingShape Shape;
+        internal Quaternion? AttitudeOverBody;
     }
 
     /// <summary>
@@ -445,23 +449,35 @@ namespace Parsek
             e.BodyName = body != null ? body.bodyName : null;
             if (hydrateSnapshot)
                 RecordingSidecarStore.TryHydrateVesselSnapshotFromSidecar(rec);
+            ReadSpawnRoom(e, rec);
+            return e;
+        }
+
+        // The same snapshot and attitude the spawn itself is checked with (VesselSpawner.ResolveSpawnBox).
+        private static void ReadSpawnRoom(ReadyEndEstimate e, Recording rec)
+        {
             e.SpawnHalfExtent = TimeJumpPlacement.EnclosingHalfExtent(
                 SpawnCollisionDetector.ComputeVesselBounds(rec.VesselSnapshot));
-            return e;
+            e.Shape = SpawnCollisionDetector.ReadOrbitShape(rec.VesselSnapshot);
+            e.AttitudeOverBody = VesselSpawner.ResolveSurfaceRelativeSpawnRotation(
+                rec, rec.VesselSnapshot,
+                rec.Points != null && rec.Points.Count > 0
+                    ? (TrajectoryPoint?)rec.Points[rec.Points.Count - 1]
+                    : null);
         }
 
         private static ReadyEndEstimate HeldShipEndEstimate(Recording standIn, HeldShipRelease release)
         {
-            return new ReadyEndEstimate
+            var e = new ReadyEndEstimate
             {
                 Ok = release.Orbit.HasValue,
                 Reason = "no-hold-orbit",
                 Segment = release.Orbit ?? default(OrbitSegment),
                 BodyName = release.Orbit?.bodyName,
                 SeedSource = PlacementReferencePath.SourceKeptOrbit,
-                SpawnHalfExtent = TimeJumpPlacement.EnclosingHalfExtent(
-                    SpawnCollisionDetector.ComputeVesselBounds(standIn.VesselSnapshot)),
             };
+            ReadSpawnRoom(e, standIn);
+            return e;
         }
 
         /// <summary>
@@ -893,14 +909,16 @@ namespace Parsek
                         Name = m.Name,
                     });
                 }
-                float padding = (float)DestinationPaddingMeters;
-                TimeJumpPlacement.OverlapsSpawnAtShift(end.SpawnHalfExtent, room, 0.0, padding, out firstOverlap);
-                slide = TimeJumpPlacement.ComputeReadySpawnRoomSlide(
-                    end.SpawnHalfExtent, room, members[0].CapturedRelative.Offset.y, padding);
+                SpawnRoomCheck check = BuildSpawnRoomCheck(
+                    end, body1, members, room, new SpawnRoomCheck.Stand(rRef0, vRef0, t0, rRef1, vRef1, t1), forClick);
+                check.Overlaps(0.0, out firstOverlap);
+                slide = check.Slide(members[0].CapturedRelative.Offset.y);
                 if (forClick)
                 {
                     string line = TimeJumpPlacement.FormatSpawnRoomLine(
-                        rec.RecordingId, slide, members.Count, end.SpawnHalfExtent, padding, firstOverlap);
+                        rec.RecordingId, slide, members.Count, end.SpawnHalfExtent,
+                        check.ByParts ? SpawnRoomCheck.ShapeMarginMeters : (float)DestinationPaddingMeters,
+                        firstOverlap, check.ByParts ? check.StationParts : 0);
                     if (slide.ShiftMeters != 0.0 || !slide.Cleared)
                         ParsekLog.Info(PlacementTag, line);
                     else
@@ -966,6 +984,40 @@ namespace Parsek
                         burnDv, members.Count, plan.ExpectedSpawnDistance));
             return true;
         }
+
+        /// <summary>
+        /// The room test of a Ready move: the ship as its orbit will place it, and each member at its
+        /// place beside it with the attitude it keeps to the orbit (<see cref="CompletePlanAtClick"/>),
+        /// all in the world axes of this tick. The scan leaves out the parts of a member that is
+        /// too far off to touch any; the click reads them all.
+        /// </summary>
+        private static SpawnRoomCheck BuildSpawnRoomCheck(
+            ReadyEndEstimate end, CelestialBody body, List<PlacementMember> members, List<SpawnRoomMember> room,
+            SpawnRoomCheck.Stand stand, bool forClick)
+        {
+            List<ShapeBox> station = null;
+            if (end.Shape != null && end.AttitudeOverBody.HasValue && body.bodyTransform != null)
+            {
+                station = stand.Station(end.Shape, body.bodyTransform.rotation, end.AttitudeOverBody.Value, body);
+                for (int i = 0; i < members.Count; i++)
+                {
+                    Vessel v = members[i].Vessel;
+                    SpawnRoomMember m = room[i];
+                    // No part is farther from the centre of mass than the whole size of the ship.
+                    if (!forClick && m.Offset.magnitude - end.Shape.Reach > v.vesselSize.magnitude + ScanRoomMeters)
+                    {
+                        m.Boxes = new List<ShapeBox>();
+                        room[i] = m;
+                        continue;
+                    }
+                    m.Boxes = stand.Member(SpawnCollisionDetector.ReadLiveShape(v), v.transform.rotation, m.Offset);
+                    room[i] = m;
+                }
+            }
+            return new SpawnRoomCheck(room, end.SpawnHalfExtent, (float)DestinationPaddingMeters, station, stand.AlongTrack);
+        }
+
+        private const double ScanRoomMeters = 10.0;
 
         private static void CollectGroup(
             Vessel active, Recording rec, double t0, List<PlacementMember> members,

@@ -582,8 +582,10 @@ namespace Parsek
         internal override bool TryCircleAside(double atUT, ref OrbitSegment circles, ref OrbitSegment leftOn)
         {
             if (!(ask.StandsAtUT > 0.0) || !(Math.Abs(atUT - ask.StandsAtUT) <= TrajectoryMath.EdgeHoleSeconds)
-                || !TryAside(ask, beforeWait, circles, ask.CirclesAside, out TwoBodyOrbit beside)
-                || !TryAside(ask, afterWait, leftOn, ask.LeftOn.HasValue ? Vector3d.zero : ask.CirclesAside, out TwoBodyOrbit from))
+                || !TryAside(ask, beforeWait, circles, ask.CirclesAside, out TwoBodyOrbit beside))
+                return false;
+            TwoBodyOrbit from = beside;
+            if (!EndsAtTheStand && !TryAside(ask, afterWait, leftOn, ask.LeftOn.HasValue ? Vector3d.zero : ask.CirclesAside, out from))
                 return false;
             circles = BallisticExtrapolator.CreateSegmentStoredFrame(beside, ask.Body.BodyName, circles.startUT, circles.endUT);
             leftOn = BallisticExtrapolator.CreateSegmentStoredFrame(from, ask.Body.BodyName, leftOn.startUT, leftOn.endUT);
@@ -604,6 +606,9 @@ namespace Parsek
 
         // The clock stands a rounding step before the instant of a wait.
         private const double AtTheStandSeconds = 2e-3;
+
+        // The recording ends where the ship waits, so what is flown after the wait is in the next one: here it never has waited.
+        private bool EndsAtTheStand => ask.Ship.EndUT <= ask.StandsAtUT + AtTheStandSeconds;
 
         // ------------------------------------------------------------------ the samples
 
@@ -704,12 +709,12 @@ namespace Parsek
         // On an aimed coast, else beside the station or on a burn that moves along with it.
         private Vector3d PlaceAt(TrajectoryPoint p, in TrajectoryMath.AxisTurn turn)
         {
-            bool stood = ask.StandsAtUT > 0.0 && p.ut >= ask.StandsAtUT - AtTheStandSeconds;
+            bool stood = ask.StandsAtUT > 0.0 && p.ut >= ask.StandsAtUT - AtTheStandSeconds && !EndsAtTheStand;
             foreach (LeaveLeg leg in legs)
                 if ((ask.StandsAtUT == 0.0 || stood == leg.EndUT > ask.StandsAtUT + AtTheStandSeconds) && p.ut >= leg.StartUT - TrajectoryMath.EdgeHoleSeconds && p.ut <= leg.EndUT + TrajectoryMath.EdgeHoleSeconds)
                     return turn.Rotate(leg.Orbit.GetPositionAtUT(p.ut));
             Vector3d own = turn.Inverse().Rotate(Lift(p, ask.Body));
-            return turn.Rotate(ask.StandsAtUT > 0.0 ? Moved(ask, slidesUntilUT, beforeWait, afterWait, own, p.ut) : Moved(ask, slidesUntilUT, wayRound, own, p.ut));
+            return turn.Rotate(ask.StandsAtUT > 0.0 ? Moved(ask, slidesUntilUT, beforeWait, EndsAtTheStand ? beforeWait : afterWait, own, p.ut) : Moved(ask, slidesUntilUT, wayRound, own, p.ut));
         }
 
         internal string Describe()

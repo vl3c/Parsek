@@ -297,7 +297,9 @@ namespace Parsek.Tests
             Assert.Contains("SeamTurnedLongitude(drawnLonDeg, spinSeconds, body.rotationPeriod);",
                 Body(legDraw, "internal static void LegDrawPlace("));
             // The bridge logs the turn it measured against.
-            Assert.Contains("seamTurnDeg={13:F2}", main);
+            Assert.Contains("leg.wasAnchored, leg.drawnSeamTurnDeg, joinAt * kmPerUnit, halvings),", main);
+            Assert.EndsWith(" seamTurnDeg=12.35", GhostTrajectoryPolylineRenderer.FormatSeamBridgeDrawn(
+                "r", 0, "start", "cached-arc", 1.0, "Kerbin", 1, 1.0, 1.0, 1.0, 1.0, 1.0, false, 12.345678, 1.0, 0));
         }
 
         private static int Count(string text, string needle)

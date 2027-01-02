@@ -52,12 +52,19 @@ namespace Parsek.Tests
             Assert.Equal(6f, reach, 1e-3f);
             Assert.False(ProceduralPartShape.TryReadReach(Part(Node("MODULE", "name=WBIModuleProceduralHull")), out _));
 
-            StandingShape shape = SpawnCollisionDetector.ReadStandingShape(Node("VESSEL", "", Part(Hull())), _ => default);
-            ShapeBox box = Assert.Single(shape.Boxes);
-            Assert.Equal(4f, box.HalfExtents.x, 1e-3f);
-            Assert.Equal(6f, box.HalfExtents.y, 1e-3f);
-            Assert.Equal(1f, box.HalfExtents.z, 1e-3f);
-            Assert.Equal(1f, box.Center.z, 1e-3f);
+            ConfigNode ship = Node("VESSEL", "", Part(Hull()));
+            foreach (StandingShape shape in new[]
+            {
+                SpawnCollisionDetector.ReadStandingShape(ship, _ => default),
+                SpawnCollisionDetector.ReadOrbitShape(ship, _ => null),
+            })
+            {
+                ShapeBox box = Assert.Single(shape.Boxes);
+                Assert.Equal(4f, box.HalfExtents.x, 1e-3f);
+                Assert.Equal(6f, box.HalfExtents.y, 1e-3f);
+                Assert.Equal(1f, box.HalfExtents.z, 1e-3f);
+                Assert.Equal(1f, box.Center.z, 1e-3f);
+            }
         }
 
         [Fact]

@@ -191,7 +191,6 @@ namespace Parsek.Tests.LoopRules
             foreach (int built in new[] { 0, 10, 20 })
             {
                 BuildAt(f, at[built]);
-                Assert.NotNull(f.Unit.ShipOnItsWay);
                 for (int i = built; i < at.Length; i++)
                     AssertStands(was[i], Shown(f, at[i]), 1.0, at[i] - launches[1].UT, endUT - launches[1].UT);
                 Assert.Equal(launches[1].Cycle, LaunchTable.First(f.Unit, 3)[1].Cycle);

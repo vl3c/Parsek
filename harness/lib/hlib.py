@@ -729,13 +729,31 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # from the save) on the focused Kerbal
                                         # X's own orbit ~6 m ahead that ends
                                         # Orbiting 60 s after load, so its Real
-                                        # Spawn Control row reads Ready and its
-                                        # spawn spot is inside the Kerbal X.
+                                        # Spawn Control row reads Ready. Its parts
+                                        # are ~2 m clear of the Kerbal X's.
                                         # `--filter InjectSpawnRoom`; the
                                         # injector refuses a target save at
-                                        # another UT. No RP. Consumer:
-                                        # RSC-3-ready-spawn-room.
+                                        # another UT. No RP. Consumers:
+                                        # H81-jump-alarm-orbit,
+                                        # RSC-22-alarm-during-a-docking.
                                         "spawn-room",
+                                        # spawn-room-taken: the same recording
+                                        # 1.2 m from the Kerbal X's middle, inside
+                                        # its hull, so the Ready Warp has to make
+                                        # room. Consumer: RSC-3-ready-spawn-room.
+                                        "spawn-room-taken",
+                                        # station-panels-folded / -open: spawn-room's
+                                        # recording with a 17-part station ~14 m
+                                        # ahead of the Kerbal X instead, two hull
+                                        # parts level with it on either side and a
+                                        # Gigantor panel pointing at it; the two
+                                        # differ in the panels' saved state alone.
+                                        # `--filter InjectStationPanels...`. No RP.
+                                        # Consumers:
+                                        # RSC-23-warp-between-the-arms-of-a-station,
+                                        # RSC-24-warp-beside-an-open-panel.
+                                        "station-panels-folded",
+                                        "station-panels-open",
                                         # spawn-late-tail: THREE committed
                                         # single-recording trees on
                                         # eva2-lko-crewed, "Late Burn Probe",
@@ -1477,11 +1495,14 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     "ExitToMainMenu",
     # ADDITIVE (64 -> 65 implemented, reserved unchanged at 4), the EVA-17 host (a live
     # jetpack flight recorded and replayed after a rewind).
-    #   EvaMove mode=jetpack|walk dir=forward|back|left|right|up|down seconds=<0.1..30>
+    #   EvaMove mode=jetpack|walk|hull|jump|flag|hold dir=forward|back|left|right|up|down seconds=<0.1..30>
     #     [stow=true|false], FLIGHT, TWO-PHASE, 90 s: drives the active EVA kerbal with the
     #     player's own movement input (the jetpack deployed through stock's ToggleJetpack
     #     first) for `seconds` game seconds, the direction frozen in world space at the arm;
-    #     up / down and stow are jetpack only. OK `kerbal= evaPid= mode= dir= seconds=
+    #     up / down and stow are jetpack only. `hull` (G3 Magnet Boots) puts him on that side of
+    #     the nearest ship and `jump` dir=up is the jump off it; a walk may start from a hull.
+    #     `hold` proves that the boots hold him for a second and puts him there when they do not.
+    #     `flag` dir=forward plants a flag on it and presses its Take Down. OK `kerbal= evaPid= mode= dir= seconds=
     #     startUT= endUT= effect= deployed= refPid= refDistStart= refDistEnd= refSpeed=` once
     #     the input was released, a requested stow took and the scene settled.
     "EvaMove",
@@ -5769,7 +5790,7 @@ EVAMOVE_LAMP_KEY = "lamp"
 EVAMOVE_HELMET_KEY = "helmet"
 EVAMOVE_ARG_KEYS: Tuple[str, ...] = ("mode", "dir", "seconds", "stow", "lamp", "helmet")
 EVAMOVE_LAMPS: Tuple[str, ...] = ("on", "off")
-EVAMOVE_MODES: Tuple[str, ...] = ("jetpack", "walk")
+EVAMOVE_MODES: Tuple[str, ...] = ("jetpack", "walk", "hull", "jump", "flag", "hold")
 EVAMOVE_DIRS: Tuple[str, ...] = ("forward", "back", "left", "right", "up", "down")
 EVAMOVE_JETPACK_ONLY_DIRS: Tuple[str, ...] = ("up", "down")
 EVAMOVE_MIN_SECONDS = 0.1
@@ -5780,7 +5801,8 @@ EVAMOVE_ARG_REASONS: Tuple[str, ...] = (
 )
 EVAMOVE_REASONS: Tuple[str, ...] = (
     "evamove-not-eva", "evamove-no-jetpack", "evamove-no-fuel", "evamove-ragdoll",
-    "evamove-not-on-ground", "evamove-pack-refused", "evamove-helmet-refused",
+    "evamove-not-on-ground", "evamove-not-on-hull", "evamove-no-hull",
+    "evamove-pack-refused", "evamove-helmet-refused",
 )
 EVAMOVE_ERROR_REASONS: Tuple[str, ...] = (
     "evamove-threw", "evamove-kerbal-lost", "evamove-ragdolled", "evamove-no-effect",
@@ -6036,6 +6058,12 @@ def validate_eva_move_step(index: int, step_args: Dict) -> List[str]:
                       "evamove-dir-invalid)" % (where, EVAMOVE_DIR_KEY, direction, "/".join(EVAMOVE_DIRS)))
     elif str(mode) == "walk" and str(direction) in EVAMOVE_JETPACK_ONLY_DIRS:
         errors.append("%s.%s: %r is jetpack only (the seam would refuse "
+                      "evamove-dir-invalid)" % (where, EVAMOVE_DIR_KEY, direction))
+    elif str(mode) == "jump" and str(direction) != "up":
+        errors.append("%s.%s: a jump goes up, not %r (the seam would refuse "
+                      "evamove-dir-invalid)" % (where, EVAMOVE_DIR_KEY, direction))
+    elif str(mode) == "flag" and str(direction) != "forward":
+        errors.append("%s.%s: a flag goes in ahead of him, not %r (the seam would refuse "
                       "evamove-dir-invalid)" % (where, EVAMOVE_DIR_KEY, direction))
     seconds = step_args.get(EVAMOVE_SECONDS_KEY)
     if not value_is_handle_templated(seconds):
@@ -16880,6 +16908,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "evamove-no-fuel": "driver-gate",
     "evamove-ragdoll": "driver-gate",
     "evamove-not-on-ground": "driver-gate",
+    "evamove-not-on-hull": "driver-gate",
+    "evamove-no-hull": "driver-gate",
     "evamove-pack-refused": "driver-gate",
     "evamove-helmet-refused": "driver-gate",
     # The map-geometry pair (MapGeometrySeamVerbSourceSyncTests). MapCamera's arg

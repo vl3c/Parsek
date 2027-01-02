@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text.RegularExpressions;
 using Xunit;
 
 namespace Parsek.Tests
@@ -339,6 +340,20 @@ namespace Parsek.Tests
                 Assert.DoesNotMatch("ghostDevM=[0-9]{5,}", l);
                 Assert.DoesNotMatch("maxGhostDevM=[0-9]{5,}", l);
             }
+        }
+
+        [Theory]
+        [InlineData("FW-14-far-watch-loop-mission-end.toml")]
+        [InlineData("FW-45-far-watch-supply-route-to-its-dock.toml")]
+        public void ALaneThatFollowsAShipUnderWarp_FailsWhenTheShipJumps(string lane)
+        {
+            string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);
+            string jump = FarWatchTransitions.FormatFollowTargetJumpLine("SameBody", 11700.0, 11700.0, 11700.0, "Kerbin", 1, 1, 2);
+            Assert.Contains(DepartureTurnLaneSyncTests.Patterns(spec, "forbidden"), p => Regex.IsMatch(jump, p));
+            string end = "[FarWatch] " + FarWatchTransitions.FormatGhostDeviationLine(9.5, 100, 2, "8da7c2c2a6d84505b4bc121fdb9f528f");
+            string witness = Assert.Single(DepartureTurnLaneSyncTests.Patterns(spec, "required"),
+                p => Regex.IsMatch(end + FarWatchTransitions.FormatFollowJumpSuffix(0, 0), p));
+            Assert.DoesNotMatch(witness, end + FarWatchTransitions.FormatFollowJumpSuffix(1, 3));
         }
 
         [Fact]
