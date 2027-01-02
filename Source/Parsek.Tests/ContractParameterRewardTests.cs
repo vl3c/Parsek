@@ -655,6 +655,52 @@ namespace Parsek.Tests
             Assert.Equal(200.0, w.Funds.GetRunningBalance(), 3);
         }
 
+        // catches: the mirror, a parameter stock pays again after the end was captured.
+        [Theory]
+        [InlineData(GameActionType.ContractFail)]
+        [InlineData(GameActionType.ContractCancel)]
+        public void Walk_ParameterCapturedAfterTheContractEnded_IsStillNotCounted(GameActionType end)
+        {
+            var w = RegisterWalk();
+            var actions = Seeds();
+            actions.Add(Sequenced(new GameAction { UT = 1.0, Type = GameActionType.ContractAccept, ContractId = FirstLaunch }, 4));
+            actions.Add(Sequenced(new GameAction { UT = 5.0, Type = end, ContractId = FirstLaunch }, 10));
+            var late = Sequenced(ParameterRow(FirstLaunch, "1", 9.0, 3200f, 0f, 0f), 20);
+            actions.Add(late);
+
+            RecalculationEngine.Recalculate(modules, actions);
+
+            Assert.False(late.Effective);
+            Assert.Equal(25000.0, w.Funds.GetRunningBalance(), 3);
+        }
+
+        /// <summary>A save of an older build counted the lost reward at 0 and its pool never
+        /// held it. Loading it leaves the pool as saved: no jump, and the later gain is paid
+        /// in full.</summary>
+        [Fact]
+        public void OlderSave_ThatLostTheReward_KeepsItsPoolAsSaved()
+        {
+            var w = RegisterWalk();
+            var actions = Seeds();
+            actions.Add(Sequenced(new GameAction { ActionId = "accept", UT = 1.0, Type = GameActionType.ContractAccept, ContractId = FirstLaunch }, 4));
+            var earned = Sequenced(ParameterRow(FirstLaunch, "1", 9.0, 3200f, 0f, 0f), 10);
+            actions.Add(earned);
+            actions.Add(Sequenced(new GameAction { ActionId = "cancel", UT = 5.0, Type = GameActionType.ContractCancel, ContractId = FirstLaunch }, 20));
+            var state = new StockPoolReferenceState(StockPool.Funds) { Initialized = true, LastWritten = 25000.0, LastPatchUT = 15.0 };
+            foreach (var a in actions)
+                state.Counted[a.ActionId] = new CountedRow { Effect = 0.0 };
+
+            RecalculationEngine.Recalculate(modules, actions, 16.0);
+            Assert.Equal(28200.0, w.Funds.GetRunningBalance(), 3);
+            var m = StockPoolReference.Measure(state,
+                StockPoolReference.BuildRows(StockPool.Funds, actions, w.Funds.GetRowEffects()),
+                16.0, 25000.0, 0.0, false, 0.01, w.Funds.GetProjectionMinBalance(),
+                new HashSet<string>(actions.Select(x => x.ActionId)), clampAtZero: true);
+
+            Assert.Equal(-3200.0, m.Adjustment, 3);
+            Assert.Equal(25000.0, w.Funds.GetRunningBalance() + m.Adjustment, 3);
+        }
+
         // catches: the kept reward reaching a payment stock made after the contract had ended.
         [Theory]
         [InlineData(10L, 20L, true)]
