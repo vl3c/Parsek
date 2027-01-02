@@ -182,6 +182,7 @@ namespace Parsek.Tests
                 "GroupsEqual",
             }),
             ("Recording/RecordingOptimizer.TailTrim.cs", "RecordingOptimizer", null),
+            ("Recording/RecordingOptimizer.TailBeside.cs", "RecordingOptimizer", null),
             ("Recording/RecordingOptimizer.SettingsHold.cs", "RecordingOptimizer", null),
             ("Recording/OrbitSegmentCheckpointBridge.cs", "OrbitSegmentCheckpointBridge", null),
             ("Recording/CommittedListOptimizer.cs", "CommittedListOptimizer", new[]

@@ -877,7 +877,7 @@ namespace Parsek
         // The same body-fixed distance MeasureBodyFixedBoundary measures a jump with, with
         // the longitude step wrapped across +/-180; NaN for points on two bodies or with a
         // non-finite coordinate.
-        private static double BodyFixedDistanceMeters(TrajectoryPoint a, TrajectoryPoint b)
+        internal static double BodyFixedDistanceMeters(TrajectoryPoint a, TrajectoryPoint b)
         {
             if (!string.IsNullOrEmpty(a.bodyName)
                 && !string.IsNullOrEmpty(b.bodyName)

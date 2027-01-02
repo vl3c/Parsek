@@ -36,6 +36,8 @@ Not released yet.
   out of the valve. (DRAINED-FUEL-BACK-AFTER-A-REWIND)
 - **G3 Magnet Boots is supported:** a replayed kerbal stands, walks, golfs, welds and jumps on the
   ship's hull as he did. (G3-MAGNET-BOOTS-ON-HULLS)
+- **A replayed ship no longer leaves a kerbal alone in space:** it stays while anyone from its
+  flight is beside it. Counts for new flights. (QUIET-SHIP-LEAVES-KERBAL)
 - **Taking down a flag that has become part of a ship is refused,** because KSP would delete the
   whole ship with it. A message says so. (G3-MAGNET-BOOTS-ON-HULLS)
 - **Warp to next... in a supply route's details** warps to just before its next run starts, so you
@@ -50,6 +52,8 @@ Not released yet.
   Routes you linked before keep taking turns until you press Unlink. (ROUTE-LINK-REMOVED)
 - **Parts a kerbal attaches or takes off your own ship show on replays when it happened,** not only
   when he boards, and no longer fly in from far away. (OWN-SHIP-CONSTRUCTION-SHOWS-LATE)
+- **A ship that waits on the pad or runway no longer stands inside your next rocket:** after a
+  rewind it is left out of the view until its time comes. (WAITING-SHIP-STANDS-IN-THE-NEXT-LAUNCH)
 - **A ship no longer goes missing after a rewind because you launched the same craft again later:**
   it stands where it was, also in a Mission Rewatch. (REWIND-STRIPS-AN-EARLIER-LAUNCH)
 - **A rewind in a long career starts without a freeze:** it could stand still for five seconds with
@@ -112,6 +116,8 @@ Not released yet.
   drills can fill a supply route. (STOCKALIKE-MINING-EXTENSION)
 - **Real Spawn Control works at a station that later flights still use, and in Basic mode too:** its
   button is there within 200 m of any ghost. (WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION)
+- **Warp to Real leaves you where you are beside a big station** unless one of its parts is in the
+  way, open solar panels included. (WARP-TO-REAL-ROOM-LARGER-THAN-THE-STATION)
 - **Real Spawn Control says what Warp needs:** under 100 m and 1 m/s. A ship that never becomes
   real is listed with the reason.
 - **No recording starts by itself when SAS steadies your ship with RCS** after a load, a time warp
@@ -519,7 +525,7 @@ Not released yet.
 - **A looped ship that goes up to a tilted station lifts off from its own pad,** not up to 750 m
   beside it. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **A looped or supply ship to another planet no longer stands or jumps at its planet's edge** after
-  stops near home, or for a dropped stage that still flies. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
+  stops near home or a pass of the Mun, or for a dropped stage. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **Supply routes fly like loops here too: they meet Ike at Duna and make a big burn far from any
   planet.** A ship under way at the update keeps its path. (ROUTES-KEEP-RULES-OF-1-0-6)
 - **A looped ship is no longer drawn beside the real ship you left in orbit** after the same flight.

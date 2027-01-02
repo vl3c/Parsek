@@ -5970,10 +5970,11 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         "MINE-5a-rover-live-drill-harvest-cap": ("MiningHarvest", 2),
         # The orbit-route spawn clearance's live proof (todos
         # SPAWN-ORBITAL-WALKBACK-NOT-WHERE-IT-SPAWNS / SPAWN-RESTING-ON-ROCK) on
-        # `eva2-lko-crewed`: four FLIGHT cells, two of them isolated-only (the rock
+        # `eva2-lko-crewed`: five FLIGHT cells, two of them isolated-only (the rock
         # push-out and the spawn gate's live lookup spawn vessels). Authored 2026-11-22 and
-        # flown green the same day (run 2026-11-22_1141, 4 of 4), pinned whole.
-        "OSC-1-orbit-spawn-clearance-lko": ("OrbitSpawnClearance", 4),
+        # flown green the same day (run 2026-11-22_1141, 4 of 4), pinned whole; the fifth
+        # cell (open panels are larger than folded ones) was added 2027-01-01.
+        "OSC-1-orbit-spawn-clearance-lko": ("OrbitSpawnClearance", 5),
         # Ghost lighting against the real vessel (todo GHOST-LIT-IN-PLANET-SHADOW): one
         # FLIGHT cell, isolated-only because it warps the clock up to half a day, on the
         # pad host and on the parked Kerbin orbit. Wholly batch-disabled (H21's shape).
@@ -6028,8 +6029,8 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
     COMMITTED_SUBJECT_IDS = {"EVS-1-easy-vessel-switch-clicks": 1}
 
     PARTLY_BATCH_DISABLED_IDS = {"R7a-rewind-session-absent",
-                                 # OSC-1: ordinary 2 of the 4 OrbitSpawnClearance
-                                 # cells, isolated 4 (the rock and live-lookup cells).
+                                 # OSC-1: ordinary 3 of the 5 OrbitSpawnClearance
+                                 # cells, isolated 5 (the rock and live-lookup cells).
                                  "OSC-1-orbit-spawn-clearance-lko",
                                  # H80: ordinary 2 of its 3 cells, isolated 3.
                                  "H80-small-replay-faults",

@@ -762,12 +762,16 @@ namespace Parsek
         /// recording. Categories: <c>rec-null-or-too-few-points</c>, <c>not-leaf</c>,
         /// <c>too-short</c>, <c>no-track-sections</c>, <c>last-section-not-boring</c>,
         /// <c>all-boring-too-few-points</c>, <c>buffer-not-met</c>, <c>resource-changing-tail</c>,
+        /// <c>recorded-beside</c> (<paramref name="besideUntil"/>, the last moment another recording of the
+        /// flight is beside this ship, <see cref="RecordedBeside"/>, asked only for a tail that would be cut, with the ordinary cut,
+        /// reaches its end),
         /// <c>terminal-mismatch</c>, <c>loop-settings</c>,
         /// <c>unstable-terminal</c>, <c>no-points-past-trim-ut</c>, <c>keep-count-too-low</c>.
         /// </summary>
         internal static bool TrimBoringTailInternal(
             Recording rec, IReadOnlyList<Recording> allRecordings,
-            double bufferSeconds, bool logSkipReason, out string skipCategory)
+            double bufferSeconds, bool logSkipReason, out string skipCategory,
+            Func<double, double> besideUntil = null)
         {
             skipCategory = null;
             if (rec == null || rec.Points.Count < 2)
@@ -919,15 +923,7 @@ namespace Parsek
             int originalPointCount = rec.Points.Count;
 
             // Trim Points — find first point past trimUT, keep everything before it
-            int keepCount = 0;
-            for (int i = 0; i < rec.Points.Count; i++)
-            {
-                if (rec.Points[i].ut > trimUT)
-                {
-                    keepCount = i;
-                    break;
-                }
-            }
+            int keepCount = CountPointsToKeep(rec, trimUT);
             // No points past trimUT — nothing to trim
             if (keepCount == 0)
             {
@@ -950,6 +946,30 @@ namespace Parsek
                         $"id='{rec.RecordingId}' keepCount={keepCount} " +
                         $"trimUT={trimUT.ToString("F1", CultureInfo.InvariantCulture)}");
                 return false;
+            }
+            // Somebody is still beside this ship: it goes when they do, no sample sooner. Asked last, when the
+            // tail has passed every check at the ordinary cut, so that a row those checks refuse stays whole.
+            double besideUntilUT = besideUntil != null ? besideUntil(trimUT) : double.NaN;
+            if (besideUntilUT > trimUT)
+            {
+                trimUT = CutUTAfterCompany(rec, besideUntilUT);
+                keepCount = CountPointsToKeep(rec, trimUT);
+                // No sample past the cut: it was on rails by then, and its orbit is cut alone.
+                if (keepCount == 0)
+                    keepCount = rec.Points.Count;
+                if (trimUT >= rec.EndUT
+                    || !TailPreservesTerminalSpawnStateInternal(
+                        rec, trimUT, logUnstableRefusal: logSkipReason, unstableTerminal: out _))
+                {
+                    skipCategory = "recorded-beside";
+                    if (logSkipReason)
+                        ParsekLog.Verbose("Optimizer",
+                            $"TrimBoringTail: skipped (recorded-beside) " +
+                            $"id='{rec.RecordingId}' " +
+                            $"besideUntilUT={besideUntilUT.ToString("F1", CultureInfo.InvariantCulture)} " +
+                            $"endUT={rec.EndUT.ToString("F1", CultureInfo.InvariantCulture)}");
+                    return false;
+                }
             }
             rec.Points.RemoveRange(keepCount, rec.Points.Count - keepCount);
 

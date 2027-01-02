@@ -52,6 +52,8 @@ namespace Parsek.Reaim
         internal TourWayThere.FlownWay WayThere;
         /// <summary>The largest corner at an edge or bend on the way, or miss of a moon, degrees.</summary>
         internal double CornerDeg;
+        /// <summary>True when no coast leads to a moon it is aimed at, whatever the burn: the ship steps at its edge.</summary>
+        internal bool StepsAtAMoon;
 
         internal TourAim(double[] anchorUT)
         {
@@ -367,7 +369,7 @@ namespace Parsek.Reaim
         /// the turned recorded points on the edges, else between the centres, which is much the same speeds for a
         /// fraction of the work. Null when an arc has no solution, or the edges do not settle.
         /// </summary>
-        internal TourAim Aim(double[] anchors, Vector3d[] hinges, bool edgeToEdge, double homeOffDeg = 0.0, BurnPlace[] burns = null)
+        internal TourAim Aim(double[] anchors, Vector3d[] hinges, bool edgeToEdge, double homeOffDeg = 0.0, BurnPlace[] burns = null, double endOffDeg = 0.0)
         {
             var aim = new TourAim((double[])anchors.Clone()) { Limits = Plan.Limits, Burns = (BurnPlace[])burns?.Clone() };
             int arcs = Plan.Arcs.Count;
@@ -385,6 +387,7 @@ namespace Parsek.Reaim
                 if (Plan.Pieces[i].StaySeconds > 0.0)
                     Planets[i].StateAt(ExitUT(anchors, i), out from[i], out fromVel[i]);
             }
+            AxisTurn asItComes = default(AxisTurn);
             bool settled = !edgeToEdge;
             for (int pass = 0; pass == 0 || !settled; pass++)
             {
@@ -406,6 +409,7 @@ namespace Parsek.Reaim
                             aim.StartPos[a] += Plan.Pieces[a].Station != null ? OffTheStation(a, anchors, true)
                                 : EdgePoint(Plan.Pieces[a].ExitPos, aim.Turn[a], leaving[a].Value, 1.0, out _);
                         aim.EndPos[a] += Plan.Pieces[a + 1].Station != null ? OffTheStation(a + 1, anchors, false)
+                            : a + 1 == arcs && endOffDeg != 0.0 ? aim.Turn[a + 1].Rotate(Plan.Pieces[a + 1].EntryPos)
                             : EdgePoint(Plan.Pieces[a + 1].EntryPos, aim.Turn[a + 1], arriving[a].Value, -1.0, out aim.JumpsIn[a + 1]);
                     }
                     settled &= !edgeToEdge || ((aim.StartPos[a] - startWas).magnitude < EdgeSettledMetres
@@ -428,6 +432,9 @@ namespace Parsek.Reaim
                     aim.Turn[i] = Turn(i, Into(i, arriving), OutOf(i, leaving), out aim.TurnDeg[i]);
                 if (homeOffDeg != 0.0 && arcs > 0)
                     aim.Turn[0] = AxisTurn.About(Pole, aim.TurnDeg[0] += homeOffDeg);
+                asItComes = aim.Turn[arcs];
+                if (endOffDeg != 0.0 && arcs > 0)
+                    aim.Turn[arcs] = Plan.Pieces[arcs].TurnBy(aim.TurnDeg[arcs] = Wrap180(aim.TurnDeg[arcs] + endOffDeg));
                 for (int a = 0; a < arcs; a++)
                     if (Plan.Arcs[a].Stay?.Round != null)
                         TurnApart(aim, a, arriving[a - 1].Value, leaving[a + 1].Value);
@@ -443,7 +450,8 @@ namespace Parsek.Reaim
                 aim.SpeedMisfit += Plan.Arcs[a].Burn != null ? Math.Abs(BurnMisfit(a, aim.Bend[a])) : (aim.Bend[a].HingeVelOut - aim.Bend[a].HingeVelIn).magnitude;
                 aim.CornerDeg = Math.Max(aim.CornerDeg, aim.Bend[a].BendDeg);
                 Misfit(leaving[a].Value, Plan.Pieces[a], Plan.Pieces[a].ExitVel, aim.Turn[a], aim);
-                Misfit(arriving[a].Value, Plan.Pieces[a + 1], Plan.Pieces[a + 1].EntryVel, aim.Turn[a + 1], aim);
+                // The corner a last piece is turned by on purpose says nothing about which launch flies.
+                Misfit(arriving[a].Value, Plan.Pieces[a + 1], Plan.Pieces[a + 1].EntryVel, a + 1 == arcs ? asItComes : aim.Turn[a + 1], aim, a + 1 < arcs || endOffDeg == 0.0);
             }
             return aim;
         }
@@ -572,7 +580,7 @@ namespace Parsek.Reaim
             return !arriving.HasValue ? Wrap180(turnOut) : Wrap180(turnIn + 0.5 * Wrap180(turnOut - turnIn));
         }
 
-        private static void Misfit(Vector3d solved, TourPiece piece, Vector3d recorded, in AxisTurn turn, TourAim aim)
+        private static void Misfit(Vector3d solved, TourPiece piece, Vector3d recorded, in AxisTurn turn, TourAim aim, bool countsTheCorner = true)
         {
             if (piece.Station != null)
             {
@@ -581,7 +589,8 @@ namespace Parsek.Reaim
             }
             Vector3d turned = turn.Rotate(recorded);
             aim.SpeedMisfit += (solved - turned).magnitude;
-            aim.CornerDeg = Math.Max(aim.CornerDeg, KeptFirstLeg.BendDegrees(turned, solved));
+            if (countsTheCorner)
+                aim.CornerDeg = Math.Max(aim.CornerDeg, KeptFirstLeg.BendDegrees(turned, solved));
         }
 
         /// <summary>What the piece costs in m/s with the ship coming in and going out like this; for an end
@@ -717,6 +726,19 @@ namespace Parsek.Reaim
                     return false;
             return true;
         }
+
+        /// <summary>See <see cref="TourAim.StepsAtAMoon"/>.</summary>
+        internal bool StepsAtAMoon(TourAim aim)
+        {
+            for (int i = 0; i < Plan.Pieces.Count; i++)
+                if (Plan.MoonAims[i]?.LimitsTheLaunch == true && !Plan.MoonAims[i].CoastsOf(Plan.Pieces[i], aim.AnchorUT[i], aim.AimedMoreAtTheMoonDeg(Plan)).Reaches(aim.TurnDeg[i]))
+                    return true;
+            return false;
+        }
+
+        /// <summary>True when <paramref name="piece"/>, flown at <paramref name="anchorUT"/>, has the moon it is aimed at in reach, or is aimed at none.</summary>
+        internal bool ReachesItsMoon(int piece, double anchorUT, double turnDeg)
+            => Plan.MoonAims[piece]?.LimitsTheLaunch != true || Plan.MoonAims[piece].CoastsOf(Plan.Pieces[piece], anchorUT).Meets(turnDeg);
 
         /// <summary>How many times what a ship may do on its way from one moon to the other this one asks (<see cref="IMoonWindowAim.OverTheLimit"/>).</summary>
         internal double OverItsReach(TourAim aim) => Plan.MoonToMoon.CoastsOf(Plan.Pieces[0], aim).OverTheLimit(aim.TurnDeg[0]);

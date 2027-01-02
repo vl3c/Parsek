@@ -123,7 +123,9 @@ namespace Parsek
                         hold.VesselName ?? hold.Snapshot.GetValue("name"), hold.Snapshot, currentUT);
                     siblingHoldGhosts[kv.Key] = s;
                 }
-                s.mapHold.Entry.FirstClaimUT = HiddenFlightLookPast.HeldShipStandsUntil(kv.Value.Entry, currentUT);
+                s.mapHold.Entry.FirstClaimUT = HiddenFlightLookPast.HeldShipStandsUntil(
+                    kv.Value.Entry, currentUT, out string useRecordingId);
+                s.mapHold.Entry.RecordingId = useRecordingId;
                 PositionClaimedVesselHoldGhost(s, currentUT);
             }
             siblingHoldWanted.Clear();

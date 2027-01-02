@@ -99,7 +99,7 @@ namespace Parsek
                 // A supply route is one ship's; its other readers know no more than that one.
                 return MissionTour.ReasonTwoShips;
             if (kind == TourKind.PastPlanets && tour.Plan.IsDirect && tour.Plan.LeftOut.Count == 0 && !tour.Plan.FliesAnOpenArc && !tour.Plan.MeetsAStationRoundTheRoot && tour.Plan.WayThere == null
-                && !(tour.Plan.PassesAMoonAtHome && tour.Plan.OneTimeSuitsTheArrival(tour.Bodies)))
+                && !(tour.Plan.PassesAMoonAtHome && (tour.Plan.OneTimeSuitsTheArrival(tour.Bodies) || tour.Plan.KeepsItsMoonsInReach && tour.Plan.AimsAtItsLastMoon)))
                 return LaunchRefusals.Direct;
             // Its two stations near home are found in place by one burn between them, with a docked wait of hours and not of weeks.
             if (kind == TourKind.PastPlanets && tour.Plan.WayThere?.WaitsAtEachStop == true)
