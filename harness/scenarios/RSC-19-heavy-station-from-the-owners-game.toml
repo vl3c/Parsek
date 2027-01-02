@@ -17,8 +17,8 @@ id = "RSC-19-heavy-station-from-the-owners-game"
 # THE DISTANCE. The ship stands 14.7 m from the middle of the replay. The room is asked for by the station's parts
 # (design realspawn-time-jump-move 4.4), so the ship stays where it is or is moved along the orbit only until the
 # nearest part is clear. Until todo WARP-TO-REAL-ROOM-LARGER-THAN-THE-STATION it was a cube around the whole station:
-# 35 m of slide, the station real 42.6 m away. The windows here (slide under 20 m, distance under 35) are open until the
-# first flight since. Exact is the place itself: `off` at the press, `drift` at the spawn.
+# 35 m of slide, the station real 42.6 m away. By its parts nothing is in the way (2027-01-02_0142: slide 0.0 m, real
+# 14.6 m away), so the lane wants no slide. Exact is the place itself: `off` at the press, `drift` at the spawn.
 #
 # Pinned: distances, no name, because the host is not reproducible.
 #
@@ -27,7 +27,7 @@ id = "RSC-19-heavy-station-from-the-owners-game"
 # 6 no retry. 7 counts open: the host is a career in use. 8 operator (local fixture). Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "Real Spawn Control on the owner's Steam career (operator-local fixture warp-to-real-station, steam-mirror): the Warp he made himself, about 15 m from the replay of a station of more than a hundred parts, pressed at four frames a second in a frame of several physics steps; the ship is moved along the orbit no farther than the station's own parts need, and the station is real exactly where that says."
+description = "Real Spawn Control on the owner's Steam career (operator-local fixture warp-to-real-station, steam-mirror): the Warp he made himself, about 15 m from the replay of a station of more than a hundred parts, pressed at four frames a second in a frame of several physics steps; no part of the station is in the way, so the ship stays where it is and the station is real exactly where its replay was."
 instanceProfile = "steam-mirror"
 tags = ["RSC-19", "real-spawn-control", "time-jump", "career", "steam-mirror", "operator-local-fixture", "ui-seam"]
 
@@ -73,9 +73,9 @@ gating = false
 required = [
   "(?s)MISSIONMARK label=rsc19-warp (?:(?!MISSIONMARK label=rsc19-real ).)*?uiaction warp slow=250ms frames=[0-9]+ physicsStepsInFrame=[4-7] ",
   "(?s)MISSIONMARK label=rsc19-warp (?:(?!MISSIONMARK label=rsc19-real ).)*?\\[TimeJump\\] Placement capture: pid=[0-9]+ [^\\r\\n]* off=[0-4]\\.[0-9]m ",
-  "(?s)MISSIONMARK label=rsc19-warp (?:(?!MISSIONMARK label=rsc19-real ).)*?\\[TimeJump\\] Placement spawn room: ref=\\S+ slide=-?1?[0-9]\\.[0-9]m cleared=true [^\\r\\n]*padding=2\\.0m [^\\r\\n]*by=parts stationParts=[1-9][0-9]{2}",
+  "(?s)MISSIONMARK label=rsc19-warp (?:(?!MISSIONMARK label=rsc19-real ).)*?\\[TimeJump\\] Placement spawn room: ref=\\S+ slide=-?0\\.0m cleared=true [^\\r\\n]*padding=2\\.0m [^\\r\\n]*by=parts stationParts=[1-9][0-9]{2}",
   "(?s)MISSIONMARK label=rsc19-warp (?:(?!MISSIONMARK label=rsc19-real ).)*?\\[TimeJump\\] Placement jump: ref=\\S+ kind=Ready ",
-  "(?s)MISSIONMARK label=rsc19-warp (?:(?!MISSIONMARK label=rsc19-real ).)*?\\[TimeJump\\] Placement spawn check: ref=\\S+ pid=[0-9]+ ut=[0-9.]+ toActive=(1[3-9]|2[0-9]|3[0-4])\\.[0-9]m expected=(1[3-9]|2[0-9]|3[0-4])\\.[0-9]m drift=[0-4]\\.[0-9]m ",
+  "(?s)MISSIONMARK label=rsc19-warp (?:(?!MISSIONMARK label=rsc19-real ).)*?\\[TimeJump\\] Placement spawn check: ref=\\S+ pid=[0-9]+ ut=[0-9.]+ toActive=1[3-6]\\.[0-9]m expected=1[3-6]\\.[0-9]m drift=[0-4]\\.[0-9]m ",
 ]
 forbidden = [
   "warp-button-disabled",

@@ -432,11 +432,12 @@ Each was checked against the code and the design first; two turned out to be ano
 - ~~The target marker of a ship that waits beside another launch of the same craft sits on its orbit, not on the hull.~~ Fix: `GhostHullMarkerPass` finds the map vessel by launch, not by vessel number alone. Unit-tested only.
 - Not a fault, known limit: a flight whose record shows no coast for a while (a long docking) says nothing about its orbit in between, so a burn inside it counts as a departure at the end of the last coast that is known.
 
-## ~~WARP-TO-REAL-ROOM-LARGER-THAN-THE-STATION: a player parked close beside a station is moved tens of metres away by Warp to Real, also where nothing would overlap~~ [FOUND 2027-01-01 by lane RSC-19, runs 2027-01-01_0439 and _0541; Real Spawn Control, medium; FIXED 2027-01-01; lanes RSC-3, RSC-23, RSC-24 and OSC-1 green the same day, RSC-19 owed]
+## ~~WARP-TO-REAL-ROOM-LARGER-THAN-THE-STATION: a player parked close beside a station is moved tens of metres away by Warp to Real, also where nothing would overlap~~ [FOUND 2027-01-01 by lane RSC-19, runs 2027-01-01_0439 and _0541; Real Spawn Control, medium; FIXED 2027-01-01; lanes RSC-3, RSC-23, RSC-24 and OSC-1 green the same day, RSC-19 on 2027-01-02]
 
 - In that run the ship stood 14.7 m from the middle of a station of more than a hundred parts. Warp moved it 35 m along the orbit and the station became real 42.6 m away. The move itself was exact, so the player flew the rest again.
 - Cause: the station was a cube with its whole reach as half its side (20.3 m), the player's ship another, with 5 m around both and 5 m more after the slide. The check at the spawn kept 5 m around the station's box as well, so a shorter slide alone would have moved the station.
 - Fix: both read the ships part by part (`SpawnRoomCheck`, `SpawnCollisionDetector.ReadOrbitShape` / `ReadLiveShape`), with open solar panels, antennas, radiators, legs and bay doors open and a Sun-following panel's whole turn. 2 m of air at the click, 1 m at the spawn, 5 m after a slide; no slide where nothing is in the way. The direction is unchanged (ruling Q7b). Rule and limits: `design-realspawn-time-jump-move.md` 4.4.
+- The case it was found in, flown again (`2027-01-02_0142`): 122 parts, no slide, the station real 14.6 m away, drift 0.0 m.
 - Not changed: the gate that refuses a Warp because a ship outside the group stands in the place still reads spheres.
 
 ## ~~ESCAPE-END-SHIP-NOT-SHOWN-WHILE-IT-WAITS: a ship last seen leaving the Sun's reach is not shown until its next flight~~ [FOUND 2026-12-30 by reading; flight, map and relays, very rare, low; FIXED 2027-01-02, 1.0.7, unit tests; lane WSH-17 green]

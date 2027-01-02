@@ -5,8 +5,9 @@ new presets, `station-panels-folded` and `station-panels-open`: the same 17-part
 differing in the saved state of its solar panels alone. Both green on their first flight (commit 9cc0d31a), and
 again on 51b8a57a after the panels were moved 2 m out, so that the open one overlaps the ship and is not only close to it.
 
-Changed with them: RSC-3 and OSC-1 (green on 51b8a57a) and RSC-19 (owed a flight; slide under 20 m, distance under 35;
-steam-mirror, only when the owner is not playing). OSC-1 has a fifth cell: every part of the install that opens is
+Changed with them: RSC-3 and OSC-1 (green on 51b8a57a) and RSC-19 (the owner's heavy station, steam-mirror: **PASS
+2027-01-02_0142** on 5c24e200, 122 parts, slide 0.0 m, distance 14.6 m, where the cube gave 35 m and 42.6 m; its windows
+are now no slide and 13 to 17 m). OSC-1 has a fifth cell: every part of the install that opens is
 larger open than folded.
 
 - RSC-3, first flight since, 2027-01-01_1256: PARSEK-FAIL by a fault of the lane. It wanted a slide at 6.0 m, and there
