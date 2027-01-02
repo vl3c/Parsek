@@ -122,19 +122,21 @@ namespace Parsek
         /// The floor after <paramref name="action"/> for a capture-order bound
         /// <paramref name="sequenceBound"/>: true with <paramref name="floor"/> = need when a
         /// cost row captured before the bound lies after the row's UT, false (no floor)
-        /// otherwise, or when the row is not in the plan or the bound is 0.
+        /// otherwise, or when the row is not in the plan or the bound is 0. With
+        /// <paramref name="sameUtCounts"/> a cost the walk reaches later at the row's own UT lies
+        /// ahead too: a debt is not charged from money that cost still needs.
         /// </summary>
-        internal bool TryGetFloor(GameAction action, long sequenceBound, out double floor)
+        internal bool TryGetFloor(GameAction action, long sequenceBound, out double floor, bool sameUtCounts = false)
         {
             floor = 0.0;
             int i;
             if (action == null || sequenceBound <= 0 || !positionOf.TryGetValue(action, out i))
                 return false;
-            return TryGetFloorAt(i, sequenceBound, out floor);
+            return TryGetFloorAt(i, sequenceBound, out floor, sameUtCounts);
         }
 
         /// <summary>Position form of <see cref="TryGetFloor"/> (tests).</summary>
-        internal bool TryGetFloorAt(int position, long sequenceBound, out double floor)
+        internal bool TryGetFloorAt(int position, long sequenceBound, out double floor, bool sameUtCounts = false)
         {
             floor = 0.0;
             if (position < 0 || position >= count || sequenceBound <= 0 || costSequences.Length == 0)
@@ -144,7 +146,7 @@ namespace Parsek
             if (n == 0)
                 return false;
             int last = maxPositionUpTo[n - 1];
-            if (last <= position || !(ut[last] > ut[position]))
+            if (last <= position || !(sameUtCounts || ut[last] > ut[position]))
                 return false;
             // min over k in (position, last] of prefix[k+1] - prefix[position+1].
             double minPrefix = RangeMin(position + 2, last + 1);
@@ -392,7 +394,7 @@ namespace Parsek
                 return 0.0;
             long bound = Math.Max(action != null ? action.CaptureSequence : 0, DebtSequence);
             double floor;
-            bool hasFloor = Plan.TryGetFloor(action, bound, out floor);
+            bool hasFloor = Plan.TryGetFloor(action, bound, out floor, sameUtCounts: true);
             double charged = ReservedFloorSettle.ChargeFromRoom(running, Debt, hasFloor, floor);
             if (charged <= 0.0)
                 return 0.0;
