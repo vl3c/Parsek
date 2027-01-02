@@ -19,7 +19,7 @@ id = "CAM-3-camera-tools-path-and-next-lap"
 #   UT 1632  W to copy 4, hundreds of kilometres away: the camera is placed again by it.
 #   UT 1800  W to copy 5, 15 km from the player's ship: the far watch hands back to a near watch,
 #            and the mod lets the camera go and stays off.
-# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): a far watch
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): a far watch
 # hands back within 30 km of the ship (150 km before). The ship stood on the pad, 80.2 km under copy
 # 5, so FW-30's fixture puts it in orbit beside that copy; the steps and their times stay.
 #

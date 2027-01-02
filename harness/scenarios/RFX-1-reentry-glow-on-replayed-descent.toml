@@ -24,7 +24,7 @@ id = "RFX-1-reentry-glow-on-replayed-descent"
 # 22631 and above the cell's 0.1 line until about UT 22639, so the cell (a ghost respawn, a watch,
 # 8 s at most) has 17 s. From UT 22620.7 the ghost is inside the 50 km near watch.
 #
-# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): the jump went
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): the jump went
 # to 22585, 107 km out (`2026-12-25_1513`), where the cell's watch would now be a far watch started
 # inside a test batch. At 22622 it is a near watch again, on a ghost a little less hot.
 #

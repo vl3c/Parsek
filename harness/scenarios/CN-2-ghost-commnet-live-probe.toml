@@ -95,7 +95,7 @@
 # here, 2026-11-29_1344 (PASS attempt 1, Watch 3 of 3, multi:2 6 of 6). A skip of the new
 # cell cannot read green: its two cell tokens below print only after its assertions pass.
 #
-# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): the shadow relay
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): the shadow relay
 # flew 3 deg ahead, 54.3 km from DD1 (2026-12-31_2030), past the near watch's new range. The preset puts
 # it 2 deg ahead: 2 x 1,038.2 km x sin(1 deg) = 36.2 km. The warp target stays: nearer the probe, the
 # relay is behind Duna whenever it was before (GhostCommNetLaneGeometryTests).

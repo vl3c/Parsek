@@ -102,7 +102,7 @@ id = "RF-8-ghost-during-refly"
 #
 # =====================================================================================
 # RE-TIMED 2027-01-01, FROM UT 760 TO UT 711 (owner: the near camera ends at 50 km, design 8.4;
-# flight owed). A Re-Fly has no far watch, so the sibling has to be within 50 km of the Probe. The
+# flown green 2027-01-02). A Re-Fly has no far watch, so the sibling has to be within 50 km of the Probe. The
 # jump starts at UT ~693.7 and the gap grows by 2.254 km a second (149.5 km measured at 760,
 # `2026-12-22_2326`), so 711 puts the sibling 39 km ahead, and 715.9 would be 50 km. The clause
 # below now pins 20.0 to 49.9 km. The distances of the next block are those of the old limits.

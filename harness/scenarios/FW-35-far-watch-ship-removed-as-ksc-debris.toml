@@ -21,7 +21,7 @@ id = "FW-35-far-watch-ship-removed-as-ksc-debris"
 # the Kerbal X core stage 32ca55469ac1400da66fcebb3c791d65, with the Jumping Flea, pid
 # 2905720181, packed on the pad about 60 km away).
 #
-# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): the ascent
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): the ascent
 # crosses 50 km at relaunchUt+94.3 (recorded UT 127.2, from the points of 32ca5546), before the
 # staging; the lane was flown at 190 km.
 #

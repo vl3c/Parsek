@@ -29,7 +29,7 @@ tier = "nightly"
 # the capture point. PersistentRotation keeps it spinning through the warp and re-applies
 # the momentum when it comes off rails.
 #
-# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): the ghost flies
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): the ghost flies
 # one loop period behind the ship on the same Mun orbit (339.6 km radius, 438 m/s), 405 s and 168.6 km
 # before (2026-12-26_1143). The recording is now 103 s instead of 403 s (UT 21747.2 to 21850), so the
 # period is 105 s and the relaunch UT 21852.24. A TimeJump holds the ship, so after the 16 s jump the

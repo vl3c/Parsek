@@ -36,7 +36,7 @@ tier = "operator"
 #
 # LIVE-PROVEN 2026-12-25 (`2026-12-25_0346`, 764 s; before it `_0231` INVALID, the wait above; `_0256` red on
 # FXC-1's near ghost line, which 25x does not reach).
-# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed), as FXC-1: the
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02), as FXC-1: the
 # ghost is 50 to 106 km from the pad, so the rig's watch and the third leg's step start the far watch
 # at UT ~13 and 14 (near watches until `2027-01-01_1741`, with the takeover for low ground at UT 113
 # to 117). READ at the first flight: that Firefly lights nothing on the drone beside the ghost.

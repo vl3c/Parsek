@@ -11,7 +11,7 @@ id = "FW-8-far-watch-follow-save-reload"
 # Owner request: "make sure everything works fine when reloading the scene (at a distance
 # around the ghost after switching ...)".
 #
-# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): the ascent
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): the ascent
 # crosses 50 km at relaunchUt+94.3 (recorded UT 127.2, from the points of 32ca5546), with the
 # core stage and its engines still burning in the air; the lane was flown at 190 km.
 #

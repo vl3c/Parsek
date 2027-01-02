@@ -32,7 +32,7 @@ id = "WDK-1-watch-across-bdock-dock-undock"
 # across the dock and the undock. The probe has to COAST there: one TimeJump over the whole span
 # would shift its epoch and leave it about 1000 km away.
 #
-# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): a Re-Fly has
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): a Re-Fly has
 # no far watch, and the probe came to the dock 5.7 degrees ahead of the docked pair, 73.8 to 75.4 km
 # away at the two watch steps (`2026-12-23_0720`; the save's own orbits give the same numbers). So
 # the attempt starts with a short TimeJump, from UT ~692.3 to 717: the jump keeps the probe's place

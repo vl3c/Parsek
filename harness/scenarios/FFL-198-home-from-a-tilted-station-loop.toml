@@ -21,7 +21,7 @@ tier = "operator"
 #   3. both slide on in the next recordings, below 100 m/s.
 # A RED MEANS: `Ghost/BesideStationPaths.LeavesGoOn.cs` and `Missions/StationLeaveCoast.GoesOn.cs`.
 #
-# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): a far watch now goes back to the near one at
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): a far watch now goes back to the near one at
 # 30 km, no more at 150 km. The ship is 149.9 km from the rover at +66041 and about 149 km at +66067 (run 2027-01-01_0307), so the far
 # watch now runs to the end of the lane, over the ship's own path too, and the lane stops it.
 #

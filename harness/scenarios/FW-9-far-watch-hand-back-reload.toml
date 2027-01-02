@@ -17,7 +17,7 @@ id = "FW-9-far-watch-hand-back-reload"
 # from the recordings' points). The ship is landed and not splashed, so the teardown waits
 # for a terrain hit under it and the settle check runs.
 #
-# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): the ascent
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): the ascent
 # crosses 50 km at relaunchUt+94.3 (recorded UT 127.2, from the points of 32ca5546), with the
 # core stage still burning in the air; the lane was flown at 190 km.
 #

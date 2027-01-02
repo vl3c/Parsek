@@ -70,7 +70,7 @@ id = "LH-1-reaim-first-launch-on-pad"
 # The line prints at most every 5 s of real time: the first flight (2026-12-22_1933) printed it at
 # 0.0 and 4.2 s, 70,064 then 72,397 m, and ended before a third. The pattern takes 1 to 8 s.
 #
-# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): the whole stretch
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): the whole stretch
 # is past 50 km (115 km measured at T+140), where `EnterWatchMode` finds no ghost to watch, so loop 1's
 # watch is `FarWatch op=start`. It follows the ship over the hand-over as the near one did, and the
 # retarget line comes from the same code (FFL-110 and LP-7 pin it inside a far watch). Loop 0's watch

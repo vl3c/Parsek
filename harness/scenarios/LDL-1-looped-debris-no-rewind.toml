@@ -34,7 +34,7 @@ id = "LDL-1-looped-debris-no-rewind"
 # REPORT-ONLY until a reading run: the ghostLifecycle windows (6 debris recordings, 12
 # debris spawn and destroy lines over the two launches).
 #
-# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): the ascent
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): the ascent
 # crosses 50 km at relaunchUt+94.3 (recorded UT 127.2, from the points of 32ca5546) and a far watch
 # there would refuse the second StartLoopPlayback, so each leg ends at +90 (45 km), 4 s after the
 # last piece's end at +85.8; the legs ended at +95 until `2026-12-23_1248`.

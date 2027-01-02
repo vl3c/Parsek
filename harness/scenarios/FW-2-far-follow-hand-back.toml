@@ -19,7 +19,7 @@ id = "FW-2-far-follow-hand-back"
 # member is 0.46 km from it (MEASURED by W1). The ghost only APPROACHES the pod on this
 # fixture, so the outbound 50 km takeover is not reachable here (see "NOT COVERED").
 #
-# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): the hand-back
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): the hand-back
 # comes below 30 km. Flown before at 150 km (UT 22563).
 #
 # WHAT IT PROVES:

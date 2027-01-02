@@ -21,7 +21,7 @@ id = "FW-13-far-watch-w-cycle"
 # drone at relaunchUt+165 (the separated debris are excluded by the W rule, and they ended
 # before mission UT 119).
 #
-# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): the ascent
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): the ascent
 # crosses 50 km at relaunchUt+94.3 (recorded UT 127.2, from the points of 32ca5546), so the staging to
 # the pod now happens under the far watch; the lane was flown at 190 km.
 #

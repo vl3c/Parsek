@@ -9,7 +9,7 @@ tier = "operator"
 # with PR #2878): 8 of 8 marks, splash at ut 381.84, ghost 80 shots (10 late, 0 missing), the ghost
 # splash at ut 381.80. Open readings: ctl-aero-cold `bad`, most ghost layers `-1` (todo
 # FXC1-FIRST-FLIGHT-READINGS).
-# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): every mark is
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): every mark is
 # 50 to 76 km from the pad host and the probe starts 106 km away, so no near watch reaches this
 # flight. The rig's own watch goes through the W route and starts the far watch at UT ~13 in the
 # ghost leg (it took the near one until `2027-01-01_1724`, with the takeover for low ground at

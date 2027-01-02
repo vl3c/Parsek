@@ -9,7 +9,7 @@ tier = "operator"
 # the camera and the drone stayed in the empty sky while the station flew on, for 0.03 to 0.35 s of real time under warp.
 #
 # AUTHORED 2026-12-30; flown green 2026-12-30_1919 (435 s) after two reds that each found a fault of the mod.
-# Re-timed 2027-01-01 for the takeover at 50 km (flight owed).
+# Re-timed 2027-01-01 for the takeover at 50 km (flown green 2027-01-02).
 #
 # THE FLIGHT IS MADE UP: `kerbin-ground-orbit-stretched-station` of `ForgedFlights` (pad, a 100 km orbit, a station on a
 # stretched orbit, docked, undocked). As a route it ends at its dock, as the owner's did. The player sits on the runway.

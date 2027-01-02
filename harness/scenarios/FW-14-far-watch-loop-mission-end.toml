@@ -27,7 +27,7 @@ id = "FW-14-far-watch-loop-mission-end"
 # MissionLoopUnitBuilder step 7c), so no other copy flies while this one ends and the
 # next launch is about 19,200 s after the end.
 #
-# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): the ascent
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): the ascent
 # crosses 50 km at relaunchUt+94.3 (recorded UT 127.2, from the points of 32ca5546), so the staging to
 # the pod now happens under the far watch; the lane was flown at 190 km.
 #

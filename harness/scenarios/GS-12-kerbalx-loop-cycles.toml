@@ -90,7 +90,7 @@ id = "GS-12-kerbalx-loop-cycles"
 # and its Re-Fly becomes enabled once the clock passes the RP UT; supersedeRows and
 # tombstones stay pinned at 0.
 #
-# CHECKED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): nothing to
+# CHECKED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): nothing to
 # re-time. The watched pod ends 43.6 to 44.2 km from the pad (every archived flight), so its watch
 # stays near and no far watch blocks the next stage. One change is expected: stage 1's first ask
 # used to take the first run's probe at 60 km (`2026-12-27_2308`); it is now refused

@@ -21,7 +21,7 @@ id = "GA-2-watch-capture-burn"
 # launch and the turn-back (-250059.4 s, 291.7 deg, read from V7W `2026-12-25_1634`) are pinned
 # to the new clock (green: `2026-12-25_1757`). The UTs and the 1077471 s / 241.2 deg below are those of the old one.
 #
-# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): the watch flew
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): the watch flew
 # 164 km from the ship. The ship shares the ghost's 98.5 km orbit round Minmus and a TimeJump holds it
 # where it is, so 1400 s of flown time bring it near: 885 s over the ghost's approach (rec 268034 to
 # 268919), then 515 s from rec 276419.4, already inside the capture run [276411.3, 277001.1], up to the

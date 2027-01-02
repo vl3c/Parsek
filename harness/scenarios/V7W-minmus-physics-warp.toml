@@ -38,7 +38,7 @@
 # WatchModeController.RestoreCameraAfterWatchExit (filed; unityExceptions stays
 # report-only for the same reason as V7M).
 #
-# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): span 2 watched
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): span 2 watched
 # the ghost 158 km from the ship, and a far watch caps physics warp, so it has to stay a near one. The
 # ship shares the ghost's 98.5 km orbit and a TimeJump holds it where it is, so a rails WarpToUT of
 # 1320 s over the ghost's approach now brings it up before the jump to the park. COMPUTED from the

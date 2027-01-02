@@ -6,7 +6,7 @@ id = "SML-5-seamless-far-watch-and-rewind"
 #
 # HOST: FW-13's `refly-a-recorded` (its header): a ship on the pad and a looped ascent whose replay
 # crosses 50 km at relaunchUt+94.3, where the far watch takes over (re-timed 2027-01-01, owner: the near
-# camera ends at 50 km; flown at 190 km, flight owed).
+# camera ends at 50 km; flown at 190 km, flown green 2027-01-02).
 #
 #   watch   Seamless takes over switches to a ship that is not loaded. The far watch puts its
 #           camera on a loaded ship of its own and back, so the mod must stay out of both.

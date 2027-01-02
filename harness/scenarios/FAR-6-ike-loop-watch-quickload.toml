@@ -30,7 +30,7 @@ id = "FAR-6-ike-loop-watch-quickload"
 #            RecordingState polls, EnterWatchMode on R's tree again.
 #   end      ExportRenderManifest, FlushAndQuit.
 #
-# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): R ends
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): R ends
 # at UT 9181620 instead of 9181800. The loop starts as soon as R is committed, so its ghost
 # trails DD1 by R's own length: 288.6 s was 95.4 km (run 2026-12-27_1434), which the near
 # watch now refuses; 109 s is 2 x 166.5 km x sin(180 deg x 110 / 3121) = 37 km. The camera

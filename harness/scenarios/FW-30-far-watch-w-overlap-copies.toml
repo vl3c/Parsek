@@ -66,7 +66,7 @@ id = "FW-30-far-watch-w-overlap-copies"
 # computation gives 84.8 km at the old far W, and 313.8 km without the turn. The turn grows by
 # 5 deg with every copy, so the lane uses the first copies after the load (UT 1276.6).
 # A turned-back copy flies the recorded arc in space, so the copies follow each other there.
-# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed). In a far watch
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02). In a far watch
 # W hands back only for a copy within 30 km of the ship (150 km before), and the coast flies 70 to 84 km
 # up, so the near case cannot come to a ship on the ground: 80.2 km was the nearest copy of the pad.
 # The ship is now the recorded capsule on a round orbit 82 km up, 15 km behind copy 5 at UT 1800.

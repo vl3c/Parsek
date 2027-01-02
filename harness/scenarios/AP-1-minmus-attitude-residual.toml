@@ -34,7 +34,7 @@ id = "AP-1-minmus-attitude-residual"
 # of the positioner's lerped position against the Kepler position (a few tenths of a
 # degree at most on this subject), which is why the ceiling is not zero.
 #
-# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flight owed): the watched
+# RE-TIMED 2027-01-01 (owner: the near camera ends at 50 km, design 8.4; flown green 2027-01-02): the watched
 # 600 s leg flew 158 to 163 km from the ship. The ship and the ghost share one 98.5 km orbit round
 # Minmus and a TimeJump holds the ship where it is, so only flown time moves the ship on. A third
 # WarpToUT flies 1320 s of the ghost's approach, out at the edge of Minmus's sphere, before the jump to
