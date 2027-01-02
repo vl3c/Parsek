@@ -762,12 +762,15 @@ namespace Parsek
         /// recording. Categories: <c>rec-null-or-too-few-points</c>, <c>not-leaf</c>,
         /// <c>too-short</c>, <c>no-track-sections</c>, <c>last-section-not-boring</c>,
         /// <c>all-boring-too-few-points</c>, <c>buffer-not-met</c>, <c>resource-changing-tail</c>,
+        /// <c>recorded-beside</c> (<paramref name="besideUntilUT"/>, the last moment another recording of the
+        /// flight is kept against this ship, <see cref="RecordedBeside"/>, reaches its end),
         /// <c>terminal-mismatch</c>, <c>loop-settings</c>,
         /// <c>unstable-terminal</c>, <c>no-points-past-trim-ut</c>, <c>keep-count-too-low</c>.
         /// </summary>
         internal static bool TrimBoringTailInternal(
             Recording rec, IReadOnlyList<Recording> allRecordings,
-            double bufferSeconds, bool logSkipReason, out string skipCategory)
+            double bufferSeconds, bool logSkipReason, out string skipCategory,
+            double besideUntilUT = double.NaN)
         {
             skipCategory = null;
             if (rec == null || rec.Points.Count < 2)
@@ -884,6 +887,23 @@ namespace Parsek
                         $"runningConverters={CountConvertersRunningAtEnd(rec).ToString(CultureInfo.InvariantCulture)} " +
                         $"buffer={bufferSeconds.ToString("F1", CultureInfo.InvariantCulture)}s)");
                 return false; // boring tail is shorter than buffer, or it changes resources
+            }
+
+            // Somebody is still recorded beside this ship: it goes when they do, no sample sooner.
+            if (besideUntilUT > trimUT)
+            {
+                trimUT = FirstPointUTAtOrAfter(rec, besideUntilUT);
+                if (trimUT >= rec.EndUT)
+                {
+                    skipCategory = "recorded-beside";
+                    if (logSkipReason)
+                        ParsekLog.Verbose("Optimizer",
+                            $"TrimBoringTail: skipped (recorded-beside) " +
+                            $"id='{rec.RecordingId}' " +
+                            $"besideUntilUT={besideUntilUT.ToString("F1", CultureInfo.InvariantCulture)} " +
+                            $"endUT={rec.EndUT.ToString("F1", CultureInfo.InvariantCulture)}");
+                    return false;
+                }
             }
 
             // Two distinct skip flavors live behind this gate. The non-spawnable-

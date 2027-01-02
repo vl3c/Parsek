@@ -53,7 +53,8 @@
 # STATUS: first flight `2027-01-01_2243` PASS (264 s), with windows over her in the pictures. Second,
 # `2027-01-01_2310`, INVALID: the seam had moved her while the boots held her at the hatch, and she was thrown
 # off a second later. Third, `2027-01-02_0029`, PASS (263 s): her pose is the live one in stand, golf and jump.
-# The ship itself goes from the replay after the stand picture (todo QUIET-SHIP-LEAVES-KERBAL).
+# The ship itself went from the replay after the stand picture (todo QUIET-SHIP-LEAVES-KERBAL, lane EVA-34);
+# with that fixed it stays under her, NEVER FLOWN with it.
 # =============================================================================
 # Budget: load 300, warps and EVA verbs 1300, commit and exit 240, rewatch 420 + 420, its waits 540.
 schema = 1
@@ -131,6 +132,7 @@ steps = [
   { cmd = "CaptureScreenshot", args = { label = "eva33-replay-golf", distance = "4", side = "40", above = "25" }, expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${jp.endUT}", maxRate = "1" },               expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "eva33-replay-jump", distance = "4", side = "40", above = "25" }, expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "eva33-replay-done" },                     expect = "OK" },
   { cmd = "Rewatch",           args = { op = "stop" },                                     expect = "OK", budget = 420 },
   { cmd = "FlushAndQuit",                                                                  expect = "OK" },
 ]
@@ -173,6 +175,8 @@ required = [
   "capturescreenshot portrait label=eva33-replay-walk subject=watched ",
   # Her place and the ship's are kept against each other.
   "MISSIONMARK label=eva33-hull [\\s\\S]*TrackSection closed: env=ExoBallistic ref=Relative frames=[1-9][0-9]+ [\\s\\S]*committree committed=true",
+  # The ship stays on the replay under her: its quiet end is kept to her own.
+  "quiet end of 'Kerbal X' \\([0-9a-z_]+\\) kept: 'Valentina Kerman' \\([0-9a-z_]+\\) is recorded beside it until ut=",
   # REPLAYED: the same five, from the record.
   "\\[Rewatch\\] Adopted drone=",
   "MISSIONMARK label=eva33-replay [\\s\\S]*Kerbal motion shown: rec=\\S+ pid=[0-9]+ motion=Idle [^\\n]*source=recorded",
@@ -186,6 +190,8 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "evamove rejected reason=",
   "kept=false",
+  "TrimBoringTail: trimmed 'Kerbal X'",
+  "MISSIONMARK label=eva33-replay [\\s\\S]*Ghost #[0-9]+ \"Kerbal X\" destroyed[\\s\\S]*MISSIONMARK label=eva33-replay-done",
   "Flag event captured",
   # The flag must not land the ship in orbit.
   "Environment transition: [^\\n]*-> Surface",

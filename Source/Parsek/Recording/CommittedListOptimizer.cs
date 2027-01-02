@@ -917,7 +917,9 @@ namespace Parsek
                 ? scenario.ActiveReFlySessionMarker?.ActiveReFlyRecordingId
                 : null;
             Dictionary<string, string> heldByLiveReFlyMerge = CollectLiveReFlyMergeHeldIds();
-            for (int i = 0; i < recordings.Count; i++)
+            // A ship's quiet end stays while a kerbal or another ship of the flight is recorded beside it.
+            var beside = new RecordingOptimizer.RecordedBeside(recordings, supersedes);
+            foreach (int i in beside.TrimOrder())
             {
                 double endBeforeTrim = recordings[i] != null ? recordings[i].EndUT : double.NaN;
                 bool trimmed;
@@ -953,12 +955,20 @@ namespace Parsek
                 }
                 else
                 {
+                    double besideUntilUT = beside.LastUT(recordings[i], out Recording companion);
                     trimmed = RecordingOptimizer.TrimBoringTailInternal(
                         recordings[i],
                         recordings,
                         RecordingOptimizer.DefaultTailBufferSeconds,
                         logSkipReason: false,
-                        skipCategory: out skipCategory);
+                        skipCategory: out skipCategory,
+                        besideUntilUT: besideUntilUT);
+                    if (skipCategory == "recorded-beside")
+                        ParsekLog.Info("RecordingStore",
+                            $"Optimization pass: quiet end of '{recordings[i].VesselName}' ({recordings[i].RecordingId}) " +
+                            $"kept: '{companion?.VesselName}' ({companion?.RecordingId}) is recorded beside it until " +
+                            $"ut={besideUntilUT.ToString("F1", CultureInfo.InvariantCulture)}, its end is " +
+                            $"ut={endBeforeTrim.ToString("F1", CultureInfo.InvariantCulture)}");
                 }
                 if (trimmed)
                 {
