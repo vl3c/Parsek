@@ -64,6 +64,8 @@ Not released yet.
   a saved flight. (SPLIT-RIGHT-AFTER-A-BRACKET-SWITCH-STARTS-A-MISSION)
 - **A crashed flight is no longer lost when you go on with another ship:** it is saved as soon as
   you do something, and that ship continues its own mission. (CRASHED-FLIGHT-LOST-BY-THE-NEXT-SHIP)
+- **Money a flight earned for part of a contract stays yours after a rewind,** also when you then
+  complete, cancel or fail that contract earlier. (PARAMETER-REWARD-LOST-BY-AN-EARLIER-END)
 - **Discard Re-fly and Retry after a crash leave nothing of that try behind:** its debris stayed
   in the mission as extra recordings. (REFLY-DISCARD-AFTER-A-CRASH-KEEPS-THE-DEBRIS)
 - **A Re-Fly started right after a crash flies in its own mission:** the crashed flight is saved to

@@ -22,6 +22,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~PARAMETER-REWARD-LOST-BY-AN-EARLIER-END: after a rewind, ending a contract earlier takes back what a later flight earned for one of its parameters~~ [FOUND 2027-01-02 by the timeline fuzzer (careers 100004 and 500017); career, medium; FIXED 2027-01-02 (1.0.7), unit tests, not flown]
+
+- What the player sees: a flight is paid for a part of a contract. After a rewind to before it, he cancels the contract, fails it, or completes it without that part. The money of the flight is gone, and a purchase it paid for can leave funds below 0.
+- Cause: `ContractsModule.ProcessParameterComplete` counted no parameter that walks after its contract's end, the rule of design 3.15 build step 3. That rule is for a repeat stock pays after a rewind; a reward earned before the earlier end was made was not thought of. No owner ruling asks for it, and it breaks the no-delete rule (design 3.5).
+- Fix: a parameter captured before the end keeps its reward (`WasPaidBeforeTheEndWasCaptured`). One captured after it is still not counted and taken back. Rows of older saves without a capture number keep the old rule.
+- No saved data changes. A 1.0 save that lost such a reward gets it back at the next career update.
+- Tests: `ContractParameterRewardTests`.
+
 ## ~~ROUTE-PRIORITY-AT-A-SHARED-DEPOT: a busy supply route empties the depot, and a rare, important one never gets to run~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; flown green in H60 `2027-01-01_2254`]
 
 - Asked: "if we have a high cadence route which takes all the fuel from a depot.. and a low cadence but important route that never gets to run.. i think priority is needed". Ruled on a card: "Always".
