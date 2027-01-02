@@ -22,6 +22,8 @@ Not released yet.
   without saving already did. (LEAVE-ANYWAY-AT-THE-ALTIMETER-KEEPS-THE-FLIGHT)
 - **A ship left on the pad and lost by a rewind to before its launch gives its price back,**
   instead of being charged again. (PAD-SHIP-LOST-BY-A-REWIND-STAYS-PAID)
+- **Money a flight earned for part of a contract stays yours after a rewind,** also when you then
+  complete, cancel or fail that contract earlier. (PARAMETER-REWARD-LOST-BY-AN-EARLIER-END)
 - **The map's vessel type filters hide a replay's trajectory too,** not only its icon, in the map
   and the Tracking Station. Your target stays visible. (MAP-FILTER-LEAVES-REPLAY-LINES)
 - **A replayed probe, station or rover keeps its own icon and filter button for its whole flight:**

@@ -706,11 +706,24 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: true when stock paid a parameter before the row that ends its contract was
+        /// captured. Such a row walks after the end only because a rewind let the player end
+        /// the contract earlier on the timeline, so its reward was really earned and stays
+        /// (design 8.3; a later action never lowers what the timeline earned, 3.5). Both rows
+        /// need a capture number; without one the walk order decides, as before.
+        /// </summary>
+        internal static bool WasPaidBeforeTheEndWasCaptured(long parameterCaptureSequence, long endCaptureSequence)
+        {
+            return parameterCaptureSequence > 0 && endCaptureSequence > parameterCaptureSequence;
+        }
+
+        /// <summary>
         /// A contract parameter's own reward (ContractParameterComplete). Counted once per
         /// (contract, parameter), and not when the walk already ended the contract: its credited
         /// completion earlier in the walk order (UT, then capture sequence; see
         /// <see cref="IsParameterAfterContractCompletion"/>), a deadline failure, or an explicit
-        /// fail / cancel processed earlier. Stock pays a parameter only while its contract is
+        /// fail / cancel processed earlier, unless stock paid it before that completion, fail or
+        /// cancel was captured (<see cref="WasPaidBeforeTheEndWasCaptured"/>). Stock pays a parameter only while its contract is
         /// Active. The contract's slot and terminal state are untouched; they belong to the
         /// contract-level rows. A fail at the SAME UT sorts after this earning row, so it does
         /// not zero it (stock pays a parameter that completes in the tick its contract fails).
@@ -723,6 +736,9 @@ namespace Parsek
 
             CompletionWalkPosition completion;
             bool contractCompleted = creditedCompletionPositions.TryGetValue(id, out completion);
+            IdentityWitness endedBy;
+            bool earnedBeforeTheEnd = outcomeWitness.TryGetValue(id, out endedBy)
+                && WasPaidBeforeTheEndWasCaptured(action.CaptureSequence, endedBy.CaptureSequence);
 
             if (creditedParameters.Contains(key))
             {
@@ -735,7 +751,7 @@ namespace Parsek
                     $"ParameterComplete: contractId='{id}' param='{paramId}' effective=false (already credited), " +
                     $"rewards zeroed");
             }
-            else if (contractCompleted
+            else if (contractCompleted && !earnedBeforeTheEnd
                 && IsParameterAfterContractCompletion(
                     action.UT, action.CaptureSequence, completion.UT, completion.CaptureSequence))
             {
@@ -759,7 +775,7 @@ namespace Parsek
                     $"ParameterComplete: contractId='{id}' param='{paramId}' effective=false (deadline expired), " +
                     $"rewards zeroed");
             }
-            else if (explicitlyResolvedContracts.Contains(id))
+            else if (explicitlyResolvedContracts.Contains(id) && !earnedBeforeTheEnd)
             {
                 action.Effective = false;
                 action.NotCountedReason = GameActionNotCountedReason.ContractAlreadyResolved;
@@ -785,7 +801,10 @@ namespace Parsek
                     $"ParameterComplete: contractId='{id}' param='{paramId}' effective=true, " +
                     $"fundsReward={action.FundsReward} repReward={action.RepReward} " +
                     $"scienceReward={action.ScienceReward}" +
-                    (contractCompleted
+                    (earnedBeforeTheEnd
+                        ? $" (paid at cseq={action.CaptureSequence.ToString(IC)}, before the contract's earlier end " +
+                          $"at ut={endedBy.UT.ToString("R", IC)} cseq={endedBy.CaptureSequence.ToString(IC)} was captured)"
+                        : contractCompleted
                         ? $" (walked after its contract's completion at ut={completion.UT.ToString("R", IC)} " +
                           $"but not captured after it: stock pays parameters before the contract)"
                         : ""));

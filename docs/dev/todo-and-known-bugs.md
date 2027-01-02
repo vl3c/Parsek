@@ -89,6 +89,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix: `AltimeterLeaveAnywayPatch` notes the press on the dialog's buttons for `NoSaveSceneExit`, which handles the rest as for the Esc menu.
 - Tests: `NoSaveSceneExitTests`, `TestCommandExitToSpaceCenterTests`.
 
+## ~~PARAMETER-REWARD-LOST-BY-AN-EARLIER-END: after a rewind, ending a contract earlier takes back what a later flight earned for one of its parameters~~ [FOUND 2027-01-02 by the timeline fuzzer (careers 100004 and 500017); career, medium; FIXED 2027-01-02 (1.0.7), unit tests, not flown]
+
+- What the player sees: a flight is paid for a part of a contract. After a rewind to before it, he cancels the contract, fails it, or completes it without that part. The money of the flight is gone, and a purchase it paid for can leave funds below 0.
+- Cause: `ContractsModule.ProcessParameterComplete` counted no parameter that walks after its contract's end, the rule of design 3.15 build step 3. That rule is for a repeat stock pays after a rewind; a reward earned before the earlier end was made was not thought of. No owner ruling asks for it, and it breaks the no-delete rule (design 3.5).
+- Fix: a parameter captured before the end keeps its reward (`WasPaidBeforeTheEndWasCaptured`). One captured after it is still not counted and taken back. Rows of older saves without a capture number keep the old rule.
+- No saved data changes. A save of an older build that already lost such a reward loads with its money as it was: nothing jumps, and the lost reward is not paid again.
+- Tests: `ContractParameterRewardTests`.
+
 ## ~~PAD-SHIP-LOST-BY-A-REWIND-STAYS-PAID: a new ship on the pad is gone after a rewind to before its launch, its price is charged again~~ [FOUND 2027-01-01 by the comparison of every way out of a flight; career, medium; DONE 2027-01-01, unit tests; lane LVF-3 green (`2027-01-01_2112`)]
 
 - A ship waits on the pad, never flown and never recorded, and the player rewinds to an earlier mission. The ship was launched after that moment, so it is not put back (owner ruling 2026-12-11 keeps what existed by then).
