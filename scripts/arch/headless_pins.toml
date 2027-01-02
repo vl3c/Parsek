@@ -8,12 +8,12 @@
 # [coupling] records the facts.toml lists the leaks were measured under, and the
 # DLL-free suite reds when facts.toml differs or the declared modules change without
 # a re-pin, so widening the inert list is a deliberate diff here.
-# 448 leaks in 6 modules.
+# 449 leaks in 6 modules.
 # Pinned from Parsek.dll 2027-01-02
 
 # The measure at this pin, which the README section prints (not gated against a build).
 [measured]
-leaks = 448
+leaks = 449
 leaking_methods = 225
 seams = 201
 top_things = [
@@ -36,7 +36,7 @@ modules = [
     { name = "RaceExport", headless = false, methods = 390, reachMethods = 34, directMethods = 2, instructions = 26103, reachInstructions = 5246, directInstructions = 29 },
     { name = "RaceWorld", headless = false, methods = 810, reachMethods = 179, directMethods = 123, instructions = 48800, reachInstructions = 12446, directInstructions = 7490 },
     { name = "Timeline", headless = true, methods = 127, reachMethods = 11, directMethods = 0, instructions = 9839, reachInstructions = 2548, directInstructions = 0, leaks = 6 },
-    { name = "Missions", headless = true, methods = 4663, reachMethods = 677, directMethods = 71, instructions = 368484, reachInstructions = 113434, directInstructions = 5313, leaks = 243 },
+    { name = "Missions", headless = true, methods = 4663, reachMethods = 677, directMethods = 71, instructions = 368502, reachInstructions = 113452, directInstructions = 5313, leaks = 244 },
     { name = "GameActions", headless = false, methods = 3240, reachMethods = 668, directMethods = 308, instructions = 223407, reachInstructions = 69666, directInstructions = 35150 },
     { name = "SwitchIntent", headless = false, methods = 103, reachMethods = 25, directMethods = 5, instructions = 10195, reachInstructions = 3349, directInstructions = 115 },
     { name = "Recording", headless = false, methods = 5960, reachMethods = 1340, directMethods = 885, instructions = 443832, reachInstructions = 147188, directInstructions = 86321 },
@@ -247,6 +247,7 @@ leaks = [
     "Parsek.LaunchStretchReader::TryLookLeaving -> call:Parsek.GhostPlaybackEngine::ResolveCarrierStartStationPhase",
     "Parsek.LaunchStretchReader::TryLookLeaving -> call:Parsek.GhostPlaybackLogic/LoopUnitSet::VisitsLiveStation",
     "Parsek.LaunchStretchReader::TryLookLeaving -> call:Parsek.GhostPlaybackLogic::DrawsFromOwnSamples",
+    "Parsek.LaunchStretchReader::TrySampleUT -> call:Parsek.GhostPlaybackLogic::IsTakenOverAtItsEnd",
     "Parsek.LaunchStretchReader::TrySampleUT -> call:Parsek.GhostPlaybackLogic::ResolveTrackingStationSampleUT",
     "Parsek.LaunchStretchReader::TrySampleUT -> call:Parsek.GhostPlaybackLogic::TryComputeUnitLoopUT",
     "Parsek.ListedLaunches::PlanetTurnSeconds -> call:Parsek.GhostPlaybackLogic::ComputeScheduledBodyFixedShiftSeconds",
