@@ -24,7 +24,7 @@ namespace Parsek
             if (!TryReadStationEnds(request, out List<StationEnd> stations, out refusal, out reason))
                 return null;
             string noStation = reason;
-            List<Recording> riders = CollectLoopRiders(request.Committed, request.MemberIndices, request.Tree);
+            List<Recording> riders = CollectLoopRiders(request);
             refusal = LaunchRefusals.NotAPlanetAndItsMoon;
             List<MoonTrip.Piece> pieces = MoonTripPieces.DrawnPieces(request.MemberWindowByIndex, request.Committed, riders);
             if (!MoonTrip.TryRead(pieces, GroundOf(pieces, request.Committed), request.Bodies, out trip, out reason))
@@ -117,16 +117,9 @@ namespace Parsek
                 Trip = trip, Pieces = pieces, Riders = riders, FirstOut = firstOut, From = from, Back = back, LastHome = lastHome, Met = several ? null : met,
                 DocksBack = backThere > 0, Stops = stops, DocksAt = first == null ? MoonDock.AtTheMoon : DockAt(first.Lock.Meeting.UT), LaterDocks = laterDocks.ToArray(),
             };
-            MoonMeeting meeting = TryMeet(request, ends, false, out refusal, out reason);
-            // A ship that comes straight to a station can fly there only while the moon stands about as recorded. Turned
-            // with the moon to the end, it meets the station wherever it then crosses that one's orbit.
-            MoonMeeting onThePath = TryMeet(request, ends, true, out _, out string notTurned);
-            if (back != null && !SuppressLogging)
-                ParsekLog.VerboseRateLimited("Mission", "moon-on-the-path|" + request.Mission.Id,
-                    $"MissionLoopUnit: mission='{request.Mission.Name}' turned with {moonName} to its station: " + (onThePath != null
-                        ? $"share={onThePath.ShareOverALap():F3} against {meeting?.ShareOverALap() ?? 0.0:F3} {onThePath}" : "no, " + notTurned), 60.0);
-            if (onThePath != null && (meeting == null || onThePath.ShareOverALap() > meeting.ShareOverALap()))
-                meeting = onThePath;
+            bool? keepsEarlyBurn = KeepsItsEarlyBurn(request, trip, pieces);
+            MoonMeeting meeting = MeetStations(request, ends, keepsEarlyBurn == true, out refusal, out reason)
+                ?? (keepsEarlyBurn.HasValue ? MeetStations(request, ends, !keepsEarlyBurn.Value, out _, out _) : null);
             if (meeting == null)
                 return null;
             refusal = null;
@@ -145,6 +138,38 @@ namespace Parsek
             MoonDock DockAt(double ut)
                 => ut == firstOut?.Lock.Meeting.UT ? MoonDock.FirstOnTheWayOut : ut == from?.Lock.Meeting.UT ? MoonDock.WayOut
                     : ut == back?.Lock.Meeting.UT ? MoonDock.WayHome : ut == lastHome?.Lock.Meeting.UT ? MoonDock.LastOnTheWayHome : MoonDock.AtTheMoon;
+        }
+
+        // The launches of a flight that meets stations, its path turned with the moon as far as gives more of them.
+        private static MoonMeeting MeetStations(
+            in LaunchPlanRequest request, in MeetingEnds ends, bool keepsEarlyBurn, out string refusal, out string reason)
+        {
+            MoonMeeting meeting = TryMeet(request, ends, false, keepsEarlyBurn, out refusal, out reason);
+            // A ship that comes straight to a station can fly there only while the moon stands about as recorded. Turned
+            // with the moon to the end, it meets the station wherever it then crosses that one's orbit.
+            MoonMeeting onThePath = TryMeet(request, ends, true, keepsEarlyBurn, out _, out string notTurned);
+            if (ends.Back != null && !SuppressLogging)
+                ParsekLog.VerboseRateLimited("Mission", "moon-on-the-path|" + request.Mission.Id + "|" + keepsEarlyBurn,
+                    $"MissionLoopUnit: mission='{request.Mission.Name}' turned with {ends.Trip.MoonName} to its station: " + (onThePath != null
+                        ? $"share={onThePath.ShareOverALap():F3} against {meeting?.ShareOverALap() ?? 0.0:F3} {onThePath}" : "no, " + notTurned), 60.0);
+            return onThePath != null && (meeting == null || onThePath.ShareOverALap() > meeting.ShareOverALap()) ? onThePath : meeting;
+        }
+
+        /// <summary>Test hook: what <see cref="KeepsItsEarlyBurn"/> says; null for the rule.</summary>
+        internal static bool? KeepsEarlyBurnForTesting;
+
+        // Whether a big burn soon after the moon stays and the ship is aimed after it, null for a flight without one. The recorded flight
+        // alone says it (MoonBends.KeepsAnEarlyBurn): a comparison of the launches would change its mind with each nudge of a
+        // station, and take a ship under way to the other path. The other way is flown only where this one has no launch at all.
+        private static bool? KeepsItsEarlyBurn(in LaunchPlanRequest request, in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces)
+        {
+            bool? keeps = !request.Settings.KeepsEarlyBurns || trip.VisitsSeveralMoons ? null : KeepsEarlyBurnForTesting ?? MoonTurn.KeepsAnEarlyBurn(
+                trip, pieces, ((IMoonOrbitSource)request.Bodies).ReadBodyOrbit(trip.MoonName),
+                ((IStationGeometrySource)request.Bodies).BodyRotationOf(trip.MoonName)?.GravParameter ?? double.NaN, request.Limits);
+            if (keeps.HasValue && !SuppressLogging)
+                ParsekLog.VerboseRateLimited("Mission", "early-burn|" + request.Mission.Id + "|" + keeps.Value,
+                    $"MissionLoopUnit: mission='{request.Mission.Name}' is aimed {(keeps.Value ? "after" : "before")} its burn soon after {trip.MoonName}", 60.0);
+            return keeps;
         }
 
         // What is timed on a flight that docks with no station: the moon.
@@ -239,9 +264,10 @@ namespace Parsek
         }
 
         // The launches of such a flight. `onThePath`: it is turned with the moon up to the station it comes home to, for a
-        // ship that goes round no orbit before it docks there; null for every other one.
+        // ship that goes round no orbit before it docks there; null for every other one. `keepsEarlyBurn`: as for
+        // TurnBothWays.
         private static MoonMeeting TryMeet(
-            in LaunchPlanRequest request, in MeetingEnds ends, bool onThePath, out string refusal, out string reason)
+            in LaunchPlanRequest request, in MeetingEnds ends, bool onThePath, bool keepsEarlyBurn, out string refusal, out string reason)
         {
             var geometry = (IStationGeometrySource)request.Bodies;
             MoonTrip trip = ends.Trip;
@@ -250,7 +276,7 @@ namespace Parsek
                 return null;
             MoonTurn moon = TurnBothWays(
                 request, ends, geometry, out MoonWay outWay, out MoonWay homeWay, out MoonMeeting.GroundVisit ground, out refusal, out reason,
-                onThePath: onThePath);
+                onThePath: onThePath, keepsEarlyBurn: keepsEarlyBurn);
             if (moon == null)
                 return null;
             refusal = LaunchRefusals.FliesOnBeside;
@@ -262,7 +288,7 @@ namespace Parsek
                 && (passes = PassesAtTheMoon(
                     request, ends.Met, moon, trip.MoonName, geometry, ground != null && ground.Down == null, out reason)) == null)
                 return null;
-            TurnIntoTheStationsOrbit(request, ends, onThePath, geometry, ref moon, ref outWay, ref homeWay, ref passes);
+            TurnIntoTheStationsOrbit(request, ends, onThePath, keepsEarlyBurn, geometry, ref moon, ref outWay, ref homeWay, ref passes);
             return MoonMeeting.TryBuild(moon, passes, trip, outWay, homeWay, out reason, companions, ends.DocksAt, ends.LaterDocks, ground);
         }
 
@@ -293,14 +319,15 @@ namespace Parsek
         // its orbit then, and the coasts are aimed at that. The ground of a moon cannot be turned so. What was read stays
         // where that is not needed or does not work.
         private static void TurnIntoTheStationsOrbit(
-            in LaunchPlanRequest request, in MeetingEnds ends, bool onThePath, IStationGeometrySource geometry, ref MoonTurn moon, ref MoonWay outWay, ref MoonWay homeWay, ref StationOverhead passes)
+            in LaunchPlanRequest request, in MeetingEnds ends, bool onThePath, bool keepsEarlyBurn, IStationGeometrySource geometry, ref MoonTurn moon, ref MoonWay outWay, ref MoonWay homeWay, ref StationOverhead passes)
         {
             MoonTrip trip = ends.Trip;
             StationEnd met = ends.Met;
             if (passes == null || trip.TouchesMoon || !passes.TryAllowTurnIntoOrbit())
                 return;
             MoonTurn into = TurnBothWays(
-                request, ends, geometry, out MoonWay outInto, out MoonWay homeInto, out _, out _, out string stays, passes.TiltAt, onThePath);
+                request, ends, geometry, out MoonWay outInto, out MoonWay homeInto, out _, out _, out string stays, passes.TiltAt, onThePath,
+                keepsEarlyBurn);
             StationOverhead there = into == null ? null : PassesAtTheMoon(request, met, into, trip.MoonName, geometry, false, out stays);
             bool turns = there != null && there.TryAllowTurnIntoOrbit();
             if (turns)
@@ -377,11 +404,12 @@ namespace Parsek
         }
 
         // The flight turned to the moon, with its ways out and home where it touches the planet: from and to a station
-        // round it, or its ground. Null with the reason when one of them cannot be flown.
+        // round it, or its ground. Null with the reason when one of them cannot be flown. `keepsEarlyBurn`: a big burn soon after
+        // the moon stays, and the coast after it is aimed.
         private static MoonTurn TurnBothWays(
             in LaunchPlanRequest request, in MeetingEnds ends, IStationGeometrySource geometry, out MoonWay outWay, out MoonWay homeWay,
             out MoonMeeting.GroundVisit ground, out string refusal, out string reason, Func<double, double, TrajectoryMath.AxisTurn?> tilt = null,
-            bool onThePath = false)
+            bool onThePath = false, bool keepsEarlyBurn = false)
         {
             MoonTrip trip = ends.Trip;
             List<MoonTrip.Piece> pieces = ends.Pieces;
@@ -435,6 +463,7 @@ namespace Parsek
                 OutTurnsAlone = leaves && outOrbit == null, HomeTurnsAlone = lands && homeOrbit == null,
                 OutStretches = leaves && (outOrbit == null || outTie.IsStation),
                 HomeStretches = lands && (homeOrbit == null || homeTie.IsStation),
+                KeepsEarlyBurn = keepsEarlyBurn,
             };
             MoonTrip turned = trip;
             turned.TouchesPlanet = false;
@@ -446,7 +475,8 @@ namespace Parsek
                 return null;
             }
             MoonBends.Ways? aimed = ways.OutStretches || ways.HomeStretches || tilt != null ? ways : (MoonBends.Ways?)null;
-            MoonTurn moon = TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, stops, aimed, tilt, homeStation, limits: request.Limits);
+            MoonTurn moon = TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, stops, aimed, tilt, homeStation,
+                keepsEarlyBurn: keepsEarlyBurn, limits: request.Limits);
             // The moon's ground turns by itself: before its station or after it the ship waits for that ground in the low
             // orbit it flew there, so the way there and back asks for the moon alone.
             // One that goes on after that ground, or comes back to the station from it, waits before the way down and after the way up.
@@ -473,7 +503,8 @@ namespace Parsek
                 && TryReadMoonGround(trip, pieces, request, metUT, ends.MeetsGroundsAlone, out upOrbit, out downOrbit, out moonGround))
             {
                 turned.TouchesMoon = false;
-                moon = TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, stops, aimed, homeStation: homeStation, limits: request.Limits);
+                moon = TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, stops, aimed, homeStation: homeStation,
+                    keepsEarlyBurn: keepsEarlyBurn, limits: request.Limits);
             }
             if (moon == null)
                 return null;

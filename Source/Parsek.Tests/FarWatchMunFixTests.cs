@@ -208,7 +208,7 @@ namespace Parsek.Tests
         {
             string src = Read("Controllers/FarWatchController.Gaps.cs");
             string hold = Body(src, "private void HoldPastRecordingEnd(");
-            int loop = hold.IndexOf("else if (hold == FarWatchEndSpawnHold.Inertial && host.IsLoopUnitMemberForFarWatch(index))", StringComparison.Ordinal);
+            int loop = hold.IndexOf("else if (hold == FarWatchEndSpawnHold.Inertial && (loopWentOn || host.IsLoopUnitMemberForFarWatch(index)))", StringComparison.Ordinal);
             int keep = hold.IndexOf("KeepDroneOnDrawnOrbit(index, rec, playbackUT);", StringComparison.Ordinal);
             int place = hold.IndexOf("PlaceDroneOnEndOrbit(\"past-end\"", StringComparison.Ordinal);
             Assert.True(loop >= 0 && keep > loop && place > keep);

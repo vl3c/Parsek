@@ -418,11 +418,11 @@ namespace Parsek
 
         /// <summary>Whether both schedules aim the ships of the launch in the air at <paramref name="ut"/> alike at the planet's moon, or
         /// not at all: how long the way there and back takes goes with the station it is flown to, so with another reading of that one it is
-        /// another path. Pure.</summary>
+        /// another path. So it is when they are aimed from another place on (<see cref="AimsFromTheSamePlace"/>). Pure.</summary>
         internal static bool AimsAlike(MissionRelaunchSchedule a, MissionRelaunchSchedule b, double ut, double seconds, double radians)
         {
-            bool aims = TryGetAimAt(a, ut, out MoonLaunch was), aimsNow = TryGetAimAt(b, ut, out MoonLaunch now);
-            return aims == aimsNow && (!aims || (Alike(was.Out, now.Out) && Alike(was.Home, now.Home)
+            bool aims = TryGetAimAt(a, ut, out MoonTurn by, out MoonLaunch was), aimsNow = TryGetAimAt(b, ut, out MoonTurn byNow, out MoonLaunch now);
+            return aims == aimsNow && (!aims || (MoonBends.KeepTheSameBurns(by.Bends, byNow.Bends) && Alike(was.Out, now.Out) && Alike(was.Home, now.Home)
                 && Math.Abs(was.OffsetSeconds - now.OffsetSeconds) <= seconds && Math.Abs(was.LaterSeconds - now.LaterSeconds) <= seconds));
 
             bool Alike(in MoonLaunch.Way x, in MoonLaunch.Way y)
@@ -430,11 +430,19 @@ namespace Parsek
                     && Math.Abs(Math.IEEERemainder(x.PlanetSideTurn - y.PlanetSideTurn, 2.0 * Math.PI)) <= radians;
         }
 
-        private static bool TryGetAimAt(MissionRelaunchSchedule schedule, double ut, out MoonLaunch aim)
+        /// <summary>Whether the ships of the launch in the air at <paramref name="ut"/> keep the same burns soon after the moon by both
+        /// schedules, as far as both aim them and some coast of <paramref name="a"/> is still ahead at <paramref name="recordedUT"/>.
+        /// Pure.</summary>
+        internal static bool AimsFromTheSamePlace(MissionRelaunchSchedule a, MissionRelaunchSchedule b, double ut, double recordedUT)
+            => !TryGetAimAt(a, ut, out MoonTurn by, out _) || !TryGetAimAt(b, ut, out MoonTurn byNow, out _)
+                || recordedUT >= by.Bends.LastEndUT || MoonBends.KeepTheSameBurns(by.Bends, byNow.Bends);
+
+        private static bool TryGetAimAt(MissionRelaunchSchedule schedule, double ut, out MoonTurn moon, out MoonLaunch aim)
         {
+            moon = null;
             aim = default;
             return schedule?.AimsItsCoasts == true && schedule.TryResolveActiveLaunch(ut, out _, out long cycle)
-                && schedule.TryGetAimedLaunch(cycle, out _, out aim);
+                && schedule.TryGetAimedLaunch(cycle, out moon, out aim);
         }
 
         // Searches on for a parked chain once the clock is where its last search ended: one

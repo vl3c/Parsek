@@ -1026,6 +1026,22 @@ namespace Parsek.Tests
             RecordingStore.AddCommittedInternal(committedParent);
             RecordingStore.AddCommittedTreeForTesting(committedTree);
 
+            // An older event a save bundled before this flight was cut: its piece ends at 200.
+            var older = new Milestone
+            {
+                MilestoneId = "m-older", EndUT = 230.0, Committed = true,
+                Events = new List<GameStateEvent>
+                {
+                    new GameStateEvent
+                    {
+                        ut = 220.0, eventType = GameStateEventType.MilestoneKindAdded,
+                        key = "Kerbin/Docking", detail = "kind=manned",
+                        recordingId = "rec_committed_parent",
+                    },
+                },
+            };
+            MilestoneStore.AddMilestoneForTesting(older);
+
             CommittedTreeRestoreAttempt.ArmCommittedTreeRestoreAttempt(committedTree, "test-arm");
             Assert.True(CommittedTreeRestoreAttempt.HasCommittedTreeRestoreAttempt);
 
@@ -1104,6 +1120,8 @@ namespace Parsek.Tests
                 e => e.key == "attempt-tail-post");
             Assert.Contains(GameStateStore.Events,
                 e => e.key == "attempt-tail-pre");
+            Assert.Contains(older, MilestoneStore.Milestones);
+            Assert.Single(older.Events);
         }
 
         // Fails if: IsCommittedTreeRestoreAttemptTree (the guard the in-flight

@@ -34,6 +34,10 @@ namespace Parsek
             internal Dictionary<string, double> EndUTs;
             internal string ResumedRecordingId;
             internal double ResumeUT = double.NaN;
+            // Events the stores already held at arm time past their recording's cutoff. They
+            // are history whatever their UT says: an event can carry the id of a piece that
+            // ends before it (the flight was cut after the event was filed).
+            internal List<GameStateEvent> StoredPastCutoff;
         }
 
         private static ColdResetState state = new ColdResetState();
@@ -134,6 +138,10 @@ namespace Parsek
                     $"reason={committedTreeRestoreAttemptReason ?? "<none>"}");
             }
 
+            // Read under the context being replaced: what that attempt captured is no history.
+            List<GameStateEvent> stored = CollectStoredEvents(
+                resumeUT, ShouldSuppressCommittedTreeRestoreAttemptEventPersistence);
+
             committedTreeRestoreAttemptTreeId = tree.Id;
             committedTreeRestoreAttemptReason = reason ?? "<unspecified>";
             committedTreeRestoreAttemptRecordingIds =
@@ -151,6 +159,61 @@ namespace Parsek
                 $"cutoffs={committedTreeRestoreAttemptEventCutoffs.Count}, " +
                 $"{resumeSummary}, " +
                 $"reason={committedTreeRestoreAttemptReason})");
+
+            state.StoredPastCutoff = SelectPastCutoff(stored, committedTreeRestoreAttemptEventCutoffs);
+            if (state.StoredPastCutoff.Count > 0)
+                ParsekLog.Info("RecordingStore",
+                    $"Restore attempt history past its recording's cutoff: tree={tree.Id} " +
+                    $"storedEvents={state.StoredPastCutoff.Count.ToString(CultureInfo.InvariantCulture)} " +
+                    "- held since before the attempt, so a discard keeps them");
+        }
+
+        /// <summary>
+        /// True when the stores already held <paramref name="evt"/> when the live attempt was
+        /// armed, although its UT lies past its recording's cutoff. Such an event is committed
+        /// history: the UT cutoff alone must not hand it to the attempt.
+        /// </summary>
+        internal static bool IsStoredBeforeAttempt(GameStateEvent evt)
+        {
+            List<GameStateEvent> stored = state.StoredPastCutoff;
+            if (stored == null)
+                return false;
+            for (int i = 0; i < stored.Count; i++)
+                if (GameStateStore.EventIdentityMatches(evt, stored[i]))
+                    return true;
+            return false;
+        }
+
+        // Every tagged event the live list and the milestone bundles hold. Left out: what
+        // <paramref name="ownedByReplacedAttempt"/> claims, and a live event stamped exactly at
+        // the resume instant, which is an award of the load frame and so the attempt's own (a
+        // bundled one was filed by an earlier save).
+        private static List<GameStateEvent> CollectStoredEvents(
+            double resumeUT, Func<GameStateEvent, bool> ownedByReplacedAttempt)
+        {
+            var result = new List<GameStateEvent>();
+            foreach (GameStateEvent e in GameStateStore.Events)
+            {
+                if (!string.IsNullOrEmpty(e.recordingId) && e.ut != resumeUT && !ownedByReplacedAttempt(e))
+                    result.Add(e);
+            }
+            IReadOnlyList<Milestone> bundles = MilestoneStore.Milestones;
+            for (int i = 0; i < bundles.Count; i++)
+            {
+                foreach (GameStateEvent e in bundles[i].Events)
+                {
+                    if (!string.IsNullOrEmpty(e.recordingId) && !ownedByReplacedAttempt(e))
+                        result.Add(e);
+                }
+            }
+            return result;
+        }
+
+        private static List<GameStateEvent> SelectPastCutoff(
+            List<GameStateEvent> stored, Dictionary<string, double> cutoffs)
+        {
+            return stored.FindAll(e =>
+                cutoffs.TryGetValue(e.recordingId, out double cutoffUT) && e.ut > cutoffUT);
         }
 
         /// <summary>The recording the live attempt resumed, or null (none named at arm).</summary>
@@ -340,6 +403,7 @@ namespace Parsek
             committedTreeRestoreAttemptEndUTs = null;
             committedTreeRestoreAttemptResumedRecordingId = null;
             committedTreeRestoreAttemptResumeUT = double.NaN;
+            state.StoredPastCutoff = null;
         }
 
         /// <summary>
@@ -500,7 +564,7 @@ namespace Parsek
                     recordingId,
                     out double cutoffUT))
             {
-                return evt.ut > cutoffUT;
+                return evt.ut > cutoffUT && !IsStoredBeforeAttempt(evt);
             }
 
             return IsPendingOnlyCommittedTreeRestoreAttemptRecordingId(recordingId);
@@ -600,7 +664,8 @@ namespace Parsek
         /// <summary>
         /// Purges the armed attempt's same-id post-cutoff game-state event tails - the events
         /// <see cref="ShouldSuppressCommittedTreeRestoreAttemptEventPersistence"/> keeps off
-        /// disk while the attempt is armed - keyed by the cutoff map built at arm time. Call
+        /// disk while the attempt is armed - keyed by the cutoff map built at arm time. An event
+        /// the stores held before the attempt stays (<see cref="IsStoredBeforeAttempt"/>). Call
         /// BEFORE <see cref="ClearCommittedTreeRestoreAttempt"/>: the clear nulls that map.
         /// <paramref name="contextLabel"/> is the per-recording reason GameStateStore logs,
         /// <paramref name="warnLabel"/> prefixes the summary line (emitted only when
@@ -631,7 +696,8 @@ namespace Parsek
                 purged += GameStateStore.PurgeEventsForRecordingAfterUT(
                     kvp.Key,
                     kvp.Value,
-                    contextLabel);
+                    contextLabel,
+                    IsStoredBeforeAttempt);
             }
 
             if (purged > 0)

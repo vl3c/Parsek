@@ -41,6 +41,8 @@ namespace Parsek
 
         private GhostPlaybackLogic.LoopUnitSet builtLoopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
 
+        private readonly WatchedRunEnd watchedRunEnd = new WatchedRunEnd();
+
         private readonly List<RecordingAnchorCandidate> cachedGhostRecordingAnchorCandidates =
             new List<RecordingAnchorCandidate>();
 
@@ -3015,8 +3017,14 @@ namespace Parsek
                 "Flight", signature, builtLoopUnits, rows, unioned, routeSelectUT);
             // Publish the LIVE view: a unit before its first loop instance is left out, so its
             // members play their first run as ordinary recordings (operator ruling 2026-09-24).
-            host.cachedLoopUnits = MissionLoopUnitBuilder.ResolveLiveUnits(
-                "Flight", builtLoopUnits, host.cachedLoopUnits, routeSelectUT, rows, unioned);
+            GhostPlaybackLogic.LoopUnitSet live = MissionLoopUnitBuilder.ResolveLiveUnits(
+                "Flight", builtLoopUnits, watchedRunEnd.Live ?? host.cachedLoopUnits, routeSelectUT, rows, unioned);
+            // The watch has its end of the run also when the next launch is held and the unit is no longer live.
+            int watchedRow = host.watchMode?.WatchedRecordingIndex ?? -1;
+            host.cachedLoopUnits = watchedRunEnd.Publish(builtLoopUnits, live, host.cachedLoopUnits,
+                watchedRow < 0 ? null : MissionLoopUnitBuilder.WaitingOwners(builtLoopUnits, unioned, routeSelectUT),
+                watchedRow < 0 ? -1 : host.engine.LoopClockOwnerOf(watchedRow, rows),
+                watchedRow < 0 ? -1L : host.watchMode.WatchedLaunch, routeSelectUT);
             LoopTails.Show(host.cachedLoopUnits);
             host.engine.SetLoopUnits(host.cachedLoopUnits);
 

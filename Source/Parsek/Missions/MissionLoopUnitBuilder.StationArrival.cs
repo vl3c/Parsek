@@ -138,7 +138,7 @@ namespace Parsek
             IReadOnlyList<Recording> committed = request.Committed;
             var members = request.MemberIndices.FindAll(m => m >= 0 && m < committed.Count && committed[m] != null).ConvertAll(m => committed[m]);
             if (!SurfaceCoupledBodiesOf(
-                    members, CollectLoopRiders(committed, request.MemberIndices, request.Tree), request.MemberIndices, committed,
+                    members, CollectLoopRiders(request), request.MemberIndices, committed,
                     planet).Contains(planet))
                 return false;
             StationLap lap = LapToTurnTo(request, read, true);
@@ -169,7 +169,7 @@ namespace Parsek
             string planet = read.Meeting.BodyName;
             double dockUT = stay.DockUT;
             IReadOnlyList<Recording> committed = request.Committed;
-            List<Recording> flown = CollectLoopRiders(committed, request.MemberIndices, request.Tree);
+            List<Recording> flown = CollectLoopRiders(request);
             foreach (int m in request.MemberIndices)
                 if (m >= 0 && m < committed.Count && committed[m] != null)
                     flown.Add(committed[m]);

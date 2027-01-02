@@ -2498,17 +2498,26 @@ namespace Parsek
             return state;
         }
 
-        /// <summary>The follow reads the ghost between two frames: one that has left its wait since is no longer stamped
-        /// with it.</summary>
-        internal void LeaveWaitForFarWatch(int index, Recording rec, double playbackUT)
+        /// <summary>The follow reads the ghost between two frames: its stamps are brought to this tick, and one that has
+        /// left its wait since is no longer stamped with it.</summary>
+        internal void StampTickForFarWatch(int index, Recording rec, double playbackUT)
         {
             GhostPlaybackState state = WatchedGhostStateForFarWatch(index);
-            if (GhostPlaybackLogic.LeaveWaitBetweenFrames(state, index, PlaybackTrajectoryForFarWatch(index, rec),
-                    Planetarium.GetUniversalTime(), playbackUT, cachedLoopUnits))
+            IPlaybackTrajectory traj = PlaybackTrajectoryForFarWatch(index, rec);
+            double liveUT = Planetarium.GetUniversalTime();
+            bool left = GhostPlaybackLogic.LeaveWaitBetweenFrames(state, index, traj, liveUT, playbackUT, cachedLoopUnits);
+            GhostPlaybackLogic.StampForTick(state, index, traj, liveUT, playbackUT, cachedLoopUnits);
+            if (left)
                 ParsekLog.Verbose("FarWatch", string.Format(System.Globalization.CultureInfo.InvariantCulture,
                     "follow leaves the wait before the frame does rec=#{0} replayUT={1:F2} shiftS={2:F1}",
                     index, playbackUT, state.bodyFixedShiftSeconds));
         }
+
+        /// <summary>The newest launch of the loop that draws <paramref name="index"/> on this physics tick, -1 for none
+        /// (<see cref="GhostPlaybackEngine.NewestLaunchOf"/>).</summary>
+        internal long NewestLaunchForFarWatch(int index)
+            => engine == null ? -1 : engine.NewestLaunchOf(index, PlaybackRows.All, Planetarium.GetUniversalTime(),
+                ParsekSettings.Current?.autoLoopIntervalSeconds ?? LoopTiming.DefaultLoopIntervalSeconds);
 
         private GhostPlaybackState FindWatchedOverlapCopyForFarWatch(int index)
         {

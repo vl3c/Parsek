@@ -431,7 +431,7 @@ namespace Parsek.Tests
             Assert.False(route.Settings.TimesLoneStation);
             // What 1.0.7 changed: for loops all of it, for a route from its date on what is about the path flown; nothing for a
             // run that left on the clock of 1.0.6.
-            bool[] PathOf107(LaunchSettings s) => new[] { s.KeepsEarlyBurns, s.KnowsLoneStands, s.CountsLapsAsFlown };
+            bool[] PathOf107(LaunchSettings s) => new[] { s.KeepsEarlyBurns, s.LeavesOutStagesNotDrawn, s.KnowsLoneStands, s.CountsLapsAsFlown };
             bool[] LoopOf107(LaunchSettings s) => new[] { s.UntouchedFliesOneShip, s.LeavesOutOwnShips };
             Assert.All(PathOf107(loop.Settings).Concat(LoopOf107(loop.Settings)), Assert.True);
             route.Mission.LoopRules107FromUT = 1.0;
