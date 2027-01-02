@@ -20826,7 +20826,8 @@ class CheatTeleportSourceSyncTests(unittest.TestCase):
         self.assertIn('internal const string BodyKey = "%s";' % hlib.CHEATTELEPORT_BODY_KEY, text)
         self.assertIn('internal const string SmaKey = "%s";' % hlib.CHEATTELEPORT_SMA_KEY, text)
         self.assertIn('internal const string ConfirmKey = "%s";' % hlib.CHEATTELEPORT_CONFIRM_KEY, text)
-        self.assertEqual(("orbit", "orbit-direct"), hlib.CHEATTELEPORT_OPS)
+        self.assertEqual(("orbit", "orbit-direct", "escape-direct"), hlib.CHEATTELEPORT_OPS)
+        self.assertIn('internal const string DirectEscapeOp = "%s";' % hlib.CHEATTELEPORT_ESCAPE_OP, text)
         self.assertIn('internal const string DirectOrbitOp = "%s";' % hlib.CHEATTELEPORT_DIRECT_OP, text)
         self.assertEqual((hlib.CHEATTELEPORT_OP_KEY, hlib.CHEATTELEPORT_BODY_KEY,
                           hlib.CHEATTELEPORT_SMA_KEY, hlib.CHEATTELEPORT_CONFIRM_KEY),
@@ -20891,6 +20892,9 @@ class CheatTeleportSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(0, {"op": "orbit-direct", "body": "Mun", "sma": "300000", "confirm": "0"}))
         self.assertIn("cheatteleport-confirm-arg-invalid",
                       v(0, {"op": "orbit-direct", "body": "Mun", "sma": "300000", "confirm": "1"})[0])
+        self.assertEqual([], v(0, {"op": "escape-direct", "body": "Sun", "sma": "12500000000"}))
+        self.assertIn("cheatteleport-confirm-arg-invalid",
+                      v(0, {"op": "escape-direct", "body": "Sun", "sma": "12500000000", "confirm": "1"})[0])
         errs = v(0, {"op": "orbit", "body": "Kerbin", "sma": "1", "ecc": "0.1"})
         self.assertEqual(1, len(errs), errs)
         self.assertIn("silently ignored", errs[0])
