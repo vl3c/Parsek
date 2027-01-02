@@ -1359,7 +1359,7 @@ namespace Parsek
                 currentUT,
                 chains,
                 timelineInactiveIds);
-            if (!needsSpawn)
+            if (!needsSpawn || VesselSpawner.WaitsForNextAsk(rec))
                 return false;
 
             // BUG-B: in the unconditional per-frame Tracking Station lifecycle, do NOT
@@ -1473,8 +1473,17 @@ namespace Parsek
             // tip's result. It is replaced by the tip snapshot instead of adopted (same pid) or
             // left beside the tip (the tip got a new pid on undock).
             StaleVesselReplacement staleReplacement = ChainTipStaleVessel.TryReplaceStaleLiveVessel(
-                rec, chains, "TRACKSTATION", index);
-            bool replacedStaleVessel = staleReplacement != null;
+                rec, chains, "TRACKSTATION", index, askPlace: () =>
+                {
+                    if (TrackingStationSpawnOverrideForTesting != null) ChainTipStaleVessel.StopAtFreePlace(rec);
+                    else VesselSpawner.SpawnOrRecoverIfTooClose(rec, index, preserveIdentity: true);
+                });
+            bool tipDoesNotCome = staleReplacement != null && staleReplacement.TipDoesNotCome;
+            if (tipDoesNotCome && !rec.VesselSpawned)
+                return;
+            bool replacedStaleVessel = staleReplacement != null && !tipDoesNotCome;
+            if (tipDoesNotCome)
+                alreadyMaterialized = false; // the live vessel is not the tip's result
             if (replacedStaleVessel)
             {
                 realVesselExists = rec.VesselPersistentId != 0
@@ -1534,7 +1543,8 @@ namespace Parsek
                 !string.IsNullOrEmpty(rec.ChainId) && RecordingChainQueries.IsChainLooping(rec.ChainId));
             try
             {
-                if (TrackingStationSpawnOverrideForTesting != null)
+                if (tipDoesNotCome) { } // settled without a vessel: only its ghost goes, below
+                else if (TrackingStationSpawnOverrideForTesting != null)
                     TrackingStationSpawnOverrideForTesting(rec, index, preserveIdentity);
                 else
                     VesselSpawner.SpawnOrRecoverIfTooClose(rec, index, preserveIdentity);

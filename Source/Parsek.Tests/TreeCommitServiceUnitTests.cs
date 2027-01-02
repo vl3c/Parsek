@@ -753,8 +753,6 @@ namespace Parsek.Tests
                 (Action<Recording>)(r => r.CollisionBlockCount = 7), (Func<Recording, object>)(r => r.CollisionBlockCount) };
             yield return new object[] { "SpawnAbandoned",
                 (Action<Recording>)(r => r.SpawnAbandoned = true), (Func<Recording, object>)(r => r.SpawnAbandoned) };
-            yield return new object[] { "WalkbackExhausted",
-                (Action<Recording>)(r => r.WalkbackExhausted = true), (Func<Recording, object>)(r => r.WalkbackExhausted) };
             yield return new object[] { "DuplicateBlockerRecovered",
                 (Action<Recording>)(r => r.DuplicateBlockerRecovered = true),
                 (Func<Recording, object>)(r => r.DuplicateBlockerRecovered) };

@@ -777,6 +777,7 @@ reason = "the runtime read of the game's launch sites and its cache"
 cachedRuntimeCircles = "process: a cache of site positions keyed on the home center's version and the site list's version, dropped at the main menu"
 cachedRuntimeCirclesHomeVersion = "process: a version key of cachedRuntimeCircles, dropped with it"
 cachedRuntimeCirclesListVersion = "process: a version key of cachedRuntimeCircles, dropped with it"
+LowerLevelRunwayStarts = "process: a constant table of stock positions, never written"
 
 [[type]]
 name = "Parsek.LaunchSiteRegistry"
@@ -1339,10 +1340,20 @@ reason = "the unfinished-flight seal dialog"
 DialogLockActiveForTesting = "scoped: mirrors the seal dialog's input lock; LockInput sets it when the dialog opens and ClearLock clears it when the dialog closes"
 
 [[type]]
+name = "Parsek.NotInTheWay"
+reason = "ships a place check leaves out"
+[type.fields]
+beside = "scoped: what stood beside the held ship whose own place is asked about; set and restored inside one call of Without"
+leaving = "scoped: the live vessels a chain tip replacement takes out; set before the tip's place is asked for and cleared when the replacement ends, all in one call of one spawn site"
+
+[[type]]
 name = "Parsek.ChainTipStaleVessel"
 reason = "chain-tip stale vessel replacement"
 [type.fields]
 ChainWalksForTesting = "process: instrumentation counter TryReplaceStaleLiveVessel increments; only tests reset and read it"
+leavingFor = "scoped: the tip whose replacement runs; set before its place is asked for and cleared when the replacement ends, all in one call of one spawn site"
+askingOnly = "scoped: true only while the site's spawn body runs as a question"
+placeFound = "scoped: the answer of that question"
 
 [[type]]
 name = "Parsek.Display.GhostTrajectoryPolylineRenderer"
@@ -1918,6 +1929,11 @@ name = "Parsek.VesselSpawner"
 reason = "only the missing-parts message latch is tagged"
 [type.fields]
 missingPartsAnnounced = "process: recording ids whose missing parts the player was told about; the installed parts change only with a game restart, so the message is once per ship and game start"
+
+[[type]]
+name = "Parsek.SpawnPlaceWait"
+default = "process"
+reason = "when a ship that waits for its place was last asked about, in real time of this process: an entry left by another save only delays one question by at most 5 seconds; and the ships whose unknown place the log has named"
 
 [[type]]
 name = "Parsek.StandingShipCapture"

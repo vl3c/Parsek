@@ -80,7 +80,7 @@ namespace Parsek.Tests.SaveRoundTrip
             .NotPersisted("marks a transient serializer-only Recording, never a stored one",
                 "IsDetachedSyntheticSnapshot")
             .NotPersisted(SpawnRetryState,
-                "SpawnAttempts", "CollisionBlockCount", "SpawnAbandoned", "WalkbackExhausted",
+                "SpawnAttempts", "CollisionBlockCount", "SpawnAbandoned",
                 "DuplicateBlockerRecovered", "TerminalSpawnSafetyDeferred")
             .NotPersisted(SpawnSafetyVerdict,
                 "TerminalSpawnSafetyReason", "TerminalSpawnSafetyDecisionUT", "TerminalSpawnNextAttemptUT",

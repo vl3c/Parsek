@@ -1651,7 +1651,7 @@ namespace Parsek
                 bool rewatchHold = IsHeldForRewatchHandOver(info.recordingId, index, ref holdRestarts);
 
                 bool spawnBlockedChainTip = index >= 0 && index < committed.Count
-                    && IsSpawnBlockedChainTipForHold(committed[index]);
+                    && WaitsForItsPlaceForHold(committed[index]);
                 bool holdForWarpWatch = ShouldHoldWatchedGhostForWarp(
                     warpActive,
                     index,
@@ -1666,7 +1666,8 @@ namespace Parsek
                     currentUT,
                     spawnBlockedChainTip,
                     holdForWarpWatch,
-                    rewatchHold || TimeJumpManager.IsSpawnDeferredForPendingPlacement(info.recordingId));
+                    rewatchHold || TimeJumpManager.IsSpawnDeferredForPendingPlacement(info.recordingId)
+                        || (index >= 0 && index < committed.Count && WaitsForNextAskForHold(committed[index])));
                 if (holdForWarpWatch && decision == HeldGhostAction.Hold)
                 {
                     ParsekLog.VerboseRateLimited("Policy",
@@ -1708,6 +1709,8 @@ namespace Parsek
                             if (toRelease == null) toRelease = new List<KeyValuePair<int, string>>();
                             toRelease.Add(new KeyValuePair<int, string>(index, "held-spawn-succeeded"));
                         }
+                        else if (WaitEndedWithoutShip(spawnBlockedChainTip, committed[index]))
+                            (holdRestarts ?? (holdRestarts = new List<int>())).Add(index);
                         break;
 
                     case HeldGhostAction.ReleaseSpawned:
@@ -1905,6 +1908,8 @@ namespace Parsek
                 }
 
                 bool rewatchHold = IsHeldForRewatchHandOver(id, id, ref holdRestarts);
+                // Its blocker can move away at any time: the ship comes when the place is free (13.5).
+                bool waited = index >= 0 && WaitsForItsPlaceForHold(committed[index]);
 
                 HeldGhostAction decision = index < 0
                     ? HeldGhostAction.InvalidIndex
@@ -1913,11 +1918,11 @@ namespace Parsek
                         HeldGhostRetryIntervalSeconds,
                         timelineInactiveIds,
                         currentUT,
-                        // Its blocker can move away at any time: the ship comes when the place is free (13.5).
-                        spawnBlockedChainTip: IsSpawnBlockedChainTipForHold(committed[index]),
+                        spawnBlockedChainTip: waited,
                         holdForWarpWatch: false,
                         spawnDeferredForPlacement: rewatchHold
-                            || TimeJumpManager.IsSpawnDeferredForPendingPlacement(id));
+                            || TimeJumpManager.IsSpawnDeferredForPendingPlacement(id)
+                            || WaitsForNextAskForHold(committed[index]));
 
                 if (decision == HeldGhostAction.RetrySpawn && warpActive)
                 {
@@ -1950,6 +1955,8 @@ namespace Parsek
                         {
                             if (retried == null) retried = new List<string>();
                             retried.Add(id);
+                            if (WaitEndedWithoutShip(waited, committed[index]))
+                                (holdRestarts ?? (holdRestarts = new List<string>())).Add(id);
                         }
                         break;
                     case HeldGhostAction.Hold:
@@ -2004,6 +2011,22 @@ namespace Parsek
         {
             return GhostPlaybackEngine.IsAnyWarpActiveFromGlobals();
         }
+
+        /// <summary>
+        /// The place of the ship is taken, so its ghost stays for as long as that takes (design 13.5): a
+        /// blocked chain tip, or any other end (<see cref="VesselSpawner.WaitsForItsPlace"/>).
+        /// </summary>
+        private bool WaitsForItsPlaceForHold(Recording rec)
+            => IsSpawnBlockedChainTipForHold(rec) || VesselSpawner.WaitsForItsPlace(rec);
+
+        /// <summary>The place was free at last and the spawn failed all the same: the time after which a
+        /// failing spawn is given up counts from now, not from the start of the wait.</summary>
+        private bool WaitEndedWithoutShip(bool waited, Recording rec)
+            => waited && !rec.VesselSpawned && !WaitsForItsPlaceForHold(rec);
+
+        /// <summary>It waits, and it is too early to ask again (<see cref="SpawnPlaceWait"/>).</summary>
+        private bool WaitsForNextAskForHold(Recording rec)
+            => WaitsForItsPlaceForHold(rec) && !SpawnPlaceWait.IsDue(rec.RecordingId);
 
         /// <summary>
         /// True when the held recording is the tip of an active ghost chain whose spawn is

@@ -217,6 +217,7 @@ namespace Parsek.Tests.SaveRoundTrip
                 NestedSpecs = () => new[]
                 {
                     new FieldSpec(typeof(RewindVesselHold.Hold)).Fill("Snapshot", () => VesselNode())
+                        .Fill("Beside", () => new List<CapturedWorldVessel> { RewindVesselHold.PlaceOf(BesideNode()) })
                         .NotPersisted("whether the hold misses parts of this install, asked again by every scan", "WaitsForParts")
                         .NotPersisted("a mark for the one load that brings the hold over: written by the splice alone, never by a game save", "InLandedSave", "Carried"),
                     new FieldSpec(typeof(ReFlyHoldEntry))
@@ -479,6 +480,19 @@ namespace Parsek.Tests.SaveRoundTrip
         }
 
         /// <summary>A held vessel's snapshot is saved as a VESSEL child and read back by that name.</summary>
+        private static ConfigNode BesideNode()
+        {
+            var n = new ConfigNode("VESSEL");
+            n.AddValue("persistentId", "77");
+            n.AddValue("pid", "77777777777777777777777777777777");
+            n.AddValue("sit", "LANDED");
+            n.AddValue("lat", "1.5");
+            n.AddValue("lon", "-70.25");
+            n.AddValue("rot", "0,0,0,1");
+            n.AddNode("ORBIT").AddValue("REF", "1");
+            return n;
+        }
+
         private static ConfigNode VesselNode()
         {
             var n = new ConfigNode(RewindVesselHold.SnapshotNodeName);

@@ -135,7 +135,7 @@ pairs = [
 [[backward]]
 edge = "Ghost -> Controllers"
 layers = "features -> entry"
-count = 42
+count = 43
 pairs = [
     "ClaimedVesselForGhosting -> IClaimedVesselRemovalTarget",
     "GhostChainWalker -> ParsekScenario",
@@ -175,6 +175,7 @@ pairs = [
     "VesselGhoster -> ClaimedVesselRemoval",
     "VesselGhoster -> IClaimedVesselRemovalTarget",
     "VesselGhoster -> LiveClaimedVesselRemovalTarget",
+    "VesselGhoster -> SurfaceSpawnPlace",
     "VesselGhoster -> TerminalOrbitDeferredSpawnState",
     "VesselGhoster -> TerminalOrbitSpawnSafety",
     "VesselGhoster -> TerminalOrbitSpawnSafetyDecision",

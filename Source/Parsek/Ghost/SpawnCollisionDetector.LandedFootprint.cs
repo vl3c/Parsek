@@ -37,12 +37,23 @@ namespace Parsek
         /// </summary>
         public bool? TakesPlace;
 
+        /// <summary>
+        /// Wreckage or a kerbal of known size: only the ground it covers keeps a ship away, not the
+        /// separation between root parts. A field of wreckage would push a ship far off otherwise.
+        /// </summary>
+        public bool BySizeOnly;
+
+        /// <summary>Its name and pid, for the log.</summary>
+        public string Who;
+
         public LandedSpot(double lat, double lon, LandedFootprint footprint = default, bool? takesPlace = null)
         {
             TakesPlace = takesPlace;
             Lat = lat;
             Lon = lon;
             Footprint = footprint;
+            BySizeOnly = false;
+            Who = null;
         }
     }
 

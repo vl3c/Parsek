@@ -146,20 +146,34 @@ namespace Parsek.Tests
         {
             var chain = MakeChain(100, "tip-rec");
 
-            VesselGhoster.MarkSpawnBlocked(chain, 17150.0, 3.5f);
+            float now = 10f;
+            SpawnPlaceWait.RealTimeOverrideForTesting = () => now;
+            SpawnPlaceWait.VesselCountOverrideForTesting = () => 3;
+            try
+            {
+                VesselGhoster.MarkSpawnBlocked(chain, 17150.0, 3.5f);
+                // And it is asked about again like every other ship whose place is taken.
+                now += 4f;
+                Assert.False(SpawnPlaceWait.IsDue("tip-rec"));
+                now += 1f;
+                Assert.True(SpawnPlaceWait.IsDue("tip-rec"));
+            }
+            finally { SpawnPlaceWait.ResetForTesting(); }
 
             Assert.True(chain.SpawnBlocked);
             Assert.Equal(17150.0, chain.BlockedSinceUT);
             Assert.Equal(3.5f, chain.BlockedInitialDistance);
-            // The blocked-recheck path hands the stamp to the 5 s walkback timeout
-            // (stationary blocker): not yet at +4 s, due at +5 s.
+            // The blocked-recheck path hands the stamp to the walkback timeout (stationary
+            // blocker): not at a question asked early because a vessel left, due at the next one.
+            Assert.True(VesselGhoster.WalkbackAfterSeconds < SpawnPlaceWait.RetrySeconds);
             Assert.False(SpawnCollisionDetector.ShouldTriggerWalkback(
-                chain.BlockedSinceUT, 17154.0, 5.0, 0f, 1.0f));
+                chain.BlockedSinceUT, 17151.0, VesselGhoster.WalkbackAfterSeconds, 0f, 1.0f));
             Assert.True(SpawnCollisionDetector.ShouldTriggerWalkback(
-                chain.BlockedSinceUT, 17155.0, 5.0, 0f, 1.0f));
+                chain.BlockedSinceUT, 17155.0, VesselGhoster.WalkbackAfterSeconds, 0f, 1.0f));
 
+            // The taken place, and the respawn from the snapshot that waits for its own.
             Assert.Equal(
-                1,
+                2,
                 ILCallSet.CallCount(
                     ILCallSet.Method(typeof(VesselGhoster), "SpawnAtChainTip"),
                     typeof(VesselGhoster), "MarkSpawnBlocked"));

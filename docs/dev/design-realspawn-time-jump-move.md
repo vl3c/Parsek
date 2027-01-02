@@ -256,8 +256,9 @@ local frame are unchanged. The slide is logged with the distance (`Placement spa
 **The check at the spawn reads the same shape.** An orbit spawn on its recorded spot is tested by the
 station's own parts with 1 m (`CheckRecordedPlace`), less than the 2 m of the click, so a place the
 click left clear is not moved by the spawn. Another spot along the orbit, tried when the recorded one is
-taken, keeps 5 m. A ship held by a rewind comes back with no check of its own; there the slide is
-the only guard.
+taken, keeps 5 m. A ship that is not loaded is read the same way, from its saved parts in the attitude
+it has (2027-01-02). A ship held by a rewind is asked about like the others before it comes back
+(recorder design 13.4).
 
 Known limit: a mod's panel that gives stock no size for its open state is read at the size of its
 prefab on the reference's side.

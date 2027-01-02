@@ -32,8 +32,6 @@ namespace Parsek
 
         private float spawnWarpWatchArmedRealtime;
 
-        private bool spawnWarpWatchWalkbackAtArm;
-
         private int spawnWarpWatchCollisionCountAtArm;
 
         private const float ProximityCheckIntervalSec = 1.5f;
@@ -410,7 +408,8 @@ namespace Parsek
                         : NextUseOfChainShip(pid, launchGuid, info.snapshot, claim.FirstClaimUT, currentUT),
                     Evidence = RewindVesselHold.EvidenceChain,
                 },
-                info.vesselName, info.snapshot, currentUT, "flight-chain-feed", VesselSpawner.SeatWhoFlewInAHold);
+                info.vesselName, info.snapshot, currentUT, "flight-chain-feed", VesselSpawner.SeatWhoFlewInAHold,
+                RewindVesselHold.ReadWorldNow);
         }
 
         // A chain names the first use of the ship only. When that is over and the ship stood in the world all
@@ -1161,6 +1160,11 @@ namespace Parsek
                         ParsekLog.Warn("Flight",
                             $"SpawnTreeLeaves: abandoned leaf '{leaf.VesselName}' without a spawned vessel");
                     }
+                    else if (VesselSpawner.WaitsForItsPlace(leaf))
+                    {
+                        ParsekLog.Info("Flight",
+                            $"SpawnTreeLeaves: leaf '{leaf.VesselName}' waits for its place; its end spawn asks again");
+                    }
                     else
                     {
                         ParsekLog.Warn("Flight", $"SpawnTreeLeaves: failed to spawn leaf '{leaf.VesselName}'");
@@ -1635,7 +1639,14 @@ namespace Parsek
                     rec,
                     "FLIGHT",
                     index,
-                    allowExistingSourceDuplicate);
+                    allowExistingSourceDuplicate,
+                    askPlace: () =>
+                    {
+                        if (ParsekFlight.LeafSpawnOverrideForTesting != null) ChainTipStaleVessel.StopAtFreePlace(rec);
+                        else VesselSpawner.SpawnOrRecoverIfTooClose(rec, index, preserveIdentity: true);
+                    });
+                if (staleReplacement != null && staleReplacement.TipDoesNotCome)
+                    return;
                 bool replacedStaleVessel = staleReplacement != null;
                 // Map icons step 9: the target and map focus on this ghost's map vessel move to
                 // the vessel the spawn creates (the ghost is torn down after the spawn).
@@ -1967,7 +1978,6 @@ namespace Parsek
             spawnWarpWatchVesselName = rec.VesselName;
             spawnWarpWatchTargetUT = targetUT;
             spawnWarpWatchArmedRealtime = Time.realtimeSinceStartup;
-            spawnWarpWatchWalkbackAtArm = rec.WalkbackExhausted;
             spawnWarpWatchCollisionCountAtArm = rec.CollisionBlockCount;
             ParsekLog.Info("Flight",
                 string.Format(CultureInfo.InvariantCulture,
@@ -1991,7 +2001,7 @@ namespace Parsek
             GhostChain chain = rec != null ? ParsekFlight.FindChainTipForRecording(host.activeGhostChains, rec) : null;
             SpawnWarpOutcomeInput input = ParsekFlight.BuildSpawnWarpOutcomeInput(
                 rec, spawnWarpWatchTargetUT, elapsed, chain != null && chain.SpawnBlocked,
-                spawnWarpWatchWalkbackAtArm, spawnWarpWatchCollisionCountAtArm);
+                spawnWarpWatchCollisionCountAtArm);
             SpawnWarpOutcome outcome = SpawnWarpOutcomeWatch.Evaluate(
                 input, SpawnControlUI.FormatRowDate);
             if (!SpawnWarpOutcomeWatch.IsResolved(outcome.Kind))

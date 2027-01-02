@@ -3277,6 +3277,7 @@ namespace Parsek
                     currentUT: currentUT,
                     recordingEndUT: rec.EndUT,
                     alreadyAttempted: attempted)
+                || VesselSpawner.WaitsForNextAsk(rec)
                 || (!attempted && WaitsForDamageAtKsc(recIdx, rec, currentUT)))
                 return;
 
@@ -3323,8 +3324,8 @@ namespace Parsek
         /// <summary>
         /// Attempt to spawn a real vessel when a recording's ghost reaches end-of-timeline
         /// at KSC. Uses the same eligibility checks as Flight scene but simplified:
-        /// no active chain concept, no collision detection (vessels are unloaded at KSC),
-        /// no deferred spawn queue (no warp concern — KSC spawns are one-shot).
+        /// no active chain concept, no deferred spawn queue (no warp concern: a KSC spawn is tried
+        /// once, and again only while the ship waits for its taken place).
         /// The spawned vessel will appear in Tracking Station and persist in the save,
         /// but won't be loaded/physical at KSC (no physics range). Bug #99.
         /// </summary>
@@ -3355,9 +3356,8 @@ namespace Parsek
                 && WaitsForDamageAtKsc(recIdx, rec, Planetarium.GetUniversalTime()))
                 return;
 
-            // Dedup: only attempt once per recording per scene session.
             // No logging — this fires every frame for every past-end recording (O(N*fps)).
-            if (rec.RecordingId != null && !kscSpawnAttempted.Add(rec.RecordingId))
+            if (!TakeEndSpawnTurn(rec, kscSpawnAttempted))
                 return;
 
             // Use the KSC-specific eligibility check
@@ -3387,6 +3387,22 @@ namespace Parsek
                     "KSCSpawn", "SPACECENTER", recIdx, rec, Planetarium.GetUniversalTime(), true);
 
             RunKscEndSpawn(rec, recIdx);
+            GiveTurnBackWhileItWaits(rec, kscSpawnAttempted);
+        }
+
+        /// <summary>
+        /// May the end spawn of <paramref name="rec"/> run now? Once per recording and scene
+        /// (<paramref name="attempted"/>), and a ship whose place is taken more than once, but not every
+        /// frame (<see cref="SpawnPlaceWait"/>).
+        /// </summary>
+        internal static bool TakeEndSpawnTurn(Recording rec, HashSet<string> attempted)
+            => !VesselSpawner.WaitsForNextAsk(rec) && (rec.RecordingId == null || attempted.Add(rec.RecordingId));
+
+        /// <summary>After the spawn ran: a ship that waits for its place has not had its one turn.</summary>
+        internal static void GiveTurnBackWhileItWaits(Recording rec, HashSet<string> attempted)
+        {
+            if (VesselSpawner.WaitsForItsPlace(rec) && rec.RecordingId != null)
+                attempted.Remove(rec.RecordingId);
         }
 
         /// <summary>Test seam replacing the Space Center end-spawn body (rec, recIdx, replacement in progress or null).</summary>
@@ -3396,7 +3412,7 @@ namespace Parsek
         /// The Space Center end spawn with the Ghost Chain Rule around it: a live vessel with a
         /// chain's claimed pid after a rewind to before the chain's tip is the claimed vessel in
         /// its pre-claim form, so it is replaced by the tip (spawned with its identity preserved),
-        /// never adopted or left beside it. The finally completes the replacement on every exit
+        /// never adopted or left beside it, once the tip has a free place. The finally completes the replacement on every exit
         /// (a spawn, an early return, an exception): a tip that spawned no vessel puts the removed
         /// vessel back.
         /// </summary>
@@ -3408,7 +3424,13 @@ namespace Parsek
                 if (VesselSpawner.TryHoldEndSpawnForMissingParts(rec, recIdx, "SPACECENTER"))
                     return;
                 staleReplacement = ChainTipStaleVessel.TryReplaceStaleSourceBeforeSpawn(
-                    rec, "SPACECENTER", recIdx);
+                    rec, "SPACECENTER", recIdx, askPlace: () =>
+                    {
+                        if (KscEndSpawnBodyOverrideForTesting != null) ChainTipStaleVessel.StopAtFreePlace(rec);
+                        else SpawnAtKscEnd(rec, recIdx, replacedStaleVessel: true);
+                    });
+                if (staleReplacement != null && staleReplacement.TipDoesNotCome)
+                    return;
                 if (KscEndSpawnBodyOverrideForTesting != null)
                     KscEndSpawnBodyOverrideForTesting(rec, recIdx, staleReplacement);
                 else
@@ -3500,6 +3522,7 @@ namespace Parsek
             Vector3d spawnVelocity = Vector3d.zero;
             Orbit orbitalSpawnOrbit = null;
             bool haveResolvedSpawnState = false;
+            bool placeAsked = false;
             Quaternion? groundTurn = null;
 
             if (lastPt.HasValue)
@@ -3556,12 +3579,11 @@ namespace Parsek
                 // stack on top of each other, then explode when the player loads them into
                 // physics. Nudge the new spawn clear of existing same-body landed protos
                 // BEFORE the snapshot apply so both the SpawnAtPosition and the fallback
-                // RespawnVessel paths use the corrected position. Skipped for EVA (EVAs
-                // intentionally overlap their parent) and for recorded-terminal-orbit spawns.
-                if (!isEva
-                    && !useRecordedTerminalOrbit
-                    && body != null
-                    && VesselSpawner.IsSurfaceTerminal(rec.TerminalStateValue))
+                // RespawnVessel paths use the corrected position. A standing kerbal is checked
+                // too, his own ship exempt. Skipped for recorded-terminal-orbit spawns.
+                if (body != null
+                    && VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(
+                        useRecordedTerminalOrbit, rec.TerminalStateValue))
                 {
                     // excludePid=0: at this point the recording is NOT yet materialized
                     // (ShouldSpawnAtKscEnd already rejected already-spawned recordings),
@@ -3579,6 +3601,12 @@ namespace Parsek
                         rec, recIdx, body, spawnSnapshot, spawnLat, spawnLon, spawnAlt,
                         includeLoadedVessels: true, site: "ksc-de-overlap", existingCount: out int existingLanded);
                     SpawnCollisionDetector.DeOverlapResult deOverlap = place.Spot;
+                    placeAsked = true;
+                    if (deOverlap.Exhausted)
+                    {
+                        VesselSpawner.WaitForItsPlace(rec, recIdx, "ships around it", "no clear spot beside its place");
+                        return;
+                    }
                     if (deOverlap.Nudged)
                     {
                         // The ground at the new spot is higher or lower: a Landed ship moves
@@ -3590,7 +3618,7 @@ namespace Parsek
                             $"nearest now={deOverlap.NearestBlockerMeters.ToString("F1", CultureInfo.InvariantCulture)}m, " +
                             $"min={SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters.ToString("F0", CultureInfo.InvariantCulture)}m" +
                             (deOverlap.NudgedForSize ? ", ships' size" : "") +
-                            (deOverlap.Exhausted ? ", spiral-exhausted" : "") + ") " +
+                            ") " +
                             $"lat {spawnLat.ToString("F6", CultureInfo.InvariantCulture)}->{deOverlap.Latitude.ToString("F6", CultureInfo.InvariantCulture)} " +
                             $"lon {spawnLon.ToString("F6", CultureInfo.InvariantCulture)}->{deOverlap.Longitude.ToString("F6", CultureInfo.InvariantCulture)} " +
                             $"alt {spawnAlt.ToString("F1", CultureInfo.InvariantCulture)}->{place.Altitude.ToString("F1", CultureInfo.InvariantCulture)}");
@@ -3605,6 +3633,13 @@ namespace Parsek
                             $"De-overlap for #{recIdx} \"{rec.VesselName}\": clear " +
                             $"(existing landed={existingLanded}, {VesselSpawner.FormatClearDistance(deOverlap)})");
                     }
+                }
+                else if (body != null)
+                {
+                    if (!VesselSpawner.TakePlaceOffTheGround(rec, recIdx, body, spawnSnapshot, spawnUT, "ksc-spawn",
+                            ref orbitalSpawnOrbit, ref spawnVelocity, ref spawnLat, ref spawnLon, ref spawnAlt))
+                        return;
+                    placeAsked = true;
                 }
 
                 if (isEva)
@@ -3650,6 +3685,9 @@ namespace Parsek
                         groundTurn: groundTurn);
                 }
             }
+
+            if (placeAsked && ChainTipStaleVessel.StopAtFreePlace(rec))
+                return;
 
             // An EVA kerbal who died in an uninstall gap stays dead (owner ruling 8).
             if (isEva && VesselSpawner.TryAbandonEvaSpawnForGapDeadKerbal(rec, "KSC eva #" + recIdx))
@@ -3743,6 +3781,12 @@ namespace Parsek
                     return;
                 }
 
+                // The snapshot carries the place asked for above, except an orbital end's own orbit.
+                if ((!placeAsked || orbitalSpawnOrbit != null)
+                    && !VesselSpawner.TakeCopyPlace(rec, recIdx, ref validatedSpawnSnapshot, "ksc-snapshot-place"))
+                    return;
+                if (ChainTipStaleVessel.StopAtFreePlace(rec))
+                    return;
                 spawnSnapshot = validatedSpawnSnapshot;
                 spawnedPid = VesselSpawner.RespawnVessel(
                     validatedSpawnSnapshot, excludeCrew, preserveIdentity: replacedStaleVessel,

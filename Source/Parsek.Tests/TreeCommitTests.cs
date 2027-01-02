@@ -1247,7 +1247,7 @@ namespace Parsek.Tests
             // path was only preserving RewindSaveFileName. The full #264 spawn
             // state cluster (VesselSpawned, SpawnedVesselPersistentId,
             // TerminalSpawnSupersededByRecordingId, SpawnAttempts,
-            // CollisionBlockCount, SpawnAbandoned, WalkbackExhausted,
+            // CollisionBlockCount, SpawnAbandoned,
             // DuplicateBlockerRecovered, SpawnDeathCount), the rewind-reserved
             // resource ledger, the playback resource cursor
             // (LastAppliedResourceIndex), and the suppression metadata
@@ -1265,7 +1265,7 @@ namespace Parsek.Tests
             existingRoot.MaxDistanceFromLaunch = 1500.0;
             existingRoot.SpawnAttempts = 2;
             existingRoot.SpawnDeathCount = 1;
-            existingRoot.WalkbackExhausted = true;
+            existingRoot.SpawnAbandoned = true;
             existingRoot.SpawnSuppressedByRewind = true;
             existingRoot.SpawnSuppressedByRewindReason = "test-reason";
             existingRoot.SceneExitSituation = 4;
@@ -1301,7 +1301,7 @@ namespace Parsek.Tests
             Assert.Equal(1500.0, rootCommitted.MaxDistanceFromLaunch);
             Assert.Equal(2, rootCommitted.SpawnAttempts);
             Assert.Equal(1, rootCommitted.SpawnDeathCount);
-            Assert.True(rootCommitted.WalkbackExhausted);
+            Assert.True(rootCommitted.SpawnAbandoned);
             Assert.True(rootCommitted.SpawnSuppressedByRewind);
             Assert.Equal("test-reason", rootCommitted.SpawnSuppressedByRewindReason);
             Assert.Equal(4, rootCommitted.SceneExitSituation);

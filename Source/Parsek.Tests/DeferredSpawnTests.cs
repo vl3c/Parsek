@@ -1285,32 +1285,92 @@ namespace Parsek.Tests
             RecordingStore.AddRecordingWithTreeForTesting(rec);
             int index = CommittedIndexOf(rec);
             bool placeTaken = true;
-            int spawnCalls = 0;
+            int spawnCalls = 0, vessels = 9;
             float now = 10f;
             var engine = new GhostPlaybackEngine(null) { DestroyGhostResourcesOverrideForTesting = st => { } };
-            var policy = NoGhostPolicy(engine, rec, () => now, r => { spawnCalls++; r.VesselSpawned = !placeTaken; });
+            SpawnPlaceWait.RealTimeOverrideForTesting = () => now;
+            SpawnPlaceWait.VesselCountOverrideForTesting = () => vessels;
+            var chain = new GhostChain { OriginalVesselPid = 1, TipRecordingId = rec.RecordingId };
+            var policy = NoGhostPolicy(engine, rec, () => now, r =>
+            {
+                spawnCalls++;
+                if (placeTaken) VesselGhoster.MarkSpawnBlocked(chain, rec.EndUT, 0f);
+                r.VesselSpawned = !placeTaken;
+            });
             policy.IsSpawnBlockedChainTipOverrideForTesting = r => placeTaken && ReferenceEquals(r, rec);
             var flags = new TrajectoryPlaybackFlags
             {
                 recordingId = rec.RecordingId, needsSpawn = true, chainEndUT = rec.EndUT,
             };
 
-            engine.RunPastEndFrameTailForTesting(index, rec, flags, rec.EndUT + 1.0, queueCompletion: true);
-            for (int k = 0; k < 60; k++)
+            try
             {
+                engine.RunPastEndFrameTailForTesting(index, rec, flags, rec.EndUT + 1.0, queueCompletion: true);
+                for (int k = 0; k < 600; k++)
+                {
+                    now += 0.1f;
+                    policy.RetryHeldGhostSpawns();
+                }
+                Assert.InRange(spawnCalls, 11, 13);   // every 5 s, as any other ship whose place is taken
+                Assert.True(policy.ghostlessSpawnRetries.ContainsKey(rec.RecordingId));
+                Assert.DoesNotContain(logLines, l => l.Contains("Spawn retry with no ghost gave up"));
+
+                placeTaken = false;
+                vessels--;
+                policy.IsSpawnBlockedChainTipOverrideForTesting = r => true;
                 now += 1.1f;
                 policy.RetryHeldGhostSpawns();
+                Assert.True(rec.VesselSpawned);
+                Assert.Empty(policy.ghostlessSpawnRetries);
             }
-            Assert.Equal(61, spawnCalls);
-            Assert.True(policy.ghostlessSpawnRetries.ContainsKey(rec.RecordingId));
-            Assert.DoesNotContain(logLines, l => l.Contains("Spawn retry with no ghost gave up"));
+            finally { SpawnPlaceWait.ResetForTesting(); }
+        }
 
-            placeTaken = false;
-            policy.IsSpawnBlockedChainTipOverrideForTesting = r => true;
-            now += 1.1f;
-            policy.RetryHeldGhostSpawns();
-            Assert.True(rec.VesselSpawned);
-            Assert.Empty(policy.ghostlessSpawnRetries);
+        // catches: any other ship whose place is taken given up after 5 s, or asked about every frame (owner
+        // ruling 2027-01-02: it waits for as long as it takes).
+        [Fact]
+        public void NoGhostRetry_OfAShipWhosePlaceIsTaken_AsksEveryFiveSeconds_AndNeverGivesUp()
+        {
+            var rec = LandedEndRecording("rec-noghost-waits");
+            RecordingStore.AddRecordingWithTreeForTesting(rec);
+            int index = CommittedIndexOf(rec), spawnCalls = 0, vessels = 9;
+            bool placeTaken = true;
+            float now = 10f;
+            var engine = new GhostPlaybackEngine(null) { DestroyGhostResourcesOverrideForTesting = st => { } };
+            var policy = NoGhostPolicy(engine, rec, () => now, r =>
+            {
+                spawnCalls++;
+                if (placeTaken) VesselSpawner.WaitForItsPlace(r, index, "Base", "no clear spot");
+                else r.VesselSpawned = true;
+            });
+            policy.IsSpawnBlockedChainTipOverrideForTesting = r => false;
+            SpawnPlaceWait.RealTimeOverrideForTesting = () => now;
+            SpawnPlaceWait.VesselCountOverrideForTesting = () => vessels;
+            try
+            {
+                var flags = new TrajectoryPlaybackFlags
+                {
+                    recordingId = rec.RecordingId, needsSpawn = true, chainEndUT = rec.EndUT,
+                };
+                engine.RunPastEndFrameTailForTesting(index, rec, flags, rec.EndUT + 1.0, queueCompletion: true);
+                for (int k = 0; k < 600; k++)
+                {
+                    now += 0.1f;
+                    policy.RetryHeldGhostSpawns();
+                }
+                Assert.InRange(spawnCalls, 11, 13);
+                Assert.True(policy.ghostlessSpawnRetries.ContainsKey(rec.RecordingId));
+                Assert.DoesNotContain(logLines, l => l.Contains("Spawn retry with no ghost gave up"));
+                Assert.False(rec.SpawnAbandoned);
+
+                placeTaken = false;
+                vessels--;
+                now += 1.1f;
+                policy.RetryHeldGhostSpawns();
+                Assert.True(rec.VesselSpawned);
+                Assert.Empty(policy.ghostlessSpawnRetries);
+            }
+            finally { SpawnPlaceWait.ResetForTesting(); }
         }
 
         // catches: the ship a rewatch's camera is leaving given up after the timeout, so its real

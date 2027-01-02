@@ -53,6 +53,9 @@ namespace Parsek
             /// <summary>Due, but its ship has parts this install lacks. Not saved: a game start
             /// is what can bring parts, and it asks again.</summary>
             public bool WaitsForParts;
+            /// <summary>Due, but something stands in its place. Saved: a landed save written in the meantime
+            /// lacks the ship although its date has passed (<see cref="IsCarriedRescueHold"/>).</summary>
+            public bool WaitsForPlace;
             /// <summary>The clock when the ship was taken out of the world (NaN in a hold of an
             /// older build): it existed then.</summary>
             public double HeldAtUT = double.NaN;
@@ -61,6 +64,9 @@ namespace Parsek
             /// <summary>Not saved: brought over a load (<see cref="CarryHolds"/>) and not yet checked
             /// against the saved flights.</summary>
             public bool Carried;
+            /// <summary>The ships that stood or flew near it in the world it was taken out of (<see cref="NoteBeside"/>):
+            /// no obstacle for it while they have not moved. Empty in a hold of an older build.</summary>
+            public List<CapturedWorldVessel> Beside = new List<CapturedWorldVessel>();
         }
 
         private static readonly List<Hold> holds = new List<Hold>();
@@ -152,6 +158,8 @@ namespace Parsek
         {
             holds.Clear();
             revertLaunches.Clear();
+            BodyRadiusForTesting = null;
+            WorldNowForTesting = null;
         }
 
         /// <summary>
@@ -732,11 +740,14 @@ namespace Parsek
                 holdNode.AddValue("vesselName", h.VesselName);
             if (!double.IsNaN(h.HeldAtUT))
                 holdNode.AddValue(HeldAtUTKey, h.HeldAtUT.ToString("R", ic));
+            if (h.WaitsForPlace)
+                holdNode.AddValue(WaitsForPlaceKey, "True");
             if (h.Snapshot != null)
             {
                 ConfigNode snap = holdNode.AddNode(SnapshotNodeName);
                 h.Snapshot.CopyTo(snap);
             }
+            SaveBeside(holdNode, h);
             return holdNode;
         }
 
@@ -765,6 +776,8 @@ namespace Parsek
                     Snapshot = snap != null ? snap.CreateCopy() : null,
                     HeldAtUT = heldAtUT,
                     InLandedSave = nodes[i].GetValue(LandedSaveHoldKey) == "True",
+                    WaitsForPlace = nodes[i].GetValue(WaitsForPlaceKey) == "True",
+                    Beside = LoadBeside(nodes[i]),
                 });
             }
             return result;

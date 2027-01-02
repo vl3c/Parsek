@@ -1245,7 +1245,7 @@ namespace Parsek
                 return false;
             }
 
-            // A blocked chain tip retries every second for the whole scene and each retry runs
+            // A blocked chain tip is retried for the whole scene and each retry runs
             // the carry twice (body, then orbit): the extrapolator's own Info lines print at most
             // once per recording per ClosedCarryLogIntervalSeconds, the outcome lines below on a
             // changed outcome at once (design "Chain tips": the retry path stays quiet).

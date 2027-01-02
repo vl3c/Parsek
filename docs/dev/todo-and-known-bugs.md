@@ -22,6 +22,58 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~SHIPS-PUT-BACK-INTO-WRECKAGE-AND-KERBALS: wreckage and standing kerbals were no obstacle for a ship that comes back on the ground, and a kerbal who comes back was hardly checked~~ [FOUND 2027-01-02 by listing every place that makes a real ship; spawning, medium; FIXED 2027-01-02, unit tests; read in the code, no flight showed it; ten lanes flown green, SPO-1 and EX-2 owe a re-flight]
+
+- Owner, 2027-01-02: "we have to prevent any risk of overlapping vessels on launch and explosions etc." His rule of 2026-12-29 stands: a ship comes back exactly where it stood, and only when something stands in that very place is it put down beside it.
+- F1, should: wreckage or a kerbal in the very place moves the ship beside it. Was: `SpawnCollisionDetector.ShouldSkipVesselType` left Debris and EVA out everywhere, so a lander was put into a wreck or onto a kerbal. Now they count for a surface return (loaded by their colliders, not loaded by their saved parts), at the place and in the search beside it. Only the ground they cover keeps the ship away, not the 15 m between root parts, or a field of wreckage would push it far off. Orbit spawns, flags, asteroids, map ghosts, the flight's own layout and the ship it stood on are as before; a ship that ends touching wreckage notes it like any ship it stands on.
+- In flight the live vessels alone are asked. The flight state's list is from the last save and still has the kerbal who has boarded since.
+- F2, should: a kerbal who ended standing is checked like a ship. Was: not at all at the Space Center, and in flight only against loaded ships. Now both ask for him too. His own ship stays no obstacle, but by its launch guid: a later launch of the same craft has the same pid and was taken for it.
+- F2b, should: what stands on a launch site is cleared before a ship is built there. Was: stock looks for the site's name in `landedAt` (`ShipConstruction.FindVesselsLandedAt`), which can be blank for a kerbal or a ship put back from a snapshot, so the next rocket was built into him. Now `LaunchSiteUnnamedVesselPatches` also finds vessels with a blank one by position, within 50 m of a start of the site asked about (of the Runway only the start of its present level). Stock's own warning then shows, and its own recovery runs. Flags, bases and placed science stay where they are.
+- Left: a kerbal beside a ship of his that no flight recorded is now put 15 m aside when he overlaps it; a kerbal on a wreck or on an unrecorded ship likewise.
+- Tests: `SurfaceReturnObstacleTests`.
+- **Owner ruling 2027-01-02: "we should never, ever, ever spawn a real vessel over an existing one at the end of a recording chain."** Every place was read again for it. What changed, each with a unit test:
+  - R1: a chain tip was asked for at its snapshot's place and put at the end of its track. Now one place for both (`VesselGhoster.SpawnAtChainTip`).
+  - R2: a ship whose place was taken, with no clear spot, was given up. Now it waits with its ghost and is asked about every 5 s, sooner when a vessel leaves (`VesselSpawner.WaitForItsPlace`, `SpawnPlaceWait`); it has no timeout. A blocked chain tip, asked every second before, keeps the same time.
+  - R3: no answer is no "free": no body, no position, no points, a question that throws. It waits, with one WARN that names the ship.
+  - R4: in orbit and in the air ships that are not loaded count, by their orbit at the spawn UT (`SpawnCollisionDetector.UnloadedShips.cs`); the Space Center, the Tracking Station and held ships asked nothing there before. They are measured by their saved parts in the attitude they have (`UnloadedShip.Boxes`), so two ships that had undocked come back where they were; as a ball only where parts or attitude are not known.
+  - R5: a ship no flight recorded whose place the restored world has taken was dropped. Now it is held and waits (`RewindVesselHold.HoldForItsPlace`). One in orbit was copied back with no question; now it is asked about at the landing too (`VesselSpawner.FindOrbitBlockerOfCopy`).
+  - R6: a ship that waited and that no flight uses could come back twice, by its hold and by the end of its own flight. Now only by the hold.
+  - R7: a pod or a damaged ship that could not be put back lost its hold, its only copy. Now it is kept and tried again.
+  - R8: a chain tip that waited took the real ship it replaces out of the world and put it back at every question, every 5 s. Now the place is asked about first, with that ship counted as gone, and it is taken out only when the tip comes (`ChainTipStaleVessel`; flight, Space Center, Tracking Station; `ChainTipStaleVesselTests`).
+  - R10: one failed spawn right after a long wait was given up at once, because the 5 s of a failed spawn counted from the start of the wait. Now they start when the place is free (`ParsekPlaybackPolicy.WaitEndedWithoutShip`; `ChainTipBlockedGhostTests`).
+  - R9: a landed chain tip whose place was taken walked back once in flight and then waited for good, while at the Space Center the same tip went beside. Now it goes to the spot beside its place in flight too, and waits only when there is none (`VesselGhoster.FindSpotBeside`, `TakeSpotBeside`; `HeldShipPlaceTests`, `TipSpawnPlacementTests`).
+  - `VesselMakerGateTests` reds on a new method that makes a vessel without being listed with where it asks.
+  - Left: at the Space Center a ship that waits is not drawn after its end.
+  - Left: a held ship that waits is not drawn either, its ghost ends at its date.
+  - Left: two ships with less than 1 m of air between their parts in orbit come back about 4 m farther apart, loaded or not.
+  - Left: a ship no flight recorded that waits for its place and still stands unlaunched on its launch site is carried to any earlier landing, since when it was made is not known.
+  - Left: no lane has such a ship in orbit with its place taken.
+  - Flown 2027-01-02 on 7fea24440a: ten lanes PASS. SPO-1 (`2027-01-02_0619`) showed the ship beside the wreckage and the kerbal asked for, and EX-2 (`2027-01-02_0624`) a ship whose place was free; both were red by the lane and are repaired; on aab2c5a4b9 EX-2 is green (`2027-01-02_0804`: the ship waits) and SPO-1 flew as designed (`2027-01-02_0802`) (`autotest-status/2027-01-02-ship-returns-onto-wreckage.md`).
+  - Left: SPO-1 and EX-2 owe a re-flight.
+  - Tests: `SpawnRoomByPartsTests`, `SpawnPlaceWaitTests`, `VesselMakerGateTests`, `HeldShipPlaceTests`, `UnrecordedWorldVesselsTests`, `DeferredSpawnTests`, `OrbitSpawnClearanceTests`.
+
+## ~~HELD-SHIPS-AND-CHAIN-TIPS-SPAWN-UNCHECKED: a ship a rewind held, or one several flights used, could be put back into another ship~~ [FOUND 2027-01-02 in the same list; spawning, rewind, medium; FIXED 2027-01-02, unit tests; read in the code, no flight showed it, no lane]
+
+- F3, should: a stranded pod after its pickup and a damaged ship after the hit come back where they stood, and beside it when something stands there. Was: put back with no check. Now `ParsekScenario.ReleaseDueRescuePods` asks first (`VesselSpawner.AskHeldShipPlace`); taken, the ship goes beside, or waits when its place is on a launch site or there is no spot.
+- F4, should: the same for a held ship no saved flight uses any more. Was: put back during the load with no check. Now a taken place makes it wait (`RewindVesselHold.WaitForItsPlace`) and the same release brings it back; the ground cannot be read during a load, so the spot beside is looked for there. A spawn that fails keeps the hold and is tried again.
+- F5, should: a ship several flights used waits for its place against every ship. Was: the three checks of `VesselGhoster` met only loaded ships, so a landed one could be put into a base the game had not loaded. Now they ask `VesselSpawner.AskPlace`, the one question F3, F4 and F5 share, and a taken place sends it beside, clear of unloaded ships and wreckage.
+- F6, should: what stood beside a held ship when it was recorded or taken out does not push it away (`RewindVesselHold.Beside.cs`, `NotInTheWay`). Was: its own wreckage, kerbals and base counted as obstacles, because the question for a pod, an unused or an unrecorded ship named no flight, so it came back moved. Now the hold notes its neighbours (`BESIDE`, additive) and the recording that left it there asks. A neighbour that has moved, turned or is another launch is an obstacle.
+- A waiting hold is saved (`waitsForPlace`) and is carried to a landing after its date; before, a hold past its date read as put back and was dropped.
+- Left: a waiting ship is not drawn, its ghost ends at its date. A ship on a launch site waits as long as something stands in its place there. A hold that waits for missing parts past its date is still dropped by a rewind to after it.
+- No lane: it needs a ship damaged by a collision, or a deleted flight, and a second ship put into the place while the first is held; the command seam cannot set that up.
+- Tests: `HeldShipPlaceTests`, `HeldShipBesideTests`, `SpawnPlaceTakenTests`, `CoexistingTreeSiblingSpawnTests`.
+
+## SPAWN-OVERLAPS-LEFT-2027-01-02: small overlap cases found in the same list [FOUND 2027-01-02 reading the code; spawning, low; no flight showed one; F6 and F7 FIXED 2027-01-02, F8 open]
+
+- ~~F6: a recording without points, or whose body is not known, is placed unchecked at the Space Center; and when the search beside a taken place finds no spot in either of its two passes, the ship goes to the one farthest from the others. Very rare.~~ Now it is asked for like any other, and waits when there is no spot or no answer.
+- ~~F7: a ship moved into a launch circle keeps the `landedAt` of the place it was recorded at, and one that names another site is not found, so the next launch there could be built into it.~~ Now no spot beside a taken place is on a launch site.
+- F8: a flag replayed on a launch site is never cleared by stock. Low harm.
+
+## RUNWAY-SHIP-RETURNS-BEFORE-A-TAKE-OFF: a plane that stopped down the runway becomes real in front of a plane taking off [FOUND 2027-01-02 reading the code; spawning, medium; no flight showed it, lane pending]
+
+- A flight ended with its plane stopped more than 50 m from the start of the runway, so it is not put away as one that ended on the launch site (50 m rule) but comes back. The player takes off from the same runway, and the clock reaches that end while his plane rolls: the ship becomes real ahead of it.
+- Nothing overlaps at that moment, so the place check has nothing to refuse. What should happen is the owner's decision: wait until the runway is free, or something else.
+
 ## ~~WAITING-SHIP-STANDS-IN-THE-NEXT-LAUNCH: after a rewind a new rocket on the pad stands inside the picture of a ship that waits there~~ [FOUND 2027-01-02 while checking the multiplayer record for the nearest landing to one's own pad; ghosts in flight, low, looks only; FIXED 2027-01-02, unit tests, lanes WSH-16 `2027-01-02_0105` (red by its own pattern, log checked again) and EVA-14 `2027-01-02_0024`]
 
 - Should: a waiting ship on the launchpad or at the start of a runway "does not interfere visually with other launches and flights" (owner, 2026-12-31). Built that day for the Space Center view only.

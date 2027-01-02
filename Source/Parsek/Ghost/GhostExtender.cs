@@ -26,7 +26,7 @@ namespace Parsek
         /// </summary>
         /// <summary>
         /// Rate-limit key for the per-recording strategy / propagation lines. They run on
-        /// every 1 s retry of a spawn-blocked chain tip, so they are throttled per recording;
+        /// every retry of a spawn-blocked chain tip, so they are throttled per recording;
         /// the branch is part of the key, so a changed decision prints at once.
         /// </summary>
         internal static string StrategyLogKey(Recording rec, string branch)

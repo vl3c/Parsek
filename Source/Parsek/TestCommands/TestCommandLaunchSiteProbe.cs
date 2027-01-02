@@ -126,6 +126,11 @@ namespace Parsek.TestCommands
     /// window is up again (logged, then closed with its last button). <c>shot=&lt;label&gt;</c>
     /// takes a screenshot of the window before the press.</para>
     ///
+    /// <para><b>The recovery summary.</b> At the Space Center stock waits behind the proceed button
+    /// while the recovery's own summary window is open, as it is for a crewed vessel in every game
+    /// mode. The probe closes it through the summary's own button and then waits for the launch.
+    /// </para>
+    ///
     /// <para><b>Verdict.</b> OK once a press was made and the result settled, carrying the
     /// FACTS (buttons, interactable states, what was pressed, whether the scene left, the
     /// obstruction count before and after); the lane judges them in its log contract. ERROR
@@ -194,6 +199,18 @@ namespace Parsek.TestCommands
         /// (stock's <c>goForLaunch</c> loads FLIGHT one frame after the proceed).</summary>
         internal const int MinSettleFrames = 30;
         internal const double MinSettleSeconds = 1.0;
+
+        /// <summary>The token <see cref="ChooseButton"/> reports for the proceed button.</summary>
+        internal const string ProceedToken = "proceed";
+
+        /// <summary>Most presses of a recovery summary's own button, all summaries together. Stock's
+        /// button steps through the summary's tabs (science, parts, crew) and closes it from the last
+        /// (<c>MissionRecoveryDialog.OnProceedButtonClick</c>).</summary>
+        internal const int MaxSummaryPresses = 30;
+
+        /// <summary>Seconds the scene is given to leave once the last recovery summary closed: stock
+        /// launches from its despawn event, in the same frame.</summary>
+        internal const double LaunchAfterSummarySeconds = 20.0;
 
         /// <summary>Character cap on the logged dialog title / description.</summary>
         internal const int MaxLoggedTextLength = 1200;
@@ -439,13 +456,17 @@ namespace Parsek.TestCommands
         /// One settle poll after the press: a scene that left is a launch; otherwise the
         /// dialog must be gone and the scene must have stayed for both floors. A stock lock
         /// still held is a reported fact, not a wait condition (a recovery the press caused
-        /// can hold the picker's lock behind its own summary dialog).
+        /// can hold the picker's lock behind its own summary dialog). Once a recovery summary was
+        /// closed (<paramref name="sinceSummaryClosed"/> 0 or more) the launch behind it is given
+        /// <see cref="LaunchAfterSummarySeconds"/>.
         /// </summary>
         internal static LaunchSiteProbeSettleOutcome DecideSettle(
             bool sceneLeft, bool dialogOpen, int frames, double seconds, bool budgetExpired,
-            LaunchSiteProbeTarget target = LaunchSiteProbeTarget.Site)
+            LaunchSiteProbeTarget target = LaunchSiteProbeTarget.Site, double sinceSummaryClosed = -1.0)
         {
             if (sceneLeft) return LaunchSiteProbeSettleOutcome.Launched;
+            if (sinceSummaryClosed >= 0.0 && sinceSummaryClosed < LaunchAfterSummarySeconds && !budgetExpired)
+                return LaunchSiteProbeSettleOutcome.NotYet;
             if (frames >= MinSettleFrames && seconds >= MinSettleSeconds)
             {
                 if (!dialogOpen) return LaunchSiteProbeSettleOutcome.Stayed;
@@ -453,6 +474,19 @@ namespace Parsek.TestCommands
             }
             return budgetExpired ? LaunchSiteProbeSettleOutcome.TimedOut : LaunchSiteProbeSettleOutcome.NotYet;
         }
+
+        /// <summary>
+        /// Whether the probe presses an open recovery summary's own button. Only behind the Space
+        /// Center's proceed button: <c>LaunchSiteFacility.launchChecks</c> returns while a
+        /// <c>MissionRecoveryDialog</c> is open, and the facility launches from the last one's
+        /// despawn event (<c>onMissionDialogDismiss</c> -> <c>launchChecks</c>, decompiled KSP
+        /// 1.12.5), so with the summary left open the launch the press asked for never comes.
+        /// </summary>
+        internal static bool ShouldPressSummary(LaunchSiteProbePath path, string pressedToken,
+            bool sceneLeft, bool summaryOpen, int pressesSoFar)
+            => path == LaunchSiteProbePath.SpaceCenter
+               && string.Equals(pressedToken, ProceedToken, StringComparison.Ordinal)
+               && !sceneLeft && summaryOpen && pressesSoFar < MaxSummaryPresses;
 
         /// <summary>
         /// The button roles. Editor (<c>PreFlightCheck</c>): one or two buttons; the abort
@@ -499,7 +533,7 @@ namespace Parsek.TestCommands
         {
             if (press == LaunchSiteProbePress.Proceed && buttons.ProceedIndex >= 0)
             {
-                pressedToken = "proceed";
+                pressedToken = ProceedToken;
                 return buttons.ProceedIndex;
             }
             pressedToken = "abort";
@@ -584,6 +618,11 @@ namespace Parsek.TestCommands
                + " title=" + OneLine(title)
                + " description=" + OneLine(description)
                + " - closed with its last button";
+
+        internal static string FormatSummaryLine(LaunchSiteProbePath path, string vessel)
+            => "launchsiteprobe closing the recovery summary path=" + PathToken(path)
+               + " vessel=" + Token(vessel)
+               + " - through its own button; stock launches once no summary is open";
 
         internal static string FormatPressLine(LaunchSiteProbePath path, string pressedToken, string label,
             bool interactable, LaunchSiteProbePress requested)

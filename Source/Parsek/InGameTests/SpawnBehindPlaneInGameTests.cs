@@ -105,7 +105,8 @@ namespace Parsek.InGameTests
                 Bounds bounds = spawnBox.Local;
                 var (blocked, blockedDist, blockerName, _) =
                     SpawnCollisionDetector.CheckRecordedPlace(
-                        endPos, spawnBox, standing: true, exemptVesselPid: 0, spawningRecording: rec, site: "in-game-test");
+                        endPos, spawnBox, standing: true, exemptVesselPid: 0, spawningRecording: rec, site: "in-game-test",
+                        body: body, ut: double.NaN);
                 Vector3 thin = Quaternion.FromToRotation(Vector3.up, up) * Vector3.forward;
                 ParsekLog.Info("TestRunner", string.Format(IC,
                     "SpawnBehindPlane fixture: plane='{0}' parts={1} situation={2} cockpitSpacing={3:F1}m " +

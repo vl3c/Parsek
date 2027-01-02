@@ -24,15 +24,15 @@ namespace Parsek
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         /// <summary>
-        /// Returns true for vessel types that should be excluded from spawn collision
-        /// and proximity checks: Debris, EVA, Flag, SpaceObject.
+        /// Returns true for vessel types that are no obstacle for a spawn: Debris, EVA, Flag,
+        /// SpaceObject. For a <paramref name="surfaceReturn"/> (a ship or kerbal that comes back
+        /// standing or afloat) wreckage and standing kerbals are obstacles like any ship.
         /// </summary>
-        internal static bool ShouldSkipVesselType(VesselType type)
+        internal static bool ShouldSkipVesselType(VesselType type, bool surfaceReturn = false)
         {
-            return type == VesselType.Debris ||
-                   type == VesselType.EVA ||
-                   type == VesselType.Flag ||
-                   type == VesselType.SpaceObject;
+            if (type == VesselType.Debris || type == VesselType.EVA)
+                return !surfaceReturn;
+            return type == VesselType.Flag || type == VesselType.SpaceObject;
         }
 
         /// <summary>What a part-owned overlap hit on a vessel means for a spawn.</summary>
@@ -57,14 +57,14 @@ namespace Parsek
         /// </summary>
         internal static LoadedVesselHitVerdict ClassifyLoadedVesselHit(
             bool loaded, bool isGhostMapVessel, uint vesselPid, uint exemptVesselPid,
-            VesselType vesselType, bool isIgnoredPart = false)
+            VesselType vesselType, bool isIgnoredPart = false, bool surfaceReturn = false)
         {
             if (!loaded) return LoadedVesselHitVerdict.NotLoaded;
             if (isIgnoredPart) return LoadedVesselHitVerdict.IgnoredPart;
             if (isGhostMapVessel) return LoadedVesselHitVerdict.GhostMapVessel;
             if (exemptVesselPid != 0 && vesselPid == exemptVesselPid)
                 return LoadedVesselHitVerdict.ExemptParent;
-            if (ShouldSkipVesselType(vesselType)) return LoadedVesselHitVerdict.SkippedVesselType;
+            if (ShouldSkipVesselType(vesselType, surfaceReturn)) return LoadedVesselHitVerdict.SkippedVesselType;
             return LoadedVesselHitVerdict.Blocker;
         }
 
@@ -140,7 +140,7 @@ namespace Parsek
                 return new Bounds(Vector3.zero, Vector3.one * FallbackBoundsSize);
             }
 
-            // Runs on every 1 s retry of a spawn-blocked chain tip: rate-limited, keyed by the
+            // Runs on every retry of a spawn-blocked chain tip: rate-limited, keyed by the
             // part counts so a different vessel still prints at once.
             ParsekLog.VerboseRateLimited(Tag,
                 "vessel-bounds|" + parts.Count.ToString(IC) + "|" + partNodes.Length.ToString(IC),
@@ -174,7 +174,7 @@ namespace Parsek
                     string line =
                         $"ParsePartPositions: rock part '{partName}' half extent " +
                         $"{halfExtent.ToString("F1", IC)}m source={source}";
-                    // Runs on every 1 s retry of a spawn-blocked chain tip: rate-limited, keyed
+                    // Runs on every retry of a spawn-blocked chain tip: rate-limited, keyed
                     // by the part and the source so a different rock still prints at once.
                     if (source == PartExtentSourceFallbackLargest)
                         ParsekLog.InfoRateLimited(Tag, "rock-extent|" + partName + "|" + source,
@@ -597,7 +597,8 @@ namespace Parsek
             for (int i = 0; existing != null && i < existing.Count; i++)
             {
                 LandedSpot ship = existing[i];
-                bool near = SurfaceDistance(lat, lon, ship.Lat, ship.Lon, bodyRadius) < minSeparationMeters;
+                bool near = !ship.BySizeOnly
+                    && SurfaceDistance(lat, lon, ship.Lat, ship.Lon, bodyRadius) < minSeparationMeters;
                 if (!(ship.TakesPlace
                         ?? (near || OverlapsFootprint(lat, lon, spawnFootprint, ship, bodyRadius))))
                     continue;
@@ -727,8 +728,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Distance (metres) from (lat, lon) to the nearest entry in <paramref name="existing"/>.
-        /// Returns <see cref="double.MaxValue"/> for an empty/null list.
+        /// Distance (metres) from (lat, lon) to the nearest entry in <paramref name="existing"/> that keeps
+        /// root parts apart. Returns <see cref="double.MaxValue"/> when there is none.
         /// </summary>
         internal static double NearestExistingDistance(
             double lat, double lon, IList<LandedSpot> existing, double bodyRadius)
@@ -739,6 +740,8 @@ namespace Parsek
             double nearest = double.MaxValue;
             for (int i = 0; i < existing.Count; i++)
             {
+                if (existing[i].BySizeOnly)
+                    continue;
                 double d = SurfaceDistance(lat, lon, existing[i].Lat, existing[i].Lon, bodyRadius);
                 if (d < nearest) nearest = d;
             }
@@ -772,7 +775,7 @@ namespace Parsek
             bool timeoutReached = elapsed >= timeoutSeconds;
             bool blockerStationary = blockerDistanceChangeMeters < movementThreshold;
 
-            // Called on every 1 s retry of a spawn-blocked chain tip: rate-limited, keyed by
+            // Called on every retry of a spawn-blocked chain tip: rate-limited, keyed by
             // the verdict so a change (timeout reached, blocker moved) prints at once.
             ParsekLog.VerboseRateLimited(Tag,
                 "walkback-trigger|" + timeoutReached + "|" + blockerStationary,
@@ -1327,12 +1330,15 @@ namespace Parsek
         /// spot at that UT; NaN means the end-of-recording position. A ship this one stood on is
         /// filtered only while <paramref name="spawnWorldPos"/> is the recorded place.</para>
         /// <para><paramref name="byOwnShape"/> tests each part's own box instead of the one around the
-        /// ship (<see cref="CheckRecordedPlace"/>).</para>
+        /// ship (<see cref="CheckRecordedPlace"/>). <paramref name="surfaceReturn"/>: wreckage and standing
+        /// kerbals block too (<see cref="ShouldSkipVesselType"/>). <paramref name="offTheGround"/>: they do as
+        /// well, those of the ship's own flight left out (<see cref="CheckOverlapOffTheGround"/>).</para>
         /// </summary>
         internal static (bool overlap, float closestDistance, string blockerName, Vessel blockerVessel) CheckOverlapAgainstLoadedVessels(
             Vector3d spawnWorldPos, SpawnBox spawnBox, float padding,
             uint exemptVesselPid = 0, Recording spawningRecording = null, string site = null,
-            double candidateUT = double.NaN, Part ignorePart = null, bool byOwnShape = false)
+            double candidateUT = double.NaN, Part ignorePart = null, bool byOwnShape = false,
+            bool surfaceReturn = false, bool offTheGround = false)
         {
             ResolveSpawnOverlapBox(spawnWorldPos, spawnBox, padding,
                 out Vector3 worldCenter, out Vector3 halfExtents, out Quaternion worldRotation);
@@ -1386,14 +1392,22 @@ namespace Parsek
                     nonPartHits++;
                     continue;
                 }
+                if (NotInTheWay.Has(other.persistentId))
+                {
+                    filteredHits++;
+                    continue;
+                }
 
                 LoadedVesselHitVerdict verdict = ClassifyLoadedVesselHit(
                     other.loaded,
                     GhostMapPresence.IsGhostOrDroneVessel(other.persistentId),
                     other.persistentId,
-                    exemptVesselPid,
+                    surfaceReturn && VesselSpawner.IsRelaunchOfParentShip(
+                        spawningRecording, other.persistentId, other.id.ToString("N", IC)) ? 0u : exemptVesselPid,
                     other.vesselType,
-                    isIgnoredPart: ignorePart != null && part == ignorePart);
+                    isIgnoredPart: ignorePart != null && part == ignorePart,
+                    surfaceReturn: surfaceReturn || (offTheGround && !CoexistingTreeSiblingSpawn.IsOfOwnFlight(
+                        spawningRecording, other.persistentId, other.id.ToString("N", IC))));
                 if (verdict == LoadedVesselHitVerdict.NotLoaded
                     || verdict == LoadedVesselHitVerdict.GhostMapVessel
                     || verdict == LoadedVesselHitVerdict.IgnoredPart)

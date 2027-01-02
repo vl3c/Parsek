@@ -5,8 +5,8 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// Tests for the collision block limit (bug #110 fix):
-    /// - <see cref="VesselSpawner.ShouldAbandonCollisionBlockedSpawn"/> pure method
+    /// A spawn whose place is taken, as the recording and the chain keep it (it waits and is never given
+    /// up, <see cref="SpawnPlaceWaitTests"/>):
     /// - <see cref="SpawnWarningUI.FormatChainStatus"/> walkback-exhausted variant
     /// </summary>
     [Collection("Sequential")]
@@ -26,48 +26,6 @@ namespace Parsek.Tests
         {
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
-        }
-
-        // ────────────────────────────────────────────────────────────
-        //  ShouldAbandonCollisionBlockedSpawn
-        // ────────────────────────────────────────────────────────────
-
-        [Fact]
-        public void ShouldAbandonCollisionBlockedSpawn_AtMax_ReturnsTrue()
-        {
-            Assert.True(VesselSpawner.ShouldAbandonCollisionBlockedSpawn(150, 150));
-        }
-
-        [Fact]
-        public void ShouldAbandonCollisionBlockedSpawn_AboveMax_ReturnsTrue()
-        {
-            Assert.True(VesselSpawner.ShouldAbandonCollisionBlockedSpawn(200, 150));
-        }
-
-        [Fact]
-        public void ShouldAbandonCollisionBlockedSpawn_BelowMax_ReturnsFalse()
-        {
-            Assert.False(VesselSpawner.ShouldAbandonCollisionBlockedSpawn(149, 150));
-        }
-
-        [Fact]
-        public void ShouldAbandonCollisionBlockedSpawn_Zero_ReturnsFalse()
-        {
-            Assert.False(VesselSpawner.ShouldAbandonCollisionBlockedSpawn(0, 150));
-        }
-
-        [Fact]
-        public void ShouldAbandonCollisionBlockedSpawn_ZeroMax_ZeroCount_ReturnsTrue()
-        {
-            // Edge case: max=0 means abandon immediately
-            Assert.True(VesselSpawner.ShouldAbandonCollisionBlockedSpawn(0, 0));
-        }
-
-        [Fact]
-        public void MaxCollisionBlocks_ConstantValue()
-        {
-            // Verify the constant is set to 150 (~2.5s at 60fps)
-            Assert.Equal(150, VesselSpawner.MaxCollisionBlocks);
         }
 
         // ────────────────────────────────────────────────────────────

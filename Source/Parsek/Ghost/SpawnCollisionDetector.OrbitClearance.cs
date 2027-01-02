@@ -55,9 +55,9 @@ namespace Parsek
                     exemptVesselPid, spawningRecording, site, logContext, out rockResult))
                 return rockResult;
 
-            var (overlap, _, blockerName, _) = CheckOverlapAgainstLoadedVessels(
+            var (overlap, _, blockerName, _) = CheckOverlapOffTheGround(
                 clear.WorldPos, spawnBox, RecordedSpotMargin(spawnBox, padding), exemptVesselPid,
-                spawningRecording: spawningRecording, site: site, byOwnShape: spawnBox.OrbitShapeKnown);
+                spawningRecording, site, body, spawnUT);
             if (!overlap)
                 return clear;
 
@@ -94,7 +94,7 @@ namespace Parsek
         /// <summary>
         /// Moves a blocked orbit spawn a little ahead or behind along its own orbit: walks
         /// <see cref="OrbitSpawnClearance.BuildPhaseShiftScheduleMeters"/> and accepts the first
-        /// phase whose bounds overlap no loaded vessel and no rock. Blocked when none within
+        /// phase whose bounds overlap no vessel, loaded or not, and no rock. Blocked when none within
         /// <see cref="OrbitSpawnClearance.PhaseShiftMaxMeters"/> is clear. Logged once per outcome.
         /// </summary>
         internal static OrbitSpawnClearanceResult SearchClearOrbitPhase(
@@ -125,6 +125,9 @@ namespace Parsek
             int unbuildable = 0;
             int rockBlocked = 0;
             string lastBlocker = initialBlockerName;
+            List<UnloadedShip> notLoaded = GatherUnloadedShips(
+                result.WorldPos, OrbitSpawnClearance.PhaseShiftMaxMeters + ReachOf(spawnBox),
+                spawnUT, body, exemptVesselPid, spawningRecording);
             OrbitSpawnClearanceSearch search = OrbitSpawnClearance.SearchPhaseShift(schedule, shift =>
             {
                 if (!OrbitSpawnClearance.TryBuildPhaseShiftedOrbit(
@@ -134,10 +137,9 @@ namespace Parsek
                     unbuildable++;
                     return false;
                 }
-                var (ov, _, name, _) = CheckOverlapAgainstLoadedVessels(
-                    candidatePos, spawnBox, padding, exemptVesselPid,
-                    spawningRecording: spawningRecording, site: site + "-phase",
-                    byOwnShape: spawnBox.OrbitShapeKnown);
+                var (ov, _, name, _) = CheckOverlapOffTheGround(
+                    candidatePos, spawnBox, padding, exemptVesselPid, spawningRecording, site + "-phase",
+                    body, spawnUT, notLoaded);
                 if (ov)
                 {
                     lastBlocker = name;
@@ -229,10 +231,9 @@ namespace Parsek
                     // The rock itself was cleared by the margin above; a Klaw-held rock is a
                     // part of a Ship / Probe vessel the ordinary check would count again at its
                     // larger padding, so its part is left out (the holding vessel still blocks).
-                    var (ov, _, name, _) = CheckOverlapAgainstLoadedVessels(
-                        pushedPos, spawnBox, padding, exemptVesselPid,
-                        spawningRecording: spawningRecording, site: site + "-rock",
-                        ignorePart: rock.Part);
+                    var (ov, _, name, _) = CheckOverlapOffTheGround(
+                        pushedPos, spawnBox, padding, exemptVesselPid, spawningRecording, site + "-rock",
+                        body, spawnUT, ignorePart: rock.Part);
                     if (ov)
                     {
                         refusal = "pushed-spot-blocked";
@@ -300,7 +301,7 @@ namespace Parsek
                 Part part = FlightGlobals.GetPartUpwardsCached(hits[i].gameObject);
                 Vessel v = part != null ? part.vessel : null;
                 if (v == null || !v.loaded || v.orbit == null) continue;
-                if (GhostMapPresence.IsGhostMapVessel(v.persistentId)) continue;
+                if (GhostMapPresence.IsGhostMapVessel(v.persistentId) || NotInTheWay.Has(v.persistentId)) continue;
                 if (!IsLiveRockPart(part)) continue;
                 if (v.orbit.referenceBody != body) continue;
                 rock = new SpawnRockBlocker
@@ -334,7 +335,7 @@ namespace Parsek
                 Vessel v = vessels[i];
                 if (v == null || v.loaded || v.vesselType != VesselType.SpaceObject) continue;
                 if (v.orbit == null || v.orbit.referenceBody != body) continue;
-                if (GhostMapPresence.IsGhostMapVessel(v.persistentId)) continue;
+                if (GhostMapPresence.IsGhostMapVessel(v.persistentId) || NotInTheWay.Has(v.persistentId)) continue;
                 Vector3d centre = v.orbit.getPositionAtUT(ut);
                 double distance = (spawnPos - centre).magnitude;
                 if (distance >= largestReach || distance >= bestDistance) continue;

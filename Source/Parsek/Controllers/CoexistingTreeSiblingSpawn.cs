@@ -394,6 +394,21 @@ namespace Parsek
                 || VesselLaunchIdentity.LiveVesselIsPositivelyRecordedLaunch(rec, candidatePid, candidateGuid);
         }
 
+        /// <summary>
+        /// Is the vessel one the committed flight of <paramref name="spawning"/> left behind: a piece, a
+        /// kerbal or a ship of its tree, as recorded or as Parsek put it back?
+        /// </summary>
+        internal static bool IsOfOwnFlight(Recording spawning, uint pid, string launchGuid)
+        {
+            RecordingTree tree = FindCommittedTree(RecordingStore.CommittedTrees, spawning?.TreeId, out _);
+            if (tree?.Recordings == null || pid == 0) return false;
+            foreach (Recording r in tree.Recordings.Values)
+                if (r != null && (MatchesSpawnStamp(r, pid, launchGuid, strict: true)
+                    || VesselLaunchIdentity.LiveVesselIsPositivelyRecordedLaunch(r, pid, launchGuid)))
+                    return true;
+            return false;
+        }
+
         private static bool IsSpawningOwnLaunch(Recording spawning, Recording r)
         {
             if (ReferenceEquals(r, spawning)) return true;

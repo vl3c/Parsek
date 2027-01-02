@@ -265,8 +265,8 @@ namespace Parsek.Tests
                 && l.Contains("Carried holds checked (test): carried=1 kept=1 returnedToWorld=0 returnFailed=0"));
         }
 
-        // Its flight is gone: the ship is the player's again. With no game to put it in (this test),
-        // it keeps its hold rather than losing its only copy.
+        // Its flight is gone: the ship is the player's again. With no game to ask about its place (this
+        // test), it waits in its hold: what cannot be asked is not free, and the hold is its only copy.
         [Fact]
         public void ACarriedHoldNoFlightUses_IsPutBack_AndNeverLost()
         {
@@ -277,8 +277,11 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains(
                 "Carried hold has no later flight any more: pid=4242 name='Relay' guid=" + OtherGuid));
             Assert.Contains(logLines, l => l.Contains(
-                "Held ship not returned to the world, its hold stays: pid=4242 name='Relay' reason=no flight state"));
-            Assert.Contains(logLines, l => l.Contains("carried=2 kept=1 returnedToWorld=0 returnFailed=1"));
+                "Place of held ship 'Relay' pid=4242 could not be asked for, it waits"));
+            RewindVesselHold.Hold waiting = Assert.Single(held, h => RewindVesselHold.IsUnusedShip(h));
+            Assert.Equal(OtherGuid, waiting.Entry.LaunchGuid);
+            Assert.True(waiting.WaitsForPlace);
+            Assert.Contains(logLines, l => l.Contains("carried=2 kept=1 returnedToWorld=0 returnFailed=0"));
         }
 
         [Fact]

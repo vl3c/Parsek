@@ -199,13 +199,21 @@ namespace Parsek.Tests
         // ---- wiring: both chain-tip spawn paths run both checks before spawning ----
 
         [Theory]
-        [InlineData("internal uint SpawnAtChainTip(")]
-        [InlineData("internal uint TrySpawnBlockedChain(")]
-        public void Wiring_ChainTipSpawnPaths_RunTheVerdictCheckAndTheGateBeforeSpawning(string signature)
+        [InlineData("internal uint SpawnAtChainTip(", "internal uint SpawnAtChainTip(")]
+        // A blocked tip that is placed by an orbit is spawned by its own retry only.
+        [InlineData("internal uint TrySpawnBlockedChain(", "private bool TrySpawnBlockedOrbitChainTip(")]
+        public void Wiring_ChainTipSpawnPaths_RunTheVerdictCheckAndTheGateBeforeSpawning(string signature, string orbitPath)
         {
             string body = ExtractMethodBody(StripLineComments(SourceTextCache.ReadAllText(VesselGhosterSourcePath())), signature);
 
             int verdict = body.IndexOf("StopChainTipSpawnForTerminalOrbitVerdict(", StringComparison.Ordinal);
+            if (orbitPath != signature)
+            {
+                int handOver = body.IndexOf("if (TrySpawnBlockedOrbitChainTip(", StringComparison.Ordinal);
+                Assert.True(verdict >= 0 && verdict < handOver, signature + " must check the verdict before the orbit retry");
+                body = ExtractMethodBody(StripLineComments(SourceTextCache.ReadAllText(VesselGhosterSourcePath())), orbitPath);
+                verdict = 0;
+            }
             int gate = body.IndexOf("PassChainTipTerminalOrbitSafety(", StringComparison.Ordinal);
             int spawn = body.IndexOf("SpawnChainTipWithResolvedState(", StringComparison.Ordinal);
 

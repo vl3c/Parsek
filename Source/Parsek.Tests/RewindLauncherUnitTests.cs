@@ -64,7 +64,6 @@ namespace Parsek.Tests
                 SpawnedVesselPersistentId = 4242u,
                 CollisionBlockCount = 5,
                 SpawnAbandoned = true,
-                WalkbackExhausted = true,
                 DuplicateBlockerRecovered = true,
                 TerminalSpawnSafetyDeferred = true,
                 TerminalSpawnSafetyReason = "deferred",
@@ -100,7 +99,6 @@ namespace Parsek.Tests
             Assert.Equal(0u, rec.SpawnedVesselPersistentId);
             Assert.Equal(0, rec.CollisionBlockCount);
             Assert.False(rec.SpawnAbandoned);
-            Assert.False(rec.WalkbackExhausted);
             Assert.False(rec.DuplicateBlockerRecovered);
             Assert.False(rec.TerminalSpawnSafetyDeferred);
             Assert.Null(rec.TerminalSpawnSafetyReason);
@@ -125,7 +123,6 @@ namespace Parsek.Tests
             Assert.Equal(4242u, rec.SpawnedVesselPersistentId);
             Assert.Equal(5, rec.CollisionBlockCount);
             Assert.True(rec.SpawnAbandoned);
-            Assert.True(rec.WalkbackExhausted);
             Assert.True(rec.DuplicateBlockerRecovered);
             Assert.True(rec.TerminalSpawnSafetyDeferred);
             AssertPerPlaybackFieldsCleared(rec);
@@ -685,7 +682,6 @@ namespace Parsek.Tests
             Assert.Equal(0u, rec.SpawnedVesselPersistentId);
             Assert.Equal(0, rec.CollisionBlockCount);
             Assert.False(rec.SpawnAbandoned);
-            Assert.False(rec.WalkbackExhausted);
             Assert.False(rec.DuplicateBlockerRecovered);
             Assert.False(rec.TerminalSpawnSafetyDeferred);
             // The per-playback fields belong to the caller.

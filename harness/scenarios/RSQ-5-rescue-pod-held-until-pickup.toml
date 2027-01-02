@@ -232,7 +232,7 @@ forbidden = [
   "Rewind strip scope: strip spawned pid=[0-9]+ of 'Rayvan's Shipwreck'",
   # The segment's ghost and tip spawn carry the pod: the rescue release never spawns a second one.
   "Rescue pod released as its empty derelict: ",
-  "Rescue pod release failed: ",
+  "Rescue pod could not be put back",
   "Rescue pod release skipped: ",
   # Rayvan is never promoted before his flight ends in the rewound world.
   "MISSIONMARK label=rsq5-rewound ut=(?:(?!MISSIONMARK label=rsq5-held-saved )[\\s\\S])*?Committed rescue applied: 'Rayvan Kerman'",

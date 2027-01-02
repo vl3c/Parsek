@@ -248,7 +248,6 @@ namespace Parsek.InGameTests
                 InGameAssert.IsFalse(rec.VesselSpawned,
                     $"a blocked single-point spawn stays unsettled so its ghost is held (blocker '{blockerName}')");
                 InGameAssert.IsFalse(rec.SpawnAbandoned, "one blocked attempt is not an abandon");
-                InGameAssert.IsFalse(rec.WalkbackExhausted, "a single point cannot walk back");
                 InGameAssert.AreEqual(1, rec.CollisionBlockCount, "the single-point retry counts one blocked attempt");
                 InGameAssert.AreEqual(0u, rec.SpawnedVesselPersistentId, "nothing spawns inside the active vessel");
                 InGameAssert.IsFalse(captured.Exists(l => l.Contains("Orbit spawn clearance:")

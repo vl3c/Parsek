@@ -55,19 +55,18 @@ namespace Parsek
             List<LandedSpot> exempt = null,
             PlacedShape spawnShape = default)
         {
-            var result = new List<LandedSpot>();
             if (body == null)
-                return result;
-            SurfacePosition? spawnPlace = double.IsNaN(spawnLat + spawnLon + spawnAlt)
-                ? (SurfacePosition?)null
-                : new SurfacePosition { body = body.name, latitude = spawnLat, longitude = spawnLon, altitude = spawnAlt };
+                return new List<LandedSpot>();
+            var gather = new StandingVesselGather
+            {
+                BodyName = body.name, BodyRadius = body.Radius, SpawningRecording = spawningRecording,
+                SpawnLat = spawnLat, SpawnLon = spawnLon, SpawnAlt = spawnAlt,
+                ExemptionRangeMeters = exemptionRangeMeters, SpawnFootprint = spawnFootprint,
+                SpawnShape = spawnShape, Exempt = exempt,
+            };
 
             int loadedCount = 0;
             int protoCount = 0;
-            int siblingCount = 0;
-            int otherTreeCount = 0;
-            int stoodOnShipCount = 0;
-            int unresolvedFarCount = 0;
             int skippedLoadedCount = 0;
             try
             {
@@ -78,74 +77,32 @@ namespace Parsek
                     {
                         Vessel v = vessels[i];
                         if (v == null) continue;
-                        if (v.persistentId == excludePid) continue;
+                        if (v.persistentId == excludePid || NotInTheWay.Has(v.persistentId)) continue;
                         if (!includeLoadedVessels && v.loaded) { skippedLoadedCount++; continue; }
                         if (v.mainBody != body) continue;
                         if (!(v.Landed || v.Splashed)) continue;
                         if (GhostMapPresence.IsGhostOrDroneVessel(v.persistentId)) continue;
-                        if (SpawnCollisionDetector.ShouldSkipVesselType(v.vesselType)) continue;
-                        LandedFootprint footprint = ReadStandingFootprint(
-                            v.protoVessel, v.latitude, v.longitude, spawnLat, spawnLon, body.Radius, spawnFootprint);
-                        var spot = new LandedSpot(v.latitude, v.longitude, footprint,
-                            TakesPlace(spawnShape, v.protoVessel, v.latitude, v.longitude, v.altitude, body.Radius));
-                        if (spawningRecording != null
-                            && WithinExemptionRange(spawnLat, spawnLon, v.latitude, v.longitude,
-                                body.Radius, ExemptionRange(exemptionRangeMeters, spawnFootprint, footprint),
-                                ref unresolvedFarCount))
-                        {
-                            OverlapExemptionScope scope = CoexistingTreeSiblingSpawn.ResolveExemption(
-                                spawningRecording, v.persistentId,
-                                v.id.ToString("N", CultureInfo.InvariantCulture),
-                                Recording.ResolveLocalizedName(v.vesselName),
-                                body.name, v.latitude, v.longitude, body.Radius,
-                                "landed-de-overlap", spawnPlace: spawnPlace);
-                            if (CountExemption(scope, ref siblingCount, ref otherTreeCount, ref stoodOnShipCount))
-                            {
-                                exempt?.Add(spot);
-                                continue;
-                            }
-                        }
-                        result.Add(spot);
-                        loadedCount++;
+                        if (gather.Consider(v.vesselType, v.persistentId, v.id.ToString("N", CultureInfo.InvariantCulture),
+                                v.vesselName, v.protoVessel, v.latitude, v.longitude, v.altitude))
+                            loadedCount++;
                     }
                 }
 
                 var protoVessels = HighLogic.CurrentGame?.flightState?.protoVessels;
-                if (protoVessels != null)
+                if (protoVessels != null && !LiveVesselsAreAll(HighLogic.LoadedSceneIsFlight, vessels?.Count ?? 0))
                 {
                     for (int i = 0; i < protoVessels.Count; i++)
                     {
                         ProtoVessel pv = protoVessels[i];
                         if (pv == null) continue;
-                        if (pv.persistentId == excludePid) continue;
+                        if (pv.persistentId == excludePid || NotInTheWay.Has(pv.persistentId)) continue;
                         // Skip protos already represented by a loaded Vessel (counted above).
                         if (pv.vesselRef != null && pv.vesselRef.loaded) continue;
                         if (GhostMapPresence.IsGhostOrDroneVessel(pv.persistentId)) continue;
-                        if (SpawnCollisionDetector.ShouldSkipVesselType(pv.vesselType)) continue;
                         if (!ProtoVesselIsOnSameBodySurface(pv, body)) continue;
-                        LandedFootprint footprint = ReadStandingFootprint(
-                            pv, pv.latitude, pv.longitude, spawnLat, spawnLon, body.Radius, spawnFootprint);
-                        var spot = new LandedSpot(pv.latitude, pv.longitude, footprint,
-                            TakesPlace(spawnShape, pv, pv.latitude, pv.longitude, pv.altitude, body.Radius));
-                        if (spawningRecording != null
-                            && WithinExemptionRange(spawnLat, spawnLon, pv.latitude, pv.longitude,
-                                body.Radius, ExemptionRange(exemptionRangeMeters, spawnFootprint, footprint),
-                                ref unresolvedFarCount))
-                        {
-                            OverlapExemptionScope scope = CoexistingTreeSiblingSpawn.ResolveExemption(
-                                spawningRecording, pv.persistentId,
-                                VesselLaunchIdentity.ReadLaunchGuid(pv),
-                                Recording.ResolveLocalizedName(pv.vesselName),
-                                body.name, pv.latitude, pv.longitude, body.Radius,
-                                "landed-de-overlap", spawnPlace: spawnPlace);
-                            if (CountExemption(scope, ref siblingCount, ref otherTreeCount, ref stoodOnShipCount))
-                            {
-                                exempt?.Add(spot);
-                                continue;
-                            }
-                        }
-                        result.Add(spot);
-                        protoCount++;
+                        if (gather.Consider(pv.vesselType, pv.persistentId, VesselLaunchIdentity.ReadLaunchGuid(pv),
+                                pv.vesselName, pv, pv.latitude, pv.longitude, pv.altitude))
+                            protoCount++;
                     }
                 }
             }
@@ -154,18 +111,99 @@ namespace Parsek
                 if (!IsHeadlessKspAccessFailure(ex))
                     throw;
                 ParsekLog.Verbose("Spawner",
-                    $"GatherExistingLandedVesselPositions: KSP unavailable for body={body?.name} — returning {result.Count} so far");
+                    $"GatherExistingLandedVesselPositions: KSP unavailable for body={body?.name} — returning {gather.Result.Count} so far");
             }
 
             ParsekLog.Verbose("Spawner",
                 $"GatherExistingLandedVesselPositions: body={body.name} excludePid={excludePid} " +
-                $"loaded={loadedCount} proto={protoCount} coexistingTreeSiblings={siblingCount} otherTreeStanding={otherTreeCount} " +
-                $"stoodOnShip={stoodOnShipCount} " +
-                $"beyondExemptionRange={unresolvedFarCount} " +
+                $"loaded={loadedCount} proto={protoCount} {gather.DescribeCounts()} " +
                 (includeLoadedVessels ? "" : $"skippedLoaded={skippedLoadedCount} ") +
-                $"total={result.Count}");
-            return result;
+                $"total={gather.Result.Count}");
+            return gather.Result;
         }
+
+        /// <summary>
+        /// One gather of <see cref="GatherExistingLandedVesselPositions"/>: which of the vessels standing
+        /// on the body are an obstacle for the ship about to come back, the live and the saved ones alike.
+        /// </summary>
+        internal sealed class StandingVesselGather
+        {
+            internal string BodyName;
+            internal double BodyRadius, SpawnLat = double.NaN, SpawnLon = double.NaN, SpawnAlt = double.NaN;
+            internal double ExemptionRangeMeters = double.NaN;
+            internal Recording SpawningRecording;
+            internal LandedFootprint SpawnFootprint;
+            internal PlacedShape SpawnShape;
+            internal List<LandedSpot> Exempt;
+            internal readonly List<LandedSpot> Result = new List<LandedSpot>();
+            private int siblings, otherTree, stoodOnShip, ownShip, unresolvedFar, wreckageAndKerbals;
+
+            internal string DescribeCounts() => string.Format(CultureInfo.InvariantCulture,
+                "coexistingTreeSiblings={0} otherTreeStanding={1} stoodOnShip={2} ownShip={3} " +
+                "wreckageAndKerbals={4} beyondExemptionRange={5}",
+                siblings, otherTree, stoodOnShip, ownShip, wreckageAndKerbals, unresolvedFar);
+
+            /// <summary>Takes one vessel that stands on the body; true when it is an obstacle.</summary>
+            internal bool Consider(VesselType type, uint pid, string launchGuid, string rawName,
+                ProtoVessel layout, double lat, double lon, double alt)
+            {
+                if (SpawnCollisionDetector.ShouldSkipVesselType(type, surfaceReturn: true))
+                    return false;
+                string name = Recording.ResolveLocalizedName(rawName);
+                LandedFootprint footprint = ReadStandingFootprint(
+                    layout, lat, lon, SpawnLat, SpawnLon, BodyRadius, SpawnFootprint);
+                var spot = new LandedSpot(lat, lon, footprint,
+                    TakesPlace(SpawnShape, layout, lat, lon, alt, BodyRadius))
+                {
+                    BySizeOnly = KeepsOnlyItsOwnGround(type, SpawnFootprint, footprint),
+                    Who = string.Format(CultureInfo.InvariantCulture, "'{0}' (pid={1})", name, pid),
+                };
+                if (SpawningRecording != null
+                    && WithinExemptionRange(SpawnLat, SpawnLon, lat, lon, BodyRadius,
+                        ExemptionRange(ExemptionRangeMeters, SpawnFootprint, footprint), ref unresolvedFar)
+                    && IsExempt(pid, launchGuid, name, lat, lon))
+                {
+                    Exempt?.Add(spot);
+                    return false;
+                }
+                if (type == VesselType.Debris || type == VesselType.EVA) wreckageAndKerbals++;
+                Result.Add(spot);
+                return true;
+            }
+
+            private bool IsExempt(uint pid, string launchGuid, string name, double lat, double lon)
+            {
+                if (IsKerbalsOwnShip(SpawningRecording, pid, launchGuid))
+                {
+                    ownShip++;
+                    return true;
+                }
+                SurfacePosition? spawnPlace = double.IsNaN(SpawnLat + SpawnLon + SpawnAlt)
+                    ? (SurfacePosition?)null
+                    : new SurfacePosition
+                        { body = BodyName, latitude = SpawnLat, longitude = SpawnLon, altitude = SpawnAlt };
+                return CountExemption(
+                    CoexistingTreeSiblingSpawn.ResolveExemption(SpawningRecording, pid, launchGuid, name,
+                        BodyName, lat, lon, BodyRadius, "landed-de-overlap", spawnPlace: spawnPlace),
+                    ref siblings, ref otherTree, ref stoodOnShip);
+            }
+        }
+
+        /// <summary>
+        /// Whether the live vessels alone say what stands in the world. In flight they do: every vessel
+        /// is there, loaded or not (<c>ProtoVessel.Load</c> adds it at once), while the flight state's
+        /// list is from the last save (stock <c>Game.Updated</c> rebuilds it, <c>Vessel.Die</c> takes
+        /// nothing out), so it still has the kerbal who has boarded and the ship that has driven off. Pure.
+        /// </summary>
+        internal static bool LiveVesselsAreAll(bool inFlight, int liveVessels) => inFlight && liveVessels > 0;
+
+        /// <summary>
+        /// Wreckage and standing kerbals keep a ship off the ground they cover, not off the wide ring
+        /// that keeps the root parts of two ships apart; only when both sizes are known. Pure.
+        /// </summary>
+        internal static bool KeepsOnlyItsOwnGround(
+            VesselType type, LandedFootprint spawnFootprint, LandedFootprint footprint)
+            => (type == VesselType.Debris || type == VesselType.EVA) && spawnFootprint.Known && footprint.Known;
 
         /// <summary>
         /// The ground a landed or splashed spawn of <paramref name="rec"/> covers at (<paramref
@@ -224,7 +262,7 @@ namespace Parsek
 
         /// <summary>What <see cref="SpawnCollisionDetector.ComputeVesselBounds"/> reads of a VESSEL
         /// node, from a ProtoVessel: each part's name, position, attitude and module values.</summary>
-        private static ConfigNode BuildPartLayoutNode(ProtoVessel pv)
+        internal static ConfigNode BuildPartLayoutNode(ProtoVessel pv)
         {
             var vessel = new ConfigNode("VESSEL");
             for (int i = 0; pv.protoPartSnapshots != null && i < pv.protoPartSnapshots.Count; i++)
@@ -291,7 +329,7 @@ namespace Parsek
         /// surface situation) on the given body. Surface situation gates the de-overlap
         /// gather so an orbiting proto sharing the body does not constrain the footprint.
         /// </summary>
-        private static bool ProtoVesselIsOnSameBodySurface(ProtoVessel pv, CelestialBody body)
+        internal static bool ProtoVesselIsOnSameBodySurface(ProtoVessel pv, CelestialBody body)
         {
             if (pv == null || body == null)
                 return false;
@@ -329,47 +367,73 @@ namespace Parsek
         /// </summary>
         internal static uint ResolveParentVesselPid(Recording rec)
         {
-            if (rec == null || string.IsNullOrEmpty(rec.ParentRecordingId)
-                || string.IsNullOrEmpty(rec.TreeId))
-                return 0;
+            Recording parentRec = FindParentShipRecording(rec, out bool pending);
+            if (parentRec != null)
+            {
+                ParsekLog.Verbose("Spawner",
+                    $"ResolveParentVesselPid: EVA '{rec.VesselName}' parent='{parentRec.VesselName}' " +
+                    $"pid={parentRec.VesselPersistentId} ({(pending ? "from pending tree, T57" : "T57 exemption")})");
+                return parentRec.VesselPersistentId;
+            }
+            if (rec != null && !string.IsNullOrEmpty(rec.ParentRecordingId) && !string.IsNullOrEmpty(rec.TreeId))
+                ParsekLog.Verbose("Spawner",
+                    $"ResolveParentVesselPid: no parent found for EVA '{rec.VesselName}' " +
+                    $"(parentId={rec.ParentRecordingId}, treeId={rec.TreeId})");
+            return 0;
+        }
 
+        /// <summary>
+        /// The recording of the ship a kerbal stepped out of, with a known pid: in his committed tree,
+        /// else in the pending one (a flight still running). Null when there is none.
+        /// </summary>
+        private static Recording FindParentShipRecording(Recording rec, out bool pending)
+        {
+            pending = false;
+            if (rec == null || string.IsNullOrEmpty(rec.ParentRecordingId) || string.IsNullOrEmpty(rec.TreeId))
+                return null;
             var trees = RecordingStore.CommittedTrees;
             for (int i = 0; i < trees.Count; i++)
             {
                 if (trees[i].Id != rec.TreeId) continue;
-                Recording parentRec;
-                if (trees[i].Recordings.TryGetValue(rec.ParentRecordingId, out parentRec))
-                {
-                    if (parentRec.VesselPersistentId != 0)
-                    {
-                        ParsekLog.Verbose("Spawner",
-                            $"ResolveParentVesselPid: EVA '{rec.VesselName}' parent='{parentRec.VesselName}' " +
-                            $"pid={parentRec.VesselPersistentId} (T57 exemption)");
-                        return parentRec.VesselPersistentId;
-                    }
-                }
+                if (trees[i].Recordings.TryGetValue(rec.ParentRecordingId, out Recording committed)
+                    && committed.VesselPersistentId != 0)
+                    return committed;
                 break;
             }
-
-            // Also check the pending tree (active recording in flight)
             var pendingTree = PendingTreeSlot.PendingTree;
-            if (pendingTree != null && pendingTree.Id == rec.TreeId)
-            {
-                Recording parentRec;
-                if (pendingTree.Recordings.TryGetValue(rec.ParentRecordingId, out parentRec)
-                    && parentRec.VesselPersistentId != 0)
-                {
-                    ParsekLog.Verbose("Spawner",
-                        $"ResolveParentVesselPid: EVA '{rec.VesselName}' parent='{parentRec.VesselName}' " +
-                        $"pid={parentRec.VesselPersistentId} (from pending tree, T57)");
-                    return parentRec.VesselPersistentId;
-                }
-            }
+            pending = pendingTree != null && pendingTree.Id == rec.TreeId
+                && pendingTree.Recordings.TryGetValue(rec.ParentRecordingId, out Recording inFlight)
+                && inFlight.VesselPersistentId != 0;
+            return pending ? pendingTree.Recordings[rec.ParentRecordingId] : null;
+        }
 
-            ParsekLog.Verbose("Spawner",
-                $"ResolveParentVesselPid: no parent found for EVA '{rec.VesselName}' " +
-                $"(parentId={rec.ParentRecordingId}, treeId={rec.TreeId})");
-            return 0;
+        /// <summary>
+        /// Whether a live vessel is the ship the kerbal of <paramref name="rec"/> stepped out of. He
+        /// stands on or beside it by design, so it is no obstacle for him. The pid is craft-baked: a
+        /// vessel whose launch guid conclusively differs is another launch of that craft.
+        /// </summary>
+        internal static bool IsKerbalsOwnShip(Recording rec, uint pid, string launchGuid)
+        {
+            return CarriesParentShipPid(rec, pid, out Recording parent)
+                && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(parent.RecordedVesselGuid, launchGuid);
+        }
+
+        /// <summary>
+        /// Whether a live vessel only shares the craft-baked pid of the kerbal's ship: the next launch of
+        /// the same craft, standing where his ship stood. It is an obstacle like any other.
+        /// </summary>
+        internal static bool IsRelaunchOfParentShip(Recording rec, uint pid, string launchGuid)
+        {
+            return CarriesParentShipPid(rec, pid, out Recording parent)
+                && VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(parent.RecordedVesselGuid, launchGuid);
+        }
+
+        private static bool CarriesParentShipPid(Recording rec, uint pid, out Recording parent)
+        {
+            parent = pid == 0 || rec == null || string.IsNullOrEmpty(rec.EvaCrewName)
+                ? null
+                : FindParentShipRecording(rec, out _);
+            return parent != null && parent.VesselPersistentId == pid;
         }
 
         internal const double TerminalCannotSpawnSafelyLogIntervalSeconds = 60.0;
@@ -415,6 +479,9 @@ namespace Parsek
             {
                 return;
             }
+
+            if (WaitsForNextAsk(rec))
+                return;
 
             // Operator ruling 2026-09-23: a flight that ended parked in the KSC exclusion
             // zone is retired, never spawned. Checked after adoption (a real counterpart
@@ -462,8 +529,9 @@ namespace Parsek
                     excludeCrew,
                     preserveIdentity: preserveIdentity,
                     allowExistingSourceDuplicate: allowExistingSourceDuplicate);
+                if (ChainTipStaleVessel.AsksOnly(rec)) return;
                 rec.VesselSpawned = rec.SpawnAbandoned || rec.SpawnedVesselPersistentId != 0;
-                if (!rec.VesselSpawned)
+                if (!rec.VesselSpawned && !WaitsForItsPlace(rec))
                     LogSpawnFailure(rec, index, maxSpawnAttempts);
                 return;
             }
@@ -498,8 +566,9 @@ namespace Parsek
                     excludeCrew,
                     preserveIdentity: preserveIdentity,
                     allowExistingSourceDuplicate: allowExistingSourceDuplicate);
+                if (ChainTipStaleVessel.AsksOnly(rec)) return;
                 rec.VesselSpawned = rec.SpawnAbandoned || rec.SpawnedVesselPersistentId != 0;
-                if (!rec.VesselSpawned)
+                if (!rec.VesselSpawned && !WaitsForItsPlace(rec))
                     LogSpawnFailure(rec, index, maxSpawnAttempts);
                 return;
             }
@@ -558,20 +627,22 @@ namespace Parsek
             Quaternion? groundTurn = null;
             double placeLat = spawnLat, placeLon = spawnLon;
             RecordedPlaceValues recordedPlace = RecordedPlaceValues.Read(rec.VesselSnapshot);
-            if (ShouldDeOverlapEndOfRecordingSpawn(isEva, useRecordedTerminalOrbit, rec.TerminalStateValue))
-                ApplyEndOfRecordingLandedDeOverlap(
-                    rec, index, body, ref spawnLat, ref spawnLon, ref spawnAlt, ref groundTurn);
+            if (ShouldDeOverlapEndOfRecordingSpawn(useRecordedTerminalOrbit, rec.TerminalStateValue)
+                && !ApplyEndOfRecordingLandedDeOverlap(
+                    rec, index, body, ref spawnLat, ref spawnLon, ref spawnAlt, ref groundTurn))
+                return;
 
             Vector3d spawnPos = body.GetWorldSurfacePosition(spawnLat, spawnLon, spawnAlt);
 
             // T57: resolve parent vessel PID for EVA collision exemption.
             // EVA trajectories overlap the parent vessel for their entire length;
-            // without exemption, walkback exhausts all points and abandons the spawn.
+            // without exemption no point of the walkback is clear and the kerbal waits.
             uint exemptPid = ResolveEndOfRecordingCollisionExemptPid(rec);
             var collision = ResolveEndOfRecordingSpawnCollision(rec, index, isEva, body, spawnUT,
                 spawnLat, spawnLon, spawnAlt, spawnPos, exemptPid,
                 ref orbitalSpawnOrbit, ref orbitalSpawnVelocity, ref groundTurn);
             if (collision.blocked) return;
+            if (ChainTipStaleVessel.StopAtFreePlace(rec)) return;
             // Walkback may have rewritten the spawn coordinates (#264)
             spawnLat = collision.lat;
             spawnLon = collision.lon;
@@ -737,12 +808,15 @@ namespace Parsek
                         $"falling through to validated snapshot respawn (degraded fallback)");
                 }
 
+                // The snapshot carries the place asked for above; only an orbital end's own orbit is
+                // another place, so that one is asked about again.
                 rec.SpawnedVesselPersistentId = RespawnValidatedRecording(
                     rec,
                     logContext,
                     excludeCrew,
                     preserveIdentity: preserveIdentity,
-                    allowExistingSourceDuplicate: allowExistingSourceDuplicate);
+                    allowExistingSourceDuplicate: allowExistingSourceDuplicate,
+                    placeAsked: !useRecordedTerminalOrbit);
                 rec.VesselSpawned = rec.SpawnAbandoned || rec.SpawnedVesselPersistentId != 0;
                 if (rec.SpawnedVesselPersistentId != 0)
                 {
@@ -768,7 +842,7 @@ namespace Parsek
                     TerminalOrbitSpawnSafety.Clear(rec);
                     AnnounceEndOfRecordingSpawn(rec, index);
                 }
-                else if (rec.SpawnAbandoned)
+                else if (rec.SpawnAbandoned || WaitsForItsPlace(rec))
                 {
                     return;
                 }
@@ -831,15 +905,15 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Whether an end-of-recording spawn runs the landed de-overlap: a non-EVA spawn that
-        /// ends Landed or Splashed at its recorded endpoint. EVA kerbals stand beside their
-        /// vessel by design, and a recorded-terminal-orbit spawn is not a ground footprint.
-        /// The same rule as the Space Center end spawn.
+        /// Whether an end-of-recording spawn runs the landed de-overlap: one that ends Landed or
+        /// Splashed at its recorded endpoint, a ship or a kerbal (his own ship is no obstacle for
+        /// him, <see cref="IsKerbalsOwnShip"/>). A recorded-terminal-orbit spawn is not a ground
+        /// footprint. The same rule as the Space Center end spawn.
         /// </summary>
         internal static bool ShouldDeOverlapEndOfRecordingSpawn(
-            bool isEva, bool useRecordedTerminalOrbit, TerminalState? terminalState)
+            bool useRecordedTerminalOrbit, TerminalState? terminalState)
         {
-            return !isEva && !useRecordedTerminalOrbit && IsSurfaceTerminal(terminalState);
+            return !useRecordedTerminalOrbit && IsSurfaceTerminal(terminalState);
         }
 
         /// <summary>
@@ -849,9 +923,10 @@ namespace Parsek
         /// the gather's: the recording's own tree siblings that stood beside it, the earlier-tree
         /// vessel an EVA kerbal or placed part was recorded next to, and, at the recorded place only,
         /// the ship this one stood on. A moved ship takes its height from the ground at the new spot
-        /// (<see cref="ReFloorNudgedSurfaceSpawnAltitude"/>) and turns with it.
+        /// (<see cref="ReFloorNudgedSurfaceSpawnAltitude"/>) and turns with it. False when there is no
+        /// clear spot: the ship waits.
         /// </summary>
-        private static void ApplyEndOfRecordingLandedDeOverlap(
+        private static bool ApplyEndOfRecordingLandedDeOverlap(
             Recording rec, int index, CelestialBody body,
             ref double spawnLat, ref double spawnLon, ref double spawnAlt, ref Quaternion? groundTurn)
         {
@@ -859,21 +934,27 @@ namespace Parsek
                 spawnLat, spawnLon, spawnAlt, includeLoadedVessels: false,
                 site: "end-of-recording-de-overlap", existingCount: out int existingLanded);
             // Rate-limited per recording: a spawn the bounding-box check holds re-runs this
-            // every frame until it clears or gives up.
+            // on every retry until it clears.
             string rateKey = "eor-de-overlap|" + index.ToString(CultureInfo.InvariantCulture)
                 + "|" + (rec.RecordingId ?? rec.VesselName);
             string line = FormatEndOfRecordingDeOverlapLine(index, rec.VesselName, place.Spot,
                 existingLanded, spawnLat, spawnLon, spawnAlt, place.Altitude);
+            if (place.Spot.Exhausted)
+            {
+                WaitForItsPlace(rec, index, "ships that are not loaded", "no clear spot beside its place");
+                return false;
+            }
             if (!place.Spot.Nudged)
             {
                 ParsekLog.VerboseRateLimited("Spawner", rateKey, line);
-                return;
+                return true;
             }
             ParsekLog.InfoRateLimited("Spawner", rateKey, line);
             spawnLat = place.Spot.Latitude;
             spawnLon = place.Spot.Longitude;
             spawnAlt = place.Altitude;
             groundTurn = place.GroundTurn;
+            return true;
         }
 
         /// <summary>
@@ -1106,9 +1187,16 @@ namespace Parsek
         private static (bool blocked, double lat, double lon, double alt, Vector3d pos) CheckSpawnCollisions(
             Recording rec, int index, bool isEva, CelestialBody body,
             double spawnLat, double spawnLon, double spawnAlt, Vector3d spawnPos,
-            uint exemptVesselPid, ref Quaternion? groundTurn,
+            uint exemptVesselPid, ref Quaternion? groundTurn, double spawnUT,
             OrbitRouteSpawn orbitRoute = null)
         {
+            if (double.IsNaN(spawnPos.x + spawnPos.y + spawnPos.z))
+            {
+                SpawnPlaceWait.WarnPlaceUnknown("rec-" + rec.RecordingId, $"#{index} '{rec.VesselName}'", "its end has no position");
+                WaitForItsPlace(rec, index, "(place not known)", "end-of-recording");
+                return (true, spawnLat, spawnLon, spawnAlt, spawnPos);
+            }
+
             // The KSC exclusion zone (#170) is no longer a block here: a flight that ends
             // parked in it is retired before any spawn route runs (TryRetireEndedFlightAtKsc,
             // operator ruling 2026-09-23), at the same resolved position. The only spawns
@@ -1143,7 +1231,7 @@ namespace Parsek
                 spawnBox.WorldRotation = ResolveTurnedWorldRotation(rec, rec.VesselSnapshot, body, groundTurn);
             var (overlap, overlapDist, blockerName, blockerVessel) =
                 SpawnCollisionDetector.CheckRecordedPlace(
-                    spawnPos, spawnBox, standing, exemptVesselPid, rec, "end-of-recording");
+                    spawnPos, spawnBox, standing, exemptVesselPid, rec, "end-of-recording", body, spawnUT);
             if (overlap)
             {
                 // Precedence: duplicate-blocker-recovery FIRST (#112), walkback SECOND (#264).
@@ -1170,12 +1258,13 @@ namespace Parsek
                             blockerVessel.protoVessel, HighLogic.CurrentGame.flightState, true);
                     }
                     rec.DuplicateBlockerRecovered = true;
-                    rec.CollisionBlockCount = 0;
+                    PlaceIsFree(rec);
 
                     // Re-check overlap after recovery — another vessel may still block
                     var (stillOverlap, recheckDist, recheckName, _) =
                         SpawnCollisionDetector.CheckRecordedPlace(
-                            spawnPos, spawnBox, standing, exemptVesselPid, rec, "end-of-recording-post-recovery");
+                            spawnPos, spawnBox, standing, exemptVesselPid, rec, "end-of-recording-post-recovery",
+                            body, spawnUT);
                     if (!stillOverlap)
                     {
                         // Blocker removed, no other overlap — fall through to spawn at original position
@@ -1207,18 +1296,13 @@ namespace Parsek
                     if (TryResolveSpotForTakenPlace(rec, index, body, spawnBox, walkPoints, exemptVesselPid,
                             blockerName, spawnLat, spawnLon, spawnAlt, out SurfaceSpawnPlace place))
                     {
-                        rec.CollisionBlockCount = 0;
+                        PlaceIsFree(rec);
                         groundTurn = place.GroundTurn;
                         ParsekLog.Info("Spawner", string.Format(CultureInfo.InvariantCulture,
                             "CheckSpawnCollisions: #{0} ({1}) comes back {2:F1}m from its place - '{3}' stands in it",
                             index, rec.VesselName, place.Spot.NudgeMeters, blockerName ?? "(unknown)"));
                         return (false, place.Spot.Latitude, place.Spot.Longitude, place.Altitude,
                             body.GetWorldSurfacePosition(place.Spot.Latitude, place.Spot.Longitude, place.Altitude));
-                    }
-                    if (walkPoints != null && walkPoints.Count > 1)
-                    {
-                        AbandonWalkbackExhaustedSpawn(rec, index);
-                        return (true, spawnLat, spawnLon, spawnAlt, spawnPos);
                     }
                 }
                 else if (walkPoints != null && walkPoints.Count > 1)
@@ -1230,42 +1314,19 @@ namespace Parsek
                     if (walked)
                     {
                         Vector3d walkPos = body.GetWorldSurfacePosition(walkLat, walkLon, walkAlt);
-                        rec.CollisionBlockCount = 0;
+                        PlaceIsFree(rec);
                         ParsekLog.Info("Spawner",
                             $"CheckSpawnCollisions: walkback rewrote spawn position for #{index} ({rec.VesselName}) — " +
                             $"original overlap with '{blockerName}' at {overlapDist:F0}m cleared");
                         return (false, walkLat, walkLon, walkAlt, walkPos);
                     }
-                    // Walkback exhausted — TryWalkbackForEndOfRecordingSpawn already set
-                    // SpawnAbandoned / WalkbackExhausted / VesselSpawned. Report blocked.
-                    return (true, spawnLat, spawnLon, spawnAlt, spawnPos);
                 }
 
-                // Fallback for 1-point / empty trajectories (synthetic recordings), or a
-                // trajectory whose walkable run on the spawn body is a single point:
-                // use the existing CollisionBlockCount / MaxCollisionBlocks retry path.
-                rec.CollisionBlockCount++;
-                if (ShouldAbandonCollisionBlockedSpawn(rec.CollisionBlockCount, MaxCollisionBlocks))
-                {
-                    rec.VesselSpawned = true;   // prevent ShouldSpawnAtRecordingEnd from returning true
-                    rec.SpawnAbandoned = true;  // prevent vessel-gone check from resetting VesselSpawned
-                    ParsekLog.Warn("Spawner",
-                        $"Spawn ABANDONED for #{index} ({rec.VesselName}): collision-blocked for " +
-                        $"{rec.CollisionBlockCount} consecutive frames by '{blockerName}' at {overlapDist:F0}m " +
-                        $"(single-point trajectory, no walkback possible) — giving up (max={MaxCollisionBlocks})");
-                }
-                else
-                {
-                    ParsekLog.VerboseRateLimited("Spawner",
-                        "collision-block-" + index,
-                        $"Spawn blocked for #{index} ({rec.VesselName}): overlaps '{blockerName}' at {overlapDist:F0}m " +
-                        $"(single-point trajectory) — will retry next frame (block={rec.CollisionBlockCount}/{MaxCollisionBlocks})");
-                }
+                WaitForItsPlace(rec, index, blockerName, "no clear spot on its track or beside its place");
                 return (true, spawnLat, spawnLon, spawnAlt, spawnPos);
             }
 
-            // Reset collision block counter on successful spawn path
-            rec.CollisionBlockCount = 0;
+            PlaceIsFree(rec);
             return (false, spawnLat, spawnLon, spawnAlt, spawnPos);
         }
 
@@ -1299,7 +1360,7 @@ namespace Parsek
         {
             if (orbit == null)
                 return CheckSpawnCollisions(rec, index, isEva, body,
-                    spawnLat, spawnLon, spawnAlt, spawnPos, exemptVesselPid, ref groundTurn);
+                    spawnLat, spawnLon, spawnAlt, spawnPos, exemptVesselPid, ref groundTurn, spawnUT);
 
             var route = new OrbitRouteSpawn
             {
@@ -1322,7 +1383,7 @@ namespace Parsek
             else
             {
                 collision = CheckSpawnCollisions(rec, index, isEva, body,
-                    spawnLat, spawnLon, spawnAlt, spawnPos, exemptVesselPid, ref groundTurn, route);
+                    spawnLat, spawnLon, spawnAlt, spawnPos, exemptVesselPid, ref groundTurn, spawnUT, route);
             }
             if (collision.blocked || !route.Clearance.StateChanged)
                 return collision;
@@ -1376,51 +1437,61 @@ namespace Parsek
         private static (bool blocked, double lat, double lon, double alt, Vector3d pos) AcceptOrbitRouteClearance(
             Recording rec, CelestialBody body, OrbitSpawnClearanceResult clearance)
         {
-            rec.CollisionBlockCount = 0;
+            PlaceIsFree(rec);
             Vector3d pos = clearance.WorldPos;
             body.GetLatLonAlt(pos, out double lat, out double lon, out double alt);
             return (false, lat, lon, alt, pos);
         }
 
-        /// <summary>
-        /// An orbit-route spawn with no clear spot: today's blocked outcome for a spawn that
-        /// cannot walk back. It retries next frame (the playback policy holds the ghost) and is
-        /// abandoned after <see cref="MaxCollisionBlocks"/> consecutive blocked frames. Never
-        /// spawned overlapping.
-        /// </summary>
+        /// <summary>An orbit-route spawn with no clear spot along its orbit waits; it is never spawned
+        /// overlapping.</summary>
         internal static (bool blocked, double lat, double lon, double alt, Vector3d pos) BlockOrbitRouteSpawn(
             Recording rec, int index, string blockerName,
             double spawnLat, double spawnLon, double spawnAlt, Vector3d spawnPos)
         {
-            rec.CollisionBlockCount++;
-            if (ShouldAbandonCollisionBlockedSpawn(rec.CollisionBlockCount, MaxCollisionBlocks))
-            {
-                rec.VesselSpawned = true;
-                rec.SpawnAbandoned = true;
-                ParsekLog.Warn("Spawner", string.Format(CultureInfo.InvariantCulture,
-                    "Spawn ABANDONED for #{0} ({1}): orbit spawn collision-blocked for {2} consecutive frames by '{3}' " +
-                    "(no clear spot within {4:F0}m along its orbit) - giving up (max={5})",
-                    index, rec.VesselName, rec.CollisionBlockCount, blockerName ?? "(unknown)",
-                    OrbitSpawnClearance.PhaseShiftMaxMeters, MaxCollisionBlocks));
-            }
-            else
-            {
-                ParsekLog.VerboseRateLimited("Spawner", "collision-block-" + index, string.Format(CultureInfo.InvariantCulture,
-                    "Spawn blocked for #{0} ({1}): overlaps '{2}' (orbit spawn, no clear spot within {3:F0}m along its orbit) " +
-                    "- will retry next frame (block={4}/{5})",
-                    index, rec.VesselName, blockerName ?? "(unknown)", OrbitSpawnClearance.PhaseShiftMaxMeters,
-                    rec.CollisionBlockCount, MaxCollisionBlocks));
-            }
+            WaitForItsPlace(rec, index, blockerName, string.Format(CultureInfo.InvariantCulture,
+                "orbit spawn, no clear spot within {0:F0}m along its orbit", OrbitSpawnClearance.PhaseShiftMaxMeters));
             return (true, spawnLat, spawnLon, spawnAlt, spawnPos);
+        }
+
+        /// <summary>
+        /// Does the end spawn of <paramref name="rec"/> wait because its place is taken? Nothing is settled
+        /// then: its ghost stays at its end and it is asked about again (<see cref="SpawnPlaceWait"/>).
+        /// </summary>
+        internal static bool WaitsForItsPlace(Recording rec)
+            => rec != null && !rec.VesselSpawned && rec.CollisionBlockCount > 0;
+
+        /// <summary>It waits, and it is too early to ask again.</summary>
+        internal static bool WaitsForNextAsk(Recording rec)
+            => WaitsForItsPlace(rec) && !SpawnPlaceWait.IsDue(rec.RecordingId);
+
+        /// <summary>
+        /// A ship whose place is taken, with no free spot beside it: it waits, for as long as it takes. It is
+        /// never put into another ship and never given up (owner ruling 2027-01-02).
+        /// </summary>
+        internal static void WaitForItsPlace(Recording rec, int index, string blockerName, string why)
+        {
+            rec.CollisionBlockCount++;
+            SpawnPlaceWait.NoteAsked(rec.RecordingId);
+            ParsekLog.InfoRateLimited("Spawner", "waits-for-place|" + rec.RecordingId + "|" + blockerName,
+                string.Format(CultureInfo.InvariantCulture,
+                    "Spawn of #{0} ({1}) rec={2} waits: its place is taken by '{3}' ({4}), asked {5} time(s), " +
+                    "again in {6:F0}s or sooner when a vessel goes",
+                    index, rec.VesselName, rec.RecordingId, blockerName ?? "(unknown)", why,
+                    rec.CollisionBlockCount, SpawnPlaceWait.RetrySeconds), 60.0);
+        }
+
+        private static void PlaceIsFree(Recording rec)
+        {
+            rec.CollisionBlockCount = 0;
+            SpawnPlaceWait.Forget(rec.RecordingId);
         }
 
         /// <summary>
         /// Walk backward along the recording's trajectory with 1.5 m linear sub-steps,
         /// looking for the first position whose bounding box does NOT overlap any loaded
-        /// vessel. On success, writes the walkback position into the out parameters and
-        /// returns true. On exhaustion (entire trajectory overlaps) returns false, and with
-        /// <paramref name="abandonWhenExhausted"/> marks the recording with SpawnAbandoned +
-        /// WalkbackExhausted + VesselSpawned.
+        /// vessel (off the ground: any vessel). On success, writes the walkback position into the out
+        /// parameters and returns true; false when the entire trajectory overlaps.
         ///
         /// Used by CheckSpawnCollisions for end-of-recording spawns when the endpoint
         /// overlaps a loaded vessel (typically the parent vessel for an EVA recording).
@@ -1432,7 +1503,6 @@ namespace Parsek
             out double walkLat, out double walkLon, out double walkAlt,
             uint exemptVesselPid = 0,
             List<TrajectoryPoint> walkPoints = null,
-            bool abandonWhenExhausted = true,
             List<LandedSpot> shipsNotLoaded = null,
             LandedFootprint footprint = default)
         {
@@ -1477,10 +1547,13 @@ namespace Parsek
                             shipsNotLoaded, SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters,
                             body.Radius, footprint, out _, out _))
                         return true;
+                    if (!IsSurfaceTerminal(rec.TerminalStateValue))
+                        return SpawnCollisionDetector.CheckOverlapOffTheGround(worldPos, spawnBox, 5f, exemptVesselPid,
+                            rec, "end-of-recording-walkback", body, ReadSpawnUT()).overlap;
                     var (ov, _, _, _) = SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
                         worldPos, spawnBox, 5f, exemptVesselPid,
                         spawningRecording: rec, site: "end-of-recording-walkback",
-                        candidateUT: candidateUT);
+                        candidateUT: candidateUT, surfaceReturn: true);
                     return ov;
                 },
                 (lat, lon, alt, candidateRotation) =>
@@ -1501,27 +1574,13 @@ namespace Parsek
                 return true;
             }
 
-            if (abandonWhenExhausted)
-                AbandonWalkbackExhaustedSpawn(rec, index);
-            else
-                ParsekLog.Info("Spawner",
-                    $"TryWalkbackForEndOfRecordingSpawn: no clear spot on the track of #{index} ({rec.VesselName})");
+            ParsekLog.InfoRateLimited("Spawner", "no-clear-spot-on-track|" + rec.RecordingId,
+                $"TryWalkbackForEndOfRecordingSpawn: no clear spot on the track of #{index} ({rec.VesselName})");
             return false;
         }
 
-        /// <summary>
-        /// Gives a spawn up for this scene because no clear spot was found. Marked so the UI and the
-        /// diagnostics can tell it from the MaxCollisionBlocks path and a KSC retirement.
-        /// </summary>
-        private static void AbandonWalkbackExhaustedSpawn(Recording rec, int index)
-        {
-            rec.SpawnAbandoned = true;
-            rec.WalkbackExhausted = true;
-            rec.VesselSpawned = true; // prevent vessel-gone check from resetting VesselSpawned
-            ParsekLog.Warn("Spawner",
-                $"Spawn ABANDONED for #{index} ({rec.VesselName}): entire trajectory overlaps " +
-                $"with loaded vessels — walkback exhausted");
-        }
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static double ReadSpawnUT() => Planetarium.GetUniversalTime();
 
         /// <summary>
         /// The altitude rule of a surface spawn that walks back: (lat, lon, recorded altitude,
@@ -2436,15 +2495,6 @@ namespace Parsek
                 ParsekLog.Error("Spawner", $"Vessel spawn failed permanently for recording #{index} ({rec.VesselName}) after {maxAttempts} attempts");
             else
                 ParsekLog.Warn("Spawner", $"Vessel spawn failed for recording #{index} ({rec.VesselName}) — will retry (attempt {rec.SpawnAttempts}/{maxAttempts})");
-        }
-
-        /// <summary>
-        /// Pure decision: should we abandon a collision-blocked spawn?
-        /// Returns true when the collision block count has reached or exceeded the maximum.
-        /// </summary>
-        internal static bool ShouldAbandonCollisionBlockedSpawn(int collisionBlockCount, int maxBlocks)
-        {
-            return collisionBlockCount >= maxBlocks;
         }
 
         /// <summary>

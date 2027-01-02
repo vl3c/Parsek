@@ -603,6 +603,57 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("destroyed (held-spawn-succeeded)"));
         }
 
+        // The place was free at last and that one spawn failed: it read as timed out at the next look, because
+        // the clock had run since the start of the wait.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void RealPolicy_OneFailedSpawnAfterALongWait_IsTriedAgain_ThenGivenUpAfterItsOwnTimeout(bool withGhost)
+        {
+            var rec = MakeRecording("rec-long-wait");
+            int index = AddCommitted(rec);
+            Assert.True(index >= 0);
+
+            float now = 10f;
+            bool blocked = true;
+            int spawnAttempts = 0;
+            var host = (ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight));
+            var engine = MakeEngine();
+            var policy = new ParsekPlaybackPolicy(engine, host)
+            {
+                CurrentRealTimeOverrideForTesting = () => now,
+                CurrentUTOverrideForTesting = () => 500.0,
+                IsWarpActiveOverrideForTesting = () => false,
+                TimelineInactiveIdsOverrideForTesting = committed => new Dictionary<string, TimelineInactiveReason>(),
+                IsSpawnBlockedChainTipOverrideForTesting = r => blocked,
+                SpawnVesselOrChainTipOverrideForTesting = (recording, i) => { spawnAttempts++; if (now > 600f) blocked = false; },
+            };
+            var info = new HeldGhostInfo { holdStartTime = now, recordingId = rec.RecordingId, vesselName = rec.VesselName };
+            if (withGhost)
+            {
+                engine.ghostStates[index] = new GhostPlaybackState { vesselName = rec.VesselName };
+                policy.heldGhosts[index] = info;
+            }
+            else
+                policy.ghostlessSpawnRetries[rec.RecordingId] = info;
+            bool Held() => withGhost ? policy.heldGhosts.ContainsKey(index) : policy.ghostlessSpawnRetries.ContainsKey(rec.RecordingId);
+
+            now = 300f;
+            policy.RetryHeldGhostSpawns(); // still taken
+            now = 610f;
+            policy.RetryHeldGhostSpawns(); // free, and the spawn fails
+            Assert.False(blocked);
+            Assert.Equal(2, spawnAttempts);
+            now += 1.5f;
+            policy.RetryHeldGhostSpawns();
+            Assert.Equal(3, spawnAttempts);
+            Assert.True(Held());
+
+            now = 610f + ParsekPlaybackPolicy.HeldGhostTimeoutSeconds + 0.1f;
+            policy.RetryHeldGhostSpawns();
+            Assert.False(Held());
+        }
+
         [Fact]
         public void RealPolicy_ChainNoLongerBlocked_FallsBackToTheTimeout()
         {

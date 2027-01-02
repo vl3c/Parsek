@@ -613,6 +613,7 @@ SplitSnapshot                           core
 SpotBesideSearch                        core
 StandingShipCapture                     core
 StandingShipPose                        core
+StandingVesselGather                    core
 StationApproachCoast                    core
 StationApproachGuide                    cut 4
 StationApproachInversion                core

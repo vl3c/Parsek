@@ -179,7 +179,7 @@ namespace Parsek
             private readonly SpawnBox box;
             private readonly GroundLie recorded;
             private readonly bool onBuilding, turns;
-            private int onWater, onABuilding, byLoadedShip;
+            private int onWater, onABuilding, byLoadedShip, onLaunchSite;
 
             internal SpotBesideSearch(Recording rec, int index, CelestialBody body, ConfigNode snapshot,
                 double lat, double lon, double alt, LandedFootprint footprint, string site)
@@ -226,21 +226,29 @@ namespace Parsek
             internal SpawnCollisionDetector.SideSpot Judge(double atLat, double atLon)
             {
                 var spot = new SpawnCollisionDetector.SideSpot();
+                if (IsOnLaunchSite(body, atLat, atLon)) { onLaunchSite++; return spot; }
                 GroundLie lie = LieAt(atLat, atLon);
                 if (!GroundSuits(rec.TerminalStateValue, body.ocean, alt, recorded, lie)) { onWater++; return spot; }
                 if (!onBuilding && StandsOnBuilding(atLat, atLon, lie.Height)) { onABuilding++; return spot; }
                 Quaternion? turn = TurnAt(atLat, atLon, lie);
-                // Ships near the player: their colliders, with the 5 m of every other spawn check. No
-                // recording is named: whoever stood beside this place is in the way at any other.
-                var (overlap, _, _, _) = SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
-                    body.GetWorldSurfacePosition(atLat, atLon, AltitudeAt(atLat, atLon, turn)),
-                    new SpawnBox(box.Local, WorldAttitude(turn)), VesselGhoster.SpawnCollisionPadding,
-                    spawningRecording: null, site: site);
-                if (overlap) { byLoadedShip++; return spot; }
+                if (MeetsLoadedShip(atLat, atLon, turn)) { byLoadedShip++; return spot; }
                 spot.Usable = true;
                 spot.TiltDegrees = rec.TerminalStateValue == TerminalState.Splashed ? 0.0 : lie.TiltDegrees;
                 return spot;
             }
+
+            /// <summary>Where no ship may be put whatever the ground: into a loaded one, or onto a launch
+            /// site, where it keeps the name of the place it came from and the next launch is built into it.</summary>
+            internal bool IsNoSpot(double atLat, double atLon)
+                => IsOnLaunchSite(body, atLat, atLon) || MeetsLoadedShip(atLat, atLon, TurnAt(atLat, atLon, LieAt(atLat, atLon)));
+
+            // Ships near the player: their colliders, with the 5 m of every other spawn check. No
+            // recording is named: whoever stood beside this place is in the way at any other.
+            private bool MeetsLoadedShip(double atLat, double atLon, Quaternion? turn)
+                => SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
+                    body.GetWorldSurfacePosition(atLat, atLon, AltitudeAt(atLat, atLon, turn)),
+                    new SpawnBox(box.Local, WorldAttitude(turn)), VesselGhoster.SpawnCollisionPadding,
+                    spawningRecording: null, site: site, surfaceReturn: true).overlap;
 
             /// <summary>Does the ground lie at this spot as it lay at the recorded place, so the ship
             /// can stand there as it did?</summary>
@@ -262,10 +270,10 @@ namespace Parsek
                     string.Format(CultureInfo.InvariantCulture,
                         "Spot beside a taken place for #{0} ({1}) site={2}: {3:F1}m aside, lat={4:F6} lon={5:F6} " +
                         "alt={6:F2} ground tilt={7:F1} deg (recorded place {8:F1} deg) turnedWithGround={9} " +
-                        "refused: water={10} building={11} loadedShip={12}{13}",
+                        "refused: water={10} building={11} loadedShip={12} launchSite={13}{14}",
                         index, rec.VesselName, site, spot.NudgeMeters, spot.Latitude, spot.Longitude,
                         place.Altitude, lie.TiltDegrees, recorded.TiltDegrees, turn.HasValue,
-                        onWater, onABuilding, byLoadedShip, spot.Exhausted ? " no usable spot" : ""));
+                        onWater, onABuilding, byLoadedShip, onLaunchSite, spot.Exhausted ? " no usable spot" : ""));
                 return place;
             }
         }
@@ -302,16 +310,16 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Where a landed or splashed spawn goes, against the ships that are not loaded
-        /// (<paramref name="includeLoadedVessels"/>: all of them, at the Space Center): its own place,
-        /// or, when one of them stands in it, the nearest level spot beside it. Shared by the
-        /// end-of-recording and the Space Center spawn.
+        /// The ships around the place <paramref name="rec"/> comes back to, each with whether it stands in
+        /// that very place by both ships' own shapes; the ones it was recorded with go to
+        /// <paramref name="exempt"/> instead. <paramref name="includeLoadedVessels"/> false: a loaded ship is
+        /// seen by its colliders, not here.
         /// </summary>
-        internal static SurfaceSpawnPlace ResolveSurfaceSpawnPlace(
-            Recording rec, int index, CelestialBody body, ConfigNode snapshot,
-            double lat, double lon, double alt, bool includeLoadedVessels, string site, out int existingCount)
+        private static List<LandedSpot> ShipsAtPlace(
+            Recording rec, CelestialBody body, ConfigNode snapshot, double lat, double lon, double alt,
+            bool includeLoadedVessels, List<LandedSpot> exempt, out LandedFootprint footprint)
         {
-            LandedFootprint footprint = ResolveSpawnFootprint(rec, snapshot, LastPointOrNull(rec), lat, lon);
+            footprint = ResolveSpawnFootprint(rec, snapshot, LastPointOrNull(rec), lat, lon);
             Quaternion? attitude = ResolveSurfaceRelativeSpawnRotation(rec, snapshot, LastPointOrNull(rec));
             var ownShape = attitude.HasValue
                 ? new PlacedShape
@@ -322,8 +330,7 @@ namespace Parsek
                 : default;
             // excludePid 0: the craft-baked VesselPersistentId is shared by every delivery of
             // the same craft, so excluding it would drop the very vessels to de-overlap from.
-            var exempt = new List<LandedSpot>();
-            List<LandedSpot> existing = GatherExistingLandedVesselPositions(
+            return GatherExistingLandedVesselPositions(
                 body, 0u, rec, lat, lon,
                 SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters,
                 includeLoadedVessels: includeLoadedVessels,
@@ -331,10 +338,88 @@ namespace Parsek
                 spawnAlt: alt,
                 exempt: exempt,
                 spawnShape: ownShape);
+        }
+
+        /// <summary>
+        /// Does one of <paramref name="existing"/> stand in this very place? Logs who, once in a while for
+        /// each place and taker: a ship that waits asks again and again. Pure apart from the log.
+        /// </summary>
+        internal static bool IsPlaceTaken(
+            Recording rec, double bodyRadius, double lat, double lon, List<LandedSpot> existing,
+            LandedFootprint footprint, string site, out double nearest, out LandedSpot taker)
+        {
+            const double separation = SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters;
+            taker = default;
+            if (!SpawnCollisionDetector.IsRecordedPlaceTaken(
+                    lat, lon, existing, separation, bodyRadius, footprint, out nearest, out _))
+                return false;
+            var one = new List<LandedSpot>(1);
+            for (int i = 0; i < existing.Count; i++)
+            {
+                one.Clear();
+                one.Add(existing[i]);
+                if (!SpawnCollisionDetector.IsRecordedPlaceTaken(
+                        lat, lon, one, separation, bodyRadius, footprint, out _, out _))
+                    continue;
+                taker = existing[i];
+                break;
+            }
+            ParsekLog.InfoRateLimited("Spawner", "place-taken|" + site + "|" + rec?.RecordingId + "|" + taker.Who,
+                string.Format(CultureInfo.InvariantCulture,
+                    "Place taken: '{0}' rec={1} site={2} lat={3:F6} lon={4:F6} by {5}, {6:F1}m between root parts",
+                    rec?.VesselName ?? "(unnamed)", rec?.RecordingId ?? "(none)", site, lat, lon,
+                    taker.Who ?? "(unknown)", SpawnCollisionDetector.SurfaceDistance(lat, lon, taker.Lat, taker.Lon, bodyRadius)));
+            return true;
+        }
+
+        /// <summary>
+        /// Is the place at <paramref name="worldPos"/> free of every real ship, loaded or not, for the ship
+        /// of <paramref name="rec"/>? For an entry that waits when it is not: a chain tip and a held ship.
+        /// A loaded ship is seen by its colliders, one that is not by its saved parts. A place that is not
+        /// known (no body, no position) is not free: it waits, named once in the log.
+        /// </summary>
+        internal static (bool taken, float distance, string blockerName, Vessel blocker) AskPlace(
+            Recording rec, CelestialBody body, ConfigNode snapshot, SpawnBox spawnBox, Vector3d worldPos, string site)
+        {
+            if (body == null || !IsKnownPosition(worldPos))
+            {
+                SpawnPlaceWait.WarnPlaceUnknown("rec-" + rec?.RecordingId, $"'{rec?.VesselName}' rec={rec?.RecordingId}",
+                    (body == null ? "no body" : "no position") + " at " + site);
+                return (true, 0f, "(place not known)", (Vessel)null);
+            }
+            bool standing = IsSurfaceTerminal(rec?.TerminalStateValue);
+            var loaded = SpawnCollisionDetector.CheckRecordedPlace(
+                worldPos, spawnBox, standing, 0u, rec, site, body, standing ? double.NaN : ReadSpawnUT());
+            if (loaded.overlap || !standing)
+                return loaded;
+            body.GetLatLonAlt(worldPos, out double lat, out double lon, out double alt);
+            List<LandedSpot> notLoaded = ShipsAtPlace(
+                rec, body, snapshot, lat, lon, alt, includeLoadedVessels: false, exempt: null, out LandedFootprint footprint);
+            return IsPlaceTaken(rec, body.Radius, lat, lon, notLoaded, footprint, site, out _, out LandedSpot taker)
+                ? (true, (float)SpawnCollisionDetector.SurfaceDistance(lat, lon, taker.Lat, taker.Lon, body.Radius),
+                    taker.Who, (Vessel)null)
+                : loaded;
+        }
+
+        /// <summary>Zero is what the position resolvers give when they have none. Pure.</summary>
+        internal static bool IsKnownPosition(Vector3d worldPos)
+            => !double.IsNaN(worldPos.x + worldPos.y + worldPos.z) && worldPos.sqrMagnitude > 0.0;
+
+        /// <summary>
+        /// Where a landed or splashed spawn goes, against the ships that are not loaded
+        /// (<paramref name="includeLoadedVessels"/>: all of them, at the Space Center): its own place,
+        /// or, when one of them stands in it, the nearest level spot beside it. Shared by the
+        /// end-of-recording and the Space Center spawn.
+        /// </summary>
+        internal static SurfaceSpawnPlace ResolveSurfaceSpawnPlace(
+            Recording rec, int index, CelestialBody body, ConfigNode snapshot,
+            double lat, double lon, double alt, bool includeLoadedVessels, string site, out int existingCount)
+        {
+            var exempt = new List<LandedSpot>();
+            List<LandedSpot> existing = ShipsAtPlace(
+                rec, body, snapshot, lat, lon, alt, includeLoadedVessels, exempt, out LandedFootprint footprint);
             existingCount = existing.Count;
-            if (!SpawnCollisionDetector.IsRecordedPlaceTaken(lat, lon, existing,
-                    SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters, body.Radius, footprint,
-                    out double nearest, out _))
+            if (!IsPlaceTaken(rec, body.Radius, lat, lon, existing, footprint, site, out double nearest, out _))
                 return new SurfaceSpawnPlace
                 {
                     Altitude = alt,
@@ -345,20 +430,22 @@ namespace Parsek
             exempt.AddRange(PlacesStillToComeBack(EffectiveState.ComputeERS(), rec, body.name, lat, lon, body.Radius));
             var search = new SpotBesideSearch(rec, index, body, snapshot, lat, lon, alt, footprint, site);
             return search.Settle(
-                ResolveLandedDeOverlap(lat, lon, existing, exempt, body.Radius, footprint, search.Judge));
+                ResolveLandedDeOverlap(lat, lon, existing, exempt, body.Radius, footprint, search.Judge, search.IsNoSpot));
         }
 
         /// <summary>
         /// Where a landed spawn goes: its own place when no ship of <paramref name="existing"/> stands
         /// in it, else the nearest spot clear of those AND of <paramref name="exempt"/>, the ships that
         /// are no obstacle at the recorded place (it stood on or beside them) and are one everywhere
-        /// else. When <paramref name="judge"/> likes no spot at all the ship still gets one: it is
-        /// never left out. Pure apart from the judge.
+        /// else. When <paramref name="judge"/> likes no spot at all the ship still gets one that is clear
+        /// of every ship and of <paramref name="noSpotAt"/> (loaded ships, launch sites); with none the
+        /// result is Exhausted and the caller waits. Pure apart from the judges.
         /// </summary>
         internal static SpawnCollisionDetector.DeOverlapResult ResolveLandedDeOverlap(
             double lat, double lon, List<LandedSpot> existing, List<LandedSpot> exempt,
             double bodyRadius, LandedFootprint footprint,
-            Func<double, double, SpawnCollisionDetector.SideSpot> judge = null)
+            Func<double, double, SpawnCollisionDetector.SideSpot> judge = null,
+            Func<double, double, bool> noSpotAt = null)
         {
             const double separation = SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters;
             if (!SpawnCollisionDetector.IsRecordedPlaceTaken(lat, lon, existing, separation, bodyRadius, footprint,
@@ -369,9 +456,11 @@ namespace Parsek
             all.AddRange(exempt);
             SpawnCollisionDetector.DeOverlapResult aside = SpawnCollisionDetector.FindSpotBeside(
                 lat, lon, all, separation, bodyRadius, footprint, forSize, judge);
-            return aside.Exhausted && judge != null
-                ? SpawnCollisionDetector.FindSpotBeside(lat, lon, all, separation, bodyRadius, footprint, forSize)
-                : aside;
+            if (!aside.Exhausted || judge == null)
+                return aside;
+            return SpawnCollisionDetector.FindSpotBeside(lat, lon, all, separation, bodyRadius, footprint, forSize,
+                noSpotAt == null ? (Func<double, double, SpawnCollisionDetector.SideSpot>)null
+                    : (atLat, atLon) => new SpawnCollisionDetector.SideSpot { Usable = !noSpotAt(atLat, atLon) });
         }
 
         /// <summary>
@@ -380,7 +469,7 @@ namespace Parsek
         /// plane, on the runway), else the nearest level spot beside it, else any clear spot of the
         /// track. False only when there is no clear spot at all.
         /// </summary>
-        private static bool TryResolveSpotForTakenPlace(
+        internal static bool TryResolveSpotForTakenPlace(
             Recording rec, int index, CelestialBody body, SpawnBox spawnBox,
             List<TrajectoryPoint> walkPoints, uint exemptVesselPid, string blockerName,
             double lat, double lon, double alt, out SurfaceSpawnPlace place)
@@ -401,8 +490,9 @@ namespace Parsek
             if (walkPoints != null && walkPoints.Count > 1
                 && TryWalkbackForEndOfRecordingSpawn(rec, index, spawnBox, body,
                     out double walkLat, out double walkLon, out double walkAlt,
-                    exemptVesselPid, walkPoints, abandonWhenExhausted: false,
-                    shipsNotLoaded: notLoaded, footprint: footprint))
+                    exemptVesselPid, walkPoints,
+                    shipsNotLoaded: notLoaded, footprint: footprint)
+                && !IsOnLaunchSite(body, walkLat, walkLon))
             {
                 onTrack = true;
                 double back = SpawnCollisionDetector.SurfaceDistance(lat, lon, walkLat, walkLon, body.Radius);
@@ -432,7 +522,7 @@ namespace Parsek
                 place = search.Settle(aside);
                 return true;
             }
-            ParsekLog.Warn("Spawner", string.Format(CultureInfo.InvariantCulture,
+            ParsekLog.WarnRateLimited("Spawner", "no-spot-beside|" + rec.RecordingId, string.Format(CultureInfo.InvariantCulture,
                 "No usable spot beside the place of #{0} ({1}), taken by '{2}': {3}", index, rec.VesselName,
                 blockerName ?? "(unknown)", onTrack ? "the clear spot on its track is used" : "none on its track either"));
             return onTrack;

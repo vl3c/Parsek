@@ -544,7 +544,9 @@ namespace Parsek
         /// after it is held until then. Then the copy: every vessel of the pre-rewind world
         /// (<see cref="PreRewindWorldCapture"/>) no recording covers, that existed by the landing
         /// and that the restored world lacks, comes back as it was just before the rewind, its
-        /// identity and crew kept (a kerbal the restored world has elsewhere stays there).
+        /// identity and crew kept (a kerbal the restored world has elsewhere stays there). One whose place
+        /// another vessel has now, or that could not be put back, is held until it can be
+        /// (<see cref="RewindVesselHold.HoldForItsPlace"/>).
         /// <paramref name="liveWorld"/>: the Re-Fly start's loaded flight (a copy is spawned, a
         /// hold goes on the session marker); otherwise only the flight state is edited (a Space
         /// Center or editor landing). Returns the number of vessels the world gained or lost.
@@ -744,22 +746,36 @@ namespace Parsek
                 captured, CollectSurvivingVesselIdentities(protoVessels), landingUT, isRecorded, excludedPids,
                 name => ReadCrewFact(roster, name, aboard.Contains(name), landingUT),
                 name => PreRewindWorldCapture.TryGetVesselKerbal(name, out ConfigNode _),
-                context, surface, ReadBodyRadiusCore, CollectHeldShips());
+                context, surface, ReadBodyRadiusCore, CollectHeldShips(),
+                v => VesselSpawner.FindOrbitBlockerOfCopy(v, protoVessels, captured, landingUT));
             int copied = 0, failed = 0;
+            var waiting = new List<RewindVesselHold.Hold>();
             for (int i = 0; i < plan.Decisions.Count; i++)
             {
                 UnrecordedWorldVessels.CopyDecision d = plan.Decisions[i];
                 if (d.Verdict == UnrecordedWorldVessels.CopyVerdict.AfterLanding && d.Vessel.IsPrelaunch)
                     LedgerRolloutAdoption.DropRolloutOfUnflownShip(d.Vessel.Pid, d.Vessel.Guid, d.Vessel.Name, context);
-                if (d.Verdict != UnrecordedWorldVessels.CopyVerdict.BringBack)
-                    continue;
-                if (CopyUnrecordedVessel(d, roster, flightState, liveWorld, context))
-                    copied++;
-                else
+                if (d.Verdict == UnrecordedWorldVessels.CopyVerdict.BringBack)
+                {
+                    if (CopyUnrecordedVessel(d, roster, flightState, liveWorld, context))
+                    {
+                        copied++;
+                        continue;
+                    }
                     failed++;
+                }
+                else if (d.Verdict != UnrecordedWorldVessels.CopyVerdict.SpotOccupied)
+                    continue;
+                // The capture of the world before the rewind is gone when the ship comes back: its kerbals
+                // the restored roster lacks are added now, and wait at the complex like those of any held ship.
+                for (int k = 0; k < d.CreatedCrew.Count; k++)
+                    if (CreateKerbalFromCapture(roster, d.CreatedCrew[k], context))
+                        roster[d.CreatedCrew[k]].rosterStatus = ProtoCrewMember.RosterStatus.Available;
+                waiting.Add(RewindVesselHold.HoldForItsPlace(d, landingUT, captured));
             }
+            RewindVesselHold.AddHolds(waiting, "unrecorded-waits-for-place " + context);
             ParsekLog.Info(UnrecordedWorldVessels.Tag, FormatCopySummary(plan, copied, failed, landingUT, context));
-            return copied;
+            return copied + waiting.Count;
         }
 
         internal static string FormatCopySummary(
@@ -865,11 +881,7 @@ namespace Parsek
                 () =>
                 {
                     ConfigNode node = v.Node.CreateCopy();
-                    if (strip.Count > 0)
-                    {
-                        VesselSnapshotOps.RemoveSpecificCrewFromSnapshot(node, strip);
-                        FrozenCrewSnapshot.Drop(node, strip.Contains);
-                    }
+                    UnrecordedWorldVessels.TakeOut(node, d.StrippedCrew);
                     uint copiedPid;
                     if (liveWorld)
                     {

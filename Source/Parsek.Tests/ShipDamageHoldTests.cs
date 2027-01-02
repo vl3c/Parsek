@@ -123,7 +123,8 @@ namespace Parsek.Tests
             return RewindVesselHold.RunRescuePodReleasePass(ut, false, EffectiveState.ComputeELS(),
                 world ?? new List<(uint pid, string guid)>(), null,
                 (hold, leftOut) => { putBack.Add(ParsekScenario.BuildReleasedCopy(hold, ut)); return spawnedPid; },
-                null, hold => ParsekScenario.DamagedShipOf(hold) != null, ParsekScenario.NoteDamagedShipStands);
+                null, hold => ParsekScenario.DamagedShipOf(hold) != null,
+                (hold, pid) => ParsekScenario.NoteHeldShipStands(hold, pid, ut));
         }
 
         private static int Parts(ConfigNode ship) => ship.GetNodes("PART").Length;
@@ -503,7 +504,7 @@ namespace Parsek.Tests
                 {
                     asked++;
                     Assert.Single(RewindVesselHold.Holds);
-                    ParsekScenario.NoteDamagedShipStands(hold, pid);
+                    ParsekScenario.NoteHeldShipStands(hold, pid, HitUT);
                 });
             Assert.Equal(1, asked);
             Assert.Empty(RewindVesselHold.Holds);
@@ -528,14 +529,17 @@ namespace Parsek.Tests
 
         // A failed put-back leaves the ship to the recording's own end spawn.
         [Fact]
-        public void AFailedRelease_LeavesTheShipToTheEndSpawn()
+        public void AFailedRelease_IsTriedAgain_AndTheEndSpawnStaysOut()
         {
             Recording ship = Commit();
             Hit(HitUT, Tank);
             Hold(Assert.Single(HoldsAfterRewindTo(RewindUT)));
             Assert.Equal(0, Release(HitUT, 0u, new List<ConfigNode>()));
-            Assert.True(EndSpawn(ship, HitUT).needsSpawn);
-            Assert.Contains(logLines, l => l.Contains("[WARN]") && l.Contains("Damaged ship release failed"));
+            Assert.Equal((false, GhostPlaybackLogic.HeldForDamageSpawnReason), EndSpawn(ship, HitUT));
+            Assert.Contains(logLines, l => l.Contains("[WARN]") && l.Contains("Damaged ship could not be put back, its hold stays"));
+            Assert.Equal(1, Release(HitUT + 5, ShipPid, new List<ConfigNode>()));
+            Assert.Empty(RewindVesselHold.Holds);
+            Assert.False(EndSpawn(ship, HitUT + 5).needsSpawn);
         }
 
         // The rescued kerbal's pod keeps its own words and never touches a recording's spawn claim.
@@ -735,9 +739,9 @@ namespace Parsek.Tests
         public void SourceGate_TheScenarioWiresThePasses()
         {
             string source = FarWatchMunFixTests.Read("Controllers/ParsekScenario.RewindVesselHold.cs");
-            Assert.Contains("BuildReleasedCopy(hold, currentUT), leftOut, preserveIdentity: true)", source);
+            Assert.Contains("place.PutInto(BuildReleasedCopy(hold, currentUT)), leftOut, preserveIdentity: true)", source);
             Assert.Contains("hold => DamagedShipOf(hold) != null,", source);
-            Assert.Contains("NoteDamagedShipStands,", source);
+            Assert.Contains("(hold, pid) => NoteHeldShipStands(hold, pid, currentUT),", source);
             Assert.Contains("+ ApplyStaleDamage(", source);
             Assert.Contains("ExtendDamageHoldsToTheLastHit()",
                 FarWatchMunFixTests.Read("Controllers/ParsekFlightPlaybackHost.cs"));

@@ -223,7 +223,9 @@ namespace Parsek.Tests
             string chainWalk = ExtractMethodBody(ghoster, "private uint TryWalkbackSpawn(");
             Assert.Contains("SpawnCollisionDetector.ResolveWalkbackPointsOnBody(", chainWalk);
             Assert.DoesNotContain("tipRecording.Points,\n                    walkbackBody.Radius", chainWalk.Replace("\r", ""));
-            Assert.Contains("walkPt = walkPoints[validIdx];", chainWalk);
+            // Without a body there is no place to ask for, so nothing is put down.
+            Assert.Contains("WalkbackAlongTrajectorySubdividedDetailed(", chainWalk);
+            Assert.DoesNotContain("WalkbackAlongTrajectory(", chainWalk);
         }
 
         [Fact]
@@ -242,7 +244,7 @@ namespace Parsek.Tests
             // Nothing moves the ship after its spot was tested.
             Assert.Single(Regex.Matches(eorWalk, @"walkAlt = walkResult\.point\.altitude;"));
             Assert.Equal(2, Regex.Matches(eorWalk, @"walkAlt = ").Count);
-            Assert.Contains("walkedBack: true);", chainWalk);
+            Assert.Contains("heightChosen: true);", chainWalk);
         }
 
         // ---- Splashed spawns keep their recorded depth (owner ruling 2026-11-17), on every path ----
@@ -302,7 +304,7 @@ namespace Parsek.Tests
             Assert.Contains("ResolveSplashedSpawnAltitude(alt, body.TerrainAltitude(lat, lon, true),", refloor);
             Assert.DoesNotContain("ClampSplashedSpawnAltitude", eor);
 
-            string helper = ExtractMethodBody(eor, "private static void ApplyEndOfRecordingLandedDeOverlap(");
+            string helper = ExtractMethodBody(eor, "private static bool ApplyEndOfRecordingLandedDeOverlap(");
             Assert.Contains("spawnAlt = place.Altitude;", helper);
             string ksc = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Controllers", "ParsekKSC.cs")));
             Assert.Contains("spawnAlt = place.Altitude;", ksc);
@@ -381,11 +383,12 @@ namespace Parsek.Tests
         /// <summary>Runs the real chain-tip spawn of a landed rover up to stock's vessel load and
         /// returns the altitude it would load at. The ground under the recorded end is
         /// <paramref name="endGround"/> and the rover's root ended 0.6 m over it.</summary>
-        private static double SpawnChainTipRover(double endGround, double spawnLat, double spawnAlt, bool walkedBack)
+        private static double SpawnChainTipRover(double endGround, double spawnLat, double spawnAlt, bool heightChosen, Quaternion? groundTurn = null)
         {
             const string owner = "parsek.tests.chaintipheight";
             var snapshot = new ConfigNode("VESSEL");
             snapshot.AddValue("sit", "LANDED");
+            snapshot.AddValue("rot", "0,0,0,1");
             snapshot.AddNode("PART").AddValue("name", "roverBody");
             var tip = new Recording
             {
@@ -394,6 +397,7 @@ namespace Parsek.Tests
                 TerminalPosition = new SurfacePosition
                 {
                     body = "Mun", latitude = 1.0, longitude = 2.0, altitude = endGround + 0.6,
+                    rotation = new Quaternion(0f, 0f, 0f, 1f), rotationRecorded = true,
                 },
             };
             var harmony = new Harmony(owner);
@@ -423,7 +427,8 @@ namespace Parsek.Tests
                             : wanted[i].Name == "spawnAlt" ? spawnAlt
                             : wanted[i].Name == "spawnVelocity" ? Vector3d.zero
                             : wanted[i].Name == "body" ? mun
-                            : wanted[i].Name == "walkedBack" ? walkedBack
+                            : wanted[i].Name == "heightChosen" ? heightChosen
+                            : wanted[i].Name == "groundTurn" ? groundTurn
                             : (object)null;
                     Assert.Equal(77u, spawn.Invoke(new VesselGhoster(), args));
                     return double.Parse(respawned.GetValue("alt"), System.Globalization.CultureInfo.InvariantCulture);
@@ -448,14 +453,25 @@ namespace Parsek.Tests
         [InlineData(80.0)]
         public void ChainTipThatWalkedBack_SpawnsAtTheHeightItsSpotWasTestedAt(double endGround)
         {
-            Assert.Equal(90.6, SpawnChainTipRover(endGround, 1.001, 90.6, walkedBack: true), 6);
+            Assert.Equal(90.6, SpawnChainTipRover(endGround, 1.001, 90.6, heightChosen: true), 6);
+        }
+
+        // A tip put beside its place turns with the ground there (owner ruling 2026-12-29).
+        [Fact]
+        public void ChainTipBesideItsPlace_TurnsWithTheGround_AtTheHeightTheSearchChose()
+        {
+            SpawnChainTipRover(100.0, 1.001, 90.6, heightChosen: true);
+            string level = respawned.GetValue("rot");
+            Assert.Equal(90.6, SpawnChainTipRover(100.0, 1.001, 90.6, heightChosen: true,
+                groundTurn: new Quaternion(0f, 0.6f, 0f, 0.8f)), 6);
+            Assert.NotEqual(level, respawned.GetValue("rot"));
         }
 
         // Mirror: a tip that did not move keeps its floor over the ground it ended on.
         [Fact]
         public void ChainTipAtItsRecordedEnd_IsStillFlooredOverTheGroundThere()
         {
-            Assert.Equal(102.0, SpawnChainTipRover(100.0, 1.0, 100.6, walkedBack: false), 6);
+            Assert.Equal(102.0, SpawnChainTipRover(100.0, 1.0, 100.6, heightChosen: false), 6);
         }
 
         // ---- S2: a sea spawn is seen as over water and written SPLASHED ----
@@ -588,7 +604,7 @@ namespace Parsek.Tests
                 "RespawnValidatedRecording(", "SpawnOrRecoverIfTooClose");
 
             string ghoster = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Ghost", "VesselGhoster.cs")));
-            foreach (string sig in new[] { "internal uint SpawnAtChainTip(", "internal uint TrySpawnBlockedChain(" })
+            foreach (string sig in new[] { "internal uint SpawnAtChainTip(", "private uint RetryBlockedTipFromSnapshot(" })
             {
                 AssertGuardBeforeEachCall(ExtractMethodBody(ghoster, sig),
                     "VesselSpawner.TryAbandonChainTipForDeadCrew(", "VesselSpawner.RespawnValidatedRecording(", sig);
@@ -620,26 +636,32 @@ namespace Parsek.Tests
             // The overlap check lives in ResolveChainTipSpawnOverlap, which an orbital tip
             // reaches with its propagated orbit (the orbit-route clearance).
             int check = body.IndexOf("ResolveChainTipSpawnOverlap(", StringComparison.Ordinal);
-            Assert.Contains("SpawnCollisionDetector.CheckRecordedPlace(",
+            Assert.Contains("VesselSpawner.AskPlace(",
                 ExtractMethodBody(ghoster, "Vessel blocker) ResolveChainTipSpawnOverlap("));
             Assert.True(resolve >= 0 && check >= 0);
             Assert.True(resolve < check,
                 "SpawnAtChainTip must resolve the propagated orbit state before the collision check");
-            Assert.Contains("haveOrbitalSpawnState\n                ? spawnBody.GetWorldSurfacePosition(orbitLat, orbitLon, orbitAlt)",
-                body.Replace("\r", ""));
+            // One place for both: the orbit state or the tip's end is resolved first, asked about, and is
+            // where the ship is put. The place its snapshot names is asked only when that is where it goes.
+            int start = body.IndexOf("double spawnLat = orbitLat, spawnLon = orbitLon, spawnAlt = orbitAlt;", StringComparison.Ordinal);
+            int end = body.IndexOf("VesselSpawner.ResolveSpawnPosition(", StringComparison.Ordinal);
+            int place = body.IndexOf("spawnBody.GetWorldSurfacePosition(spawnLat, spawnLon, spawnAlt)", StringComparison.Ordinal);
+            int put = body.IndexOf("SpawnChainTipWithResolvedState(", StringComparison.Ordinal);
+            Assert.True(resolve < start && start < end && end < place && place < check && check < put);
+            Assert.Equal(end, body.LastIndexOf("VesselSpawner.ResolveSpawnPosition(", StringComparison.Ordinal));
+            Assert.DoesNotContain("ResolveSpawnPosition(vesselSnapshot", ghoster);
         }
 
         // ---- landed de-overlap on the end-of-recording spawn (SPAWN-TS-STACK-NO-DE-OVERLAP) ----
 
         [Fact]
-        public void EndOfRecordingDeOverlap_OnlyForANonEvaSurfaceEndAtItsEndpoint()
+        public void EndOfRecordingDeOverlap_OnlyForASurfaceEndAtItsEndpoint()
         {
-            Assert.True(VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(false, false, TerminalState.Landed));
-            Assert.True(VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(false, false, TerminalState.Splashed));
-            Assert.False(VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(true, false, TerminalState.Landed));
-            Assert.False(VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(false, true, TerminalState.Landed));
-            Assert.False(VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(false, false, TerminalState.Orbiting));
-            Assert.False(VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(false, false, null));
+            Assert.True(VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(false, TerminalState.Landed));
+            Assert.True(VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(false, TerminalState.Splashed));
+            Assert.False(VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(true, TerminalState.Landed));
+            Assert.False(VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(false, TerminalState.Orbiting));
+            Assert.False(VesselSpawner.ShouldDeOverlapEndOfRecordingSpawn(false, null));
         }
 
         [Fact]
@@ -704,7 +726,7 @@ namespace Parsek.Tests
                 "public static void SpawnOrRecoverIfTooClose(\n            Recording rec,");
             int orbit = spawn.IndexOf("TryResolveRecordedTerminalOrbitSpawnState(", StringComparison.Ordinal);
             int decide = spawn.IndexOf(
-                "ShouldDeOverlapEndOfRecordingSpawn(isEva, useRecordedTerminalOrbit, rec.TerminalStateValue)",
+                "ShouldDeOverlapEndOfRecordingSpawn(useRecordedTerminalOrbit, rec.TerminalStateValue)",
                 StringComparison.Ordinal);
             int apply = spawn.IndexOf(
                 "ApplyEndOfRecordingLandedDeOverlap(\n                    rec, index, body, ref spawnLat, ref spawnLon, ref spawnAlt, ref groundTurn)",
@@ -719,7 +741,7 @@ namespace Parsek.Tests
             Assert.True(orbit < decide && decide < apply && apply < pos && pos < check,
                 "the de-overlap must run after the endpoint is resolved and before the spawn position and collision check");
 
-            string helper = ExtractMethodBody(eor, "private static void ApplyEndOfRecordingLandedDeOverlap(");
+            string helper = ExtractMethodBody(eor, "private static bool ApplyEndOfRecordingLandedDeOverlap(");
             Assert.Contains("ResolveSurfaceSpawnPlace(rec, index, body, rec.VesselSnapshot,", helper);
             Assert.Contains("includeLoadedVessels: false", helper);
 

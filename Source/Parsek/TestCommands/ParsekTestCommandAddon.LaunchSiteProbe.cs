@@ -57,6 +57,9 @@ namespace Parsek.TestCommands
             internal string Pressed;
             internal bool ShotTaken;
             internal bool Reopened;
+            internal int SummaryPresses;
+            internal int SummaryLoggedId;
+            internal double SummaryClosedAt = -1.0;
         }
 
         private LaunchSiteProbePending launchSiteProbePending;
@@ -65,6 +68,10 @@ namespace Parsek.TestCommands
             AccessTools.FieldRefAccess<EditorLogic, LaunchSiteClear>("launchSiteClearTest");
         private static readonly AccessTools.FieldRef<LaunchSiteFacility, LaunchSiteClear> FacilityLaunchSiteTestRef =
             AccessTools.FieldRefAccess<LaunchSiteFacility, LaunchSiteClear>("launchSiteClearTest");
+
+        // The summary's own button: it steps through the tabs, and closes from the last.
+        private static readonly FieldInfo RecoverySummaryButtonField =
+            AccessTools.Field(typeof(MissionRecoveryDialog), "ButtonProceed");
 
         private void ResetLaunchSiteProbeState()
         {
@@ -404,13 +411,15 @@ namespace Parsek.TestCommands
                 }
                 case LaunchSiteProbeStage.Settle:
                 {
+                    if (PressRecoverySummary(p, sceneLeft, now)) return;
                     PopupDialog open = sceneLeft ? null : FindPopupByName(
                         TestCommandLaunchSiteProbe.TargetDialogName(p.Request.Path, p.Request.Target));
                     bool dialogOpen = open != null;
                     bool expired = DeferralBudget.ShouldTimeout(completionStartedAt, now,
                         DeferralBudget.BudgetSeconds(TestCommandLaunchSiteProbe.Verb));
                     LaunchSiteProbeSettleOutcome settle = TestCommandLaunchSiteProbe.DecideSettle(
-                        sceneLeft, dialogOpen, framesInStage, inStage, expired, p.Request.Target);
+                        sceneLeft, dialogOpen, framesInStage, inStage, expired, p.Request.Target,
+                        p.SummaryClosedAt < 0.0 ? -1.0 : now - p.SummaryClosedAt);
                     if (settle == LaunchSiteProbeSettleOutcome.NotYet) return;
                     if (settle == LaunchSiteProbeSettleOutcome.TimedOut)
                     {
@@ -428,6 +437,9 @@ namespace Parsek.TestCommands
                         p.StageStartTime = now;
                         return;
                     }
+                    if (settle == LaunchSiteProbeSettleOutcome.Stayed && p.SummaryClosedAt >= 0.0)
+                        ParsekLog.Warn(Tag, "launchsiteprobe no launch behind the closed recovery summary open="
+                            + TestCommandLaunchSiteProbe.Token(OpenPopupNames()));
                     if (settle != LaunchSiteProbeSettleOutcome.Launched && p.Request.Path == LaunchSiteProbePath.SpaceCenter)
                         ClosePickerIfOpen("probe settled");
                     FinishLaunchSiteProbe(p, "OK", null,
@@ -436,6 +448,28 @@ namespace Parsek.TestCommands
                     return;
                 }
             }
+        }
+
+        // One press of an open recovery summary's own button; true while there is one to press.
+        private static bool PressRecoverySummary(LaunchSiteProbePending p, bool sceneLeft, double now)
+        {
+            MissionRecoveryDialog summary = sceneLeft ? null : Object.FindObjectOfType<MissionRecoveryDialog>();
+            if (!TestCommandLaunchSiteProbe.ShouldPressSummary(p.Request.Path, p.Pressed, sceneLeft,
+                    summary != null, p.SummaryPresses))
+                return false;
+            var button = RecoverySummaryButtonField != null
+                ? RecoverySummaryButtonField.GetValue(summary) as UnityEngine.UI.Button : null;
+            if (button == null) return false;
+            if (p.SummaryLoggedId != summary.GetInstanceID())
+            {
+                p.SummaryLoggedId = summary.GetInstanceID();
+                ParsekLog.Info(Tag, TestCommandLaunchSiteProbe.FormatSummaryLine(p.Request.Path,
+                    PostFlightDialogLog.ParseVesselFromRecoveryHandlerName(summary.gameObject.name)));
+            }
+            p.SummaryPresses++;
+            p.SummaryClosedAt = now;
+            button.onClick.Invoke();
+            return true;
         }
 
         private static LaunchSiteClear LiveLaunchSiteTest(LaunchSiteProbePending p)

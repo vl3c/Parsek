@@ -6816,7 +6816,16 @@ picker is closed through its own Close button whenever the probe ends with it st
 **Phases.** TWO-PHASE, `RequiresGameLoaded` (the scene is the parse's gate), default 60 s budget,
 world-mutating tail role, `recording` post-mission role. After the press the probe settles until
 the dialog is gone and the scene stayed 30 frames and 1 s (`outcome=stayed`), or the scene left
-(`outcome=launched`). OK payload `path site dialog buttons proceedOffered proceedInteractable
+(`outcome=launched`). Behind the Space Center's proceed button stock waits while the recovery's own
+summary window is open (`LaunchSiteFacility.launchChecks` returns while a `MissionRecoveryDialog` is
+listed; the last one's despawn event runs `onMissionDialogDismiss`, which launches), and a recovered
+kerbal opens one in every game mode. So the probe presses the summary's own button until it is gone
+(it steps through the summary's tabs), logs `launchsiteprobe closing the recovery summary path=
+vessel=` once for each, and gives the launch 20 s to leave the scene; a scene that stays after that is
+`outcome=stayed` with the Warn line `launchsiteprobe no launch behind the closed recovery summary
+open=`. At the Space Center the site is known only once the craft is selected, so its `start` line
+always reads `obstructing=0 first=-`; the count is on `launchsiteprobe pressing Launch path=spacecenter
+craft= site= obstructing= first=`. OK payload `path site dialog buttons proceedOffered proceedInteractable
 pressed outcome obstructingBefore obstructingAfter`: the facts; the lane judges them. Pure half
 `TestCommandLaunchSiteProbe`, applier `ParsekTestCommandAddon.LaunchSiteProbe.cs`, mirrored by
 `LaunchSiteProbeSourceSyncTests`.
@@ -7355,7 +7364,7 @@ wall-clock. Some verbs need a different bound and override the default:
 | `SimulateStockSwitchClick` | 300 s | the LoadGame size, for its TWO-PHASE `site=ts` / `site=ksc`: stock's Fly saves `persistent` and loads FLIGHT from it, then the completion waits for the consume to spend the intent; the single-phase map site only spends it on a `not-in-flight` defer |
 | `EvaSeatBoard` / `EvaSeatLeave` | (default) 60 s | TWO-PHASE: stock's board and leave land within a frame and the completion holds 10 polls past Parsek's dock merge; each ends ERROR `-timeout` rather than letting the pump convert it |
 | `NewGame` | 300 s | TWO-PHASE, the `ReFlyRevert` size: the pause menu's save and the main menu load, a 5-poll menu settle, the delete and stock's create, then the Space Center load from the new `persistent.sfs`; a `DEFERRED_SEAM_VERB` |
-| `LaunchSiteProbe` | (default) 60 s | TWO-PHASE: no scene load on the designed path; the picker list wait, the dialog wait (each up to 10 s) and a 1 s settle; a settle that never ends is ERROR `-not-settled` |
+| `LaunchSiteProbe` | (default) 60 s | TWO-PHASE: no scene load on the designed path; the picker list wait, the dialog wait (each up to 10 s) and a 1 s settle, or up to 20 s for the launch behind a closed recovery summary; a settle that never ends is ERROR `-not-settled` |
 | `PartParitySweep` | 540 s | TWO-PHASE, the `WarpToUT` size: the engine time-boxes a step to `maxSeconds` (at most 480 s) and starts a wave only when it expects to finish inside the box, so the 60 s over the box covers the last wave's teardown and the case files' write; a `DEFERRED_SEAM_VERB` |
 | `ReFlyRevert` | 300 s | TWO-PHASE, the `InvokeRewind` / `InvokeRewindToLaunch` size: the resume settle (up to 30 s) and the stock menus, then Discard's quicksave `LoadGame` plus the Space Center / editor load or Retry's flight reload; a `DEFERRED_SEAM_VERB` |
 | `AnswerMergeDialog` | 60 s | MEASURED 2026-10-06 over 859 collected runs (2026-09-10 to 2026-10-05): OK n=65, p50 3.3 s, p99 6.6 s, max 7.2 s. 4x the OK max is 29 s; the floor is twice `TestCommandMergeAnswer.ReFlyResumeSettleBudgetSeconds` (30 s), which the re-fly fallback spends before the driven exit (unit-guarded). Was 120 s; all 6 non-OK outcomes (4 `no-refly-dialog` TIMEOUT, 2 `answer-timeout` ERROR) waited the full 120 s and none was a slow success |

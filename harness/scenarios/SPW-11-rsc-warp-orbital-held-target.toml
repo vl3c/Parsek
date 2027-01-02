@@ -33,6 +33,11 @@ id = "SPW-11-rsc-warp-orbital-held-target"
 # spawn of the target; the second press is refused (window-not-open since the first
 # flight: the window closes itself on zero candidates).
 #
+# 2027-01-02, THE END IS FREE: since PR 4252 the end is asked for part by part, and no part of this
+# preset is near the probe or the Kerbal X (its two outer cores are 150 m out on each axis), so only the
+# box around it ever held it back. It spawns where its orbit has it, which is what this lane has read
+# since its first flight and what its pins take; the collision branch is EX-2's.
+#
 # PRE-REGISTERED READINGS: the placement may put the group far enough from the end point
 # that the probe no longer blocks and the target spawns (`outcome=Spawned cause=spawned`):
 # accepted, and then the collision branch is unread; EX-2's measured single-point hold
@@ -77,7 +82,7 @@ id = "SPW-11-rsc-warp-orbital-held-target"
 # measured. (9) flight_efficiency.py after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "LIVE-PROVEN 2026-11-20 (run 2026-11-20_2152, the re-flight). Real Spawn Control from orbit: on eva2-lko-crewed with the single-point-hold preset, the orbiting player opens Real Spawn Control and presses the row Warp for the in-progress Single Point Holder, whose end spawn is blocked by the co-orbiting probe. Pins the placement-mode jump, the armed warp spawn watch resolving to one named outcome (a collision cause when not spawned), at most one spawn, and a second press refused once the target's end has passed (the window has closed itself on zero candidates, so the refusal is window-not-open). First flight 2026-11-17 PARSEK-FAIL on that refusal token only, a spec error, re-pinned."
+description = "LIVE-PROVEN 2026-11-20 (run 2026-11-20_2152, the re-flight). Real Spawn Control from orbit: on eva2-lko-crewed with the single-point-hold preset, the orbiting player opens Real Spawn Control and presses the row Warp for the in-progress Single Point Holder, which ends beside the co-orbiting probe. Pins the placement-mode jump, the armed warp spawn watch resolving to one named outcome (a collision cause when not spawned), at most one spawn, and a second press refused once the target's end has passed (the window has closed itself on zero candidates, so the refusal is window-not-open). First flight 2026-11-17 PARSEK-FAIL on that refusal token only, a spec error, re-pinned."
 instanceProfile = "stock-minimal"
 tags = ["SPW-11", "real-spawn-control", "spawn", "end-spawn", "ui-seam", "spawn-blocked",
         "single-point", "injected-recordings", "kerbin", "sandbox", "flown"]

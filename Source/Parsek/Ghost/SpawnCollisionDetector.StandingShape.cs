@@ -227,18 +227,22 @@ namespace Parsek
         /// attitude are known; else the box around it with the 5 m of every other spawn check.
         /// A ship placed by its orbit is tested by its own shape too
         /// (<see cref="SpawnBox.OrbitShapeKnown"/>); any other end that is not on the surface
-        /// (<paramref name="standing"/> false) takes the 5 m.
+        /// (<paramref name="standing"/> false) takes the 5 m. Both are asked against the ships that are not
+        /// loaded at once (<see cref="CheckOverlapOffTheGround"/>); for one on the surface the caller reads
+        /// those by their saved parts.
         /// </summary>
         internal static (bool overlap, float closestDistance, string blockerName, Vessel blockerVessel) CheckRecordedPlace(
             Vector3d placeWorldPos, SpawnBox spawnBox, bool standing, uint exemptVesselPid,
-            Recording spawningRecording, string site)
+            Recording spawningRecording, string site, CelestialBody body, double ut)
         {
-            bool ownShape = spawnBox.OrbitShapeKnown
-                || (standing && !spawnBox.PlacedByOrbit && spawnBox.Shape != null && spawnBox.WorldRotation.HasValue);
+            if (!standing || spawnBox.PlacedByOrbit)
+                return CheckOverlapOffTheGround(placeWorldPos, spawnBox,
+                    RecordedSpotMargin(spawnBox, VesselGhoster.SpawnCollisionPadding),
+                    exemptVesselPid, spawningRecording, site, body, ut);
+            bool ownShape = spawnBox.Shape != null && spawnBox.WorldRotation.HasValue;
             return CheckOverlapAgainstLoadedVessels(placeWorldPos, spawnBox,
-                !ownShape ? VesselGhoster.SpawnCollisionPadding
-                    : spawnBox.PlacedByOrbit ? OrbitShapeMarginMeters : OwnShapeMarginMeters,
-                exemptVesselPid, spawningRecording, site, byOwnShape: ownShape);
+                ownShape ? OwnShapeMarginMeters : VesselGhoster.SpawnCollisionPadding,
+                exemptVesselPid, spawningRecording, site, byOwnShape: ownShape, surfaceReturn: true);
         }
 
         /// <summary>The colliders within <paramref name="margin"/> of any part box of the ship.</summary>

@@ -171,8 +171,8 @@ RP_SIDECAR_BY_PRESET = {
     "relative-loop": None,
     # SPW-11's single-point-hold host: one committed one-point recording, no RP.
     "single-point-hold": None,
-    # EX-2's single-point hold with the widened spawn box: same shape, no RP.
-    "single-point-hold-wide": None,
+    # EX-2's single-point hold with a part in the way at every spot: same shape, no RP.
+    "single-point-hold-columns": None,
     # SS-1's spawn-safety pair: two committed single-recording trees, no RP.
     "spawn-safety": None,
     # RSC-1's Real Spawn Control candidate: one committed landed recording, no RP.
@@ -270,6 +270,8 @@ RP_SIDECAR_BY_PRESET = {
     "base-modules": None,
     # CI-13's landed ship with a part no install has: one committed tree, no RP.
     "spawn-missing-part": None,
+    # SPO-1's ship back onto wreckage and kerbal back onto the pad: two committed trees, no RP.
+    "return-to-taken-place": None,
     # TSS-4's lander on Mun ground below zero altitude: one committed tree, no RP.
     "spawn-below-zero": None,
     # TSS-5's dropped piece with no ground sample: one committed tree, no RP.

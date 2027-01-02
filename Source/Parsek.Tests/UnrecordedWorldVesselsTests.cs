@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using UnityEngine;
 using Xunit;
 
 namespace Parsek.Tests
@@ -293,18 +294,18 @@ namespace Parsek.Tests
                 n => UnrecordedWorldVessels.CrewFact.Absent, n => false, "refly-start", surface, b => 600000.0);
 
         /// <summary>A PRELAUNCH copy onto a site spot a restored vessel holds would put two
-        /// vessels in one place: skipped with the blocker named.</summary>
+        /// vessels in one place: it waits, with the blocker named.</summary>
         [Fact]
-        public void ResolveCopyPlan_PrelaunchOnAnOccupiedSite_Skipped_FreeSiteCopied()
+        public void ResolveCopyPlan_PrelaunchOnAnOccupiedSite_Waits_FreeSiteCopied()
         {
             CapturedWorldVessel blocked = Prelaunch(10, GuidA, capturedLct: T + 49.5);
             blocked.RolloutUT = T - 80.0;
             UnrecordedWorldVessels.CopyPlan plan = SurfacePlan(new[] { blocked },
                 new List<UnrecordedWorldVessels.SurfacePresence> { At(99, GuidC, 1, -0.0489, -74.7101, "Re-flown") });
             Assert.Equal(UnrecordedWorldVessels.CopyVerdict.SpotOccupied, plan.Decisions[0].Verdict);
-            Assert.Contains(logLines, l => l.Contains("[RestoredWorld]") && l.Contains("skip pid=10")
-                && l.Contains("a vessel of the restored world holds that spot") && l.Contains("pid=99 'Re-flown'")
-                && l.Contains("the vessel is not copied"));
+            Assert.Contains(logLines, l => l.Contains("[RestoredWorld]") && l.Contains("hold pid=10")
+                && l.Contains("it waits for its place: a vessel of the restored world holds that spot")
+                && l.Contains("pid=99 'Re-flown'"));
 
             // Another body, or far away: free. Two captures on one spot both come back: they
             // stood there together in the pre-rewind world.
@@ -321,11 +322,131 @@ namespace Parsek.Tests
             Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, plan.Decisions[1].Verdict);
         }
 
+        /// <summary>A ship nobody recorded whose place is taken is not lost: it waits in a hold that is due at
+        /// once, without the kerbals the restored world has elsewhere.</summary>
+        [Fact]
+        public void AShipWhosePlaceIsTaken_WaitsInAHold()
+        {
+            CapturedWorldVessel ship = OnSurface(30, GuidA, "LANDED", 10.0, 20.0);
+            ship.Node = new ConfigNode("VESSEL");
+            ship.Node.AddValue("persistentId", "30");
+            ConfigNode part = ship.Node.AddNode("PART");
+            part.AddValue("crew", "Jeb Kerman");
+            part.AddValue("crew", "Val Kerman");
+            ship.Crew.AddRange(new[] { "Jeb Kerman", "Val Kerman" });
+            UnrecordedWorldVessels.CopyDecision d = UnrecordedWorldVessels.ResolveCopyPlan(
+                new[] { ship }, new List<(uint, string)>(), T, NotRecorded, null,
+                n => n == "Jeb Kerman" ? UnrecordedWorldVessels.CrewFact.Aboard : UnrecordedWorldVessels.CrewFact.Absent,
+                n => true, "refly-start", new List<UnrecordedWorldVessels.SurfacePresence> { At(99, GuidC, 1, 10.0, 20.0) },
+                b => 600000.0).Decisions[0];
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.SpotOccupied, d.Verdict);
+            Assert.Equal(new[] { "Val Kerman" }, d.CreatedCrew.ToArray());
+
+            RewindVesselHold.Hold hold = RewindVesselHold.HoldForItsPlace(d, T, null);
+            Assert.True(RewindVesselHold.IsUnusedShip(hold) && hold.WaitsForPlace);
+            Assert.True(RewindVesselHold.IsRescuePodDue(hold, T));
+            Assert.Equal((30u, GuidA), (hold.Entry.Pid, hold.Entry.LaunchGuid));
+            Assert.Equal(new[] { "Val Kerman" }, hold.Snapshot.GetNode("PART").GetValues("crew"));
+            Assert.Equal(2, ship.Node.GetNode("PART").GetValues("crew").Length); // the capture keeps its own
+
+            // A rewind to before it was made does not bring it along.
+            List<RewindVesselHold.Hold> At2(double landing) => RewindVesselHold.CarryRescueHolds(
+                new List<RewindVesselHold.Hold> { hold }, null, landing, new List<(uint pid, string guid)>());
+            hold.Snapshot.AddValue("lct", "900");
+            Assert.Empty(At2(899));
+            Assert.Single(At2(901));
+        }
+
+        /// <summary>Stock can give a ship another persistent id: it does not wait for itself.</summary>
+        private static CapturedWorldVessel InOrbit(uint pid, string guid)
+        {
+            CapturedWorldVessel v = Vessel(pid, guid, lct: T - 100.0, name: "Pod " + pid);
+            v.Situation = "ORBITING";
+            v.BodyIndex = 1;
+            return v;
+        }
+
+        private static UnrecordedWorldVessels.CopyDecision OrbitDecision(
+            CapturedWorldVessel v, Func<CapturedWorldVessel, (UnrecordedWorldVessels.SurfacePresence, double)?> ask)
+            => UnrecordedWorldVessels.ResolveCopyPlan(
+                new[] { v }, new List<(uint, string)>(), T, NotRecorded, null,
+                n => UnrecordedWorldVessels.CrewFact.Absent, n => false, "refly-start",
+                new List<UnrecordedWorldVessels.SurfacePresence>(), b => 600000.0, null, ask).Decisions[0];
+
+        // catches: a ship no flight recorded put back on its orbit without a look at what flies there now.
+        [Fact]
+        public void AnOrbitingShipWhosePlaceIsTaken_WaitsInAHold()
+        {
+            UnrecordedWorldVessels.CopyDecision d = OrbitDecision(InOrbit(30, GuidA), v => (At(99, GuidC, 1, 0, 0, "Station"), 12.0));
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.SpotOccupied, d.Verdict);
+            Assert.Equal(12.0, d.BlockerDistance);
+            Assert.Contains(logLines, l => l.Contains("hold pid=30") && l.Contains("(pid=99 'Station' at 12.0m)"));
+            Assert.True(RewindVesselHold.HoldForItsPlace(d, T, null).WaitsForPlace);
+
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, OrbitDecision(InOrbit(30, GuidA), v => null).Verdict);
+            // It is there already, under another number: it does not wait for itself.
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.InSave,
+                OrbitDecision(InOrbit(30, GuidA), v => (At(98, GuidA, 1, 0, 0), 0.0)).Verdict);
+            // One on the ground is asked for there.
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, OrbitDecision(
+                OnSurface(30, GuidA, "LANDED", 1, 2), v => throw new InvalidOperationException("not in orbit")).Verdict);
+        }
+
+        [Fact]
+        public void InOrbit_ANeighbourOfBeforeTheRewind_AndTheShipItself_AreNoBlockers()
+        {
+            CapturedWorldVessel pod = InOrbit(30, GuidA), station = InOrbit(40, GuidB);
+            var at = new Vector3d(700000, 0, 0);
+            var box = new SpawnBox(new Bounds(Vector3.zero, new Vector3(2f, 2f, 2f)), Quaternion.identity);
+            (UnrecordedWorldVessels.SurfacePresence blocker, double distance)? Pick(
+                uint pid, string guid, Vector3d there, Vector3d stationWasAt, string name = "Station")
+                => VesselSpawner.PickOrbitBlockerOfCopy(pod, at, box,
+                    new List<UnloadedShip> { new UnloadedShip { Centre = there, Radius = 6, Name = name, Pid = pid, LaunchGuid = guid } },
+                    new[] { pod, station }, c => c == station ? stationWasAt : at);
+            var beside = at + new Vector3d(0, 7, 0);
+            var elsewhere = at + new Vector3d(0, 9000, 0);
+
+            Assert.Equal(40u, Pick(40, GuidB, beside, elsewhere).Value.blocker.Pid);   // it came there since
+            Assert.Null(Pick(40, GuidB, beside, beside));                              // they flew side by side
+            Assert.NotNull(Pick(40, GuidC, beside, beside));                           // the same craft, launched again
+            Assert.Null(Pick(40, GuidB, at + new Vector3d(0, 60, 0), elsewhere));      // there is room
+            Assert.Null(Pick(30, GuidA, at, elsewhere));
+            Assert.Null(Pick(41, GuidC, at, elsewhere, "Ghost: Station"));
+        }
+
+        // No game here, so the place cannot be read: not known is not free.
+        [Fact]
+        public void InOrbit_APlaceThatCannotBeRead_IsNotFree()
+        {
+            SpawnPlaceWait.ResetForTesting();
+            for (int i = 0; i < 2; i++)
+                Assert.Contains("not known", VesselSpawner.FindOrbitBlockerOfCopy(
+                    InOrbit(30, GuidA), new List<ProtoVessel>(), new List<CapturedWorldVessel>(), T).Value.blocker.Name);
+            Assert.Single(logLines.FindAll(l => l.Contains("[WARN]") && l.Contains("unrecorded ship 'Pod 30' pid=30")));
+            SpawnPlaceWait.ResetForTesting();
+        }
+
+        [Fact]
+        public void TheShipItselfAtTheSpot_IsNoBlocker()
+        {
+            CapturedWorldVessel ship = OnSurface(30, GuidA, "LANDED", 10.0, 20.0);
+            Assert.Equal(UnrecordedWorldVessels.CopyVerdict.InSave, SurfacePlan(new[] { ship },
+                new List<UnrecordedWorldVessels.SurfacePresence> { At(31, GuidA, 1, 10.0, 20.0) }).Decisions[0].Verdict);
+        }
+
+        [Fact]
+        public void Wiring_AShipThatWaitsOrCouldNotBePutBack_IsAddedToTheHolds()
+        {
+            string code = FarWatchMunFixTests.Read("Controllers/ParsekScenario.UnrecordedWorldVessels.cs");
+            Assert.Contains("waiting.Add(RewindVesselHold.HoldForItsPlace(d, landingUT, captured));", code);
+            Assert.Contains("RewindVesselHold.AddHolds(waiting,", code);
+        }
+
         /// <summary>Finding 5: the spot check covers every surface copy. A landed or splashed copy
-        /// with a restored vessel within 50 m is skipped; the mirror: a landed copy far from
+        /// with a restored vessel within 50 m waits; the mirror: a landed copy far from
         /// everything is still copied, and an orbiting copy is never judged by the ground.</summary>
         [Fact]
-        public void ResolveCopyPlan_LandedAndSplashedCopies_SkippedOnAnOccupiedSpot_CopiedWhenFree()
+        public void ResolveCopyPlan_LandedAndSplashedCopies_WaitOnAnOccupiedSpot_CopiedWhenFree()
         {
             CapturedWorldVessel landed = OnSurface(30, GuidA, "LANDED", 10.0, 20.0);
             CapturedWorldVessel splashed = OnSurface(31, GuidB, "SPLASHED", -5.0, 100.0);

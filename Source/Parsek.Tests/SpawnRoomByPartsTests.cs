@@ -414,6 +414,66 @@ namespace Parsek.Tests
                 TimeJumpPlacement.FormatSpawnRoomLine("r", slide, 1, 30.0, 5f, "K"));
         }
 
+        // ---- a ship that is not loaded ----
+
+        private static UnloadedShip NotLoaded(ConfigNode ship, Vector3d at, Quaternion attitude)
+            => SpawnCollisionDetector.MeasureUnloadedShip(ship, false, at, attitude, "Other", 7u, null, Cubes);
+
+        // A module with its attitude known, put where its orbit has it.
+        private static bool Meets(UnloadedShip other, Vector3d at, Quaternion? attitude = null)
+        {
+            var box = new SpawnBox(new Bounds(Vector3.zero, new Vector3(2.5f, 2.5f, 4f)), attitude ?? Quaternion.identity,
+                Shape(Ship(("module", "0,0,0", null))), placedByOrbit: true);
+            return SpawnCollisionDetector.TryHitUnloadedShip(new List<UnloadedShip> { other }, at,
+                SpawnCollisionDetector.ReachOf(box), SpawnCollisionDetector.RecordedSpotMargin(box, 5f),
+                out _, out _, SpawnCollisionDetector.BoxesAbout(box));
+        }
+
+        // catches: two ships that had just undocked put metres apart when the first is not loaded, because
+        // only its size was known.
+        [Fact]
+        public void TwoShipsThatHadJustUndocked_ComeBackWhereTheyWere()
+        {
+            var place = new Vector3d(700000, 1000, -5000);
+            UnloadedShip first = NotLoaded(Ship(("module", "0,0,0", null)), place, Quaternion.identity);
+            Assert.False(Meets(first, place + new Vector3d(0, 0, 5.5)));   // 1.5 m of air between the two ends
+            Assert.True(Meets(first, place + new Vector3d(0, 0, 4.5)));    // half a metre
+            Assert.True(Meets(first, place));
+            first.Boxes = null;                                            // its size alone
+            Assert.True(Meets(first, place + new Vector3d(0, 0, 5.5)));
+        }
+
+        [Fact]
+        public void AShipThatIsNotLoaded_IsMetByItsOpenPanel_AtItsAttitude()
+        {
+            ConfigNode Station(string deploy) => Ship(("module", "0,0,0", null), ("panel", "0,1.25,0", deploy));
+            var at = new Vector3d(0, 9, 0);
+            Assert.True(Meets(NotLoaded(Station("EXTENDED"), Vector3d.zero, Quaternion.identity), at));
+            Assert.False(Meets(NotLoaded(Station("RETRACTED"), Vector3d.zero, Quaternion.identity), at));
+            // Turned by half a turn the panel points the other way.
+            UnloadedShip turned = NotLoaded(Station("EXTENDED"), Vector3d.zero, new Quaternion(0f, 0f, 1f, 0f));
+            Assert.False(Meets(turned, at));
+            Assert.True(Meets(turned, -at));
+            // No attitude: the ball that holds the open panel.
+            UnloadedShip unknown = NotLoaded(Station("EXTENDED"), Vector3d.zero, default(Quaternion));
+            Assert.Null(unknown.Boxes);
+            Assert.True(Meets(unknown, at) && Meets(unknown, -at));
+        }
+
+        // The orbit carries the centre of mass, and the parts are saved about the root part.
+        [Fact]
+        public void AShipThatIsNotLoaded_IsMeasuredAboutItsCentreOfMass()
+        {
+            ConfigNode ship = Ship(("module", "0,0,0", null), ("module", "0,0,20", null));
+            ship.AddValue("CoM", "0,0,10");
+            UnloadedShip other = NotLoaded(ship, Vector3d.zero, Quaternion.identity);
+            Assert.InRange(other.Radius, 12.0, 13.0);
+            Assert.True(Meets(other, new Vector3d(0, 0, -10)) && Meets(other, new Vector3d(0, 0, 10)));
+            Assert.False(Meets(other, Vector3d.zero));
+            Assert.Equal(SpawnCollisionDetector.UnknownShipRadiusMeters,
+                NotLoaded(new ConfigNode("VESSEL"), Vector3d.zero, Quaternion.identity).Radius);
+        }
+
         // ---- wiring ----
 
         [Fact]
@@ -427,7 +487,9 @@ namespace Parsek.Tests
             string box = SourceScanText.ReadCode(ParsekPath("Ghost", "SpawnCollisionDetector.SpawnBox.cs"));
             Assert.Contains("placedByOrbit ? ReadOrbitShape(vesselSnapshot) : ReadStandingShape(vesselSnapshot)", box);
             string clearance = SourceScanText.ReadCode(ParsekPath("Ghost", "SpawnCollisionDetector.OrbitClearance.cs"));
-            Assert.Equal(2, clearance.Split(new[] { "byOwnShape: spawnBox.OrbitShapeKnown" }, StringSplitOptions.None).Length - 1);
+            Assert.Equal(3, clearance.Split(new[] { "= CheckOverlapOffTheGround(" }, StringSplitOptions.None).Length - 1);
+            Assert.Contains("byOwnShape: spawnBox.OrbitShapeKnown",
+                SourceScanText.ReadCode(ParsekPath("Ghost", "SpawnCollisionDetector.UnloadedShips.cs")));
             Assert.Contains("clear.WorldPos, spawnBox, RecordedSpotMargin(spawnBox, padding), exemptVesselPid", clearance);
             Assert.Contains("? PartCollidersInShape(spawnPos, spawnBox, padding)", clearance);
         }

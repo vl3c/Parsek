@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.Serialization;
+using System.Text.RegularExpressions;
 using Xunit;
 
 namespace Parsek.Tests
@@ -125,6 +128,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            SpawnPlaceWait.ResetForTesting();
             ChainTipStaleVessel.ResetForTesting();
             ParsekFlight.LeafSpawnOverrideForTesting = null;
             ParsekKSC.KscEndSpawnBodyOverrideForTesting = null;
@@ -947,6 +951,125 @@ namespace Parsek.Tests
             Assert.Equal(new List<uint> { StationPid }, restored);
             Assert.True(stationLive);
             Assert.False(tip.VesselSpawned);
+        }
+
+        #endregion
+
+        #region A tip whose place is taken (owner ruling 2027-01-02)
+
+        private void RunSite(string site, Recording tip)
+        {
+            if (site == "SPACECENTER") ParsekKSC.RunKscEndSpawn(tip, 0);
+            else if (site == "FLIGHT") InvokeFlightLeafSpawn(tip, 0);
+            else GhostMapPresence.TryRunTrackingStationSpawnHandoffForIndex(new List<Recording> { tip }, 0, tip.EndUT + 10);
+        }
+
+        [Theory]
+        [InlineData("SPACECENTER")]
+        [InlineData("FLIGHT")]
+        [InlineData("TRACKSTATION")]
+        public void TipThatWaitsForItsPlace_LeavesTheLiveShipAlone_AndReplacesItOnceWhenThePlaceIsFree(string site)
+        {
+            Recording tip = CommitDockUndockTree();
+            LatchRewoundBefore(tip);
+            float now = 100f;
+            SpawnPlaceWait.RealTimeOverrideForTesting = () => now;
+            SpawnPlaceWait.VesselCountOverrideForTesting = () => 5;
+            bool taken = true;
+            int asks = 0, spawns = 0;
+            void Spawn(Recording rec)
+            {
+                if (taken) VesselSpawner.WaitForItsPlace(rec, 0, "Wreckage", "test");
+                else if (!ChainTipStaleVessel.StopAtFreePlace(rec))
+                {
+                    spawns++;
+                    SpawnTipAs(rec, StationPid);
+                }
+            }
+            ChainTipStaleVessel.AskPlaceOverrideForTesting = rec =>
+            {
+                asks++;
+                Assert.True(ChainTipStaleVessel.AsksOnly(rec));
+                Assert.True(NotInTheWay.IsLeaving(StationPid)); // no obstacle for the tip
+                Assert.False(NotInTheWay.IsLeaving(TransportPid));
+                Assert.False(VesselSpawner.TryAdoptExistingSourceVesselForSpawn(rec, "test", "the live ship is not the result"));
+                Spawn(rec);
+            };
+            ParsekKSC.KscEndSpawnBodyOverrideForTesting = (rec, i, r) => Spawn(rec);
+            ParsekFlight.LeafSpawnOverrideForTesting = (rec, i, keep, twice) => Spawn(rec);
+            GhostMapPresence.TrackingStationSpawnOverrideForTesting = (rec, i, keep) => Spawn(rec);
+
+            for (int second = 0; second < 60; second++, now += 1f)
+                if (!VesselSpawner.WaitsForNextAsk(tip))
+                    RunSite(site, tip);
+
+            Assert.Equal(12, asks);
+            Assert.Empty(removed);
+            Assert.Empty(restored);
+            Assert.True(stationLive);
+            Assert.False(tip.VesselSpawned);
+            Assert.False(NotInTheWay.IsLeaving(StationPid));
+
+            taken = false;
+            RunSite(site, tip);
+
+            Assert.Equal(new List<uint> { StationPid }, removed);
+            Assert.Empty(restored);
+            Assert.Equal(1, spawns);
+            Assert.Equal(StationPid, tip.SpawnedVesselPersistentId);
+            Assert.False(NotInTheWay.IsLeaving(StationPid));
+        }
+
+        [Fact]
+        public void TrackingStationHandoff_TipSettledByTheQuestion_IsNeitherSpawnedNorAdopted()
+        {
+            Recording tip = CommitDockUndockTree();
+            LatchRewoundBefore(tip);
+            GhostMapPresence.TrackingStationSpawnOverrideForTesting = (rec, i, keep) => Assert.True(false, "spawned");
+            ChainTipStaleVessel.AskPlaceOverrideForTesting = rec => { rec.VesselSpawned = true; rec.SpawnAbandoned = true; };
+
+            RunSite("TRACKSTATION", tip);
+
+            Assert.Empty(removed);
+            Assert.Equal(0u, tip.SpawnedVesselPersistentId);
+            Assert.Contains(logLines, l => l.Contains("without spawning a vessel (abandoned)"));
+        }
+
+        [Fact]
+        public void QuestionThatThrows_LeavesTheLiveShipAlone()
+        {
+            Recording tip = CommitDockUndockTree();
+            LatchRewoundBefore(tip);
+            ChainTipStaleVessel.AskPlaceOverrideForTesting = rec => throw new InvalidOperationException("no ground");
+
+            RunSite("SPACECENTER", tip);
+
+            Assert.Empty(removed);
+            Assert.False(NotInTheWay.IsLeaving(StationPid));
+            Assert.False(ChainTipStaleVessel.AsksOnly(tip));
+        }
+
+        /// <summary>
+        /// What no headless test can run: each site hands over its own spawn body, every maker of that body
+        /// stops first, and every check that reads the ships of the world leaves out the ones that go.
+        /// </summary>
+        [Fact]
+        public void EverySpawnBodyStopsAtTheFreePlace_AndEveryPlaceCheckLeavesOutTheShipsThatGo()
+        {
+            string Code(string file) => SourceScanText.ReadCode(
+                Directory.GetFiles(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "Parsek"), file, SearchOption.AllDirectories).Single());
+            int Count(string file, string what) => Regex.Matches(Code(file), Regex.Escape(what)).Count;
+
+            Assert.Equal(1, Count("ParsekKSC.cs", "askPlace: () =>"));
+            Assert.Equal(1, Count("ParsekFlightSpawnHost.cs", "askPlace: () =>"));
+            Assert.Equal(1, Count("GhostMapPresence.TrackingStationLifecycle.cs", "askPlace: () =>"));
+            Assert.Equal(1, Count("VesselSpawner.EndOfRecording.cs", "if (ChainTipStaleVessel.StopAtFreePlace(rec)) return;"));
+            Assert.Equal(1, Count("VesselSpawner.Respawn.cs", "ChainTipStaleVessel.StopAtFreePlace(rec)"));
+            Assert.Equal(1, Count("ParsekKSC.cs", "if (placeAsked && ChainTipStaleVessel.StopAtFreePlace(rec))"));
+            Assert.Equal(2, Count("VesselSpawner.EndOfRecording.cs", "NotInTheWay.Has("));
+            Assert.Equal(1, Count("SpawnCollisionDetector.cs", "NotInTheWay.Has("));
+            Assert.Equal(1, Count("SpawnCollisionDetector.UnloadedShips.cs", "NotInTheWay.Has("));
+            Assert.Equal(2, Count("SpawnCollisionDetector.OrbitClearance.cs", "NotInTheWay.Has("));
         }
 
         #endregion

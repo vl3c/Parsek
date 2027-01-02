@@ -193,7 +193,7 @@ forbidden = [
   # The parts could not be taken out, so the whole ship came back.
   "Held ship is put back whole",
   "Damage not applied, the ship is put back whole",
-  "Damaged ship release failed",
+  "Damaged ship could not be put back",
   # Put back twice after one rewind, or by a hold beside the end spawn.
   "Damaged ship put back after the hit: 'Mining Rover RC'",
   "(?s)MISSIONMARK label=ci19-rewind-2 (?:(?!MISSIONMARK label=ci19-rewind-3).)*?Vessel spawned for #[0-9]+ \"Mining Rover RC\"(?:(?!MISSIONMARK label=ci19-rewind-3).)*?Vessel spawned for #[0-9]+ \"Mining Rover RC\"",

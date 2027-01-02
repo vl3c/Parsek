@@ -321,15 +321,15 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # No RP. Consumer:
                                         # SPW-11-rsc-warp-orbital-held-target.
                                         "single-point-hold",
-                                        # single-point-hold-wide: the same
-                                        # recording with its spawn box widened
-                                        # past the 1000 m orbit-route phase
-                                        # search, so the end spawn stays
-                                        # blocked and the ghost is held.
-                                        # `--filter InjectSinglePointHoldWide`.
-                                        # No RP. Consumer:
-                                        # EX-2-single-point-held-ghost.
-                                        "single-point-hold-wide",
+                                        # single-point-hold-columns: the same
+                                        # recording with a part in the host's
+                                        # Kerbal X Probe at every spot the end's
+                                        # orbit search tries (up to 1000 m), so the
+                                        # end spawn stays blocked and the ghost is
+                                        # held. `--filter
+                                        # InjectSinglePointHoldColumns`. No RP.
+                                        # Consumer: EX-2-single-point-held-ghost.
+                                        "single-point-hold-columns",
                                         # spawn-safety: TWO committed
                                         # single-recording trees on
                                         # eva2-lko-crewed, both ending
@@ -811,6 +811,17 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # RP. Consumer:
                                         # CI-13-found-rover-destroyed-base-missing-part.
                                         "spawn-missing-part",
+                                        # return-to-taken-place: TWO committed
+                                        # single-recording trees on
+                                        # root-autostrut-stack, "Wreck Returner",
+                                        # Landed in the place of the host's nose
+                                        # cone debris, and "Bill Kerman", standing
+                                        # on the LaunchPad with a blank landedAt,
+                                        # from 60 to 660 s after the save's clock.
+                                        # `--filter InjectReturnToTakenPlace`. No
+                                        # RP. Consumer:
+                                        # SPO-1-ship-returns-onto-wreckage.
+                                        "return-to-taken-place",
                                         # spawn-below-zero: ONE committed
                                         # single-recording tree, "Basin
                                         # Lander", Landed on the Mun at 35.34,

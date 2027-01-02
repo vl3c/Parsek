@@ -887,16 +887,18 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData("Ghost/VesselGhoster.cs", 2)]
+        [InlineData("Ghost/VesselGhoster.cs", 0)] // its walkback is for a tip that ends in the air
         [InlineData("Controllers/VesselSpawner.cs", 2)]
         public void EverySpawnOverlapCheck_PassesTheSpawningRecording(string file, int expectedSites)
         {
             List<string> calls = CallArgumentLists(
                 ReadSource(file), "SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels");
             Assert.Equal(expectedSites, calls.Count);
-            List<string> places = CallArgumentLists(ReadSource(file), "SpawnCollisionDetector.CheckRecordedPlace");
-            Assert.Equal(2, places.Count);
-            Assert.All(places, a => Assert.Contains(a.Split(',')[4].Trim(), new[] { "rec", "tip", "tipRecording" }));
+            bool tips = file == "Ghost/VesselGhoster.cs";
+            List<string> places = CallArgumentLists(ReadSource(file),
+                tips ? "VesselSpawner.AskPlace" : "SpawnCollisionDetector.CheckRecordedPlace");
+            Assert.Equal(tips ? 2 : 3, places.Count);
+            Assert.All(places, a => Assert.Contains(a.Split(',')[tips ? 0 : 4].Trim(), new[] { "rec", "tip", "tipRecording" }));
             int walkbackSites = 0;
             foreach (string args in calls)
             {
@@ -907,7 +909,10 @@ namespace Parsek.Tests
                     Assert.Contains("candidateUT: candidateUT", args);
                 }
             }
-            Assert.Equal(file == "Ghost/VesselGhoster.cs" ? 2 : 1, walkbackSites);
+            if (tips)
+                Assert.Contains("tipRecording", Assert.Single(CallArgumentLists(
+                    ReadSource(file), "SpawnCollisionDetector.CheckOverlapOffTheGround")));
+            Assert.Equal(tips ? 0 : 1, walkbackSites);
         }
 
         [Fact]
@@ -920,7 +925,7 @@ namespace Parsek.Tests
                 Args("Controllers/ParsekKSC.cs", "VesselSpawner.ResolveSurfaceSpawnPlace"));
             string eor = ReadSource("Controllers/VesselSpawner.SpotBeside.cs");
             Assert.Contains("GatherExistingLandedVesselPositions(\n                body, 0u, rec, lat, lon,", eor);
-            Assert.Contains("ResolveLandedDeOverlap(lat, lon, existing, exempt, body.Radius, footprint, search.Judge)", eor);
+            Assert.Contains("ResolveLandedDeOverlap(lat, lon, existing, exempt, body.Radius, footprint, search.Judge, search.IsNoSpot)", eor);
             // Every search knows the size of the ships.
             List<string> searches = CallArgumentLists(eor, "SpawnCollisionDetector.FindSpotBeside");
             Assert.Equal(3, searches.Count);

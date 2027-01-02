@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A ship never comes back inside another ship, a wreck or a kerbal,** in orbit either, but beside
+  it, or later when there is room. (SHIPS-PUT-BACK-INTO-WRECKAGE-AND-KERBALS)
 - **Priority keeps fuel for your important supply route:** their shared depot always saves it one
   full load. The higher number is now the more important route. (ROUTE-PRIORITY-AT-A-SHARED-DEPOT)
 - **The view through a kerbal's eyes stays with that kerbal** when they and their stand-in are both
