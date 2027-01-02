@@ -894,9 +894,11 @@ namespace Parsek.Tests
             List<string> calls = CallArgumentLists(
                 ReadSource(file), "SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels");
             Assert.Equal(expectedSites, calls.Count);
-            List<string> places = CallArgumentLists(ReadSource(file), "SpawnCollisionDetector.CheckRecordedPlace");
-            Assert.Equal(2, places.Count);
-            Assert.All(places, a => Assert.Contains(a.Split(',')[4].Trim(), new[] { "rec", "tip", "tipRecording" }));
+            bool tips = file == "Ghost/VesselGhoster.cs";
+            List<string> places = CallArgumentLists(ReadSource(file),
+                tips ? "VesselSpawner.AskPlace" : "SpawnCollisionDetector.CheckRecordedPlace");
+            Assert.Equal(tips ? 2 : 3, places.Count);
+            Assert.All(places, a => Assert.Contains(a.Split(',')[tips ? 0 : 4].Trim(), new[] { "rec", "tip", "tipRecording" }));
             int walkbackSites = 0;
             foreach (string args in calls)
             {
@@ -907,7 +909,7 @@ namespace Parsek.Tests
                     Assert.Contains("candidateUT: candidateUT", args);
                 }
             }
-            Assert.Equal(file == "Ghost/VesselGhoster.cs" ? 2 : 1, walkbackSites);
+            Assert.Equal(tips ? 2 : 1, walkbackSites);
         }
 
         [Fact]

@@ -14,6 +14,7 @@ namespace Parsek
     internal static partial class RewindVesselHold
     {
         internal const string HeldAtUTKey = "heldAtUT";
+        internal const string WaitsForPlaceKey = "waitsForPlace";
         /// <summary>Written on a hold by the splice of a landed save only, never by a game save.</summary>
         internal const string LandedSaveHoldKey = "inLandedSave";
 

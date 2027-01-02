@@ -620,7 +620,7 @@ namespace Parsek.Tests
             // The overlap check lives in ResolveChainTipSpawnOverlap, which an orbital tip
             // reaches with its propagated orbit (the orbit-route clearance).
             int check = body.IndexOf("ResolveChainTipSpawnOverlap(", StringComparison.Ordinal);
-            Assert.Contains("SpawnCollisionDetector.CheckRecordedPlace(",
+            Assert.Contains("VesselSpawner.AskPlace(",
                 ExtractMethodBody(ghoster, "Vessel blocker) ResolveChainTipSpawnOverlap("));
             Assert.True(resolve >= 0 && check >= 0);
             Assert.True(resolve < check,

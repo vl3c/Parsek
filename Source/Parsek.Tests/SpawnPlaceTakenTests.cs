@@ -392,7 +392,12 @@ namespace Parsek.Tests
             string ksc = Read("Controllers", "ParsekKSC.cs");
             int Count(string text, string what) => text.Split(new[] { what }, StringSplitOptions.None).Length - 1;
             Assert.Equal(2, Count(eor, "SpawnCollisionDetector.CheckRecordedPlace("));
-            Assert.Equal(2, Count(tips, "SpawnCollisionDetector.CheckRecordedPlace("));
+            // A chain tip and a held ship ask for the place of the loaded and the unloaded ships in one.
+            Assert.Equal(2, Count(tips, "VesselSpawner.AskPlace("));
+            Assert.Equal(0, Count(tips, "CheckRecordedPlace("));
+            Assert.Equal(1, Count(Read("Controllers", "VesselSpawner.HeldShipPlace.cs"), "= AskPlace("));
+            Assert.Equal(1, Count(beside, "SpawnCollisionDetector.CheckRecordedPlace("));
+            Assert.Equal(2, Count(beside, "= ShipsAtPlace("));
             Assert.Equal(1, Count(eor, "ResolveSurfaceSpawnPlace(rec, index, body, rec.VesselSnapshot,"));
             Assert.Equal(1, Count(ksc, "VesselSpawner.ResolveSurfaceSpawnPlace("));
             Assert.Equal(1, Count(eor, "TryResolveSpotForTakenPlace(rec, index, body, spawnBox,"));
@@ -404,6 +409,7 @@ namespace Parsek.Tests
             Assert.Equal(1, Count(eor, "recordedPlace.RestoreTo(rec.VesselSnapshot,"));
             // The way back along the track sees the ships that have no colliders too.
             Assert.Equal(1, Count(eor, "SpawnCollisionDetector.IsRecordedPlaceTaken(atLat, atLon,"));
+            Assert.Equal(1, Count(tips, "SpawnCollisionDetector.IsRecordedPlaceTaken(atLat, atLon, notLoaded,"));
             Assert.Equal(1, Count(beside, "shipsNotLoaded: notLoaded, footprint: footprint"));
             // A spot beside is searched with every ship an obstacle again.
             Assert.Contains("GatherExistingLandedVesselPositions(body, 0u, null, lat, lon,", beside);

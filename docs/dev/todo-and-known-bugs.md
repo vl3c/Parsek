@@ -32,6 +32,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Left: a kerbal beside a ship of his that no flight recorded is now put 15 m aside when he overlaps it; a kerbal on a wreck or on an unrecorded ship likewise. A ship with a wrong, not blank, `landedAt` is F7 below.
 - Tests: `SurfaceReturnObstacleTests`.
 
+## ~~HELD-SHIPS-AND-CHAIN-TIPS-SPAWN-UNCHECKED: a ship a rewind held, or one several flights used, could be put back into another ship~~ [FOUND 2027-01-02 in the same list; spawning, rewind, medium; FIXED 2027-01-02, unit tests; read in the code, no flight showed it, no lane]
+
+- F3, should: a stranded pod after its pickup and a damaged ship after the hit come back where they stood, and beside it when something stands there. Was: put back with no check. Now `ParsekScenario.ReleaseDueRescuePods` asks first (`VesselSpawner.AskHeldShipPlace`); taken, the ship goes beside, or waits when its place is on a launch site or there is no spot.
+- F4, should: the same for a held ship no saved flight uses any more. Was: put back during the load with no check. Now a taken place makes it wait (`RewindVesselHold.WaitForItsPlace`) and the same release brings it back; the ground cannot be read during a load, so the spot beside is looked for there. A spawn that fails keeps the hold.
+- F5, should: a ship several flights used waits for its place against every ship. Was: the three checks of `VesselGhoster` met only loaded ships, so a landed one could be put into a base the game had not loaded. Now they ask `VesselSpawner.AskPlace`, the one question F3, F4 and F5 share, and the walk back keeps clear of unloaded ships and wreckage.
+- A waiting hold is saved (`waitsForPlace`) and is carried to a landing after its date; before, a hold past its date read as put back and was dropped.
+- Left: a waiting ship is not drawn, its ghost ends at its date. A ship on a launch site waits as long as something stands in its place there. A hold that waits for missing parts past its date is still dropped by a rewind to after it.
+- No lane: it needs a ship damaged by a collision, or a deleted flight, and a second ship put into the place while the first is held; the command seam cannot set that up.
+- Tests: `HeldShipPlaceTests`, `SpawnPlaceTakenTests`, `CoexistingTreeSiblingSpawnTests`.
+
 ## SPAWN-OVERLAPS-LEFT-2027-01-02: small overlap cases found in the same list, not fixed [FOUND 2027-01-02 reading the code; spawning, low; no flight showed one]
 
 - F6: a recording without points, or whose body is not known, is placed unchecked at the Space Center; and when the search beside a taken place finds no spot in either of its two passes, the ship goes to the one farthest from the others. Very rare.

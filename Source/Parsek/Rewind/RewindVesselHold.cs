@@ -53,6 +53,9 @@ namespace Parsek
             /// <summary>Due, but its ship has parts this install lacks. Not saved: a game start
             /// is what can bring parts, and it asks again.</summary>
             public bool WaitsForParts;
+            /// <summary>Due, but something stands in its place. Saved: a landed save written in the meantime
+            /// lacks the ship although its date has passed (<see cref="IsCarriedRescueHold"/>).</summary>
+            public bool WaitsForPlace;
             /// <summary>The clock when the ship was taken out of the world (NaN in a hold of an
             /// older build): it existed then.</summary>
             public double HeldAtUT = double.NaN;
@@ -732,6 +735,8 @@ namespace Parsek
                 holdNode.AddValue("vesselName", h.VesselName);
             if (!double.IsNaN(h.HeldAtUT))
                 holdNode.AddValue(HeldAtUTKey, h.HeldAtUT.ToString("R", ic));
+            if (h.WaitsForPlace)
+                holdNode.AddValue(WaitsForPlaceKey, "True");
             if (h.Snapshot != null)
             {
                 ConfigNode snap = holdNode.AddNode(SnapshotNodeName);
@@ -765,6 +770,7 @@ namespace Parsek
                     Snapshot = snap != null ? snap.CreateCopy() : null,
                     HeldAtUT = heldAtUT,
                     InLandedSave = nodes[i].GetValue(LandedSaveHoldKey) == "True",
+                    WaitsForPlace = nodes[i].GetValue(WaitsForPlaceKey) == "True",
                 });
             }
             return result;

@@ -1,0 +1,244 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// A chain tip and a ship a rewind holds come back only where nothing real stands, loaded or not. A
+    /// held ship whose place is taken goes beside it or waits; it is never lost.
+    /// </summary>
+    [Collection("Sequential")]
+    public class HeldShipPlaceTests : IDisposable
+    {
+        private const uint Pid = 4711u;
+        private const string Guid = "aaaabbbbccccddddeeeeffff00001111";
+        private const double R = 600000.0;
+        private readonly List<string> logLines = new List<string>();
+
+        public HeldShipPlaceTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            RewindVesselHold.ResetForTesting();
+        }
+
+        public void Dispose()
+        {
+            RewindVesselHold.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
+        }
+
+        private static ConfigNode Ship(string type = "Ship", string sit = "LANDED")
+        {
+            var v = new ConfigNode("VESSEL");
+            v.AddValue("name", "Base Alpha");
+            v.AddValue("type", type);
+            v.AddValue("sit", sit);
+            v.AddValue("lat", "1.5");
+            v.AddValue("lon", "-70.25");
+            v.AddValue("alt", "66.5");
+            v.AddValue("rot", "0,0,0,1");
+            v.AddNode("PART").AddValue("name", "mk1pod.v2");
+            return v;
+        }
+
+        private static RewindVesselHold.Hold Held(
+            double claimUT = 500, string evidence = ReFlyInvokeHold.EvidenceRescue, string rec = "rec-rescue")
+            => new RewindVesselHold.Hold
+            {
+                Entry = new ReFlyHoldEntry
+                    { Pid = Pid, LaunchGuid = Guid, FirstClaimUT = claimUT, Evidence = evidence, RecordingId = rec },
+                VesselName = "Base Alpha", Snapshot = Ship(), HeldAtUT = 200,
+            };
+
+        // ---- who stands in the place ----
+
+        [Fact]
+        public void TheShipThatTakesThePlaceIsNamed_NotOneThatOnlyStandsNear()
+        {
+            var tip = new Recording { RecordingId = "tip", VesselName = "Base Alpha" };
+            var beside = new LandedSpot(1.5 + 8.0 / (Math.PI * R / 180.0), -70.25, default, takesPlace: false) { Who = "'Near' (pid=1)" };
+            Assert.False(VesselSpawner.IsPlaceTaken(tip, R, 1.5, -70.25, new List<LandedSpot> { beside }, default,
+                "chain-tip", out double nearest, out _));
+            Assert.Equal(8.0, nearest, 1);
+            Assert.DoesNotContain(logLines, l => l.Contains("Place taken"));
+
+            var inIt = new LandedSpot(1.5, -70.25, default, takesPlace: true) { Who = "'Island Plane' (pid=2)" };
+            Assert.True(VesselSpawner.IsPlaceTaken(tip, R, 1.5, -70.25, new List<LandedSpot> { beside, inIt }, default,
+                "chain-tip", out _, out LandedSpot taker));
+            Assert.Equal("'Island Plane' (pid=2)", taker.Who);
+            Assert.Single(logLines.FindAll(l => l.Contains("[Spawner]") && l.Contains("Place taken: 'Base Alpha' rec=tip site=chain-tip")
+                && l.Contains("by 'Island Plane' (pid=2)")));
+        }
+
+        // ---- a held ship: beside or wait ----
+
+        [Theory]
+        [InlineData(false, true, false, false)]
+        [InlineData(true, true, false, true)]   // its place is a pad: what stands there is about to leave
+        [InlineData(false, false, false, true)] // no spot beside it
+        [InlineData(false, true, true, true)]   // the spot beside it is on a pad
+        public void ATakenPlace_BesideItOnlyAwayFromALaunchSite(bool onSite, bool found, bool spotOnSite, bool waits)
+            => Assert.Equal(waits, VesselSpawner.HeldShipWaits(onSite, found, spotOnSite));
+
+        [Fact]
+        public void TheCopyIsMovedOnlyWhenTheShipGoesBeside_AndTheHoldKeepsItsOwn()
+        {
+            ConfigNode own = Ship();
+            Assert.Same(own, default(HeldShipPlace).PutInto(own));
+            Assert.Same(own, new HeldShipPlace { Taken = true, Waits = true, Latitude = 9 }.PutInto(own));
+            ConfigNode moved = new HeldShipPlace
+            {
+                Taken = true, Latitude = 1.5005, Longitude = -70.25, Altitude = 67.125, Rotation = new Quaternion(0.5f, 0.5f, 0.5f, 0.5f),
+            }.PutInto(own);
+            Assert.Equal("1.5", own.GetValue("lat"));
+            Assert.Equal("1.5005", moved.GetValue("lat"));
+            Assert.Equal("67.125", moved.GetValue("alt"));
+            Assert.Equal("0.5,0.5,0.5,0.5", moved.GetValue("rot"));
+            Assert.Equal("mk1pod.v2", moved.GetNode("PART").GetValue("name"));
+        }
+
+        [Fact]
+        public void TheStandInOfAHeldShip_KnowsHowItStands()
+        {
+            Recording lander = VesselSpawner.HeldShipStandIn(
+                Held(), CapturedWorldVessel.FromVesselNode(Ship(), isGhost: false), null);
+            Assert.Equal(TerminalState.Landed, lander.TerminalStateValue);
+            Assert.True(string.IsNullOrEmpty(lander.EvaCrewName));
+            Recording boat = VesselSpawner.HeldShipStandIn(
+                Held(), CapturedWorldVessel.FromVesselNode(Ship(sit: "SPLASHED"), isGhost: false), new Recording { RecordingId = "own" });
+            Assert.Equal(TerminalState.Splashed, boat.TerminalStateValue);
+            Assert.Equal("own", boat.RecordingId);
+            Assert.Equal("Base Alpha", VesselSpawner.HeldShipStandIn(
+                Held(), CapturedWorldVessel.FromVesselNode(Ship("EVA"), isGhost: false), null).EvaCrewName);
+        }
+
+        // ---- F3: the release of a due hold ----
+
+        [Fact]
+        public void ADueShipWhosePlaceIsTaken_StaysHeldUntilItIsFree()
+        {
+            RewindVesselHold.Replace(new List<RewindVesselHold.Hold> { Held() }, "test");
+            bool taken = true;
+            int asked = 0, prepared = 0, spawned = 0;
+            int Pass(double ut) => RewindVesselHold.ReleaseDueRescuePods(ut, n => false, pid => prepared++,
+                (h, left) => { spawned++; return 99u; }, waitsForPlace: h => { asked++; return taken; });
+
+            Assert.True(RewindVesselHold.HasDueHoldNotYetAsked(RewindVesselHold.Holds, 600));
+            Assert.Equal(0, Pass(600));
+            Assert.Equal(0, Pass(601));
+            Assert.Equal(2, asked);
+            Assert.Equal(0, prepared + spawned);
+            Assert.True(Assert.Single(RewindVesselHold.Holds).WaitsForPlace);
+            Assert.False(RewindVesselHold.HasDueHoldNotYetAsked(RewindVesselHold.Holds, 601));
+            Assert.Single(logLines.FindAll(l => l.Contains("Rescue pod release pass: due=1 released=0") && l.Contains("waitForPlace=1")));
+
+            taken = false;
+            Assert.Equal(1, Pass(700));
+            Assert.Equal(1, spawned);
+            Assert.Equal(1, prepared);
+            Assert.Empty(RewindVesselHold.Holds);
+        }
+
+        // ---- F4: a ship no flight uses any more ----
+
+        [Fact]
+        public void AShipNoFlightUses_WaitsForItsPlace_AndAFailedReturnKeepsIt()
+        {
+            RewindVesselHold.Hold hold = Held(900, ReFlyInvokeHold.EvidenceFlies, "rec-deleted");
+            hold.Entry.FlyingRecordingIds.Add("rec-deleted");
+            Assert.False(RewindVesselHold.IsRescuePodDue(hold, 1000));
+            RewindVesselHold.WaitForItsPlace(hold, 400);
+            Assert.True(RewindVesselHold.IsUnusedShip(hold));
+            Assert.True(RewindVesselHold.IsRescuePodDue(hold, 400));
+            Assert.Equal(200.0, hold.Entry.FirstClaimUT);
+            Assert.False(RewindVesselHold.IsUnusedShip(Held()));
+
+            RewindVesselHold.Replace(new List<RewindVesselHold.Hold> { hold }, "test");
+            Assert.Equal(0, RewindVesselHold.ReleaseDueRescuePods(400, n => false, null, (h, left) => 0u));
+            Assert.Same(hold, Assert.Single(RewindVesselHold.Holds));
+            Assert.Contains(logLines, l => l.Contains("[WARN]") && l.Contains("could not be put back, its hold stays"));
+            // Not every frame again.
+            Assert.False(RewindVesselHold.HasDueRescuePod(RewindVesselHold.Holds, 401));
+        }
+
+        // ---- a rewind or a load while it waits ----
+
+        [Fact]
+        public void AWaitingShipIsCarriedToATimeAfterItsDate_TheSaveKeepsThat()
+        {
+            RewindVesselHold.Hold hold = Held(500);
+            var world = new List<(uint pid, string guid)>();
+            List<RewindVesselHold.Hold> Carried(RewindVesselHold.Hold h, List<(uint pid, string guid)> w) =>
+                RewindVesselHold.CarryRescueHolds(new List<RewindVesselHold.Hold> { h }, null, 800, w);
+            // Its date has passed and it does not wait: it was put back before the landing.
+            Assert.Empty(Carried(hold, world));
+            hold.WaitsForPlace = true;
+            Assert.Single(Carried(hold, world));
+            Assert.Empty(Carried(hold, new List<(uint pid, string guid)> { (Pid, Guid) }));
+
+            RewindVesselHold.Replace(new List<RewindVesselHold.Hold> { hold }, "test");
+            var node = new ConfigNode("PARSEK");
+            RewindVesselHold.SaveInto(node);
+            Assert.True(Assert.Single(RewindVesselHold.LoadFrom(node)).WaitsForPlace);
+            hold.WaitsForPlace = false;
+            var plain = new ConfigNode("PARSEK");
+            RewindVesselHold.SaveInto(plain);
+            Assert.DoesNotContain(RewindVesselHold.WaitsForPlaceKey, plain.ToString());
+        }
+
+        [Fact]
+        public void ALoadOfASaveFromBeforeNothingUsedIt_KeepsTheWaitingHold()
+        {
+            RewindVesselHold.Hold waiting = Held(900, ReFlyInvokeHold.EvidenceFlies);
+            RewindVesselHold.WaitForItsPlace(waiting, 400);
+            var saved = new List<RewindVesselHold.Hold> { Held(900, ReFlyInvokeHold.EvidenceFlies) };
+            Assert.Same(waiting, Assert.Single(RewindVesselHold.MergeRescueHoldsFromSave(
+                new List<RewindVesselHold.Hold> { waiting }, saved)));
+            // A save written after it was put back holds nothing: the ship is in that world.
+            Assert.Empty(RewindVesselHold.MergeRescueHoldsFromSave(new List<RewindVesselHold.Hold> { waiting }, null));
+        }
+
+        // ---- F5: chain tips ----
+
+        [Fact]
+        public void AChainTipAsksForShipsThatAreNotLoadedToo()
+        {
+            string Read(string module, string file) => SourceScanText.ReadCode(System.IO.Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "Parsek", module, file)).Replace("\r\n", "\n");
+            string beside = Read("Controllers", "VesselSpawner.SpotBeside.cs");
+            string ask = beside.Substring(beside.IndexOf(" AskPlace(", StringComparison.Ordinal));
+            ask = ask.Substring(0, ask.IndexOf("\n        }", StringComparison.Ordinal));
+            // Only a loaded blocker, or an end that is not on the ground, skips the ships that are not loaded.
+            Assert.Contains("if (loaded.overlap || !standing || body == null || double.IsNaN(worldPos.x))\n                return loaded;", ask);
+            Assert.Contains("return IsPlaceTaken(rec, body.Radius, lat, lon, notLoaded,", ask);
+
+            string tips = Read("Ghost", "VesselGhoster.cs");
+            int gather = tips.IndexOf("= VesselSpawner.ShipsNotLoadedAround(", StringComparison.Ordinal);
+            int unloaded = tips.IndexOf("if (SpawnCollisionDetector.IsRecordedPlaceTaken(atLat, atLon, notLoaded,", StringComparison.Ordinal);
+            Assert.True(gather >= 0 && gather < unloaded);
+            Assert.Equal(2, tips.Split(new[] { "surfaceReturn: VesselSpawner.IsSurfaceTerminal(tipRecording.TerminalStateValue)" },
+                StringSplitOptions.None).Length - 1);
+        }
+
+        // ---- the live halves ask before they put anything back ----
+
+        [Fact]
+        public void EveryReturnOfAHeldShipAsksForItsPlaceFirst()
+        {
+            string Read(string file) => SourceScanText.ReadCode(System.IO.Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "Parsek", "Controllers", file)).Replace("\r\n", "\n");
+            string release = Read("ParsekScenario.RewindVesselHold.cs");
+            Assert.Contains("hold => (place = AskPlaceOfHeldShip(hold, \"held-ship-release\", lookBeside: true)).Waits", release);
+            Assert.Contains("place.PutInto(BuildReleasedCopy(hold, currentUT))", release);
+            string carried = Read("ParsekScenario.CarriedHolds.cs");
+            int ask = carried.IndexOf("AskPlaceOfHeldShip(unused[i],", StringComparison.Ordinal);
+            int wait = carried.IndexOf("RewindVesselHold.WaitForItsPlace(unused[i], cutoffUT);", StringComparison.Ordinal);
+            int put = carried.IndexOf("if (ReturnHeldShipToTheWorld(unused[i], place,", StringComparison.Ordinal);
+            Assert.True(ask >= 0 && ask < wait && wait < put);
+        }
+    }
+}

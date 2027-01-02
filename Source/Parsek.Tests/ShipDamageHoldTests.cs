@@ -735,7 +735,7 @@ namespace Parsek.Tests
         public void SourceGate_TheScenarioWiresThePasses()
         {
             string source = FarWatchMunFixTests.Read("Controllers/ParsekScenario.RewindVesselHold.cs");
-            Assert.Contains("BuildReleasedCopy(hold, currentUT), leftOut, preserveIdentity: true)", source);
+            Assert.Contains("place.PutInto(BuildReleasedCopy(hold, currentUT)), leftOut, preserveIdentity: true)", source);
             Assert.Contains("hold => DamagedShipOf(hold) != null,", source);
             Assert.Contains("NoteDamagedShipStands,", source);
             Assert.Contains("+ ApplyStaleDamage(", source);

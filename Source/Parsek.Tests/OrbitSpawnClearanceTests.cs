@@ -331,7 +331,7 @@ namespace Parsek.Tests
                 "the first chain-tip attempt clears an orbital tip before its safety check");
             string firstOverlap = Body(ghoster, "Vessel blocker) ResolveChainTipSpawnOverlap(");
             int noOrbit = firstOverlap.IndexOf("if (!orbital)", StringComparison.Ordinal);
-            int plain = firstOverlap.IndexOf("SpawnCollisionDetector.CheckRecordedPlace(", StringComparison.Ordinal);
+            int plain = firstOverlap.IndexOf("VesselSpawner.AskPlace(", StringComparison.Ordinal);
             int orbitClear = firstOverlap.IndexOf("ApplyChainTipOrbitClearance(", StringComparison.Ordinal);
             Assert.True(noOrbit >= 0 && noOrbit < plain && plain < orbitClear,
                 "a tip with no orbit keeps the plain overlap check; an orbital tip takes the clearance");

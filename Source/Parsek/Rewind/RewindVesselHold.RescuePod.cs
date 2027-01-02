@@ -36,6 +36,35 @@ namespace Parsek
             return entry.FirstClaimUT <= nowUT;
         }
 
+        /// <summary>
+        /// Makes the hold of a ship no saved flight uses any more, whose place is taken now, one that is due
+        /// now: the release asks for its place again and again and puts it back. Its date is when it was taken
+        /// out of the world, so a later rewind finds it due from then on. It names no recording
+        /// (<see cref="IsUnusedShip"/>).
+        /// </summary>
+        internal static void WaitForItsPlace(Hold hold, double nowUT)
+        {
+            hold.Entry.Evidence = ReFlyInvokeHold.EvidenceRescue;
+            hold.Entry.RecordingId = null;
+            hold.Entry.FlyingRecordingIds.Clear();
+            hold.Entry.FirstClaimUT = hold.HeldAtUT < nowUT ? hold.HeldAtUT : nowUT;
+            hold.WaitsForPlace = true;
+        }
+
+        /// <summary>Is this a ship no saved flight uses (<see cref="WaitForItsPlace"/>)? Every other hold
+        /// that is released in place names the flight it waited for.</summary>
+        internal static bool IsUnusedShip(Hold hold)
+            => IsRescueHold(hold) && string.IsNullOrEmpty(hold.Entry.RecordingId);
+
+        /// <summary>Pure: is a hold due that has not found its place taken yet? The others are asked again
+        /// less often than every frame.</summary>
+        internal static bool HasDueHoldNotYetAsked(IReadOnlyList<Hold> holds, double nowUT)
+        {
+            for (int i = 0; holds != null && i < holds.Count; i++)
+                if (IsRescuePodDue(holds[i], nowUT) && !holds[i].WaitsForPlace) return true;
+            return false;
+        }
+
         /// <summary>Pure: whether any of <paramref name="holds"/> <see cref="IsRescuePodDue"/>.</summary>
         internal static bool HasDueRescuePod(IReadOnlyList<Hold> holds, double nowUT)
         {
@@ -191,7 +220,9 @@ namespace Parsek
         /// failed spawn is logged once and never retried every frame. A pod
         /// <paramref name="alreadyInWorld"/> names is not spawned; its hold only goes. A pod
         /// <paramref name="waitsForParts"/> names keeps its hold and is not asked again in this
-        /// session (S14-G1). <paramref name="isDamagedShip"/> tells a hold for later damage, whose lines
+        /// session (S14-G1). One whose place is taken (<paramref name="waitsForPlace"/>, asked before the hold
+        /// ghost goes) keeps its hold and is asked again. A ship no flight uses that could not be put back
+        /// keeps its hold too, its only copy. <paramref name="isDamagedShip"/> tells a hold for later damage, whose lines
         /// name it so; <paramref name="onStands"/> gets every hold whose ship stands in the world now,
         /// with its pid, BEFORE the hold goes: from then on only the recording's own spawn claim keeps
         /// its end spawn from a second ship. Returns how many spawned.
@@ -204,7 +235,8 @@ namespace Parsek
             Func<Hold, bool> alreadyInWorld = null,
             Func<Hold, bool> waitsForParts = null,
             Func<Hold, bool> isDamagedShip = null,
-            Action<Hold, uint> onStands = null)
+            Action<Hold, uint> onStands = null,
+            Func<Hold, bool> waitsForPlace = null)
         {
             IReadOnlyList<Hold> holds = Holds;
             if (spawn == null || !HasDueRescuePod(holds, nowUT)) return 0;
@@ -212,7 +244,7 @@ namespace Parsek
             for (int i = 0; i < holds.Count; i++)
                 if (IsRescuePodDue(holds[i], nowUT)) due.Add(holds[i]);
 
-            int released = 0, failed = 0, present = 0, waiting = 0;
+            int released = 0, failed = 0, present = 0, waiting = 0, placeTaken = 0;
             for (int i = 0; i < due.Count; i++)
             {
                 Hold hold = due[i];
@@ -241,6 +273,12 @@ namespace Parsek
                     hold.WaitsForParts = true;
                     continue;
                 }
+                hold.WaitsForPlace = waitsForPlace != null && waitsForPlace(hold);
+                if (hold.WaitsForPlace)
+                {
+                    placeTaken++;
+                    continue;
+                }
                 HashSet<string> leftOut = CollectRescuedCrew(hold.Snapshot, isRescued);
                 prepare?.Invoke(pid);
                 uint spawnedPid = 0u;
@@ -264,9 +302,21 @@ namespace Parsek
                         "nowUT={4:F1} crewLeftOut={5} recording={6}",
                         hold.VesselName ?? "(unnamed)", pid, spawnedPid, hold.Entry.FirstClaimUT, nowUT,
                         crewText, hold.Entry.RecordingId ?? "(none)",
-                        damaged ? "Damaged ship put back after the hit" : "Rescue pod released as its empty derelict",
+                        damaged ? "Damaged ship put back after the hit"
+                            : IsUnusedShip(hold) ? "Held ship no flight uses put back"
+                            : "Rescue pod released as its empty derelict",
                         dateName));
                     if (damaged) onStands?.Invoke(hold, spawnedPid);
+                }
+                else if (IsUnusedShip(hold))
+                {
+                    // Not asked again before the next game start, or it would fail every frame.
+                    failed++;
+                    hold.WaitsForParts = true;
+                    ParsekLog.Warn(RewindVesselHold.Tag, string.Format(ic,
+                        "Held ship no flight uses could not be put back, its hold stays: '{0}' pid={1} nowUT={2:F1}",
+                        hold.VesselName ?? "(unnamed)", pid, nowUT));
+                    continue;
                 }
                 else
                 {
@@ -280,9 +330,14 @@ namespace Parsek
                 Remove(pid, (damaged ? "damaged-ship-" : "rescue-pod-")
                     + (spawnedPid != 0u ? "released" : "release-failed"));
             }
-            ParsekLog.Info(RewindVesselHold.Tag, string.Format(ic,
-                "Rescue pod release pass: due={0} released={1} alreadyInWorld={2} failed={3} waitForParts={4} nowUT={5:F1}",
-                due.Count, released, present, failed, waiting, nowUT));
+            string summary = string.Format(ic,
+                "Rescue pod release pass: due={0} released={1} alreadyInWorld={2} failed={3} waitForParts={4} nowUT={5:F1} " +
+                "waitForPlace={6}",
+                due.Count, released, present, failed, waiting, nowUT, placeTaken);
+            if (placeTaken == due.Count)
+                ParsekLog.InfoRateLimited(RewindVesselHold.Tag, "release-pass-place-taken|" + placeTaken.ToString(ic), summary);
+            else
+                ParsekLog.Info(RewindVesselHold.Tag, summary);
             return released;
         }
 
@@ -308,13 +363,15 @@ namespace Parsek
             Func<Hold, bool> isDamagedShip = null,
             Action<Hold, uint> onStands = null,
             Action<Hold, HashSet<string>> heldForNextUse = null,
-            Func<Hold, ReFlyHoldEntry> nextUseOf = null)
+            Func<Hold, ReFlyHoldEntry> nextUseOf = null,
+            Func<Hold, bool> waitsForPlace = null)
         {
             if (rewindPending || !HasDueRescuePod(Holds, nowUT)) return 0;
             HashSet<string> rescued = CollectRescuedByUT(ledgerActions, nowUT);
             HoldForLaterUses(nowUT, ledgerActions, rescued, world, isDamagedShip, heldForNextUse, nextUseOf);
             return ReleaseDueRescuePods(nowUT, rescued.Contains, prepare, spawn,
-                hold => IsHeldVesselInWorld(hold?.Entry, world), waitsForParts, isDamagedShip, onStands);
+                hold => IsHeldVesselInWorld(hold?.Entry, world), waitsForParts, isDamagedShip, onStands,
+                waitsForPlace);
         }
 
         /// <summary>
@@ -348,6 +405,7 @@ namespace Parsek
                 VesselSnapshotOps.RemoveSpecificCrewFromSnapshot(hold.Snapshot, gone);
                 string goneText = gone.Count > 0 ? string.Join(",", new List<string>(gone).ToArray()) : "(none)";
                 waiting++;
+                hold.WaitsForPlace = false;
                 if (usedItself)
                 {
                     hold.Entry.FirstClaimUT = use.FirstClaimUT;
@@ -487,9 +545,17 @@ namespace Parsek
                         && saved[i].Entry.FirstClaimUT < m.Entry.FirstClaimUT) return true;
                 return false;
             }
+            // The save is from before nothing used the ship any more: it waits for its place all the same.
+            bool SaveHoldsItForAFlight(Hold m)
+            {
+                for (int i = 0; saved != null && i < saved.Count; i++)
+                    if (saved[i]?.Entry != null && !IsRescueHold(saved[i]) && saved[i].Entry.Pid == m.Entry.Pid) return true;
+                return false;
+            }
             if (memory != null)
                 for (int i = 0; i < memory.Count; i++)
-                    if (memory[i]?.Entry != null && !IsRescueHold(memory[i])
+                    if (memory[i]?.Entry != null
+                        && (!IsRescueHold(memory[i]) || (IsUnusedShip(memory[i]) && SaveHoldsItForAFlight(memory[i])))
                         && !SaveWaitsForAnEarlierPickup(memory[i]) && pids.Add(memory[i].Entry.Pid))
                         result.Add(memory[i]);
             if (saved != null)
@@ -752,7 +818,8 @@ namespace Parsek
             if (!IsRescueHold(hold) || hold.Entry.Pid == 0u) return false;
             if (world != null && IsHeldVesselInWorld(hold.Entry, world)) return false;
             if (double.IsNaN(landingUT) || double.IsInfinity(landingUT)) return true;
-            return hold.Entry.FirstClaimUT > landingUT;
+            // One that waits for its place has a date in the past and is still owed.
+            return hold.WaitsForPlace || hold.Entry.FirstClaimUT > landingUT;
         }
 
         /// <summary>

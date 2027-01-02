@@ -748,16 +748,22 @@ namespace Parsek
         /// not yet the landing world's), before the game's vessel list exists, and in FLIGHT
         /// until the flight globals are ready. Cheap when nothing is due. A ship held for later damage
         /// comes back the same way, without the parts it lost up to now, and its recording then knows
-        /// its ship stands (<see cref="NoteDamagedShipStands"/>).
+        /// its ship stands (<see cref="NoteDamagedShipStands"/>). A ship whose place is taken is put beside it
+        /// or waits (<see cref="VesselSpawner.AskHeldShipPlace"/>); while every due one waits, they are asked
+        /// about once a second.
         /// </summary>
         private static void ReleaseDueRescuePods(double currentUT)
         {
             if (!RewindVesselHold.HasDueRescuePod(RewindVesselHold.Holds, currentUT)) return;
+            if (!RewindVesselHold.HasDueHoldNotYetAsked(RewindVesselHold.Holds, currentUT)
+                && ReadFrameCountCore() % HeldPlaceAskFrames != 0) return;
             // A Warp to Real has moved the clock here and puts the player beside the ship in the next frame.
             if (TimeJumpManager.HasPendingPlacement) return;
             List<ProtoVessel> protoVessels = HighLogic.CurrentGame?.flightState?.protoVessels;
             if (protoVessels == null) return;
             if (HighLogic.LoadedSceneIsFlight && !ReadFlightGlobalsReadyCore()) return;
+            // Where the ship asked about last goes; the pass asks and then puts it back, one at a time.
+            HeldShipPlace place = default;
             try
             {
                 ExtendDamageHoldsToTheLastHit();
@@ -767,18 +773,45 @@ namespace Parsek
                     EffectiveState.ComputeELS(),
                     CollectSurvivingVesselIdentities(protoVessels),
                     pid => ParsekFlight.Instance?.ReleaseRescuePodHold(pid, currentUT),
-                    (hold, leftOut) => NoteHeldShipReturned(hold, VesselSpawner.RespawnVessel(
-                        BuildReleasedCopy(hold, currentUT), leftOut, preserveIdentity: true)),
+                    (hold, leftOut) => NoteHeldShipReturned(hold, RewindVesselHold.IsUnusedShip(hold)
+                        ? ReturnHeldShipToTheWorld(hold, place, protoVessels, currentUT, liveWorld: true, "place-free")
+                            ? hold.Entry.Pid : 0u
+                        : VesselSpawner.RespawnVessel(
+                            place.PutInto(BuildReleasedCopy(hold, currentUT)), leftOut, preserveIdentity: true)),
                     VesselSpawner.HoldsRescuePodForMissingParts,
                     hold => DamagedShipOf(hold) != null,
                     NoteDamagedShipStands,
                     (hold, takenOut) => ParsekFlight.Instance?.KeepRescuePodHold(hold.Entry.ToClaim(), takenOut),
-                    hold => NextUseOfHeldShip(hold, hold.Entry.FirstClaimUT));
+                    hold => NextUseOfHeldShip(hold, hold.Entry.FirstClaimUT),
+                    hold => (place = AskPlaceOfHeldShip(hold, "held-ship-release", lookBeside: true)).Waits);
             }
             catch (Exception ex)
             {
                 ParsekLog.Warn(RewindVesselHold.Tag,
                     $"Rescue pod release threw {ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        /// <summary>About a second at 50 frames a second.</summary>
+        private const int HeldPlaceAskFrames = 50;
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static int ReadFrameCountCore() => UnityEngine.Time.frameCount;
+
+        /// <summary>Where the ship of <paramref name="hold"/> can stand now (<see cref="VesselSpawner.AskHeldShipPlace"/>).
+        /// A question that fails does not keep the ship out of the world.</summary>
+        private static HeldShipPlace AskPlaceOfHeldShip(RewindVesselHold.Hold hold, string site, bool lookBeside)
+        {
+            try
+            {
+                return VesselSpawner.AskHeldShipPlace(hold, DamagedShipOf(hold), site, lookBeside);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(RewindVesselHold.Tag, string.Format(CultureInfo.InvariantCulture,
+                    "Place of held ship '{0}' pid={1} could not be asked for, it goes back as it stood: {2}: {3}",
+                    hold.VesselName ?? "(unnamed)", hold.Entry.Pid, ex.GetType().Name, ex.Message));
+                return default;
             }
         }
 
