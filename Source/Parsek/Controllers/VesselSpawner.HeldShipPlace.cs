@@ -205,7 +205,7 @@ namespace Parsek
         private static HeldShipPlace AskCopyOrbit(
             ConfigNode snapshot, CelestialBody body, Recording asker, string key, string shipText, string site)
         {
-            Orbit orbit = LoadCopyOrbit(snapshot.GetNode("ORBIT"));
+            Orbit orbit = OrbitOfCopy(snapshot.GetNode("ORBIT"));
             string nonFinite = "no ORBIT node";
             if (orbit == null || OrbitReseed.HasNonFiniteOrbitElement(orbit, out nonFinite))
                 return UnknownCopyPlace(key, shipText, "orbit: " + nonFinite);
@@ -239,7 +239,7 @@ namespace Parsek
             {
                 List<CelestialBody> bodies = FlightGlobals.Bodies;
                 CelestialBody body = bodies != null && v.BodyIndex >= 0 && v.BodyIndex < bodies.Count ? bodies[v.BodyIndex] : null;
-                Orbit orbit = body != null ? LoadCopyOrbit(v.Node.GetNode("ORBIT")) : null;
+                Orbit orbit = body != null ? OrbitOfCopy(v.Node.GetNode("ORBIT")) : null;
                 string unusable = null;
                 if (orbit == null || OrbitReseed.HasNonFiniteOrbitElement(orbit, out unusable))
                     return UnknownOrbitOfCopy(key, shipText, unusable ?? (body == null ? "no body" : "no ORBIT node"));
@@ -248,7 +248,7 @@ namespace Parsek
                 List<UnloadedShip> ships = SpawnCollisionDetector.GatherSavedShips(
                     world, at, SpawnCollisionDetector.ReachOf(box), ut, body);
                 return PickOrbitBlockerOfCopy(v, at, box, ships, captured, c => c.IsOnSurface
-                    ? null : (Vector3d?)LoadCopyOrbit(c.Node?.GetNode("ORBIT"))?.getPositionAtUT(ut));
+                    ? null : (Vector3d?)OrbitOfCopy(c.Node?.GetNode("ORBIT"))?.getPositionAtUT(ut));
             }
             catch (Exception ex)
             {
@@ -287,7 +287,7 @@ namespace Parsek
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static Orbit LoadCopyOrbit(ConfigNode node) => node == null ? null : new OrbitSnapshot(node).Load();
+        private static Orbit OrbitOfCopy(ConfigNode node) => node == null ? null : new OrbitSnapshot(node).Load();
 
         private static HeldShipPlace UnknownCopyPlace(string key, string shipText, string why)
         {
