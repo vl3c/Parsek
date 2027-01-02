@@ -249,7 +249,7 @@ namespace Parsek
         internal SpaceRaceView View(int? stage = null)
         {
             return Board == null || Session.Manifest == null ? null
-                : RaceBoardPresentation.Build(Board, Session.Manifest, Session.Link.PlayerId, IsRivalShown, Finals, Session.Sync.CurrentEnd, stage);
+                : RaceBoardPresentation.Build(Board, Session.Manifest, Session.Link.PlayerId, IsRivalShown, Finals, Session.Sync.CurrentEnd, stage, Session.Sync.Stats);
         }
 
         /// <summary>

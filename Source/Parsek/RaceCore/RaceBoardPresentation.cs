@@ -140,7 +140,7 @@ namespace Parsek
         internal readonly List<RaceStageView> Stages = new List<RaceStageView>();
         /// <summary>Those with the most points of the whole game, at the last end while no stage runs; empty when nobody has any.</summary>
         internal List<RacePlayerBlock> Leaders = new List<RacePlayerBlock>();
-        /// <summary>The stage whose board at its end is shown; 0 for the board of now.</summary>
+        /// <summary>The stage whose board at its end is shown; 0 for the current one.</summary>
         internal int ShownStage;
         /// <summary>What is shown is the board at an end.</summary>
         internal bool IsFinal => ShownStage > 0;
@@ -148,6 +148,8 @@ namespace Parsek
         internal bool RanksByGained;
         /// <summary>The titles of the installed parts that keep a flight from scoring (<see cref="UncountedParts"/>).</summary>
         internal IReadOnlyList<string> UncountedInstalled = new string[0];
+        /// <summary>The numbers of the same players, in the same order; null before the first ones. Of now, also in the board of an end.</summary>
+        internal StatBoard Stats;
     }
 
     internal static class RaceBoardPresentation
@@ -156,9 +158,10 @@ namespace Parsek
         /// <param name="isShown">Whether the local player sees a rival's flights, by player id.</param>
         /// <param name="finals"><see cref="RaceFinal.ComputeAll"/>; null for none.</param>
         /// <param name="currentEnd"><see cref="RaceStages.CurrentEnd"/>.</param>
-        /// <param name="stage"><see cref="SpaceRaceView.ShownStage"/>; null for the last one while none runs, else the board of now.</param>
+        /// <param name="stage"><see cref="SpaceRaceView.ShownStage"/>; null for the last one while none runs, else the current one.</param>
+        /// <param name="stats">Of the same standings; null for none.</param>
         internal static SpaceRaceView Build(RaceBoard board, RaceManifest race, string ownPlayerId, Func<string, bool> isShown,
-            IReadOnlyList<RaceFinal> finals = null, DateTime? currentEnd = null, int? stage = null)
+            IReadOnlyList<RaceFinal> finals = null, DateTime? currentEnd = null, int? stage = null, StatBoard stats = null)
         {
             finals = finals ?? new RaceFinal[0];
             RaceFinal last = finals.Count > 0 ? finals[finals.Count - 1] : null;
@@ -189,6 +192,9 @@ namespace Parsek
                 if (ended == last && isOver)
                     view.Leaders = ended.Leaders.ConvertAll(p => all[p]);
             }
+            // Of an end's board a player can be missing who joined later.
+            if (stats != null && stats.PlayerIds.SequenceEqual(view.Players.Select(p => p.PlayerId)))
+                view.Stats = stats;
             view.Winners = isOver ? view.Stages[finals.Count - 1].Winners : null;
             if (!isOver)
                 view.Leaders = RaceFinal.Most(now.Scores).ConvertAll(p => BlockOf(now, now.Scores, p, sites, race, view.Calendar, ownPlayerId, isShown));
@@ -220,10 +226,11 @@ namespace Parsek
             return view;
         }
 
-        private static string ShipOf(RacePlayerRecord player, string recordingId)
+        /// <summary>The name of the ship of a shared flight, not made safe to show; null when nothing says it.</summary>
+        internal static string ShipOf(RacePlayerRecord player, string recordingId)
         {
             string name;
-            return player.Applied != null && player.Applied.VesselNames.TryGetValue(recordingId, out name) && !string.IsNullOrEmpty(name) ? name : null;
+            return player.Applied != null && recordingId != null && player.Applied.VesselNames.TryGetValue(recordingId, out name) && !string.IsNullOrEmpty(name) ? name : null;
         }
 
         private static RacePlayerBlock BlockOf(RaceBoard board, RacePoints[] gained, int player, IReadOnlyList<SiteRow> sites,
