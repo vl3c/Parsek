@@ -1109,6 +1109,9 @@ body > .band:first-child {
 #drt select {
   width: 76px;
 }
+#drt select[data-k="planet"] {
+  width: 11.5em;
+}
 #drt {
   width: auto;
 }
@@ -1453,7 +1456,7 @@ body > .band:first-child {
         <p>
           <span
             >Several routes load from one depot. A busy one can take everything, so that a rare and important one never leaves. This tab shows who gets
-            the cargo without priority, and with it, as the game does it from 1.0.7 on.</span
+            the cargo when the ship that comes first takes it, and with the rule that lets every route fly.</span
           >
         </p>
         <div class="sf"><label>Example<select id="dex"></select></label></div>
@@ -1479,42 +1482,44 @@ body > .band:first-child {
         </div>
         <div class="key sq">
           <span><i style="background: var(--a); opacity: 0.55"></i>Free for every route</span
-          ><span><i style="background: var(--b); opacity: 0.75"></i>Kept for a more important route</span
+          ><span><i style="background: var(--b); opacity: 0.75"></i>Kept for the route that goes first</span
           ><span><i style="background: var(--soft); opacity: 0.45"></i>Promised to ships under way, paid when they dock</span>
         </div>
-        <h3 class="dh">Without priority: who comes first takes it</h3>
+        <h3 class="dh">Who comes first takes it</h3>
         <div class="key" id="dl0"></div>
-        <svg id="d0" role="img" aria-label="What is in the depot and which ships leave, without priority"></svg>
+        <svg id="d0" role="img" aria-label="What is in the depot and which ships leave, when who comes first takes it"></svg>
         <p class="say" id="dsay0" aria-live="off"></p>
-        <h3 class="dh">With priority: one load is kept for the more important route</h3>
+        <h3 class="dh">The rule: the depot saves for the route that goes first</h3>
         <div class="key" id="dl1"></div>
-        <svg id="d1" role="img" aria-label="What is in the depot and which ships leave, with priority"></svg>
+        <svg id="d1" role="img" aria-label="What is in the depot and which ships leave, with the rule"></svg>
         <p class="say" id="dsay1" aria-live="off"></p>
         <p class="note">Under each picture: a tall line is a ship that leaves, a short grey one a launch that is left out. Click a picture to jump to a moment.</p>
         <h2 style="margin-top: 36px">Every example at once</h2>
-        <p class="l">How many ships of each route leave. Bold: priority changes it. Click one to see it above.</p>
+        <p class="l">How many ships of each route leave. Bold: other than who comes first. A load always kept: what the game did after 2027-01-01. Click one to see it above.</p>
         <div class="scroll"><table id="dtab"></table></div>
       </section>
       <section class="band sea">
         <div class="two short">
           <div>
             <h3>The rule</h3>
-            <p class="note">Decided on 2027-01-01. The game does the same from 1.0.7 on.</p>
+            <p class="note">Proposed on 2027-01-02, not in the game yet. It builds on the load that is kept for the more important route, decided on 2027-01-01.</p>
             <ul>
-              <li>Every route starts at 0. A higher number is more important, a lower one less. Equal numbers: who comes first takes it.</li>
-              <li>The depot keeps one full load for each more important route. A less important ship takes only what is above that.</li>
+              <li>Every route starts at 0. The depot saves for the higher number first. At the same number a route to another planet goes before one near home, because its next window is far away. The others take turns.</li>
+              <li>It keeps one full load of the route that goes first. Another ship takes only what is above that.</li>
+              <li>A route that had to stay home gets its turn: once the routes ahead of it took three of its loads from that depot, or one load at the same number, the depot saves for it and it goes first.</li>
+              <li>A ship that cannot leave anyway holds up nobody: nothing is kept while its station is full, and when it lacks cargo at another depot, the others may load until its next launch. When it keeps staying home, its load is free after launches 1, 2, 4 and 5, 8 to 11, and kept in between.</li>
               <li>A ship that has left keeps its cargo.</li>
-              <li>Nothing is kept for a route that is paused or broken, or from a route that brings the depot more than it takes.</li>
-              <li>When the tanks are too small for everything at once, or the station of the important route is full, the others may use the whole depot in the first half of the wait for its next launch.</li>
-              <li>When the important ship had to stay home for want of cargo, its load is kept until one has left.</li>
+              <li>Nothing is kept for a route that is paused or broken, or from a route that brings the depot more than it takes. A ship that brings cargo to a depot where the route ahead is short goes as if it were that route.</li>
+              <li>When the tanks are too small for everything at once, the load is kept for only the second half of the wait, and for the whole wait after that ship had to stay home for want of cargo. For a route that has its turn it is the last quarter, then half, then all of the wait.</li>
               <li>A load larger than the tanks: what its station has room for is kept, or nothing when that does not fit either.</li>
             </ul>
           </div>
           <div>
             <h3>Good to know</h3>
             <ul>
-              <li>Over 2,500 made-up depots that a route fills, the important route makes 97% of the flights it would make alone, 34% without priority. The busy one makes 54%, 98% without.</li>
-              <li>When the depot is nearly empty, the busy route waits until one load is saved. Then it runs as before.</li>
+              <li>In 200 made-up depots that a route fills, a rare route to another planet makes 94% of the flights it would make alone, 32% when who comes first takes it. The busy one at the same number makes 56%, 98% when it comes first.</li>
+              <li>In 400 small depots of each of four kinds no route is left out for good. With a load always kept, two routes could block each other for good, and two less important ones could lock the important one out: the last example.</li>
+              <li>In tanks too small for both loads a busy route beside a rare one flies little. A larger tank helps.</li>
               <li>Each resource is kept on its own. Here there is only one.</li>
               <li>The Space Center and mining starts have no depot, so nothing is kept there.</li>
             </ul>
@@ -9478,26 +9483,37 @@ return { show: show1, halt, link, read: read1 };
 const shared = (() => {
 // A depot that several supply routes load from, and which ship may leave when it does not hold enough for all of them. Times in days from the
 // start, cargo in units. As in the game, a ship leaves when the depot has its whole load less what ships on their way still take, and the depot
-// pays when the ship docks. kept: true as in the game, when the depot keeps one load of a more important route (owner, 2027-01-01), false as without priority.
+// pays when the ship docks. rule: "none" = the ship that comes first takes what it needs, "kept" = the depot always keeps one load of a more
+// important route (1.0.7 as merged on 2027-01-01), "turns" = the depot saves for the route that is first in line, and who stays home gets a turn.
 // docs/dev/route-and-loop-rules.md has the rule in words.
-// s: { end, cap, start, feed: [{ first, every, amount }], once: [{ t, amount }], routes: [{ name, p, first, every, load, flight, burn, back,
-// station, used: [{ t, amount }], off }] }. A higher p is more important. burn: units the ship itself uses up, back: units it brings to the depot, station: the room
-// its stations have at the start, used: room that comes free there. seen gets every moment at which something changed at the depot.
-function share(s, keeps, seen) {
+// s: { end, cap, start, feed: [{ first, every, amount }], once: [{ t, amount }], routes: [{ name, p, planet, first, every, load, flight, burn, back,
+// station, used: [{ t, amount }], off }] }. A higher p is more important. planet: its ship waits for a planet window. burn: units the ship itself uses
+// up, back: units it brings to the depot, station: the room its stations have at the start, used: room that comes free there. second: { cap, start,
+// feed } is another depot: a route with from: 1 loads there, also is what a route takes from the other depot too, brings what it takes to the other one.
+// seen gets every moment at which something changed at the first depot.
+const TURN = 3; // the routes ahead take this many loads of one that stays home, then it is its turn; at the same number one load
+function share(s, rule, seen) {
   const EPS = 1e-6,
-    all = s.routes.map((r) => ({ burn: 0, back: 0, used: [], ...r, room: r.station ?? Infinity, left: 0, home: 0, short: false, air: [], last: null })),
+    fresh = () => ({ missed: 0, since: null, short: [false, false], turn: [0, 0], same: [0, 0] }),
+    all = s.routes.map((r) => ({ burn: 0, back: 0, from: 0, also: 0, brings: 0, used: [], ...r, room: r.station ?? Infinity, left: 0, home: 0, why: "", air: [], last: null, lastGo: 0, ...fresh() })),
     low = Math.min(...all.map((r) => r.p)),
     total = (list, f) => list.reduce((x, o) => x + f(o), 0),
     coming = (r) => total(r.air, (a) => a.load),
-    promised = () => total(all, coming),
+    promised = (d) => total(all, (r) => (r.from == d ? coming(r) : r.air.length * r.also)),
     wants = (r) => Math.min(r.load, r.room - coming(r)),
-    flies = (r, t) => !(r.off && r.off(t));
-  let stock = s.start || 0,
-    kept = 0;
+    flies = (r, t) => !(r.off && r.off(t)),
+    cap = [s.cap, (s.second || {}).cap || 0],
+    stock = [s.start || 0, (s.second || {}).start || 0],
+    put = (d, v) => (stock[d] = Math.min(cap[d], stock[d] + v)),
+    gives = (r, d) => (r.from == d ? r.back > r.load : r.brings > r.also), // it brings the depot more than it takes
+    takes = (r, d) => (r.from == d ? r.load + r.burn : r.also);
+  let kept = 0;
   const list = [],
     add = (t, order, e) => t <= s.end && list.push({ t, order, ...e });
-  for (const f of s.feed || []) for (let n = 0; f.first + n * f.every <= s.end; n++) add(f.first + n * f.every, 0, { in: f.amount });
-  for (const o of s.once || []) add(o.t, 0, { in: o.amount });
+  [s.feed, (s.second || {}).feed].forEach((feed, d) => {
+    for (const f of feed || []) for (let n = 0; f.first + n * f.every <= s.end; n++) add(f.first + n * f.every, 0, { in: f.amount, d });
+  });
+  for (const o of s.once || []) add(o.t, 0, { in: o.amount, d: 0 });
   for (const r of all) {
     for (let n = 0; r.first + n * r.every <= s.end; n++) {
       const t = r.first + n * r.every;
@@ -9507,65 +9523,127 @@ function share(s, keeps, seen) {
     for (const u of r.used) add(u.t, 0, { use: r, amount: u.amount });
   }
   list.sort((a, b) => a.t - b.t || a.order - b.order);
-  // what stays in the depot for the more important route o: its full load, or what its stations have room for when the tanks cannot hold that
-  function whole(o) {
+  // what stays in depot d for o: its full load, or what its stations have room for when the tanks cannot hold that
+  function whole(o, d) {
+    if (o.from != d) return o.also <= cap[d] ? o.also : 0;
     const now = Math.max(0, wants(o)) + o.burn;
-    return o.load + o.burn <= s.cap ? o.load + o.burn : wants(o) > EPS && now <= s.cap ? now : 0;
+    return o.load + o.burn <= cap[d] ? o.load + o.burn : wants(o) > EPS && now <= cap[d] ? now : 0;
   }
-  function keep(r, t, want) {
-    const above = !keeps ? [] : all.filter((o) => o.p > r.p && flies(o, t) && r.back <= r.load && whole(o) > 0),
-      tight = promised() + total(above, whole) + want > s.cap;
-    return total(above, (o) => {
-      // the launch of this very moment was checked just before this one, so the next one is the one after it
-      const next = o.first + Math.max(0, Math.floor((t - o.first) / o.every + 1e-9) + 1) * o.every,
-        from = Math.max(next - o.every, o.air.length || o.last == null ? -Infinity : o.last),
-        early = (t - from) / (next - from) < 0.5;
-      return (tight || wants(o) <= EPS) && early && !o.short ? 0 : whole(o);
+  // how far o is in its wait for its next launch, 0 to 1. A launch of this very moment that was not checked yet is its next one.
+  function waited(o, t) {
+    const next = o.first + (o.left + o.home) * o.every,
+      from = Math.max(next - o.every, o.air.length || o.last == null ? -Infinity : o.last);
+    return (t - from) / (next - from);
+  }
+  // ---- "kept": one load of each more important route
+  function keepOne(r, t, want, d) {
+    const above = gives(r, d) ? [] : all.filter((o) => o.p > r.p && flies(o, t) && whole(o, d) > 0),
+      tight = promised(d) + total(above, (o) => whole(o, d)) + want > cap[d];
+    return above.map((o) => [o, (tight || wants(o) <= EPS) && waited(o, t) < 0.5 && o.why !== d ? 0 : whole(o, d)]);
+  }
+  // ---- "turns": the line at a depot. First who has its turn, who waits longest before the others; then the higher number; at the same number a ship
+  // that waits for a planet window; then, at the same number, who stayed home while a load of its own was taken.
+  const over = (q, r) => q.p > r.p || (q.p == r.p && !!q.planet && !r.planet),
+    due = (q, d) => q.missed > 0 && q.turn[d] >= 1 - EPS,
+    even = (q, d) => q.missed > 0 && q.same[d] >= 1 - EPS;
+  function before(q, r, d) {
+    if (due(q, d) || due(r, d)) return due(q, d) && (!due(r, d) || q.since < r.since);
+    return over(q, r) || (!over(r, q) && even(q, d) && (!even(r, d) || q.since < r.since));
+  }
+  function keepTurns(r, t, want, d) {
+    if (gives(r, d)) return [];
+    // it brings what a route before it in the line waits for: it stands where that one stands
+    let as = r;
+    for (const q of all) {
+      const e = 1 - d,
+        brings = r.from == e ? r.back - r.load : r.brings;
+      if (q !== r && takes(q, d) > 0 && before(q, as, d) && wants(q) > EPS && brings > 0 && takes(q, e) > 0 && (stock[e] - promised(e) < takes(q, e) - EPS || (q.missed && q.short[e]))) as = q;
+    }
+    const ahead = all.filter((q) => q !== r && q !== as && flies(q, t) && takes(q, d) > 0 && before(q, as, d) && wants(q) > EPS && whole(q, d) > 0),
+      tight = promised(d) + total(ahead, (q) => whole(q, d)) + want > cap[d];
+    return ahead.map((q) => {
+      // Tanks too small for everything: saved for only a part of its wait. For a route ahead by its number or its window the second half, and all of it
+      // after a launch lost for want of cargo; for one that has its turn the last quarter, then half, then all of it.
+      const saves = over(q, r) ? (q.missed ? 1 : 0.5) : Math.min(1, 2 ** q.missed / 8),
+        // it stayed home for want of cargo elsewhere: free until its next launch, after the launches 1, 2, 4 and 5, 8 to 11 ... in a row
+        lent = q.missed && !q.short[d] && stock[d] - promised(d) >= whole(q, d) - EPS && q.missed < 1.5 * 2 ** Math.floor(Math.log2(q.missed));
+      return [q, (tight && waited(q, t) < 1 - saves) || lent ? 0 : whole(q, d)];
     });
   }
-  const note = (t, what, r, more) => seen && seen({ t, what, r, stock, promised: promised(), kept, ...more });
+  const keep = (r, t, want, d) => (rule == "none" ? [] : (rule == "kept" ? keepOne : keepTurns)(r, t, want, d)).filter(([, v]) => v > 0),
+    sum = (k) => total(k, ([, v]) => v);
+  // a ship left: what it takes counts for those that stayed home for want of it
+  function count(r) {
+    for (const d of [0, 1]) {
+      if (!(takes(r, d) > 0)) continue;
+      const passed = all.filter((q) => q !== r && q.short[d] && takes(q, d) > 0 && !over(q, r)),
+        behind = passed.filter((q) => over(r, q)).length;
+      for (const q of passed) {
+        const loads = takes(r, d) / takes(q, d);
+        if (over(r, q)) q.turn[d] = Math.min(1, q.turn[d] + loads / behind / (q.p < r.p ? TURN : 1));
+        else q.same[d] = Math.min(1, q.same[d] + loads);
+      }
+    }
+  }
+  const note = (t, what, r, more) => seen && seen({ t, what, r, stock: stock[0], other: stock[1], promised: promised(0), kept, ...more });
   for (const e of list) {
     if (e.in) {
-      stock = Math.min(s.cap, stock + e.in);
-      note(e.t, "fill");
+      put(e.d, e.in);
+      if (!e.d) note(e.t, "fill");
     } else if (e.use) e.use.room += e.amount;
     else if (e.dock) {
       const r = e.dock,
         i = r.air.findIndex((a) => a.of == e.of);
       if (i < 0) continue;
       const [a] = r.air.splice(i, 1);
-      stock = Math.min(s.cap, stock - a.load + r.back);
+      put(r.from, r.back - a.load);
+      put(1 - r.from, r.brings - r.also);
       r.room -= a.load - r.burn;
       r.last = e.t;
       note(e.t, "dock", r, { load: a.load });
     } else {
       const r = e.go,
+        o = 1 - r.from,
         cargo = wants(r),
         want = cargo + r.burn,
-        k = keep(r, e.t, want),
-        free = stock - promised() - k,
+        for_ = keep(r, e.t, want, r.from),
+        k = sum(for_),
+        free = stock[r.from] - promised(r.from) - k,
         open = flies(r, e.t),
-        go = open && cargo > EPS && free >= want - EPS;
-      if (r.p == low) kept = k;
+        has = [stock[r.from] - promised(r.from) >= want - EPS, !r.also || stock[o] - promised(o) >= r.also - EPS],
+        there = !r.also || stock[o] - promised(o) - sum(keep(r, e.t, r.also, o)) >= r.also - EPS,
+        // why it stays home: nothing its station has room for, or the depot that has too little
+        why = cargo <= EPS ? "full" : free < want - EPS ? r.from : there ? "" : o,
+        go = open && why === "";
+      if ((r.p == low || k > 0) && !r.from) kept = k;
       if (go) {
         r.left++;
-        r.short = false;
         r.air.push({ of: e.t, load: want });
-        r.last = e.t;
+        count(r);
+        Object.assign(r, { why: "", last: e.t, lastGo: e.t, ...fresh() });
       } else {
         r.home++;
-        if (open && cargo > EPS) r.short = true;
+        if (open) r.why = why;
+        if (open && why !== "full") {
+          r.since = r.missed++ ? r.since : e.t;
+          // the depots that lack it; when none does, those that save it for others
+          const lacks = has.includes(false) ? has : [free >= want - EPS, there];
+          r.short = r.from ? [!lacks[1], !lacks[0]] : [!lacks[0], !lacks[1]];
+        }
       }
-      note(e.t, go ? "go" : "stay", r, { load: want, k, free: Math.max(0, free), why: go ? "" : !open ? "paused" : cargo <= EPS ? "full" : k > 0 && free + k >= want - EPS ? "kept" : "empty" });
+      note(e.t, go ? "go" : "stay", r, {
+        ...{ load: want, k, for: for_.map(([q]) => ({ name: q.name, turn: rule == "turns" && !over(q, r) })), free: Math.max(0, free) },
+        why: go ? "" : !open ? "paused" : why === "full" ? "full" : why !== r.from ? "other" : k > 0 && free + k >= want - EPS ? "kept" : "empty",
+      });
     }
   }
   return all;
 }
 // how often each route left, out of its launches, and the longest time without a ship of the first one
-function tally(s, keeps, seen) {
+function tally(s, rule, seen) {
   let last = 0,
     stop = 0;
-  const all = share(s, keeps, (e) => {
+  const all = share(s, rule, (e) => {
     if (e.what == "go" && e.r.name == s.routes[0].name) {
       stop = Math.max(stop, e.t - last);
       last = e.t;
@@ -9576,9 +9654,13 @@ function tally(s, keeps, seen) {
 }
 // ---- the examples of the plan
 const HOP = { name: "Mun hop", p: 0, every: 1, first: 1, load: 300, flight: 0.2 },
-  DUNA = { name: "Duna supply", p: 1, every: 400, first: 400, load: 2000, flight: 300 },
+  DUNA = { name: "Duna supply", p: 1, planet: 1, every: 400, first: 400, load: 2000, flight: 300 },
   TANKER = { first: 2, every: 3, amount: 500 },
   DEPOT = (o) => ({ end: 4000, cap: 6000, start: 0, feed: [TANKER], routes: [HOP, DUNA], ...o }),
+  PAIR = (ferry, mun, second, ...more) => ({
+    ...{ end: 400, cap: 1000, feed: [{ first: 2, every: 5, amount: 400 }], second },
+    routes: [{ name: "Ferry", p: 0, every: 10, first: 8, load: 300, flight: 1, ...ferry }, ...more, { name: "Mun supply", p: 1, every: 10, first: 10, load: 800, flight: 3, ...mun }],
+  }),
   uses = (amount, from) => [...Array(9)].map((_, i) => ({ t: 400 * i + from, amount })),
   SHARED = [
     ["A daily hop and a rare flight to Duna", DEPOT()],
@@ -9594,10 +9676,17 @@ const HOP = { name: "Mun hop", p: 0, every: 1, first: 1, load: 300, flight: 0.2 
     ["Three routes, one more important than the other", DEPOT({ routes: [HOP, { ...DUNA, name: "Minmus supply", every: 30, first: 30, load: 1000, flight: 5 }, { ...DUNA, p: 2 }] })],
     ["Two routes to planets, tanks for 5,000", DEPOT({ cap: 5000, routes: [{ ...DUNA, name: "Eve supply", p: 0, first: 401 }, DUNA] })],
     ["The less important route fills the depot", DEPOT({ feed: [], start: 1500, routes: [{ name: "Mine run", p: 0, every: 10, first: 10, load: 100, back: 3000, flight: 5 }, DUNA] })],
+    ["Both every 10 days, tanks for one and a quarter loads", PAIR({}, {})],
+    ["The same, and the less important one fills the other's second depot", PAIR({ brings: 200 }, { also: 200 }, { cap: 400 })],
+    ["The same as the first, and the station of the important one is full", PAIR({}, { station: 0 })],
+    ["The daily hop and the flight to Duna, both at 0", DEPOT({ routes: [HOP, { ...DUNA, p: 0 }] })],
+    ["The hop at +1, the flight to Duna at 0", DEPOT({ routes: [{ ...HOP, p: 1 }, { ...DUNA, p: 0 }] })],
+    ["The same, tanks for 2,200", DEPOT({ cap: 2200, routes: [{ ...HOP, p: 1 }, { ...DUNA, p: 0 }] })],
+    ["One less important route at each of its two depots", PAIR({}, { also: 200 }, { cap: 210, feed: [{ first: 1, every: 5, amount: 50 }] }, { name: "Hopper", p: 0, every: 10, first: 7, load: 50, from: 1, flight: 1 })],
   ];
 
 // ---- the tab "Shared depot": which ship may leave when a depot does not hold enough for all of its routes (depot.js)
-const SIDES = [false, true], // without priority, and one load kept
+const SIDES = ["none", "turns"], // who comes first takes it, and the rule
   INK = ["var(--a)", "var(--b)", "var(--s3)"];
 let which = 0, // the example
   D = SHARED[0][1], // what is shown
@@ -9620,16 +9709,17 @@ const U = (v) => nf(v, Math.abs(v - Math.round(v)) > 0.05 ? 1 : 0),
   till = () => (spans().find(([k]) => k == span) || spans().slice(-1)[0])[2];
 function play2() {
   L = SIDES.map(() => []);
-  sum = SIDES.map((keeps, i) => tally(D, keeps, (e) => L[i].push(e)));
+  sum = SIDES.map((rule, i) => tally(D, rule, (e) => L[i].push(e)));
 }
 // what the depot was like at a moment: the last thing that happened before it
 const state = (l, t) => l.findLast((e) => e.t <= t + 1e-9) || { stock: D.start || 0, promised: 0, kept: 0 };
 // ---- what is said
-const important = (e) => D.routes.filter((o) => o.p > e.r.p).map((o) => o.name);
+const savedFor = (e) => list(e.for.map((o) => (o.turn ? `${o.name}, whose turn it is` : o.name)));
 function told(e) {
   const n = e.r.name;
   if (e.what == "go") return `${n} leaves with ${U(e.load)}.`;
-  if (e.why == "kept") return `${n} waits: the depot keeps ${U(e.k)} for ${list(important(e))}. It needs ${U(e.load)}, and ${U(e.free)} is free.`;
+  if (e.why == "kept") return `${n} waits: the depot keeps ${U(e.k)} for ${savedFor(e)}. It needs ${U(e.load)}, and ${U(e.free)} is free.`;
+  if (e.why == "other") return `${n} waits: the other depot has too little.`;
   if (e.why == "full") return `${n} waits: its station is full.`;
   if (e.why == "paused") return `${n} is paused.`;
   return `${n} waits: it needs ${U(e.load)}, and ${U(e.free)} is free.`;
@@ -9639,20 +9729,20 @@ function saying(i) {
     s = state(L[i], at),
     parts = [`${U(s.stock)} in the depot`];
   if (s.promised > 0.05) parts.push(`${U(s.promised)} of it promised to ships under way`);
+  if (D.second) parts.push(`${U(s.other ?? (D.second.start || 0))} in the other depot`);
   return [...now.map(told), parts.join(", ") + "."].join(" ");
 }
 function verdict() {
-  const top = D.routes.reduce((a, r) => (r.p > a.p ? r : a)),
-    k = D.routes.indexOf(top),
-    [a, b] = sum.map((s) => s.all[k]),
-    of = (r) => `${nf(r.left)} of ${nf(r.left + r.home)}`;
-  if (D.routes.every((r) => r.p == top.p)) return ["Equal priority: nothing changes", `Every route has ${signed(top.p)}, so the ship that comes first takes what it needs.`];
-  const first = sum.map((s) => s.all[0]),
-    other = k ? D.routes[0].name : "";
+  const n = (k, i) => sum[k].all[i].left,
+    gain = (i) => (n(1, i) + 1) / (n(0, i) + 1),
+    all = D.routes.map((_, i) => i),
+    most = all.reduce((a, i) => (gain(i) > gain(a) ? i : a)), // the route that the rule helps most
+    flown = (i) => `${D.routes[i].name} makes ${nf(n(1, i))} flights instead of ${nf(n(0, i))}`,
+    big = D.routes.filter((r) => D.cap < r.load + (r.burn || 0)).map((r) => r.name);
+  if (all.every((i) => n(0, i) == n(1, i))) return ["Every route leaves as often as when who comes first takes it", big.length ? `The tanks cannot hold a load of ${list(big)}, so nothing is kept for it.` : ""];
   return [
-    a.left == b.left ? `${top.name} leaves as often as without priority` : `${top.name} leaves ${of(b)} times instead of ${nf(a.left)}`,
-    (other ? `${other} makes ${nf(first[1].left)} flights instead of ${nf(first[0].left)}, and its longest wait for a ship is ${days(Math.round(sum[1].stop))} instead of ${days(Math.round(sum[0].stop))}. ` : "") +
-      (D.cap < top.load + (top.burn || 0) && a.left == b.left ? `The tanks cannot hold a load of ${top.name}, so nothing is kept for it.` : ""),
+    `${D.routes[most].name} leaves ${nf(n(1, most))} of ${nf(n(1, most) + sum[1].all[most].home)} times instead of ${nf(n(0, most))}`,
+    `${list(all.filter((i) => i != most).map(flown))}. The longest wait for a ship of ${D.routes[0].name} is ${days(Math.round(sum[1].stop))} instead of ${days(Math.round(sum[0].stop))}.`,
   ];
 }
 // ---- the pictures
@@ -9743,11 +9833,11 @@ function choices2() {
     `<label>Tanks hold${field("cap", D.cap, 100, 100, "Units that the tanks hold")}</label><label>In it at the start${field("start", D.start || 0, 0, 100, "Units at the start")}</label>` +
     `<label>A tanker brings${field("in", f ? f.amount : 0, 0, 50, "Units that a tanker brings")}</label><label>every (days)${field("inEvery", f ? f.every : 10, 0.5, 0.5, "Days between two tankers")}</label>`;
   E("drt").innerHTML =
-    `<thead><tr><th>Route</th><th>Priority</th><th>Takes</th><th>Leaves every (days)</th><th>Docks after (days)</th></tr></thead><tbody>` +
+    `<thead><tr><th>Route</th><th>Priority</th><th>Flies</th><th>Takes</th><th>Leaves every (days)</th><th>Docks after (days)</th></tr></thead><tbody>` +
     D.routes
       .map(
         (r, i) =>
-          `<tr><td><i style="background:${ink(i)}"></i>${r.name}</td><td><select data-k="p" data-i="${i}" aria-label="Priority of ${r.name}">${[-2, -1, 0, 1, 2].map((p) => `<option value="${p}" ${p == r.p ? "selected" : ""}>${signed(p)}</option>`).join("")}</select></td>` +
+          `<tr><td><i style="background:${ink(i)}"></i>${r.name}</td><td><select data-k="p" data-i="${i}" aria-label="Priority of ${r.name}">${[-2, -1, 0, 1, 2].map((p) => `<option value="${p}" ${p == r.p ? "selected" : ""}>${signed(p)}</option>`).join("")}</select></td><td><select data-k="planet" data-i="${i}" aria-label="Where ${r.name} flies"><option value="0">near home</option><option value="1" ${r.planet ? "selected" : ""}>to another planet</option></select></td>` +
           [["load", 1, 50, "Units that it takes"], ["every", 0.5, 0.5, "Days between two launches"], ["flight", 0, 0.1, "Days until it docks"]].map(([k, min, step, l]) => `<td>${field(k, r[k], min, step, `${l}: ${r.name}`).replace("<input", `<input data-i="${i}"`)}</td>`).join("") +
           "</tr>",
       )
@@ -9762,8 +9852,8 @@ function choices2() {
 }
 // a value of the setup; out of range it is brought back into it
 function put(k, v, i) {
-  const least = { cap: 100, start: 0, in: 0, inEvery: 0.5, load: 1, every: 0.5, flight: 0, p: -2 }[k],
-    most = { start: D.cap, p: 2, inEvery: D.end, every: D.end, flight: 20 * D.end }[k] ?? 1e6;
+  const least = { cap: 100, start: 0, in: 0, inEvery: 0.5, load: 1, every: 0.5, flight: 0, p: -2, planet: 0 }[k],
+    most = { start: D.cap, p: 2, planet: 1, inEvery: D.end, every: D.end, flight: 20 * D.end }[k] ?? 1e6;
   if (!isFinite(v) || least == null) return;
   v = Math.min(most, Math.max(least, v));
   const f = (D.feed || [])[0] || { first: 2, every: 10, amount: 0 };
@@ -9792,14 +9882,14 @@ E("dex").onchange = (e) => {
   show2();
 };
 // ---- every example at once
-const ROWS = SHARED.map(([, s]) => SIDES.map((keeps) => tally(s, keeps)));
+const ROWS = SHARED.map(([, s]) => ["none", "kept", "turns"].map((rule) => tally(s, rule)));
 function table2() {
   const cell = (s, i, k) => `<td>${s.routes.map((r, j) => `${ROWS[i][k].all[j].left == ROWS[i][0].all[j].left ? "" : "<b>"}${nf(ROWS[i][k].all[j].left)}${ROWS[i][k].all[j].left == ROWS[i][0].all[j].left ? "" : "</b>"}`).join(" / ")}</td>`;
   E("dtab").innerHTML =
-    "<thead><tr><th>Depot</th><th>Flights of</th><th>Without priority</th><th>With priority</th><th>Longest wait for the first one</th></tr></thead><tbody>" +
+    "<thead><tr><th>Depot</th><th>Flights of</th><th>Who comes first</th><th>A load always kept</th><th>The rule</th><th>Longest wait for the first one, by the rule</th></tr></thead><tbody>" +
     SHARED.map(
       ([name, s], i) =>
-        `<tr${i == which && D == s ? ' class="on"' : ""}><td><button type="button" class="ln" data-i="${i}">${name}</button></td><td>${s.routes.map((r) => r.name).join(" / ")}</td>${cell(s, i, 0)}${cell(s, i, 1)}<td>${days(Math.round(ROWS[i][1].stop))}</td></tr>`,
+        `<tr${i == which && D == s ? ' class="on"' : ""}><td><button type="button" class="ln" data-i="${i}">${name}</button></td><td>${s.routes.map((r) => r.name).join(" / ")}</td>${cell(s, i, 0)}${cell(s, i, 1)}${cell(s, i, 2)}<td>${days(Math.round(ROWS[i][2].stop))}</td></tr>`,
     ).join("") +
     "</tbody>";
 }
@@ -9834,7 +9924,7 @@ function link2() {
   const was = SHARED[which][1],
     store = (s) => `&tank=${s.cap},${s.start || 0}`,
     feed = (s) => ((f) => `&in=${f ? f.amount : 0},${f ? f.every : 10}`)((s.feed || [])[0]),
-    route = (s, i) => ((r) => `&r${i}=${r.p},${r.load},${r.every},${r.flight}`)(s.routes[i]),
+    route = (s, i) => ((r) => `&r${i}=${r.p},${r.load},${r.every},${r.flight}${!r.planet == !SHARED[which][1].routes[i].planet ? "" : "," + (r.planet ? 1 : 0)}`)(s.routes[i]),
     ifNew = (f, ...a) => (f(D, ...a) == f(was, ...a) ? "" : f(D, ...a));
   return (which ? `&ex=${which + 1}` : "") + ifNew(store) + ifNew(feed) + D.routes.map((r, i) => ifNew(route, i)).join("");
 }
@@ -9845,7 +9935,7 @@ function read2(h) {
   const all = (k, names, i) => (got(k) || []).forEach((v, j) => names[j] && put(names[j], v, i));
   all("tank", ["cap", "start"]);
   all("in", ["in", "inEvery"]);
-  D.routes.forEach((r, i) => all("r" + i, ["p", "load", "every", "flight"], i));
+  D.routes.forEach((r, i) => all("r" + i, ["p", "load", "every", "flight", "planet"], i));
 }
 return { show: show2, link: link2, read: read2 };
 

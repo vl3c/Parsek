@@ -307,7 +307,7 @@
         <p>
           <span
             >Several routes load from one depot. A busy one can take everything, so that a rare and important one never leaves. This tab shows who gets
-            the cargo without priority, and with it, as the game does it from 1.0.7 on.</span
+            the cargo when the ship that comes first takes it, and with the rule that lets every route fly.</span
           >
         </p>
         <div class="sf"><label>Example<select id="dex"></select></label></div>
@@ -333,42 +333,44 @@
         </div>
         <div class="key sq">
           <span><i style="background: var(--a); opacity: 0.55"></i>Free for every route</span
-          ><span><i style="background: var(--b); opacity: 0.75"></i>Kept for a more important route</span
+          ><span><i style="background: var(--b); opacity: 0.75"></i>Kept for the route that goes first</span
           ><span><i style="background: var(--soft); opacity: 0.45"></i>Promised to ships under way, paid when they dock</span>
         </div>
-        <h3 class="dh">Without priority: who comes first takes it</h3>
+        <h3 class="dh">Who comes first takes it</h3>
         <div class="key" id="dl0"></div>
-        <svg id="d0" role="img" aria-label="What is in the depot and which ships leave, without priority"></svg>
+        <svg id="d0" role="img" aria-label="What is in the depot and which ships leave, when who comes first takes it"></svg>
         <p class="say" id="dsay0" aria-live="off"></p>
-        <h3 class="dh">With priority: one load is kept for the more important route</h3>
+        <h3 class="dh">The rule: the depot saves for the route that goes first</h3>
         <div class="key" id="dl1"></div>
-        <svg id="d1" role="img" aria-label="What is in the depot and which ships leave, with priority"></svg>
+        <svg id="d1" role="img" aria-label="What is in the depot and which ships leave, with the rule"></svg>
         <p class="say" id="dsay1" aria-live="off"></p>
         <p class="note">Under each picture: a tall line is a ship that leaves, a short grey one a launch that is left out. Click a picture to jump to a moment.</p>
         <h2 style="margin-top: 36px">Every example at once</h2>
-        <p class="l">How many ships of each route leave. Bold: priority changes it. Click one to see it above.</p>
+        <p class="l">How many ships of each route leave. Bold: other than who comes first. A load always kept: what the game did after 2027-01-01. Click one to see it above.</p>
         <div class="scroll"><table id="dtab"></table></div>
       </section>
       <section class="band sea">
         <div class="two short">
           <div>
             <h3>The rule</h3>
-            <p class="note">Decided on 2027-01-01. The game does the same from 1.0.7 on.</p>
+            <p class="note">Proposed on 2027-01-02, not in the game yet. It builds on the load that is kept for the more important route, decided on 2027-01-01.</p>
             <ul>
-              <li>Every route starts at 0. A higher number is more important, a lower one less. Equal numbers: who comes first takes it.</li>
-              <li>The depot keeps one full load for each more important route. A less important ship takes only what is above that.</li>
+              <li>Every route starts at 0. The depot saves for the higher number first. At the same number a route to another planet goes before one near home, because its next window is far away. The others take turns.</li>
+              <li>It keeps one full load of the route that goes first. Another ship takes only what is above that.</li>
+              <li>A route that had to stay home gets its turn: once the routes ahead of it took three of its loads from that depot, or one load at the same number, the depot saves for it and it goes first.</li>
+              <li>A ship that cannot leave anyway holds up nobody: nothing is kept while its station is full, and when it lacks cargo at another depot, the others may load until its next launch. When it keeps staying home, its load is free after launches 1, 2, 4 and 5, 8 to 11, and kept in between.</li>
               <li>A ship that has left keeps its cargo.</li>
-              <li>Nothing is kept for a route that is paused or broken, or from a route that brings the depot more than it takes.</li>
-              <li>When the tanks are too small for everything at once, or the station of the important route is full, the others may use the whole depot in the first half of the wait for its next launch.</li>
-              <li>When the important ship had to stay home for want of cargo, its load is kept until one has left.</li>
+              <li>Nothing is kept for a route that is paused or broken, or from a route that brings the depot more than it takes. A ship that brings cargo to a depot where the route ahead is short goes as if it were that route.</li>
+              <li>When the tanks are too small for everything at once, the load is kept for only the second half of the wait, and for the whole wait after that ship had to stay home for want of cargo. For a route that has its turn it is the last quarter, then half, then all of the wait.</li>
               <li>A load larger than the tanks: what its station has room for is kept, or nothing when that does not fit either.</li>
             </ul>
           </div>
           <div>
             <h3>Good to know</h3>
             <ul>
-              <li>Over 2,500 made-up depots that a route fills, the important route makes 97% of the flights it would make alone, 34% without priority. The busy one makes 54%, 98% without.</li>
-              <li>When the depot is nearly empty, the busy route waits until one load is saved. Then it runs as before.</li>
+              <li>In 200 made-up depots that a route fills, a rare route to another planet makes 94% of the flights it would make alone, 32% when who comes first takes it. The busy one at the same number makes 56%, 98% when it comes first.</li>
+              <li>In 400 small depots of each of four kinds no route is left out for good. With a load always kept, two routes could block each other for good, and two less important ones could lock the important one out: the last example.</li>
+              <li>In tanks too small for both loads a busy route beside a rare one flies little. A larger tank helps.</li>
               <li>Each resource is kept on its own. Here there is only one.</li>
               <li>The Space Center and mining starts have no depot, so nothing is kept there.</li>
             </ul>

@@ -1096,6 +1096,9 @@ body > .band:first-child {
 #drt select {
   width: 76px;
 }
+#drt select[data-k="planet"] {
+  width: 11.5em;
+}
 #drt {
   width: auto;
 }

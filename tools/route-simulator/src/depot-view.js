@@ -1,5 +1,5 @@
 // ---- the tab "Shared depot": which ship may leave when a depot does not hold enough for all of its routes (depot.js)
-const SIDES = [false, true], // without priority, and one load kept
+const SIDES = ["none", "turns"], // who comes first takes it, and the rule
   INK = ["var(--a)", "var(--b)", "var(--s3)"];
 let which = 0, // the example
   D = SHARED[0][1], // what is shown
@@ -22,16 +22,17 @@ const U = (v) => nf(v, Math.abs(v - Math.round(v)) > 0.05 ? 1 : 0),
   till = () => (spans().find(([k]) => k == span) || spans().slice(-1)[0])[2];
 function play2() {
   L = SIDES.map(() => []);
-  sum = SIDES.map((keeps, i) => tally(D, keeps, (e) => L[i].push(e)));
+  sum = SIDES.map((rule, i) => tally(D, rule, (e) => L[i].push(e)));
 }
 // what the depot was like at a moment: the last thing that happened before it
 const state = (l, t) => l.findLast((e) => e.t <= t + 1e-9) || { stock: D.start || 0, promised: 0, kept: 0 };
 // ---- what is said
-const important = (e) => D.routes.filter((o) => o.p > e.r.p).map((o) => o.name);
+const savedFor = (e) => list(e.for.map((o) => (o.turn ? `${o.name}, whose turn it is` : o.name)));
 function told(e) {
   const n = e.r.name;
   if (e.what == "go") return `${n} leaves with ${U(e.load)}.`;
-  if (e.why == "kept") return `${n} waits: the depot keeps ${U(e.k)} for ${list(important(e))}. It needs ${U(e.load)}, and ${U(e.free)} is free.`;
+  if (e.why == "kept") return `${n} waits: the depot keeps ${U(e.k)} for ${savedFor(e)}. It needs ${U(e.load)}, and ${U(e.free)} is free.`;
+  if (e.why == "other") return `${n} waits: the other depot has too little.`;
   if (e.why == "full") return `${n} waits: its station is full.`;
   if (e.why == "paused") return `${n} is paused.`;
   return `${n} waits: it needs ${U(e.load)}, and ${U(e.free)} is free.`;
@@ -41,20 +42,20 @@ function saying(i) {
     s = state(L[i], at),
     parts = [`${U(s.stock)} in the depot`];
   if (s.promised > 0.05) parts.push(`${U(s.promised)} of it promised to ships under way`);
+  if (D.second) parts.push(`${U(s.other ?? (D.second.start || 0))} in the other depot`);
   return [...now.map(told), parts.join(", ") + "."].join(" ");
 }
 function verdict() {
-  const top = D.routes.reduce((a, r) => (r.p > a.p ? r : a)),
-    k = D.routes.indexOf(top),
-    [a, b] = sum.map((s) => s.all[k]),
-    of = (r) => `${nf(r.left)} of ${nf(r.left + r.home)}`;
-  if (D.routes.every((r) => r.p == top.p)) return ["Equal priority: nothing changes", `Every route has ${signed(top.p)}, so the ship that comes first takes what it needs.`];
-  const first = sum.map((s) => s.all[0]),
-    other = k ? D.routes[0].name : "";
+  const n = (k, i) => sum[k].all[i].left,
+    gain = (i) => (n(1, i) + 1) / (n(0, i) + 1),
+    all = D.routes.map((_, i) => i),
+    most = all.reduce((a, i) => (gain(i) > gain(a) ? i : a)), // the route that the rule helps most
+    flown = (i) => `${D.routes[i].name} makes ${nf(n(1, i))} flights instead of ${nf(n(0, i))}`,
+    big = D.routes.filter((r) => D.cap < r.load + (r.burn || 0)).map((r) => r.name);
+  if (all.every((i) => n(0, i) == n(1, i))) return ["Every route leaves as often as when who comes first takes it", big.length ? `The tanks cannot hold a load of ${list(big)}, so nothing is kept for it.` : ""];
   return [
-    a.left == b.left ? `${top.name} leaves as often as without priority` : `${top.name} leaves ${of(b)} times instead of ${nf(a.left)}`,
-    (other ? `${other} makes ${nf(first[1].left)} flights instead of ${nf(first[0].left)}, and its longest wait for a ship is ${days(Math.round(sum[1].stop))} instead of ${days(Math.round(sum[0].stop))}. ` : "") +
-      (D.cap < top.load + (top.burn || 0) && a.left == b.left ? `The tanks cannot hold a load of ${top.name}, so nothing is kept for it.` : ""),
+    `${D.routes[most].name} leaves ${nf(n(1, most))} of ${nf(n(1, most) + sum[1].all[most].home)} times instead of ${nf(n(0, most))}`,
+    `${list(all.filter((i) => i != most).map(flown))}. The longest wait for a ship of ${D.routes[0].name} is ${days(Math.round(sum[1].stop))} instead of ${days(Math.round(sum[0].stop))}.`,
   ];
 }
 // ---- the pictures
@@ -145,11 +146,11 @@ function choices2() {
     `<label>Tanks hold${field("cap", D.cap, 100, 100, "Units that the tanks hold")}</label><label>In it at the start${field("start", D.start || 0, 0, 100, "Units at the start")}</label>` +
     `<label>A tanker brings${field("in", f ? f.amount : 0, 0, 50, "Units that a tanker brings")}</label><label>every (days)${field("inEvery", f ? f.every : 10, 0.5, 0.5, "Days between two tankers")}</label>`;
   E("drt").innerHTML =
-    `<thead><tr><th>Route</th><th>Priority</th><th>Takes</th><th>Leaves every (days)</th><th>Docks after (days)</th></tr></thead><tbody>` +
+    `<thead><tr><th>Route</th><th>Priority</th><th>Flies</th><th>Takes</th><th>Leaves every (days)</th><th>Docks after (days)</th></tr></thead><tbody>` +
     D.routes
       .map(
         (r, i) =>
-          `<tr><td><i style="background:${ink(i)}"></i>${r.name}</td><td><select data-k="p" data-i="${i}" aria-label="Priority of ${r.name}">${[-2, -1, 0, 1, 2].map((p) => `<option value="${p}" ${p == r.p ? "selected" : ""}>${signed(p)}</option>`).join("")}</select></td>` +
+          `<tr><td><i style="background:${ink(i)}"></i>${r.name}</td><td><select data-k="p" data-i="${i}" aria-label="Priority of ${r.name}">${[-2, -1, 0, 1, 2].map((p) => `<option value="${p}" ${p == r.p ? "selected" : ""}>${signed(p)}</option>`).join("")}</select></td><td><select data-k="planet" data-i="${i}" aria-label="Where ${r.name} flies"><option value="0">near home</option><option value="1" ${r.planet ? "selected" : ""}>to another planet</option></select></td>` +
           [["load", 1, 50, "Units that it takes"], ["every", 0.5, 0.5, "Days between two launches"], ["flight", 0, 0.1, "Days until it docks"]].map(([k, min, step, l]) => `<td>${field(k, r[k], min, step, `${l}: ${r.name}`).replace("<input", `<input data-i="${i}"`)}</td>`).join("") +
           "</tr>",
       )
@@ -164,8 +165,8 @@ function choices2() {
 }
 // a value of the setup; out of range it is brought back into it
 function put(k, v, i) {
-  const least = { cap: 100, start: 0, in: 0, inEvery: 0.5, load: 1, every: 0.5, flight: 0, p: -2 }[k],
-    most = { start: D.cap, p: 2, inEvery: D.end, every: D.end, flight: 20 * D.end }[k] ?? 1e6;
+  const least = { cap: 100, start: 0, in: 0, inEvery: 0.5, load: 1, every: 0.5, flight: 0, p: -2, planet: 0 }[k],
+    most = { start: D.cap, p: 2, planet: 1, inEvery: D.end, every: D.end, flight: 20 * D.end }[k] ?? 1e6;
   if (!isFinite(v) || least == null) return;
   v = Math.min(most, Math.max(least, v));
   const f = (D.feed || [])[0] || { first: 2, every: 10, amount: 0 };
@@ -194,14 +195,14 @@ E("dex").onchange = (e) => {
   show2();
 };
 // ---- every example at once
-const ROWS = SHARED.map(([, s]) => SIDES.map((keeps) => tally(s, keeps)));
+const ROWS = SHARED.map(([, s]) => ["none", "kept", "turns"].map((rule) => tally(s, rule)));
 function table2() {
   const cell = (s, i, k) => `<td>${s.routes.map((r, j) => `${ROWS[i][k].all[j].left == ROWS[i][0].all[j].left ? "" : "<b>"}${nf(ROWS[i][k].all[j].left)}${ROWS[i][k].all[j].left == ROWS[i][0].all[j].left ? "" : "</b>"}`).join(" / ")}</td>`;
   E("dtab").innerHTML =
-    "<thead><tr><th>Depot</th><th>Flights of</th><th>Without priority</th><th>With priority</th><th>Longest wait for the first one</th></tr></thead><tbody>" +
+    "<thead><tr><th>Depot</th><th>Flights of</th><th>Who comes first</th><th>A load always kept</th><th>The rule</th><th>Longest wait for the first one, by the rule</th></tr></thead><tbody>" +
     SHARED.map(
       ([name, s], i) =>
-        `<tr${i == which && D == s ? ' class="on"' : ""}><td><button type="button" class="ln" data-i="${i}">${name}</button></td><td>${s.routes.map((r) => r.name).join(" / ")}</td>${cell(s, i, 0)}${cell(s, i, 1)}<td>${days(Math.round(ROWS[i][1].stop))}</td></tr>`,
+        `<tr${i == which && D == s ? ' class="on"' : ""}><td><button type="button" class="ln" data-i="${i}">${name}</button></td><td>${s.routes.map((r) => r.name).join(" / ")}</td>${cell(s, i, 0)}${cell(s, i, 1)}${cell(s, i, 2)}<td>${days(Math.round(ROWS[i][2].stop))}</td></tr>`,
     ).join("") +
     "</tbody>";
 }
@@ -236,7 +237,7 @@ function link2() {
   const was = SHARED[which][1],
     store = (s) => `&tank=${s.cap},${s.start || 0}`,
     feed = (s) => ((f) => `&in=${f ? f.amount : 0},${f ? f.every : 10}`)((s.feed || [])[0]),
-    route = (s, i) => ((r) => `&r${i}=${r.p},${r.load},${r.every},${r.flight}`)(s.routes[i]),
+    route = (s, i) => ((r) => `&r${i}=${r.p},${r.load},${r.every},${r.flight}${!r.planet == !SHARED[which][1].routes[i].planet ? "" : "," + (r.planet ? 1 : 0)}`)(s.routes[i]),
     ifNew = (f, ...a) => (f(D, ...a) == f(was, ...a) ? "" : f(D, ...a));
   return (which ? `&ex=${which + 1}` : "") + ifNew(store) + ifNew(feed) + D.routes.map((r, i) => ifNew(route, i)).join("");
 }
@@ -247,6 +248,6 @@ function read2(h) {
   const all = (k, names, i) => (got(k) || []).forEach((v, j) => names[j] && put(names[j], v, i));
   all("tank", ["cap", "start"]);
   all("in", ["in", "inEvery"]);
-  D.routes.forEach((r, i) => all("r" + i, ["p", "load", "every", "flight"], i));
+  D.routes.forEach((r, i) => all("r" + i, ["p", "load", "every", "flight", "planet"], i));
 }
 return { show: show2, link: link2, read: read2 };
