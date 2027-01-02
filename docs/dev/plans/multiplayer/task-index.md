@@ -487,7 +487,7 @@ In the order to build them.
 | R9-03 | The watch while flying, its notes and their entries; the same ore for all in new games | M-L | R9-02 | in-game | - |
 | R9-04 | Trips, rounds of a world, formation | L | R9-02 | - | - |
 | R9-05 | The two tabs, Ranking's buttons and header, the gallery's pictures | M-L | R9-02 | pictures | - |
-| R9-06 | The lane: two scripted players, the numbers computed by the harness as well | M | R9-03 to R9-05 | RACE lane | - |
+| R9-06 | The lane: two scripted players, the numbers computed by the harness as well | M | R9-03, R9-04 | RACE-54, RACE-66a/b | built, not flown |
 
 Total without A.12: 269 task headings in 11 plans, each listed once: 17 dropped, 252 live, 224 merged, 11 spikes
 flown, 16 left in 15 pull requests; the P2a-01 specification is the one that is none of these.

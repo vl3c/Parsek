@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -26,6 +27,7 @@ namespace Parsek
         private LiveNotedShip notedShip;
         private string notesRecordingId;
         private bool notesSubscribed;
+        private FlightNoteCost noteCost;
 
         private void BeginFlightNotes(Vessel v, bool isPromotion)
         {
@@ -40,16 +42,26 @@ namespace Parsek
                 return;
             }
             notedShip = new LiveNotedShip(v);
+            noteCost = new FlightNoteCost();
             noteWatch.Begin(notedShip, target.FlightNotes, WriteFlightNote, ReadDeltaVUniversalTime(), !isPromotion && IsAtLaunch(v));
-            ParsekLog.Verbose(NotesTag, string.Format(CultureInfo.InvariantCulture, "Watch began: rec={0} vessel=\"{1}\" parts={2} promotion={3} had={4} wrote={5}",
-                notesRecordingId, v.vesselName, notedShip.PartCount, isPromotion, target.FlightNotes?.Count - noteWatch.Written ?? 0, noteWatch.Written));
+            ParsekLog.Verbose(NotesTag, NotesBeganLine(notesRecordingId, v.vesselName, notedShip.PartCount, isPromotion,
+                target.FlightNotes?.Count - noteWatch.Written ?? 0, noteWatch.Written));
+        }
+
+        internal static string NotesBeganLine(string recordingId, string vesselName, int parts, bool isPromotion, int had, int wrote)
+        {
+            return string.Format(CultureInfo.InvariantCulture, "Watch began: rec={0} vessel=\"{1}\" parts={2} promotion={3} had={4} wrote={5}",
+                recordingId, vesselName, parts, isPromotion, had, wrote);
         }
 
         /// <summary>Each physics tick, on rails too.</summary>
         private void TickFlightNotes(Vessel v)
         {
-            if (noteWatch.IsOn && v != null && v.persistentId == RecordingVesselId && ReferenceEquals(v, notedShip.Vessel))
-                noteWatch.Tick(ReadDeltaVUniversalTime(), ReadNotesClock());
+            if (!noteWatch.IsOn || v == null || v.persistentId != RecordingVesselId || !ReferenceEquals(v, notedShip.Vessel))
+                return;
+            long began = Stopwatch.GetTimestamp();
+            noteWatch.Tick(ReadDeltaVUniversalTime(), ReadNotesClock());
+            noteCost.Add(Stopwatch.GetTimestamp() - began);
         }
 
         /// <summary>Writes the exact bests, so that nothing that ends or is saved here lacks them.</summary>
@@ -60,12 +72,19 @@ namespace Parsek
             int before = noteWatch.Written;
             noteWatch.Flush(ReadDeltaVUniversalTime(), isStop && notedShip.Vessel != null);
             List<FlightNote> notes = NotesRecording()?.FlightNotes;
-            string line = string.Format(CultureInfo.InvariantCulture, "Notes of {0} ({1}): kept={2} written={3} now={4}",
-                notesRecordingId, reason, notes?.Count ?? 0, noteWatch.Written, noteWatch.Written - before);
-            if (isStop)
-                ParsekLog.Info(NotesTag, line);
-            else
+            string line = NotesKeptLine(notesRecordingId, reason, notes?.Count ?? 0, noteWatch.Written, noteWatch.Written - before);
+            if (!isStop)
+            {
                 ParsekLog.Verbose(NotesTag, line);
+                return;
+            }
+            ParsekLog.Info(NotesTag, line);
+            ParsekLog.Verbose(NotesTag, noteCost.Line(notesRecordingId));
+        }
+
+        internal static string NotesKeptLine(string recordingId, string reason, int kept, int written, int now)
+        {
+            return string.Format(CultureInfo.InvariantCulture, "Notes of {0} ({1}): kept={2} written={3} now={4}", recordingId, reason, kept, written, now);
         }
 
         /// <summary>The stop of a recording keeps the watch, because a stop that was a false alarm goes on; this ends it.</summary>

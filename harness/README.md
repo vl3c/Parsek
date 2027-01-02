@@ -2068,6 +2068,38 @@ The campaign lanes have the block; a lane that arms it names itself in
 `RACE_BOARD_ARMED_SPECS` in `lib/test_hlib.py`. `tools/mutation_check.py --race-only` gives
 each first on each board to the other player, to nobody and leaves it out, and wants red.
 
+### The raceStats row (`[expectations.race.stats]`)
+
+The numbers of the Statistics and Records tabs, worked out again from the flights
+(multiplayer R9-06, `lib/racestats.py`). Only a spec with the block gets the row:
+
+```toml
+[expectations.race.stats]
+gating = true
+players = 2                             # how many players must have shared numbers
+counted = ["launches", "peak"]          # entries that the flights must give somebody a number of
+sane = { "hardest-landing" = [0.5, 30.0] }   # rows the folder's flights do not tell: there, and in this range
+```
+
+It reads the run's copy of the shared folder and the lane's own log. For EVERY player in the
+folder it works out the entries in `racestats.COUNTED` from the samples and the ends of the
+flights, by rules of its own written from the plan (section 4), and holds each against the `STATS`
+row that the player's game shared: a number may differ by one and a half steps of what the tab
+shows, a count by nothing, and a row that is missing or that no flight gives is wrong too. Then it works out who
+holds each record from both players' rows and compares that with the last `Records compared:` line of
+the log. So two halves of a pair that both pass named the same holders.
+
+`FAIL` is a difference (armed: `PARSEK-FAIL(race-stats)`, right after `race-board`). `ERROR` is a flight
+that does not read, a log with no such line, or an entry in `counted` that no flight gives (armed:
+`INVALID(race-parse)`). What it does not judge stands in the row as `unjudged`: where a ship came
+down on a world with no air, and the time to a dock of a ship that came up as part of another one. It knows
+the worlds Kerbin, Mun and Minmus and the Sun, and flights that were flown without debug tools.
+
+`lib/testdata/racestats/` is the folder and the two logs of RACE-66 without KSP. `Race66LaneLogTests` (xUnit)
+plays both halves with the game's own code and fails when the folder is not what it writes; after a
+change of the counting write it again with `PARSEK_WRITE_RACE_STATS=1` and that class. The lanes that
+have the block are in `RACE_STATS_ARMED_SPECS` in `lib/test_hlib.py`.
+
 ## The machine lock (one PC owner at a time)
 
 The machine has ONE owner at a time: a serial `run.py`, a
@@ -2952,7 +2984,8 @@ start = "fixtures/race/campaign-start"       # optional: what both folders hold 
   open for minutes) stays with step S8 of the multiplayer plan and with RACE-2's fixture.
 
 **What a red pair is read against.** The patterns of RACE-30 to RACE-32 are matched against sample
-lines by `lib/test_race_pair_lanes.py`: change a pattern and its sample together.
+lines by `lib/test_race_pair_lanes.py`: change a pattern and its sample together. Those of RACE-66 are
+matched by `Race66LaneLogTests` (xUnit) against what the game's own code logs.
 
 ### Campaign chains (`tools/campaign_runner.py`)
 
@@ -5169,6 +5202,7 @@ added here in the same commit.
 
 `test_racestructure.RaceSourceSyncTests` reads `StandingCodec*.cs`, `RaceManifest.cs`, `RaceLink.cs`, `RaceFormat.cs`, `RaceFileNames.cs`, `OwnMirror.cs` and `RaceLookTable.cs` under `Source/Parsek/RaceCore/` and `RaceExport/RaceExportSource.cs` for the names and limits `racestructure.py` reads a standing by; its other cells read the race and the save of `Source/Parsek.Tests/Fixtures/FormatGolden/v5`. A new race format updates the reader in the same commit.
 `test_raceboard.SourceSyncTests` reads `LadderStandard1.cs`, `RaceFormat.cs` and `RacePoints.cs` under `Source/Parsek/RaceCore/` for the ladder, and `TestCommandListHandlesBoard.cs`, `ParsekTestCommandAddon.ListHandles.cs`, `TestCommandMissionMark.cs`, `ParsekRaceBoot.cs`, `GameStateStore.cs`, `FlybyCapture.cs` and `RaceExportSource.Flybys.cs` for the lines `raceboard.py` reads.
+`test_racestats.SourceSyncTests` reads `RaceCore/Stats/StatTable.cs` (units, which value is best, rule numbers), `RaceCore/ContentTables/race-content-1.cfg` (the worlds) and the enum numbers in `Trajectory/TrackSection.cs`, `Trajectory/TerminalState.cs` and `Core/BranchPoint.cs`. A new rule number of an entry that `racestats.py` works out needs that rule there, in the same commit.
 
 `RaceCampaignLaneLogTests` (xUnit) reads the generated `RCA-*` and `RCB-*` specs, so a race pattern changed in `lib/racecampaign.py` is held against the C# that writes its line.
 

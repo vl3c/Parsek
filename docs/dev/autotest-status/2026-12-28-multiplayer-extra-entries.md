@@ -13,4 +13,4 @@ Not seen by any lane: a landing or an anomaly that scores, the sets (all moons, 
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| RACE-54-extra-entries | operator by MECHANISM (a race lane, stock-tree) | AUTHORED 2026-12-28; GREEN 2026-12-28_2138 after two red runs (multiplayer R7-15). An anomaly and the three landings at a moved space center, stock's own completion of each, on both boards with the same dates; the green monolith in one place in two saves | D19 create, join, two-saves |
+| RACE-54-extra-entries | operator by MECHANISM (a race lane, stock-tree) | AUTHORED 2026-12-28; GREEN 2026-12-28_2138 after two red runs (multiplayer R7-15). An anomaly and the three landings at a moved space center, stock's own completion of each, on both boards with the same dates; the green monolith in one place in two saves. EXTENDED 2027-01-02 (R9-06), not flown with it yet: on the pad the in-game category `RaceStats`; at the stop the notes of the flown ship and what the watch took of a tick (under 0.05 ms); the flight counted for Statistics and Records | D19 create, join, two-saves |

@@ -13,6 +13,9 @@ tier = "operator"
 #   flown      Bob's ship goes from space to an anomaly, then comes down on the runway, on the pad and on the grounds of HIS space center,
 #              at slot 1: stock completes the anomaly and the three landings there, not only at the stock space center.
 #   received   Ana, back in her save, has the four rows on her board with Bob's dates.
+#   watched    The watch over the flown ship (multiplayer R9-03, `RaceStats`, one cell on Bob's pad) weighs, prices and counts the
+#              ship as stock does. In the flight after it the watch runs by itself, as in every multiplayer game, and says what a
+#              tick of it takes. That flight is then read and counted (R9-02).
 #
 # HOW HE GETS THERE, and what that leaves unproved. `CheatTeleport op=position-direct`, stock's own Set Position call. The
 # flight carries the teleport's mark, so the dates are on every board and score nothing (design 7.12): no holder, 0 points.
@@ -42,16 +45,23 @@ tier = "operator"
 #   - `cheatteleport-place-not-found` for the grounds: read the ground's tags in the `cheatteleport position:` line before it.
 #   - `KSCLanding` alone missing: that line names the place chosen; read what the ship stands on in the saved vessel (`landedAt`).
 #   - no `(p_...@...)` marks on Ana's board: the export left the rows out (`milestones=`), or the import.
+#   - the `RaceStats` cell failed: its message names the number. `No watch: tree recording`: the recorder began before its mission
+#     had the recording, so no flight is watched. Both a product defect.
+#   - `usEach=` of 50 and more in `Watch cost:`: over the 0.05 ms a tick of plan R9 section 6. `longestMs` has the time of compiling
+#     in it and is read, not judged.
+#   - no `flights counted:` and a `flights not counted: fault=`: the reading broke. With neither, `sync` and `sync now` were over
+#     before the steps were: a longer wait, the lane's own.
 #   - the ship fell over or broke on the pad: the lane's own way (LowestPart, the ease-in), no defect of the entries.
 #
 # WHAT OTHER LANES HOLD: an exchanged flight in full is RACE-6's, an entry that changes hands RACE-7's, points of flown
 # firsts RCB-1's. That no word names the anomaly is LadderAchievementsTests': a marked date brings no message, so this lane
 # could not see one. The sets (all moons, flags on worlds) and the other worlds' anomalies are flown by nobody.
 #
-# TIME. One boot, two new games, one load, one editor and one launch: 145 to 175 s expected, by RACE-6 without its rewatch.
+# TIME. One boot, two new games, one load, one editor and one launch: 145 to 175 s expected, by RACE-6 without its rewatch, and
+# about 10 s for the watch's cell and the second exchange (2027-01-02, not flown with them yet).
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - RACE-6 has no landing, and a moved space center needs the second player
-# to fly; (2) seven explicit-UT waits, 3 to 15 s, each keyed on a mark; (3)-(5) no burns or coasts; (6) every step is
+# to fly; the watch's cell and the count of a flight ride along here, in the one lane that has both a batch and a committed flight; (2) seven explicit-UT waits, 3 to 15 s, each keyed on a mark; (3)-(5) no burns or coasts; (6) every step is
 # deterministic, retry none; (7) recordings {0,0}: the save the lane was staged with stays as it was; (8) operator, as every
 # race lane; (9) flight_efficiency.py after a flight.
 # =====================================================================================
@@ -70,8 +80,8 @@ sharedFolder = "empty"
 
 [driver]
 kind = "seam"
-# Budgets: 2 LoadGame and 2 RaceSetup 300 each, 2 RunTests 120, GoToEditor 120, LaunchFromEditor 180, StartRecording 180,
-# 7 WarpToUT, CommitTree and ExitToSpaceCenter 120 each, 4 RaceCommand sync 60 each = 3240; runtime 3540 adds the reads and FlushAndQuit.
+# Budgets: 2 LoadGame and 2 RaceSetup 300 each, 3 RunTests 120, GoToEditor 120, LaunchFromEditor 180, StartRecording 180,
+# 7 WarpToUT, CommitTree and ExitToSpaceCenter 120 each, 5 RaceCommand sync 60 each = 3420; runtime 3720 adds the reads and FlushAndQuit.
 steps = [
   { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
 
@@ -91,6 +101,7 @@ steps = [
   # ---- Bob's flight: the pad, space, an anomaly, his runway, his pad, the grounds beside it ----
   { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
+  { cmd = "RunTests",         args = { category = "RaceStats" },                             expect = "OK", budget = 120 },
   { cmd = "StartRecording",                                                                  expect = "OK", budget = 180 },
   { cmd = "MissionMark",      args = { label = "race54-b-on-pad" },   label = "pad",         expect = "OK" },
   { cmd = "WarpToUT",         args = { ut = "${pad.ut+3}", maxRate = "1" },                  expect = "OK", budget = 120 },
@@ -117,6 +128,8 @@ steps = [
   { cmd = "StopRecording",                                                                   expect = "OK" },
   { cmd = "ExitToSpaceCenter",                                                               expect = "OK", budget = 120 },
   { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  # The flight is counted while the exchange has nothing to do, so one wait is not enough for it.
+  { cmd = "RaceCommand",      args = { action = "sync", now = "true" },                      expect = "OK", budget = 60 },
   { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
   { cmd = "MissionMark",      args = { label = "race54-b-flew" },                            expect = "OK" },
 
@@ -147,7 +160,7 @@ gating = true
 
 [expectations.logContracts]
 batchVacuityOptOut = true
-batchVacuityOptOutReason = "one category batched twice in one boot, once in each player's save; one pattern each pins its tally whole between the marks of that save, and the lines both cells write are required too"
+batchVacuityOptOutReason = "one category batched twice in one boot, once in each player's save, and a second one on the pad; one pattern each pins its tally whole between the marks around it, and the lines the cells write are required too"
 required = [
   # ---- one race; both saves' checks of the planet are green ----
   "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) playerId=p_[0-9a-f]{32} save=fresh-career-a slot=0 [\\s\\S]*?BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=RaceAnomalies scene=SPACECENTER[\\s\\S]*?MISSIONMARK label=race54-a-created ut=[\\s\\S]*?\\[Race\\] Join: raceId=\\1 playerId=p_[0-9a-f]{32} save=fresh-career-b slot=1 [\\s\\S]*?MISSIONMARK label=race54-b-joined ut=",
@@ -156,6 +169,12 @@ required = [
   # ---- the green monolith: the same seed and the same spot in both, and it stands there ----
   "GreenMonolith: world=Kerbin seed=(\\d+) drawn=(\\S+) stands=\\S+ off=\\d{1,2}\\s[\\s\\S]*?MISSIONMARK label=race54-a-created ut=[\\s\\S]*?GreenMonolith: world=Kerbin seed=\\1 drawn=\\2 stands=\\S+ off=\\d{1,2}\\s[\\s\\S]*?MISSIONMARK label=race54-b-joined ut=",
   "NearestAnomaly: slot=0 name=\\S+ meters=\\d{5,7}\\s[\\s\\S]*?NearestAnomaly: slot=1 name=\\S+ meters=\\d{5,7}\\s[\\s\\S]*?NearestAnomaly: slot=2 name=\\S+ meters=\\d{5,7}\\s[\\s\\S]*?NearestAnomaly: slot=3 name=\\S+ meters=\\d{5,7}\\s",
+
+  # ---- the watch over the flown ship reads what stock reads; then it runs in Bob's own flight, over the same ship ----
+  "MISSIONMARK label=race54-b-joined ut=[\\s\\S]*?BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=RaceStats scene=FLIGHT[\\s\\S]*?MISSIONMARK label=race54-b-on-pad ut=",
+  "RaceStatsInGame: stock weight=[0-9.]+ value=[1-9]\\d* parts=([1-9]\\d*) notes=LaunchWeight \\S+ [0-9.]+ Kerbin, LaunchValue \\S+ [0-9.]+ Kerbin, [\\s\\S]*?category=RaceStats scene=FLIGHT[\\s\\S]*?Watch began: rec=\\S+ vessel=\"Jumping Flea\" parts=\\1 promotion=False had=0 wrote=2\\s",
+  "category=RaceStats scene=FLIGHT[\\s\\S]*?Watch began: rec=(\\S+) [\\s\\S]*?Notes of \\1 \\([^)\\n]*\\): kept=(?:[3-9]|\\d\\d) [\\s\\S]*?Watch cost: rec=\\1 ticks=[1-9]\\d* ms=[0-9.]+ longestMs=[0-9.]+ usEach=[1-4]?\\d\\.\\d\\s[\\s\\S]*?MISSIONMARK label=race54-b-flew ut=",
+  "MISSIONMARK label=race54-b-on-grounds ut=[\\s\\S]*?\\[RaceStats\\] flights counted: flights=[1-9]\\d* ships=[1-9]\\d* rows=[1-9]\\d* [\\s\\S]*?MISSIONMARK label=race54-b-flew ut=",
 
   # ---- stock completes each of them, where it was flown ----
   "MISSIONMARK label=race54-b-over-anomaly ut=[\\s\\S]*?cheatteleport position: [^\\n]* body=Kerbin at=Monolith01 alt=60 [\\s\\S]*?Game state: MilestoneAchieved 'POIKerbinMonolith01' [\\s\\S]*?MISSIONMARK label=race54-b-on-runway ut=",
@@ -177,7 +196,7 @@ forbidden = [
 ]
 
 [runtime]
-budgetSeconds = 3540
+budgetSeconds = 3720
 
 [retry]
 policy = "none"
