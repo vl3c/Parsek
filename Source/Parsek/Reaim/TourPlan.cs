@@ -783,7 +783,7 @@ namespace Parsek.Reaim
                     // What was flown before a parting is another ship's, so the first piece after one is only where that one is.
                     TourStay stay = !leadsOn || pieces.Count == 0 && (at > 0 || parted) ? null : piece.Station != null ? piece.Station.LongestDocked(alone) : StayIn(plan, piece, run, groundTouches, stations, stands, alone, bodies, partings);
                     IReadOnlyList<KeyValuePair<string, double>> grounds = groundTouches;
-                    bool leavesHome = at == 0 && !parted && piece.HasExit && segments[0].bodyName == planet, passesAMoon = leavesHome && run.Exists(s => s.bodyName != planet);
+                    bool leavesHome = at == 0 && !parted && piece.HasExit && (segments[0].bodyName == planet || atEachStop), passesAMoon = leavesHome && run.Exists(s => s.bodyName != planet);
                     if (passesAMoon || leavesHome && splits == HomeStop.AtHome)
                     {
                         plan.PassesAMoonAtHome = passesAMoon;
