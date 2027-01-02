@@ -5176,7 +5176,7 @@ each ship in a rival's game with the one in its owner's, and mended in the merge
 
 ---
 - Lanes green 2027-01-02 on 45ee4cab78: RACE-46 (`2027-01-02_0009`), RACE-53 (`_0014`), RACE-10 (`_0018`), RACE-65 (`_0021`), RACE-64 (`_0023`), RACE-63 (`_0028`).
-- The race folder `rival-led-in-route` of RACE-59 is written again: by main's new rule its second ship follows the station's path over its last 12 minutes in steps of 20 s, where it turned twice before.
+- The race folder `rival-led-in-route` of RACE-59 is written again: by main's new rule its second ship follows the station's path over its last 17 minutes in steps of 20 s, where it turned twice before.
 
 ## MP-LOOP-ROW-AFTER-A-SHAKE: a loop to one example station is shared anew after its station shook a few metres [OPEN, minor; measured in unit tests 2026-12-31]
 
