@@ -887,7 +887,7 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData("Ghost/VesselGhoster.cs", 1)]
+        [InlineData("Ghost/VesselGhoster.cs", 0)] // its walkback is for a tip that ends in the air
         [InlineData("Controllers/VesselSpawner.cs", 2)]
         public void EverySpawnOverlapCheck_PassesTheSpawningRecording(string file, int expectedSites)
         {
@@ -909,7 +909,10 @@ namespace Parsek.Tests
                     Assert.Contains("candidateUT: candidateUT", args);
                 }
             }
-            Assert.Equal(1, walkbackSites);
+            if (tips)
+                Assert.Contains("tipRecording", Assert.Single(CallArgumentLists(
+                    ReadSource(file), "SpawnCollisionDetector.CheckOverlapOffTheGround")));
+            Assert.Equal(tips ? 0 : 1, walkbackSites);
         }
 
         [Fact]

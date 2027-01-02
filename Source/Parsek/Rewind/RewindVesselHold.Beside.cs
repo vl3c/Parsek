@@ -21,16 +21,13 @@ namespace Parsek
         internal const double BesideMovedMeters = 0.3;
         internal const float BesideTurnedDegrees = 1f;
 
-        private static readonly string[] PlaceKeys =
-            { "persistentId", "pid", "name", "type", "sit", "lat", "lon", "alt", "rot" };
-
         /// <summary>Identity and place alone of the saved vessel <paramref name="vessel"/>: its ORBIT where that
         /// says where it is, else the body only. Pure.</summary>
         internal static CapturedWorldVessel PlaceOf(ConfigNode vessel)
         {
             if (vessel == null) return null;
             var node = new ConfigNode(BesideNodeName);
-            foreach (string key in PlaceKeys)
+            foreach (string key in new[] { "persistentId", "pid", "name", "type", "sit", "lat", "lon", "alt", "rot" })
                 if (vessel.GetValue(key) is string value)
                     node.AddValue(key, value);
             CapturedWorldVessel place = CapturedWorldVessel.FromVesselNode(node, isGhost: false);

@@ -401,7 +401,9 @@ namespace Parsek.Tests
             // A chain tip and a held ship ask for the place of the loaded and the unloaded ships in one.
             Assert.Equal(2, Count(tips, "VesselSpawner.AskPlace("));
             Assert.Equal(0, Count(tips, "CheckRecordedPlace("));
-            Assert.Equal(2, Count(Read("Controllers", "VesselSpawner.HeldShipPlace.cs"), "= AskPlace(")); // standing, flying
+            string held = Read("Controllers", "VesselSpawner.HeldShipPlace.cs");
+            Assert.Equal(1, Count(held, "= NotInTheWay.Without(beside, () => AskPlace(")); // standing
+            Assert.Equal(1, Count(held, "= AskPlace(")); // flying
             Assert.Equal(1, Count(beside, "SpawnCollisionDetector.CheckRecordedPlace("));
             Assert.Equal(2, Count(beside, "= ShipsAtPlace("));
             Assert.Equal(1, Count(eor, "ResolveSurfaceSpawnPlace(rec, index, body, rec.VesselSnapshot,"));

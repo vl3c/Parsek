@@ -306,16 +306,19 @@ namespace Parsek.Tests
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek"));
             var calls = new Dictionary<string, int>
             {
-                { Path.Combine("Controllers", "ParsekFlightSpawnHost.cs"), 2 },
-                { Path.Combine("Ghost", "GhostMapPresence.TrackingStationLifecycle.cs"), 1 }
+                { Path.Combine("Controllers", "ParsekFlightSpawnHost.cs"), 3 },
+                { Path.Combine("Ghost", "GhostMapPresence.TrackingStationLifecycle.cs"), 2 }
             };
             foreach (KeyValuePair<string, int> file in calls)
             {
                 string[] pieces = SourceScanText.ReadCode(Path.Combine(root, file.Key))
                     .Split(new[] { call }, StringSplitOptions.None);
                 Assert.Equal(file.Value, pieces.Length - 1);
+                // The question for a chain tip's place and its spawn stand in one method, behind one hold.
+                bool AfterTheQuestion(int i) => i > 0 && pieces[i - 1].Contains("askPlace: () =>")
+                    && !pieces[i].Contains("\n        private ") && !pieces[i].Contains("\n        internal ");
                 for (int i = 0; i < pieces.Length - 1; i++)
-                    Assert.True(pieces[i].Contains("VesselSpawner.TryHoldEndSpawnForMissingParts("),
+                    Assert.True(pieces[i].Contains("VesselSpawner.TryHoldEndSpawnForMissingParts(") || AfterTheQuestion(i),
                         file.Key + ": end spawn call " + (i + 1) + " has no missing-parts hold before it");
             }
         }
