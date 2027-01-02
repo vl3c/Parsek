@@ -22,7 +22,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~SHIPS-PUT-BACK-INTO-WRECKAGE-AND-KERBALS: wreckage and standing kerbals were no obstacle for a ship that comes back on the ground, and a kerbal who comes back was hardly checked~~ [FOUND 2027-01-02 by listing every place that makes a real ship; spawning, medium; FIXED 2027-01-02, unit tests; read in the code, no flight showed it; lane SPO-1 written, not flown]
+## ~~SHIPS-PUT-BACK-INTO-WRECKAGE-AND-KERBALS: wreckage and standing kerbals were no obstacle for a ship that comes back on the ground, and a kerbal who comes back was hardly checked~~ [FOUND 2027-01-02 by listing every place that makes a real ship; spawning, medium; FIXED 2027-01-02, unit tests; read in the code, no flight showed it; ten lanes flown green, SPO-1 and EX-2 owe a re-flight]
 
 - Owner, 2027-01-02: "we have to prevent any risk of overlapping vessels on launch and explosions etc." His rule of 2026-12-29 stands: a ship comes back exactly where it stood, and only when something stands in that very place is it put down beside it.
 - F1, should: wreckage or a kerbal in the very place moves the ship beside it. Was: `SpawnCollisionDetector.ShouldSkipVesselType` left Debris and EVA out everywhere, so a lander was put into a wreck or onto a kerbal. Now they count for a surface return (loaded by their colliders, not loaded by their saved parts), at the place and in the search beside it. Only the ground they cover keeps the ship away, not the 15 m between root parts, or a field of wreckage would push it far off. Orbit spawns, flags, asteroids, map ghosts, the flight's own layout and the ship it stood on are as before; a ship that ends touching wreckage notes it like any ship it stands on.
@@ -48,7 +48,8 @@ An entry that is only partly done stays here with what is left, and its full tex
   - Left: two ships with less than 1 m of air between their parts in orbit come back about 4 m farther apart, loaded or not.
   - Left: a ship no flight recorded that waits for its place and still stands unlaunched on its launch site is carried to any earlier landing, since when it was made is not known.
   - Left: no lane has such a ship in orbit with its place taken.
-  - Left: EX-2 is re-pinned to the new rule and not flown; SPO-1 is not flown.
+  - Flown 2027-01-02 on 7fea24440a: ten lanes PASS. SPO-1 (`2027-01-02_0619`) showed the ship beside the wreckage and the kerbal asked for, and EX-2 (`2027-01-02_0624`) a ship whose place was free; both were red by the lane and are repaired (`autotest-status/2027-01-02-ship-returns-onto-wreckage.md`).
+  - Left: SPO-1 and EX-2 owe a re-flight.
   - Tests: `SpawnRoomByPartsTests`, `SpawnPlaceWaitTests`, `VesselMakerGateTests`, `HeldShipPlaceTests`, `UnrecordedWorldVesselsTests`, `DeferredSpawnTests`, `OrbitSpawnClearanceTests`.
 
 ## ~~HELD-SHIPS-AND-CHAIN-TIPS-SPAWN-UNCHECKED: a ship a rewind held, or one several flights used, could be put back into another ship~~ [FOUND 2027-01-02 in the same list; spawning, rewind, medium; FIXED 2027-01-02, unit tests; read in the code, no flight showed it, no lane]

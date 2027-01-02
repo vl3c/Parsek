@@ -171,8 +171,8 @@ RP_SIDECAR_BY_PRESET = {
     "relative-loop": None,
     # SPW-11's single-point-hold host: one committed one-point recording, no RP.
     "single-point-hold": None,
-    # EX-2's single-point hold with the widened spawn box: same shape, no RP.
-    "single-point-hold-wide": None,
+    # EX-2's single-point hold with a part in the way at every spot: same shape, no RP.
+    "single-point-hold-columns": None,
     # SS-1's spawn-safety pair: two committed single-recording trees, no RP.
     "spawn-safety": None,
     # RSC-1's Real Spawn Control candidate: one committed landed recording, no RP.

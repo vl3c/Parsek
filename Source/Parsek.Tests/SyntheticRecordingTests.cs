@@ -7228,10 +7228,20 @@ namespace Parsek.Tests
         internal const string SinglePointHoldOutriggerMeters = "150";
 
         /// <summary>
-        /// Outrigger distance of the <c>single-point-hold-wide</c> preset (EX-2's host): past the
-        /// orbit-route phase search's 1000 m bound plus the 70 m lead and the drift.
+        /// The <c>single-point-hold-columns</c> preset (EX-2's host): real parts stand in the
+        /// <c>Kerbal X Probe</c> at every spot the end's search can give this ship, because a spot is
+        /// tested part by part and not by the box around the ship. The moment its attitude is right for
+        /// is the middle of the lane's wait.
         /// </summary>
-        internal const string SinglePointHoldWideOutriggerMeters = "1300";
+        internal const double SinglePointHoldColumnsUT = 449.0;
+        internal const string SinglePointHoldColumnPart = "mk3FuselageLF.100";
+
+        /// <summary>The centre of the probe's mass behind the ship's, along the orbit, in metres.</summary>
+        internal const double SinglePointHoldProbeBehindMeters = 69.7;
+
+        /// <summary>How far the track turns either way from <see cref="SinglePointHoldColumnsUT"/> between
+        /// the end (UT 441.2) and UT 457, in Kerbin's axes: 1.33 degrees, and a little.</summary>
+        internal const double SinglePointHoldColumnSwingDegrees = 1.36;
 
         /// <summary>
         /// A ONE-POINT recording whose Orbiting end sits on the loaded, non-active
@@ -7262,11 +7272,12 @@ namespace Parsek.Tests
         /// SPAWN-ORBITAL-WALKBACK-NOT-WHERE-IT-SPAWNS) a blocked orbit spawn moves along its own
         /// orbit by up to <see cref="OrbitSpawnClearance.PhaseShiftMaxMeters"/> before it is
         /// held. With this preset's 155 m box it clears and spawns (the <c>single-point-hold</c>
-        /// host of SPW-11, whose pins read a spawn). EX-2's hold is the
-        /// <see cref="SinglePointOrbitalHoldWide"/> twin (<c>single-point-hold-wide</c>), reached
+        /// host of SPW-11, whose pins read a spawn); since PR 4252 its parts are tested one by one, and no
+        /// part is near the probe, so it spawns where its orbit has it. EX-2's hold is the
+        /// <see cref="SinglePointOrbitalHoldColumns"/> twin (<c>single-point-hold-columns</c>), reached
         /// through the orbit route's no-clear-spot branch (<c>VesselSpawner.BlockOrbitRouteSpawn</c>,
-        /// VesselSpawned false like the single-point branch): its outrigger box is wider than every
-        /// phase candidate, so the probe stays inside it at every shift. A non-orbit spawn in LKO cannot host the
+        /// VesselSpawned false like the single-point branch): it has a part in the probe at every
+        /// spot the search tries. A non-orbit spawn in LKO cannot host the
         /// single-point branch itself (its body-fixed spawn point and the 2.2 km/s probe part in
         /// a fraction of a second), so that branch is read by the in-game
         /// <c>OrbitSpawnClearance</c> cell <c>SinglePointSpawnWithNoTerminalOrbit_KeepsTheSinglePointRetry</c>.
@@ -7278,17 +7289,90 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// <see cref="SinglePointOrbitalHold"/> with the outriggers at
-        /// <see cref="SinglePointHoldWideOutriggerMeters"/> (about 1306 m half-extent), so no orbit
-        /// phase candidate clears the probe and the end spawn is held: the
-        /// <c>single-point-hold-wide</c> preset behind <c>EX-2-single-point-held-ghost</c>.
+        /// <see cref="SinglePointOrbitalHold"/> with a part in the probe at every spot of the end's
+        /// search, so that the end spawn is held: the <c>single-point-hold-columns</c> preset behind
+        /// <c>EX-2-single-point-held-ghost</c>.
         /// </summary>
-        internal static RecordingBuilder SinglePointOrbitalHoldWide(double baseUT)
+        internal static RecordingBuilder SinglePointOrbitalHoldColumns(double baseUT)
         {
-            return SinglePointOrbitalHoldWithOutriggers(baseUT, SinglePointHoldWideOutriggerMeters);
+            VesselSnapshotBuilder ship = VesselSnapshotBuilder.ProbeShip(SinglePointHoldVesselName, pid: 71000001)
+                .WithSurfaceRelativeRotation(SinglePointHoldColumnsAttitude());
+            foreach (Vector3 at in SinglePointHoldColumns())
+                ship.AddPart(SinglePointHoldColumnPart, position: string.Format(
+                    CultureInfo.InvariantCulture, "{0:F2},{1:F2},{2:F2}", at.x, at.y, at.z));
+            return SinglePointOrbitalHoldOf(baseUT, ship);
+        }
+
+        /// <summary>
+        /// Where the parts stand in the ship's own axes: +z ahead along the orbit and +y up at
+        /// <see cref="SinglePointHoldColumnsUT"/>. One column for each offset of the search, where the probe
+        /// is when the ship is moved by that offset (a column within 8 m of another is left out: the probe's
+        /// tanks alone are 11 m long). The part is 10 m tall. A far column is a few of them with air in
+        /// between that the probe does not fit through: the ship keeps its attitude while the track turns, so
+        /// a probe a kilometre off goes up and down by 25 m.
+        /// </summary>
+        internal static List<Vector3> SinglePointHoldColumns()
+        {
+            var offsets = new List<double> { 0.0 };
+            offsets.AddRange(OrbitSpawnClearance.BuildPhaseShiftScheduleMeters(
+                OrbitSpawnClearance.PhaseShiftFirstStepMeters, OrbitSpawnClearance.PhaseShiftGrowthFactor,
+                OrbitSpawnClearance.PhaseShiftMaxMeters));
+            var columns = new List<double>();
+            var parts = new List<Vector3>();
+            foreach (double offset in offsets)
+            {
+                double ahead = -SinglePointHoldProbeBehindMeters - offset;
+                if (columns.Exists(c => Math.Abs(c - ahead) < 8.0))
+                    continue;
+                columns.Add(ahead);
+                const double partHeight = 10.0, pitch = 16.0, slack = 2.0;
+                double height = 2.0 * (Math.Abs(ahead)
+                    * Math.Tan(SinglePointHoldColumnSwingDegrees * Math.PI / 180.0) + slack);
+                int count = Math.Max(1, (int)Math.Ceiling((height - partHeight) / pitch) + 1);
+                for (int i = 0; i < count; i++)
+                    parts.Add(new Vector3(0f,
+                        count == 1 ? 0f : (float)((i / (count - 1.0) - 0.5) * (height - partHeight)), (float)ahead));
+            }
+            return parts;
+        }
+
+        private static OrbitSegment SinglePointHoldOrbit(double mnaLead) => new OrbitSegment
+        {
+            startUT = SinglePointHoldSaveUT - 1.0,
+            endUT = SinglePointHoldSaveUT + 100.0,
+            inclination = SinglePointHoldProbeInc,
+            eccentricity = SinglePointHoldProbeEcc,
+            semiMajorAxis = SinglePointHoldProbeSma,
+            longitudeOfAscendingNode = SinglePointHoldProbeLan,
+            argumentOfPeriapsis = SinglePointHoldProbeLpe,
+            meanAnomalyAtEpoch = SinglePointHoldProbeMna + mnaLead,
+            epoch = SinglePointHoldSaveUT,
+            bodyName = "Kerbin",
+        };
+
+        /// <summary>The attitude in Kerbin's own axes, those of a saved vessel's <c>rot</c>: +z along the
+        /// orbit, +y up. A ship that ends in orbit spawns with its snapshot's.</summary>
+        private static Quaternion SinglePointHoldColumnsAttitude()
+        {
+            Vector3d along = (KerbinFixed(SinglePointHoldOrbit(SinglePointHoldMnaLead + 1e-5), SinglePointHoldColumnsUT)
+                - KerbinFixed(SinglePointHoldOrbit(SinglePointHoldMnaLead - 1e-5), SinglePointHoldColumnsUT)).normalized;
+            Vector3d up = KerbinFixed(SinglePointHoldOrbit(SinglePointHoldMnaLead), SinglePointHoldColumnsUT).normalized;
+            return TrajectoryMath.PureLookRotation((Vector3)along, (Vector3)up);
         }
 
         private static RecordingBuilder SinglePointOrbitalHoldWithOutriggers(double baseUT, string outriggerMeters)
+        {
+            // Two outrigger parts widen the box around the ship (padding included) to about 155 m
+            // half-extent, covering the probe 70 m behind the propagated terminal orbit.
+            return SinglePointOrbitalHoldOf(baseUT,
+                VesselSnapshotBuilder.ProbeShip(SinglePointHoldVesselName, pid: 71000001)
+                    .AddPart("probeCoreSphere", position: "-" + outriggerMeters + ",-" +
+                        outriggerMeters + ",-" + outriggerMeters)
+                    .AddPart("probeCoreSphere", position: outriggerMeters + "," +
+                        outriggerMeters + "," + outriggerMeters));
+        }
+
+        private static RecordingBuilder SinglePointOrbitalHoldOf(double baseUT, VesselSnapshotBuilder ship)
         {
             double t = baseUT;
             var b = new RecordingBuilder(SinglePointHoldVesselName)
@@ -7304,22 +7388,11 @@ namespace Parsek.Tests
             b.WithTerminalOrbit("Kerbin", SinglePointHoldProbeSma, SinglePointHoldProbeEcc,
                 SinglePointHoldProbeInc, SinglePointHoldProbeLan, SinglePointHoldProbeLpe,
                 mna, SinglePointHoldSaveUT);
-            // Two outrigger parts widen the spawn collision box (padding included) to about
-            // 155 m half-extent, covering the probe 70 m behind the propagated terminal orbit
-            // and the drift between that orbit and the probe's physics orbit (0.6 m/s on
-            // reading 2026-09-23_2054, where a one-part box grazed the probe at 13.4 m and
-            // cleared on the 1 s retry); or, wide, to about 1306 m, covering every candidate
-            // of the orbit-route phase search too (up to 1000 m along the orbit).
-            b.WithVesselSnapshot(
-                VesselSnapshotBuilder.ProbeShip(SinglePointHoldVesselName, pid: 71000001)
-                    .AddPart("probeCoreSphere", position: "-" + outriggerMeters + ",-" +
-                        outriggerMeters + ",-" + outriggerMeters)
-                    .AddPart("probeCoreSphere", position: outriggerMeters + "," +
-                        outriggerMeters + "," + outriggerMeters)
-                    .AsOrbiting(SinglePointHoldProbeSma, SinglePointHoldProbeEcc,
-                        SinglePointHoldProbeInc, lan: SinglePointHoldProbeLan,
-                        argPe: SinglePointHoldProbeLpe, mna: mna,
-                        epoch: SinglePointHoldSaveUT));
+            b.WithVesselSnapshot(ship
+                .AsOrbiting(SinglePointHoldProbeSma, SinglePointHoldProbeEcc,
+                    SinglePointHoldProbeInc, lan: SinglePointHoldProbeLan,
+                    argPe: SinglePointHoldProbeLpe, mna: mna,
+                    epoch: SinglePointHoldSaveUT));
             return b;
         }
 
@@ -7356,8 +7429,8 @@ namespace Parsek.Tests
             Assert.Equal(TerminalState.Orbiting, rec.TerminalStateValue);
             Assert.True(VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(rec));
             Assert.NotNull(rec.VesselSnapshot);
-            // SPW-11's host keeps the 155 m box it was live-proven with: it covers the probe at
-            // the propagated point, and the orbit phase search can step past it.
+            // SPW-11's host keeps the shape it was live-proven with. The end is asked for by its parts,
+            // which are nowhere near the probe (SinglePointOrbitalHoldWithFarOutriggers_...).
             Bounds holdBounds = SpawnCollisionDetector.ComputeVesselBounds(rec.VesselSnapshot);
             foreach (float extent in new[] { holdBounds.extents.x, holdBounds.extents.y, holdBounds.extents.z })
             {
@@ -7369,30 +7442,138 @@ namespace Parsek.Tests
                 reloaded.TerminalOrbitMeanAnomalyAtEpoch);
         }
 
-        [Fact]
-        public void SinglePointOrbitalHoldWide_IsTheSameShapeWithABoxPastThePhaseSearch()
+        // The host's own Kerbal X and Kerbal X Probe as the spawn check sees them: each part where the
+        // save has it, with a box a little smaller than the real part, and the small parts almost nothing.
+        private static List<PartCube> SinglePointHoldHostCubes(string part)
         {
-            RecordingBuilder narrowBuilder = SinglePointOrbitalHold(SinglePointHoldSaveUT);
-            RecordingBuilder wideBuilder = SinglePointOrbitalHoldWide(SinglePointHoldSaveUT);
-            Recording narrow = ScenarioWriter.MaterializeTree(new[] { narrowBuilder })
-                .Recordings[SinglePointHoldRecordingId];
-            Recording wide = ScenarioWriter.MaterializeTree(new[] { wideBuilder })
-                .Recordings[SinglePointHoldRecordingId];
-            TrajectoryTextSidecarCodec.DeserializeTrajectoryFrom(wideBuilder.BuildTrajectoryNode(), wide);
+            Vector3 size = new Vector3(0.2f, 0.2f, 0.2f);
+            switch (part)
+            {
+                case "Rockomax32.BW": size = new Vector3(2.4f, 3.6f, 2.4f); break;
+                case "Rockomax16.BW": size = new Vector3(2.4f, 1.8f, 2.4f); break;
+                case "liquidEngineMainsail.v2": size = new Vector3(1.8f, 2.4f, 1.8f); break;
+                case "mk1-3pod": size = new Vector3(2.2f, 1.8f, 2.2f); break;
+                case SinglePointHoldColumnPart: size = new Vector3(3.6f, 9.8f, 3.6f); break;
+            }
+            return new List<PartCube> { new PartCube { Name = "Default", Size = size } };
+        }
 
-            Assert.Equal(SinglePointHoldVesselName, wide.VesselName);
-            Assert.Single(wide.Points);
-            Assert.Single(wide.OrbitSegments);
-            Assert.Equal(TerminalState.Orbiting, wide.TerminalStateValue);
-            Assert.True(VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(wide));
-            Assert.Equal(narrow.TerminalOrbitSemiMajorAxis, wide.TerminalOrbitSemiMajorAxis);
-            Assert.Equal(narrow.TerminalOrbitMeanAnomalyAtEpoch, wide.TerminalOrbitMeanAnomalyAtEpoch);
-            // EX-2's hold: every phase candidate (up to 1000 m along the orbit) still covers the
-            // probe 70 m behind, so the orbit-route clearance finds no clear spot.
-            Bounds wideBounds = SpawnCollisionDetector.ComputeVesselBounds(wide.VesselSnapshot);
-            foreach (float extent in new[] { wideBounds.extents.x, wideBounds.extents.y, wideBounds.extents.z })
-                Assert.True(extent > OrbitSpawnClearance.PhaseShiftMaxMeters + 200.0,
-                    "the wide box must outreach the orbit phase search, extent=" + extent);
+        private static List<UnloadedShip> SinglePointHoldNeighbours(double ut, Vector3d moved)
+        {
+            ConfigNode save = FixtureCorpus.LoadNode(Path.Combine(
+                FixtureCorpus.HarnessSavesRoot(), "eva2-lko-crewed", "persistent.sfs"));
+            var ships = new List<UnloadedShip>();
+            foreach (ConfigNode v in (save.GetNode("GAME") ?? save).GetNode("FLIGHTSTATE").GetNodes("VESSEL"))
+            {
+                string name = v.GetValue("name");
+                if (v.GetValue("sit") != "ORBITING" || !name.StartsWith("Kerbal X", StringComparison.Ordinal))
+                    continue;
+                ConfigNode o = v.GetNode("ORBIT");
+                double Read(string key) => double.Parse(o.GetValue(key), CultureInfo.InvariantCulture);
+                OrbitSegment orbit = SinglePointHoldOrbit(0.0);
+                orbit.semiMajorAxis = Read("SMA");
+                orbit.eccentricity = Read("ECC");
+                orbit.inclination = Read("INC");
+                orbit.argumentOfPeriapsis = Read("LPE");
+                orbit.longitudeOfAscendingNode = Read("LAN");
+                orbit.meanAnomalyAtEpoch = Read("MNA");
+                orbit.epoch = Read("EPH");
+                Assert.True(GhostVisualBuilder.TryParseQuaternion(v.GetValue("rot"), out Quaternion attitude));
+                ships.Add(SpawnCollisionDetector.MeasureUnloadedShip(v, false, KerbinFixed(orbit, ut) + moved,
+                    attitude, name, 1u, null, SinglePointHoldHostCubes));
+            }
+            Assert.Equal(new[] { "Kerbal X", "Kerbal X Probe" }, ships.Select(s => s.Name).OrderBy(n => n));
+            return ships;
+        }
+
+        private static OrbitSpawnClearanceSearch SinglePointHoldSearch(
+            ConfigNode snapshot, double ut, Vector3d moved, out bool recordedSpotTaken, out bool byTheProbe)
+        {
+            Assert.True(GhostVisualBuilder.TryParseQuaternion(snapshot.GetValue("rot"), out Quaternion attitude));
+            StandingShape shape = SpawnCollisionDetector.ReadOrbitShape(snapshot, SinglePointHoldHostCubes);
+            var box = new SpawnBox(SpawnCollisionDetector.ComputeVesselBounds(snapshot), attitude, shape, placedByOrbit: true);
+            List<ShapeBox> own = SpawnCollisionDetector.BoxesAbout(box);
+            double radius = SpawnCollisionDetector.ReachOf(box);
+            List<UnloadedShip> ships = SinglePointHoldNeighbours(ut, moved);
+            OrbitSegment orbit = SinglePointHoldOrbit(SinglePointHoldMnaLead);
+            Assert.True(BallisticExtrapolator.TryPropagate(orbit, KerbinGravParameter, ut, out _, out Vector3d velocity));
+
+            bool Taken(List<UnloadedShip> by, double shift, double padding)
+            {
+                OrbitSegment moving = orbit;
+                Assert.True(OrbitSpawnClearance.TryComputeShiftedMeanAnomaly(
+                    orbit.meanAnomalyAtEpoch, orbit.eccentricity, orbit.semiMajorAxis, KerbinGravParameter,
+                    velocity.magnitude, shift, out moving.meanAnomalyAtEpoch, out _));
+                return SpawnCollisionDetector.TryHitUnloadedShip(
+                    by, KerbinFixed(moving, ut), radius, padding, out _, out _, own);
+            }
+
+            double recordedMargin = SpawnCollisionDetector.RecordedSpotMargin(box, VesselGhoster.SpawnCollisionPadding);
+            recordedSpotTaken = Taken(ships, 0.0, recordedMargin);
+            byTheProbe = Taken(ships.FindAll(s => s.Name == "Kerbal X Probe"), 0.0, recordedMargin);
+            return OrbitSpawnClearance.SearchPhaseShift(
+                OrbitSpawnClearance.BuildPhaseShiftScheduleMeters(
+                    OrbitSpawnClearance.PhaseShiftFirstStepMeters, OrbitSpawnClearance.PhaseShiftGrowthFactor,
+                    OrbitSpawnClearance.PhaseShiftMaxMeters),
+                shift => !Taken(ships, shift, VesselGhoster.SpawnCollisionPadding));
+        }
+
+        // catches: EX-2's ship finding a free spot, at any moment of the lane's wait (UT 441 to 457) and with the
+        // two ships some metres from where their saved orbits have them, as the game's physics leaves them.
+        [Theory]
+        [InlineData(441.2)]
+        [InlineData(446.2)]
+        [InlineData(451.2)]
+        [InlineData(456.2)]
+        public void SinglePointOrbitalHoldColumns_NoSpotOfTheSearchIsFree(double ut)
+        {
+            ConfigNode snapshot = SinglePointOrbitalHoldColumns(SinglePointHoldSaveUT).GetVesselSnapshot();
+            Vector3d along = (KerbinFixed(SinglePointHoldOrbit(1e-5), ut) - KerbinFixed(SinglePointHoldOrbit(0.0), ut)).normalized;
+            Vector3d up = KerbinFixed(SinglePointHoldOrbit(0.0), ut).normalized;
+            Vector3d across = Vector3d.Cross(along, up);
+            foreach (double a in new[] { -5.0, 0.0, 5.0 })
+                foreach (double u in new[] { -5.0, 0.0, 5.0 })
+                    foreach (double c in new[] { -3.0, 0.0, 3.0 })
+                    {
+                        OrbitSpawnClearanceSearch search = SinglePointHoldSearch(
+                            snapshot, ut, along * a + up * u + across * c, out bool taken, out bool byTheProbe);
+                        string where = "ut=" + ut + " moved " + a + "," + u + "," + c + " shift=" + search.Value;
+                        Assert.True(taken, where);
+                        Assert.True(byTheProbe, where);
+                        Assert.False(search.Found, where);
+                        Assert.Equal(30, search.Attempts);
+                    }
+        }
+
+        // catches: a lane that waits on the box around far-apart parts. SPW-11's shape, and the one EX-2 had
+        // until run 2027-01-02_0624: the box holds the probe and no part does, so the place is free.
+        [Theory]
+        [InlineData(SinglePointHoldOutriggerMeters)]
+        [InlineData("1300")]
+        public void SinglePointOrbitalHoldWithFarOutriggers_IsFreeWhereItsOrbitHasIt(string outriggerMeters)
+        {
+            ConfigNode snapshot = SinglePointOrbitalHoldWithOutriggers(SinglePointHoldSaveUT, outriggerMeters).GetVesselSnapshot();
+            SinglePointHoldSearch(snapshot, 441.2, Vector3d.zero, out bool taken, out _);
+            Assert.False(taken);
+        }
+
+        [Fact]
+        public void SinglePointOrbitalHoldColumns_IsTheSameRecordingWithFewParts()
+        {
+            RecordingBuilder builder = SinglePointOrbitalHoldColumns(SinglePointHoldSaveUT);
+            Recording narrow = ScenarioWriter.MaterializeTree(new[] { SinglePointOrbitalHold(SinglePointHoldSaveUT) })
+                .Recordings[SinglePointHoldRecordingId];
+            Recording rec = ScenarioWriter.MaterializeTree(new[] { builder }).Recordings[SinglePointHoldRecordingId];
+            TrajectoryTextSidecarCodec.DeserializeTrajectoryFrom(builder.BuildTrajectoryNode(), rec);
+
+            Assert.Equal(SinglePointHoldVesselName, rec.VesselName);
+            Assert.Single(rec.Points);
+            Assert.Single(rec.OrbitSegments);
+            Assert.Equal(TerminalState.Orbiting, rec.TerminalStateValue);
+            Assert.True(VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(rec));
+            Assert.Equal(narrow.TerminalOrbitSemiMajorAxis, rec.TerminalOrbitSemiMajorAxis);
+            Assert.Equal(narrow.TerminalOrbitMeanAnomalyAtEpoch, rec.TerminalOrbitMeanAnomalyAtEpoch);
+            Assert.InRange(rec.VesselSnapshot.GetNodes("PART").Length, 30, 50);
         }
 
         [Fact]
@@ -7437,7 +7618,7 @@ namespace Parsek.Tests
         /// <summary>
         /// Injects ONLY <see cref="SinglePointOrbitalHold"/> (the <c>single-point-hold</c>
         /// preset behind <c>SPW-11-rsc-warp-orbital-held-target</c>; EX-2 takes the
-        /// <c>single-point-hold-wide</c> twin since 2026-11-21): one committed
+        /// <c>single-point-hold-columns</c> twin): one committed
         /// single-recording tree, no RewindPoint sidecar. Same env contract and guarded
         /// purge as every sibling injector. The recording is authored against
         /// <c>eva2-lko-crewed</c>'s probe, so a target save at any other UT is refused
@@ -7451,15 +7632,15 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// Injects ONLY <see cref="SinglePointOrbitalHoldWide"/> (the <c>single-point-hold-wide</c>
+        /// Injects ONLY <see cref="SinglePointOrbitalHoldColumns"/> (the <c>single-point-hold-columns</c>
         /// preset behind <c>EX-2-single-point-held-ghost</c>): the <c>single-point-hold</c> shape
-        /// with a spawn box past the orbit phase search, same contract and host check.
+        /// with a part in the probe at every spot of the orbit phase search, same contract and host check.
         /// </summary>
         [Trait("Category", "Manual")]
-        [InjectTargetFact("single-point-hold-wide-fixture")]
-        public void InjectSinglePointHoldWide()
+        [InjectTargetFact("single-point-hold-columns-fixture")]
+        public void InjectSinglePointHoldColumns()
         {
-            InjectSinglePointHoldPreset("single-point-hold-wide-fixture", "single-point-hold-wide", SinglePointOrbitalHoldWide);
+            InjectSinglePointHoldPreset("single-point-hold-columns-fixture", "single-point-hold-columns", SinglePointOrbitalHoldColumns);
         }
 
         private void InjectSinglePointHoldPreset(
