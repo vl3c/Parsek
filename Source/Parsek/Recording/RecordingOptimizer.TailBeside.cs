@@ -151,22 +151,31 @@ namespace Parsek
             }
 
             // The kerbal's samples from the last one back, to the first in range of the ship: she is beside it until
-            // her next sample. NaN when that is no later than knownUT.
+            // her next sample, or to her end when both go on rails (time warp) and have no more. Going on rails
+            // the two write their last samples one after the other, so one of hers just past the ship's last says
+            // nothing. NaN when that is no later than knownUT.
             private double LastUTInRange(Recording kerbal, List<TrajectoryPoint> ship, double knownUT)
             {
                 if (ship.Count < 2)
                     return double.NaN;
                 double range = AnchorDetector.RelativeFrameRangeLimit(currentlyRelative: true);
                 double nextUT = kerbal.EndUT;
+                double shipLastUT = ship[ship.Count - 1].ut;
                 List<TrajectoryPoint> places = Places(kerbal);
                 for (int i = places.Count - 1; i >= 0; i--)
                 {
                     TrajectoryPoint place = places[i];
                     if (nextUT <= knownUT || place.ut < ship[0].ut)
                         return double.NaN;
-                    if (TryPlaceAt(ship, place.ut, out TrajectoryPoint at)
-                        && distance(at, place) <= range)
-                        return nextUT;
+                    if (TryPlaceAt(ship, place.ut, out TrajectoryPoint at))
+                    {
+                        if (distance(at, place) <= range)
+                            return nextUT;
+                    }
+                    else if (place.ut > shipLastUT && place.ut - shipLastUT <= MaxSampleGapSeconds)
+                    {
+                        continue;
+                    }
                     nextUT = place.ut;
                 }
                 return double.NaN;

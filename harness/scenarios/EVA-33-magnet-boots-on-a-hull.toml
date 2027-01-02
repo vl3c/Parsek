@@ -54,7 +54,8 @@
 # `2027-01-01_2310`, INVALID: the seam had moved her while the boots held her at the hatch, and she was thrown
 # off a second later. Third, `2027-01-02_0029`, PASS (263 s): her pose is the live one in stand, golf and jump.
 # The ship itself went from the replay after the stand picture (todo QUIET-SHIP-LEAVES-KERBAL, lane EVA-34);
-# with that fixed it stays under her, NEVER FLOWN with it.
+# with that fixed it stays under her. Fourth, `2027-01-02_0116` on b7847bc4: the ship is under her in every picture, but
+# PARSEK-FAIL on the `quiet end of` line: no cut was due this time (`terminal-mismatch`), so either end passes now.
 # =============================================================================
 # Budget: load 300, warps and EVA verbs 1300, commit and exit 240, rewatch 420 + 420, its waits 540.
 schema = 1
@@ -175,8 +176,9 @@ required = [
   "capturescreenshot portrait label=eva33-replay-walk subject=watched ",
   # Her place and the ship's are kept against each other.
   "MISSIONMARK label=eva33-hull [\\s\\S]*TrackSection closed: env=ExoBallistic ref=Relative frames=[1-9][0-9]+ [\\s\\S]*committree committed=true",
-  # The ship stays on the replay under her: its quiet end is kept to her own.
-  "quiet end of 'Kerbal X' \\([0-9a-z_]+\\) kept: 'Valentina Kerman' \\([0-9a-z_]+\\) is recorded beside it until ut=",
+  # The ship stays on the replay under her. Either end is right: kept for her, or no cut was due, because the ship
+  # has no recorded orbit that is the one it ends on (that hangs on how far the flag threw her). EVA-34 proves the rule.
+  "(?:quiet end of 'Kerbal X' \\([0-9a-z_]+\\) kept: 'Valentina Kerman' \\([0-9a-z_]+\\) is recorded beside it until ut=|TrimBoringTail skipped [0-9]+ recording\\(s\\) - [^\\r\\n]*terminal-mismatch=)",
   # REPLAYED: the same five, from the record.
   "\\[Rewatch\\] Adopted drone=",
   "MISSIONMARK label=eva33-replay [\\s\\S]*Kerbal motion shown: rec=\\S+ pid=[0-9]+ motion=Idle [^\\n]*source=recorded",

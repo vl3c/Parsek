@@ -190,6 +190,23 @@ namespace Parsek.Tests
             Assert.Equal(130.0, EndAfterTrim(ShipByPlace(), KerbalByPlace(3000.0, 300.0)));
         }
 
+        // The flight ends in time warp: both are on rails from about 200 on and have no more samples.
+        [Theory]
+        [InlineData(200.0)]
+        [InlineData(201.0)]
+        public void TimeWarpToTheEnd_TheKerbalStillCountsAsBesideIt(double kerbalLastUT)
+        {
+            Recording ship = ShipByPlace();
+            TrackSection coast = ship.TrackSections[1];
+            coast.frames = coast.frames.Where(p => p.ut <= 200.0).ToList();
+            ship.TrackSections[1] = coast;
+            Recording kerbal = KerbalByPlace(3.0, 300.0);
+            TrackSection only = kerbal.TrackSections[0];
+            only.frames = only.frames.Where(p => p.ut <= kerbalLastUT).ToList();
+            kerbal.TrackSections[0] = only;
+            Assert.Equal(300.0, EndAfterTrim(ship, kerbal));
+        }
+
         [Fact]
         public void OnTheGround_AKerbalNearbyKeepsNothing()
         {

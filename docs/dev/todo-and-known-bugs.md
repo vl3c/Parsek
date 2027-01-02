@@ -145,16 +145,19 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Lanes make a pair with `RouteCommand action=link` (GUI-25, IR-16). Without `partner=` it takes the first other route with no partner (`TestCommandRouteCommand.FirstUnlinkedPartner`).
 - Rules: `docs/parsek-logistics-supply-routes-design.md` section 9.
 
-## ~~QUIET-SHIP-LEAVES-KERBAL: on a replay the ship goes from under a kerbal who is still outside~~ [FOUND 2027-01-02 in the pictures of lane EVA-33, `2027-01-02_0029`; recorder, medium; FIXED 2027-01-02, unit tests; lanes EVA-34 and EVA-33 not flown with it yet]
+## ~~QUIET-SHIP-LEAVES-KERBAL: on a replay the ship goes from under a kerbal who is still outside~~ [FOUND 2027-01-02 in the pictures of lane EVA-33, `2027-01-02_0029`; recorder, medium; FIXED 2027-01-02, unit tests; lane EVA-34 not green with it yet]
 
 - Seen: Valentina stands, golfs and jumps on the hull of Kerbal X until UT 491. On the replay the ship goes at UT 433.9 and she does the rest alone in space.
 - Cause: a ship that only coasts has its quiet end cut 10 s after the last thing it did (`RecordingOptimizer.TrimBoringTail`), so that the real ship is there soon. The cut looks at the ship's own recording alone, not at who is still recorded beside it. The real ship then came 45.6 m further back, because the player's own ship was in its place (`OrbitSpawnClearance`).
-- Not the boots: any kerbal outside in orbit, on a ladder or floating beside the ship, and a ship that has just undocked from a station. Without another ship in the way the real one comes in the same place, so it is seldom noticed.
+- When: only a ship whose end orbit is a recorded one is cut (`TailMatchesTerminalOrbit`), and only its time on rails records one: time warp while the kerbal is outside, or a kerbal flown over 350 m away (stock `VesselRanges.orbit.pack`). With neither, as on a ladder at 1x, the cut is never due.
+- Not the boots: any kerbal outside in orbit, and a ship that has just undocked from a station. Without another ship in the way the real one comes in the same place, so it is seldom noticed.
 - Fix: the quiet end stays for as long as another recording of the flight is beside that ship, by its Relative sections or, for a kerbal outside, by both recorded places (2.5 km), then goes with it (`RecordingOptimizer.RecordedBeside`, read by `CommittedListOptimizer.TrimBoringTailsForOptimization`). Rules: recorder design 9A.5.
 - Price: a station that a ship of the same flight has just left becomes real when that ship is out of range (2.5 km), not 10 s after the undocking.
 - Flights committed before this keep their short ship: a committed recording is not changed.
 - Left, low: a kerbal outside from an earlier flight whom the player flies on, before switching to the ship, has a recording without `EvaCrewName` (`SwitchSegmentBuilder`), so only a Relative section ties them together. The ship's segment is the younger one and no section can name it, so its quiet end is still cut.
-- Tests: `TailTrimBesideTests`; lane EVA-34 (no mod, a ladder), and EVA-33 asks for the ship too.
+- Left, low: the same for a second kerbal (the one tied to the ship only by both places) who is over 350 m away while the ship is on rails: the ship has no samples to read its place from then, so it is kept until she passed 350 m.
+- Lanes: EVA-34 (no mod, the flight ends in time warp). Its first flight ended at 1x on the ladder and EVA-33's fourth (`2027-01-02_0110`, `_0116`, b7847bc4) never came to the rule: both PARSEK-FAIL on its log line with the ship in every picture. EVA-34 was changed to reach it; EVA-33 takes either end.
+- Tests: `TailTrimBesideTests`.
 
 ## ~~G3-MAGNET-BOOTS-ON-HULLS: on a replay a kerbal in magnetic boots keeps the pose he had before he stood on the hull~~ [2027-01-01, the owner installs the mod and asked what it needs from us; recorder, medium, looks only; FIXED 2027-01-01, unit tests; lane EVA-33 PASS `2027-01-01_2243` and `2027-01-02_0029`]
 

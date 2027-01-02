@@ -1,33 +1,42 @@
 # =============================================================================
-# EVA-34: A REPLAYED SHIP STAYS FOR AS LONG AS A KERBAL OF THE FLIGHT IS OUTSIDE ON IT.
+# EVA-34: A REPLAYED SHIP STAYS FOR AS LONG AS A KERBAL OF THE FLIGHT IS OUTSIDE BESIDE IT.
 #
 # WHAT IT PROVES (todo QUIET-SHIP-LEAVES-KERBAL). A ship that only coasts has the quiet end of its recording
 # cut 10 s after the last thing it did, so that the real ship is there soon. BEFORE: the cut did not look at
-# who was still recorded beside it, so the ship went from the replay 10 s after the kerbal climbed out, and
+# who was still beside it, so the ship went from the replay 10 s after the kerbal climbed out, and
 # the kerbal did the rest alone in space. FIXED: the quiet end stays until the kerbal's own.
 #
 # HOST: EVA-30's. Kerbal X (pid 3620499050) in low Kerbin orbit with Valentina and Bob, `Kerbal X Probe`
-# 16 m beside it. No mod: Valentina climbs out, holds on to the ladder for 45 s and the flight ends with her
-# still there. Three recordings: the ship, the ship without her, and her.
+# 16 m beside it. No mod: Valentina climbs out, lets go, floats beside the ship for 32 s, fires her jetpack
+# once, and the flight ends in time warp. Three recordings: the ship, the ship without her, and her.
 #
-# THE PICTURES are portraits from behind her (`side=`, in her own axes; she faces the ship): early and late,
-# live and replayed. The late replay picture without a ship in it is the old fault.
+# WHY TIME WARP. The cut is only made when the recorded orbit of the quiet end is the orbit the ship ends on
+# (`TailMatchesTerminalOrbit`), and a ship has a recorded orbit only from its time on rails: time warp, or a
+# flown kerbal over 350 m away (stock `VesselRanges.orbit.pack`). On a ladder at 1x there is none, and the
+# first flight (`2027-01-02_0110`, PARSEK-FAIL on b7847bc4) read `terminal-mismatch`: the ship was there, but
+# the rule was never asked. A flight that is committed while the warp still runs ends on that very orbit.
 #
-# WHAT READS IT: the mark `eva34-replay-late` comes 40 s after she climbed out. A ghost of Kerbal X that ends
-# between the two replay marks is the fault; so is a `TrimBoringTail: trimmed 'Kerbal X'` line.
+# THE JETPACK BURST is hers alone and comes less than 10 s before the end, so that her own recording is not
+# cut: 30 frames and a step or two at 5x are about 3 to 6 s of game time.
+#
+# THE PROOF is the required line `quiet end of 'Kerbal X' ... kept`: it is only written for a ship that would
+# have been cut without her. Against the fault: `TrimBoringTail: trimmed 'Kerbal X'`, and a ghost of Kerbal X
+# that ends between the two replay marks, 2 s and 25 s after she climbed out.
+#
+# THE PICTURES are portraits from behind her (`side=`, in her own axes): early and late, live and replayed.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) EVA-30's host; its kerbal boards again, which already keeps the
-# ship, and EVA-33 needs a mod and a hull; (2) explicit-UT waits only; (3) the dwell is the 45 s the cut needs
-# (30 s shortest recording, 10 s kept); (4)(5) no burns or coasts; (6) every verb refuses at once; (7) count
+# ship, and EVA-33 needs a mod and a hull; (2) explicit-UT waits only; (3) the dwell is the 32 s the cut needs
+# (30 s shortest recording, 10 s kept); (4)(5) no coasts; (6) every verb refuses at once; (7) count
 # exact; (8) operator until a p50 exists; (9) owed. No mouse, no focus.
 #
-# STATUS: NEVER FLOWN (authored 2027-01-02).
+# STATUS: NEVER FLOWN in this shape (2027-01-02).
 # =============================================================================
-# Budget: load 300, warps and EVA 500, commit and exit 240, rewatch 420 + 420, its waits 360.
+# Budget: load 300, warps and EVA 590, commit and exit 240, rewatch 420 + 420, its waits 360.
 schema = 1
 id = "EVA-34-ship-stays-under-kerbal-outside"
 tier = "operator"
-description = "EVA-34 (todo QUIET-SHIP-LEAVES-KERBAL): Valentina climbs out of the orbiting Kerbal X and holds on to its ladder until the flight ends; in a Mission Rewatch the ship stays on the replay for as long as she does."
+description = "EVA-34 (todo QUIET-SHIP-LEAVES-KERBAL): Valentina climbs out of the orbiting Kerbal X and floats beside it until the flight ends in time warp; in a Mission Rewatch the ship stays on the replay for as long as she does."
 instanceProfile = "stock-minimal"
 tags = ["EVA-34", "eva", "optimizer", "tail-trim", "rewatch", "far-watch", "watch-mode", "kerbin", "sandbox"]
 
@@ -50,11 +59,15 @@ steps = [
   { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "424", maxRate = "1" },                       expect = "OK", budget = 120 },
   { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
-  { cmd = "EvaExit",           args = { kerbal = "Valentina Kerman", settleSeconds = "3" }, label = "ex", expect = "OK", budget = 120 },
+  { cmd = "EvaExit",           args = { kerbal = "Valentina Kerman", release = "true", settleSeconds = "3" }, label = "ex", expect = "OK", budget = 120 },
   { cmd = "CaptureScreenshot", args = { label = "eva34-live-early", distance = "6", side = "140", above = "20" }, expect = "OK" },
-  { cmd = "WarpToUT",          args = { ut = "${ex.ut+40}", maxRate = "1" },               expect = "OK", budget = 90 },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+25}", maxRate = "1" },               expect = "OK", budget = 90 },
   { cmd = "CaptureScreenshot", args = { label = "eva34-live-late", distance = "6", side = "140", above = "20" }, expect = "OK" },
-  { cmd = "WarpToUT",          args = { ut = "${ex.ut+45}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+32}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "EvaMove",           args = { mode = "jetpack", dir = "up", seconds = "0.5" },   expect = "OK", budget = 90 },
+  # Still running at the commit: both are on rails when the flight ends.
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+2000}", maxRate = "5", detach = "true" }, expect = "OK", budget = 120 },
+  { cmd = "FrameProbe",        args = { label = "eva34-packed", frames = "30" },           expect = "OK" },
   { cmd = "StopRecording",                                                                 expect = "OK" },
   { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
   # CommitTree re-takes the committed tree for the still-active kerbal; drop that.
@@ -71,7 +84,7 @@ steps = [
   { cmd = "EnterWatchMode",    args = { index = "${w.watchedAfter}", distance = "6" },     expect = "OK", budget = 120 },
   { cmd = "WarpToUT",          args = { ut = "${ex.ut+5}", maxRate = "1" },                expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "eva34-replay-early", distance = "6", side = "140", above = "20" }, expect = "OK" },
-  { cmd = "WarpToUT",          args = { ut = "${ex.ut+40}", maxRate = "1" },               expect = "OK", budget = 90 },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+25}", maxRate = "1" },               expect = "OK", budget = 90 },
   { cmd = "CaptureScreenshot", args = { label = "eva34-replay-late", distance = "6", side = "140", above = "20" }, expect = "OK" },
   { cmd = "MissionMark",       args = { label = "eva34-replay-late" },                     expect = "OK" },
   { cmd = "Rewatch",           args = { op = "stop" },                                     expect = "OK", budget = 420 },
@@ -90,6 +103,7 @@ count = { min = 3, max = 3 }
 
 [expectations.logContracts]
 required = [
+  "warptout detached start id=[0-9]+ ",
   "quiet end of 'Kerbal X' \\([0-9a-z_]+\\) kept: 'Valentina Kerman' \\([0-9a-z_]+\\) is recorded beside it until ut=",
   "\\[Rewatch\\] Adopted drone=",
   "capturescreenshot portrait label=eva34-live-late subject=flown ",
