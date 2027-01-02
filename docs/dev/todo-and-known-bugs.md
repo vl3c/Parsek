@@ -39,6 +39,7 @@ An entry that is only partly done stays here with what is left, and its full tex
   - R5: a ship no flight recorded whose place the restored world has taken was dropped. Now it is held and waits (`RewindVesselHold.HoldForItsPlace`). One in orbit was copied back with no question; now it is asked about at the landing too (`VesselSpawner.FindOrbitBlockerOfCopy`).
   - R6: a ship that waited and that no flight uses could come back twice, by its hold and by the end of its own flight. Now only by the hold.
   - R7: a pod or a damaged ship that could not be put back lost its hold, its only copy. Now it is kept and tried again.
+  - R8: a chain tip that waited took the real ship it replaces out of the world and put it back at every question, every 5 s. Now the place is asked about first, with that ship counted as gone, and it is taken out only when the tip comes (`ChainTipStaleVessel`; flight, Space Center, Tracking Station; `ChainTipStaleVesselTests`).
   - `VesselMakerGateTests` reds on a new method that makes a vessel without being listed with where it asks.
   - Left: at the Space Center a ship that waits is not drawn after its end.
   - Left: a held ship that waits is not drawn either, its ghost ends at its date.

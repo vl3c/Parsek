@@ -301,7 +301,7 @@ namespace Parsek
                 Part part = FlightGlobals.GetPartUpwardsCached(hits[i].gameObject);
                 Vessel v = part != null ? part.vessel : null;
                 if (v == null || !v.loaded || v.orbit == null) continue;
-                if (GhostMapPresence.IsGhostMapVessel(v.persistentId)) continue;
+                if (GhostMapPresence.IsGhostMapVessel(v.persistentId) || ChainTipStaleVessel.IsLeaving(v.persistentId)) continue;
                 if (!IsLiveRockPart(part)) continue;
                 if (v.orbit.referenceBody != body) continue;
                 rock = new SpawnRockBlocker
@@ -335,7 +335,7 @@ namespace Parsek
                 Vessel v = vessels[i];
                 if (v == null || v.loaded || v.vesselType != VesselType.SpaceObject) continue;
                 if (v.orbit == null || v.orbit.referenceBody != body) continue;
-                if (GhostMapPresence.IsGhostMapVessel(v.persistentId)) continue;
+                if (GhostMapPresence.IsGhostMapVessel(v.persistentId) || ChainTipStaleVessel.IsLeaving(v.persistentId)) continue;
                 Vector3d centre = v.orbit.getPositionAtUT(ut);
                 double distance = (spawnPos - centre).magnitude;
                 if (distance >= largestReach || distance >= bestDistance) continue;

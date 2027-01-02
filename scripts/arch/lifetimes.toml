@@ -1344,6 +1344,10 @@ name = "Parsek.ChainTipStaleVessel"
 reason = "chain-tip stale vessel replacement"
 [type.fields]
 ChainWalksForTesting = "process: instrumentation counter TryReplaceStaleLiveVessel increments; only tests reset and read it"
+leavingFor = "scoped: the tip whose replacement runs; set before its place is asked for and cleared when the replacement ends, all in one call of one spawn site"
+leavingPids = "scoped: the live vessels that replacement takes out, left out of the place checks; cleared with leavingFor"
+askingOnly = "scoped: true only while the site's spawn body runs as a question"
+placeFound = "scoped: the answer of that question"
 
 [[type]]
 name = "Parsek.Display.GhostTrajectoryPolylineRenderer"

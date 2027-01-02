@@ -33,7 +33,7 @@ namespace Parsek.Tests
             ["GhostMapPresence.BuildAndLoadGhostProtoVesselCore"] =
                 ("List<ProtoVessel>.Add x1, ProtoVessel.Load x1, new ProtoVessel x1", "a ghost map vessel: never loaded, no real ship"),
             ["GhostMapPresence.RunTrackingStationSpawnHandoffForEligibleIndex"] =
-                ("SpawnOrRecoverIfTooClose x1", "SpawnOrRecoverIfTooClose asks"),
+                ("SpawnOrRecoverIfTooClose x2", "SpawnOrRecoverIfTooClose asks; the first call only asks (ChainTipStaleVessel.StopAtFreePlace)"),
             ["GhostVisualBuilder.SpawnFlagVessel"] =
                 ("List<ProtoVessel>.Add x1, ProtoVessel.Load x1, new ProtoVessel x1", "a flag, put where it was planted (todo SPAWN-OVERLAPS-LEFT-2027-01-02 F8)"),
             ["LaunchSiteUnnamedVesselListPatch.Postfix"] =
@@ -41,7 +41,7 @@ namespace Parsek.Tests
             ["ParsekFlightSpawnHost.SpawnTreeLeaves"] =
                 ("SpawnOrRecoverIfTooClose x1", "SpawnOrRecoverIfTooClose asks"),
             ["ParsekFlightSpawnHost.SpawnVesselOrChainTip"] =
-                ("SpawnOrRecoverIfTooClose x1", "SpawnOrRecoverIfTooClose asks"),
+                ("SpawnOrRecoverIfTooClose x2", "SpawnOrRecoverIfTooClose asks; the first call only asks (ChainTipStaleVessel.StopAtFreePlace)"),
             ["ParsekKSC.SpawnAtKscEnd"] =
                 ("RespawnVessel x1, SpawnAtPosition x1", "ResolveSurfaceSpawnPlace, TakePlaceOffTheGround or TakeCopyPlace before both"),
             ["ParsekScenario.ApplyUnrecordedCopies"] =

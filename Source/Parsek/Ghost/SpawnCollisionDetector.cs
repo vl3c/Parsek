@@ -1392,6 +1392,11 @@ namespace Parsek
                     nonPartHits++;
                     continue;
                 }
+                if (ChainTipStaleVessel.IsLeaving(other.persistentId))
+                {
+                    filteredHits++;
+                    continue;
+                }
 
                 LoadedVesselHitVerdict verdict = ClassifyLoadedVesselHit(
                     other.loaded,

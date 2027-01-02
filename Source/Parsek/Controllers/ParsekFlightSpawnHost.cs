@@ -1638,7 +1638,14 @@ namespace Parsek
                     rec,
                     "FLIGHT",
                     index,
-                    allowExistingSourceDuplicate);
+                    allowExistingSourceDuplicate,
+                    askPlace: () =>
+                    {
+                        if (ParsekFlight.LeafSpawnOverrideForTesting != null) ChainTipStaleVessel.StopAtFreePlace(rec);
+                        else VesselSpawner.SpawnOrRecoverIfTooClose(rec, index, preserveIdentity: true);
+                    });
+                if (staleReplacement != null && staleReplacement.TipDoesNotCome)
+                    return;
                 bool replacedStaleVessel = staleReplacement != null;
                 // Map icons step 9: the target and map focus on this ghost's map vessel move to
                 // the vessel the spawn creates (the ghost is torn down after the spawn).

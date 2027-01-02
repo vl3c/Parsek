@@ -77,7 +77,7 @@ namespace Parsek
                     {
                         Vessel v = vessels[i];
                         if (v == null) continue;
-                        if (v.persistentId == excludePid) continue;
+                        if (v.persistentId == excludePid || ChainTipStaleVessel.IsLeaving(v.persistentId)) continue;
                         if (!includeLoadedVessels && v.loaded) { skippedLoadedCount++; continue; }
                         if (v.mainBody != body) continue;
                         if (!(v.Landed || v.Splashed)) continue;
@@ -95,7 +95,7 @@ namespace Parsek
                     {
                         ProtoVessel pv = protoVessels[i];
                         if (pv == null) continue;
-                        if (pv.persistentId == excludePid) continue;
+                        if (pv.persistentId == excludePid || ChainTipStaleVessel.IsLeaving(pv.persistentId)) continue;
                         // Skip protos already represented by a loaded Vessel (counted above).
                         if (pv.vesselRef != null && pv.vesselRef.loaded) continue;
                         if (GhostMapPresence.IsGhostOrDroneVessel(pv.persistentId)) continue;
@@ -529,6 +529,7 @@ namespace Parsek
                     excludeCrew,
                     preserveIdentity: preserveIdentity,
                     allowExistingSourceDuplicate: allowExistingSourceDuplicate);
+                if (ChainTipStaleVessel.AsksOnly(rec)) return;
                 rec.VesselSpawned = rec.SpawnAbandoned || rec.SpawnedVesselPersistentId != 0;
                 if (!rec.VesselSpawned && !WaitsForItsPlace(rec))
                     LogSpawnFailure(rec, index, maxSpawnAttempts);
@@ -565,6 +566,7 @@ namespace Parsek
                     excludeCrew,
                     preserveIdentity: preserveIdentity,
                     allowExistingSourceDuplicate: allowExistingSourceDuplicate);
+                if (ChainTipStaleVessel.AsksOnly(rec)) return;
                 rec.VesselSpawned = rec.SpawnAbandoned || rec.SpawnedVesselPersistentId != 0;
                 if (!rec.VesselSpawned && !WaitsForItsPlace(rec))
                     LogSpawnFailure(rec, index, maxSpawnAttempts);
@@ -640,6 +642,7 @@ namespace Parsek
                 spawnLat, spawnLon, spawnAlt, spawnPos, exemptPid,
                 ref orbitalSpawnOrbit, ref orbitalSpawnVelocity, ref groundTurn);
             if (collision.blocked) return;
+            if (ChainTipStaleVessel.StopAtFreePlace(rec)) return;
             // Walkback may have rewritten the spawn coordinates (#264)
             spawnLat = collision.lat;
             spawnLon = collision.lon;

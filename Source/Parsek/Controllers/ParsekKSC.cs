@@ -3412,7 +3412,7 @@ namespace Parsek
         /// The Space Center end spawn with the Ghost Chain Rule around it: a live vessel with a
         /// chain's claimed pid after a rewind to before the chain's tip is the claimed vessel in
         /// its pre-claim form, so it is replaced by the tip (spawned with its identity preserved),
-        /// never adopted or left beside it. The finally completes the replacement on every exit
+        /// never adopted or left beside it, once the tip has a free place. The finally completes the replacement on every exit
         /// (a spawn, an early return, an exception): a tip that spawned no vessel puts the removed
         /// vessel back.
         /// </summary>
@@ -3424,7 +3424,13 @@ namespace Parsek
                 if (VesselSpawner.TryHoldEndSpawnForMissingParts(rec, recIdx, "SPACECENTER"))
                     return;
                 staleReplacement = ChainTipStaleVessel.TryReplaceStaleSourceBeforeSpawn(
-                    rec, "SPACECENTER", recIdx);
+                    rec, "SPACECENTER", recIdx, askPlace: () =>
+                    {
+                        if (KscEndSpawnBodyOverrideForTesting != null) ChainTipStaleVessel.StopAtFreePlace(rec);
+                        else SpawnAtKscEnd(rec, recIdx, replacedStaleVessel: true);
+                    });
+                if (staleReplacement != null && staleReplacement.TipDoesNotCome)
+                    return;
                 if (KscEndSpawnBodyOverrideForTesting != null)
                     KscEndSpawnBodyOverrideForTesting(rec, recIdx, staleReplacement);
                 else
@@ -3680,6 +3686,9 @@ namespace Parsek
                 }
             }
 
+            if (placeAsked && ChainTipStaleVessel.StopAtFreePlace(rec))
+                return;
+
             // An EVA kerbal who died in an uninstall gap stays dead (owner ruling 8).
             if (isEva && VesselSpawner.TryAbandonEvaSpawnForGapDeadKerbal(rec, "KSC eva #" + recIdx))
                 return;
@@ -3775,6 +3784,8 @@ namespace Parsek
                 // The snapshot carries the place asked for above, except an orbital end's own orbit.
                 if ((!placeAsked || orbitalSpawnOrbit != null)
                     && !VesselSpawner.TakeCopyPlace(rec, recIdx, ref validatedSpawnSnapshot, "ksc-snapshot-place"))
+                    return;
+                if (ChainTipStaleVessel.StopAtFreePlace(rec))
                     return;
                 spawnSnapshot = validatedSpawnSnapshot;
                 spawnedPid = VesselSpawner.RespawnVessel(

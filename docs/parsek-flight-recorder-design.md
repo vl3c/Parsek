@@ -2372,6 +2372,8 @@ Recording reaches EndUT
 
 The bounded ghost hold of Section 13.5 covers only a spawn that failed for another reason; a flight that ends in the KSC exclusion zone is retired, not held. A ghost-chain tip is asked at the place it will be put at (the end of its track or its orbit, else the place its snapshot names); blocked, it keeps the ghost, walks back only after 5 seconds of a stationary blocker, and is held until the overlap clears (Section 12.9.2, "Chain tips" in Section 13.5).
 
+**The real ship a tip replaces leaves only for a free place** (2027-01-02, `ChainTipStaleVessel.cs`). When the chain's claimed original still stands in the world in its form from before the claim, the tip's place is asked about first, as if that ship were gone (`IsLeaving`), and the ship is taken out only once the place is free or there is a spot beside it. Until then it stays in the world untouched, however long the tip waits. The same in flight, at the Space Center and in the Tracking Station.
+
 ### 13.3 PID Preservation
 
 For chain-tip spawns, the spawned vessel must preserve the original vessel's persistentId. This is critical for cross-tree chain linking: if R1 docks A to S (PID=100), and the chain-tip spawn produces a vessel with a new PID (e.g. 567), then a later R2 that claims PID=100 cannot link to it. The cross-tree chain breaks silently.

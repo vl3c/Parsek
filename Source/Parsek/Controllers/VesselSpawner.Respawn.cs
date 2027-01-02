@@ -309,6 +309,8 @@ namespace Parsek
 
             if (!placeAsked && !TakeCopyPlace(rec, -1, ref snapshot, "snapshot-place"))
                 return 0;
+            if (ChainTipStaleVessel.StopAtFreePlace(rec))
+                return 0;
             return RespawnVessel(snapshot, excludeCrew, preserveIdentity, nameSource: rec);
         }
 

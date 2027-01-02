@@ -52,7 +52,8 @@ namespace Parsek
             string logContext,
             bool allowExistingSourceDuplicate = false)
         {
-            if (allowExistingSourceDuplicate)
+            // The live vessel is the one the tip that is being placed takes the place of.
+            if (allowExistingSourceDuplicate || ChainTipStaleVessel.AsksOnly(rec))
                 return false;
             if (rec == null || !sourceVesselExists)
                 return false;

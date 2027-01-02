@@ -77,6 +77,10 @@ namespace Parsek
         internal string Scene;
         internal int Index;
 
+        /// <summary>The tip has no free place now, or cannot come back at all: nothing was removed, and the
+        /// site neither spawns it nor adopts the live vessel as its result.</summary>
+        internal bool TipDoesNotCome;
+
         /// <summary>The removed vessels' pids, in removal order.</summary>
         internal List<uint> RemovedPids
         {
@@ -208,8 +212,75 @@ namespace Parsek
         /// <summary>How many times this class walked the committed trees for chains itself (tests read it).</summary>
         internal static int ChainWalksForTesting;
 
+        /// <summary>Test seam of the question for the tip's place (the site's own spawn body, which ends at
+        /// <see cref="StopAtFreePlace"/> or waits).</summary>
+        internal static Action<Recording> AskPlaceOverrideForTesting;
+
+        // The replacement in progress: the tip and the live vessels it takes the place of, from the
+        // question for the tip's place to the end of its spawn. They are no obstacle for it.
+        private static string leavingFor;
+        private static HashSet<uint> leavingPids;
+        private static bool askingOnly;
+        private static bool placeFound;
+
+        /// <summary>Is this live vessel about to make room for the tip that is being placed?</summary>
+        internal static bool IsLeaving(uint pid) => leavingPids != null && leavingPids.Contains(pid);
+
+        /// <summary>Is the spawn of <paramref name="rec"/> that runs now only the question for its place?</summary>
+        internal static bool AsksOnly(Recording rec)
+            => askingOnly && rec != null && string.Equals(rec.RecordingId, leavingFor, StringComparison.Ordinal);
+
+        /// <summary>
+        /// Every spawn body calls this once the place is known to be free and before it makes or settles
+        /// anything: true ends it there, when it runs only to ask.
+        /// </summary>
+        internal static bool StopAtFreePlace(Recording rec)
+        {
+            if (!AsksOnly(rec))
+                return false;
+            placeFound = true;
+            return true;
+        }
+
+        private static void ForgetLeaving()
+        {
+            leavingFor = null;
+            leavingPids = null;
+            askingOnly = false;
+            placeFound = false;
+        }
+
+        /// <summary>
+        /// Runs the site's spawn body up to the free place, with the vessels about to be replaced left out of
+        /// every place check: true when the tip has one. They stay left out until the replacement ends, because
+        /// stock takes a removed vessel's colliders away only at the end of the frame.
+        /// </summary>
+        private static bool HasFreePlace(Recording rec, List<uint> livePids, Action askPlace)
+        {
+            leavingFor = rec.RecordingId;
+            leavingPids = new HashSet<uint>(livePids);
+            askingOnly = true;
+            placeFound = false;
+            bool found = false;
+            try
+            {
+                if (AskPlaceOverrideForTesting != null) AskPlaceOverrideForTesting(rec);
+                else if (askPlace != null) askPlace();
+                else placeFound = true;
+                found = placeFound;
+            }
+            finally
+            {
+                askingOnly = false;
+                if (!found) ForgetLeaving();
+            }
+            return found;
+        }
+
         internal static void ResetForTesting()
         {
+            AskPlaceOverrideForTesting = null;
+            ForgetLeaving();
             RemoveOverrideForTesting = null;
             RestoreOverrideForTesting = null;
             LiveVesselInUseOverrideForTesting = null;
@@ -548,17 +619,19 @@ namespace Parsek
         /// <see cref="TryReplaceStaleLiveVessel"/> with the chains walked on demand. The #226
         /// replay bypass never adopts, so it never replaces either. Returns the replacement in
         /// progress (the caller spawns the tip with its identity preserved, then calls
-        /// <see cref="CompleteReplacement"/>), or null.
+        /// <see cref="CompleteReplacement"/>), one whose tip does not come now
+        /// (<see cref="StaleVesselReplacement.TipDoesNotCome"/>), or null.
         /// </summary>
         internal static StaleVesselReplacement TryReplaceStaleSourceBeforeSpawn(
             Recording rec,
             string scene,
             int index,
-            bool allowExistingSourceDuplicate = false)
+            bool allowExistingSourceDuplicate = false,
+            Action askPlace = null)
         {
             if (allowExistingSourceDuplicate || !IsReplacementCandidate(rec))
                 return null;
-            return TryReplaceStaleLiveVessel(rec, null, scene, index);
+            return TryReplaceStaleLiveVessel(rec, null, scene, index, askPlace);
         }
 
         /// <summary>
@@ -568,13 +641,18 @@ namespace Parsek
         /// chains are then walked from the committed trees. Returns the replacement in
         /// progress, or null to leave the site on its existing path, including when a removal
         /// itself is refused or fails (the vessels already removed are put back first).
+        /// The tip's place is asked for first (<paramref name="askPlace"/>, the site's own spawn body, which
+        /// ends at <see cref="StopAtFreePlace"/>): a tip that waits leaves the live vessels untouched, however
+        /// often it is asked about (owner ruling 2027-01-02).
         /// </summary>
         internal static StaleVesselReplacement TryReplaceStaleLiveVessel(
             Recording rec,
             Dictionary<uint, GhostChain> chains,
             string scene,
-            int index)
+            int index,
+            Action askPlace = null)
         {
+            ForgetLeaving(); // one replacement at a time; an exception may have ended the one before
             if (!IsReplacementCandidate(rec))
                 return null;
             // Only a tip the playhead stood before this session can be replaced; every other
@@ -678,6 +756,23 @@ namespace Parsek
                 return null;
             }
 
+            var replacement = new StaleVesselReplacement
+            {
+                RemovedName = rec.VesselName,
+                Scene = sceneLabel,
+                Index = index
+            };
+            if (!HasFreePlace(rec, livePids, askPlace))
+            {
+                replacement.TipDoesNotCome = true;
+                ParsekLog.InfoRateLimited(Tag, "stale-tip-waits|" + rec.RecordingId, string.Format(ic,
+                    "Stale chain-tip vessel stays ({0}) #{1} \"{2}\": its tip has no place now, live pid={3} " +
+                    "rec={4} vesselSpawned={5} abandoned={6} asked={7}",
+                    sceneLabel, index, rec.VesselName ?? "(null)", JoinPids(livePids),
+                    rec.RecordingId, rec.VesselSpawned, rec.SpawnAbandoned, rec.CollisionBlockCount), 60.0);
+                return replacement;
+            }
+
             var liveLastUTs = new List<string>(live.Count);
             for (int i = 0; i < live.Count; i++)
                 liveLastUTs.Add(live[i].LiveLastUT.ToString("F1", ic));
@@ -692,12 +787,6 @@ namespace Parsek
                     string.Join(",", liveLastUTs.ToArray()), LatestClaimUTOverChains(tipChains).ToString("F1", ic),
                     chain.SpawnUT.ToString("F1", ic)));
 
-            var replacement = new StaleVesselReplacement
-            {
-                RemovedName = rec.VesselName,
-                Scene = sceneLabel,
-                Index = index
-            };
             for (int i = 0; i < livePids.Count; i++)
             {
                 uint pid = livePids[i];
@@ -716,6 +805,7 @@ namespace Parsek
                         GhostPlaybackLogic.InvalidateVesselCache();
                         RestoreRemovedVessels(rec, replacement, "a later removal failed");
                     }
+                    ForgetLeaving();
                     return null;
                 }
                 replacement.Removed.Add(new RemovedStaleVessel
@@ -740,6 +830,9 @@ namespace Parsek
         {
             if (replacement == null)
                 return false;
+            ForgetLeaving();
+            if (replacement.TipDoesNotCome)
+                return false;
 
             if (rec != null && rec.SpawnedVesselPersistentId != 0)
             {
@@ -763,6 +856,7 @@ namespace Parsek
         {
             if (replacement == null)
                 return false;
+            ForgetLeaving();
             return RestoreRemovedVessels(rec, replacement, string.IsNullOrEmpty(why) ? "aborted" : why);
         }
 
