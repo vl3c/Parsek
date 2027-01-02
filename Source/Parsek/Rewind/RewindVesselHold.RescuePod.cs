@@ -51,6 +51,24 @@ namespace Parsek
             hold.WaitsForPlace = true;
         }
 
+        /// <summary>
+        /// The hold of a ship that waits for its place, or could not be put back: one no flight uses
+        /// (<see cref="IsUnusedShip"/>), due at once, so the release pass puts it back as soon as
+        /// it can. Without the kerbals the decision took out: history moved them on.
+        /// </summary>
+        internal static Hold HoldForItsPlace(UnrecordedWorldVessels.CopyDecision d, double landingUT)
+        {
+            ConfigNode copy = d.Vessel.Node.CreateCopy();
+            UnrecordedWorldVessels.TakeOut(copy, d.StrippedCrew);
+            var hold = new Hold
+            {
+                Entry = new ReFlyHoldEntry { Pid = d.Vessel.Pid, LaunchGuid = d.Vessel.Guid },
+                VesselName = d.Vessel.Name, Snapshot = copy, HeldAtUT = landingUT,
+            };
+            WaitForItsPlace(hold, landingUT);
+            return hold;
+        }
+
         /// <summary>Is this a ship no saved flight uses (<see cref="WaitForItsPlace"/>)? Every other hold
         /// that is released in place names the flight it waited for.</summary>
         internal static bool IsUnusedShip(Hold hold)
@@ -86,7 +104,7 @@ namespace Parsek
                 && IsHoldOfTheShipOf(hold, rec);
         }
 
-        private static bool IsHoldOfTheShipOf(Hold hold, Recording rec)
+        internal static bool IsHoldOfTheShipOf(Hold hold, Recording rec)
         {
             return VesselLaunchIdentity.LiveVesselIsShipOfRecording(rec, hold.Entry.Pid, hold.Entry.LaunchGuid)
                 || (VesselLaunchIdentity.NormalizeGuid(rec.RecordedVesselGuid) == null
@@ -116,6 +134,34 @@ namespace Parsek
             for (int i = 0; i < holds.Count; i++)
                 if (IsDamageHoldOf(holds[i], rec)) return true;
             return false;
+        }
+
+        /// <summary>
+        /// Does a hold of <see cref="Holds"/> keep the ship of <paramref name="rec"/> only because its place is
+        /// taken (<see cref="IsUnusedShip"/>)? The hold puts it back, so the recording's own end spawn is refused
+        /// as long as it does: the two would be one ship twice.
+        /// </summary>
+        internal static bool HoldsUnusedShipOf(Recording rec)
+        {
+            for (int i = 0; rec != null && i < holds.Count; i++)
+                if (IsUnusedShip(holds[i]) && holds[i].Snapshot != null && IsHoldOfTheShipOf(holds[i], rec)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// The release pass failed as a whole at <paramref name="nowUT"/>: every due hold waits for the next try
+        /// (<see cref="Hold.WaitsForPlace"/>), none is given up. Returns how many.
+        /// </summary>
+        internal static int KeepDueHoldsWaiting(double nowUT)
+        {
+            int kept = 0;
+            for (int i = 0; i < holds.Count; i++)
+            {
+                if (!IsRescuePodDue(holds[i], nowUT)) continue;
+                holds[i].WaitsForPlace = true;
+                kept++;
+            }
+            return kept;
         }
 
         /// <summary>
@@ -216,14 +262,14 @@ namespace Parsek
         /// Releases every due rescue pickup hold of <see cref="Holds"/>:
         /// <paramref name="prepare"/> lets the scene drop its hold ghost for the pid, then
         /// <paramref name="spawn"/> brings the rewind-save copy back without the rescued crew
-        /// (returns the spawned pid, 0 on failure), and the hold is dropped either way, so a
-        /// failed spawn is logged once and never retried every frame. A pod
+        /// (returns the spawned pid, 0 on failure), and the hold is dropped. A ship that could not be put
+        /// back keeps its hold, its only copy, and waits for the next try like one whose place is taken. A pod
         /// <paramref name="alreadyInWorld"/> names is not spawned; its hold only goes. A pod
         /// <paramref name="waitsForParts"/> names keeps its hold and is not asked again in this
         /// session (S14-G1). One whose place is taken (<paramref name="waitsForPlace"/>, asked before the hold
-        /// ghost goes) keeps its hold and is asked again. A ship no flight uses that could not be put back
-        /// keeps its hold too, its only copy. <paramref name="isDamagedShip"/> tells a hold for later damage, whose lines
-        /// name it so; <paramref name="onStands"/> gets every hold whose ship stands in the world now,
+        /// ghost goes) keeps its hold and is asked again. <paramref name="isDamagedShip"/> tells a hold for later damage, whose lines
+        /// name it so; <paramref name="onStands"/> gets every such hold, and every one of a ship no flight uses
+        /// (<see cref="IsUnusedShip"/>), whose ship stands in the world now,
         /// with its pid, BEFORE the hold goes: from then on only the recording's own spawn claim keeps
         /// its end spawn from a second ship. Returns how many spawned.
         /// </summary>
@@ -263,7 +309,7 @@ namespace Parsek
                         "the hold is dropped and nothing spawns ({6}={3:F1} nowUT={4:F1})",
                         hold.VesselName ?? "(unnamed)", pid, hold.Entry.LaunchGuid ?? "(none)",
                         hold.Entry.FirstClaimUT, nowUT, damaged ? "Damaged ship" : "Rescue pod", dateName));
-                    if (damaged) onStands?.Invoke(hold, pid);
+                    if (damaged || IsUnusedShip(hold)) onStands?.Invoke(hold, pid);
                     Remove(pid, "rescue-pod-already-in-world");
                     continue;
                 }
@@ -306,35 +352,28 @@ namespace Parsek
                             : IsUnusedShip(hold) ? "Held ship no flight uses put back"
                             : "Rescue pod released as its empty derelict",
                         dateName));
-                    if (damaged) onStands?.Invoke(hold, spawnedPid);
-                }
-                else if (IsUnusedShip(hold))
-                {
-                    // Not asked again before the next game start, or it would fail every frame.
-                    failed++;
-                    hold.WaitsForParts = true;
-                    ParsekLog.Warn(RewindVesselHold.Tag, string.Format(ic,
-                        "Held ship no flight uses could not be put back, its hold stays: '{0}' pid={1} nowUT={2:F1}",
-                        hold.VesselName ?? "(unnamed)", pid, nowUT));
-                    continue;
+                    if (damaged || IsUnusedShip(hold)) onStands?.Invoke(hold, spawnedPid);
                 }
                 else
                 {
+                    // Its copy is the only one there is: kept, and tried again like a ship whose place is taken.
                     failed++;
-                    ParsekLog.Warn(RewindVesselHold.Tag, string.Format(ic,
-                        "{4} release failed: '{0}' pid={1} {5}={2:F1} crewLeftOut={3}; the hold is " +
-                        "dropped and the {6} is not brought back",
+                    hold.WaitsForPlace = true;
+                    ParsekLog.WarnRateLimited(RewindVesselHold.Tag, "release-failed|" + pid.ToString(ic), string.Format(ic,
+                        "{4} could not be put back, its hold stays and it is tried again: '{0}' pid={1} {5}={2:F1} " +
+                        "nowUT={6:F1} crewLeftOut={3}",
                         hold.VesselName ?? "(unnamed)", pid, hold.Entry.FirstClaimUT, crewText,
-                        damaged ? "Damaged ship" : "Rescue pod", dateName, damaged ? "ship" : "derelict"));
+                        damaged ? "Damaged ship" : IsUnusedShip(hold) ? "Held ship no flight uses" : "Rescue pod",
+                        dateName, nowUT), 60.0);
+                    continue;
                 }
-                Remove(pid, (damaged ? "damaged-ship-" : "rescue-pod-")
-                    + (spawnedPid != 0u ? "released" : "release-failed"));
+                Remove(pid, damaged ? "damaged-ship-released" : "rescue-pod-released");
             }
             string summary = string.Format(ic,
                 "Rescue pod release pass: due={0} released={1} alreadyInWorld={2} failed={3} waitForParts={4} nowUT={5:F1} " +
                 "waitForPlace={6}",
                 due.Count, released, present, failed, waiting, nowUT, placeTaken);
-            if (placeTaken == due.Count)
+            if (placeTaken + failed == due.Count)
                 ParsekLog.InfoRateLimited(RewindVesselHold.Tag, "release-pass-place-taken|" + placeTaken.ToString(ic), summary);
             else
                 ParsekLog.Info(RewindVesselHold.Tag, summary);
@@ -370,7 +409,8 @@ namespace Parsek
             HashSet<string> rescued = CollectRescuedByUT(ledgerActions, nowUT);
             HoldForLaterUses(nowUT, ledgerActions, rescued, world, isDamagedShip, heldForNextUse, nextUseOf);
             return ReleaseDueRescuePods(nowUT, rescued.Contains, prepare, spawn,
-                hold => IsHeldVesselInWorld(hold?.Entry, world), waitsForParts, isDamagedShip, onStands,
+                hold => IsHeldVesselInWorld(hold?.Entry, world)
+                    || (IsUnusedShip(hold) && IsPutBackAlready(hold.Entry.LaunchGuid, world)), waitsForParts, isDamagedShip, onStands,
                 waitsForPlace);
         }
 
@@ -512,6 +552,25 @@ namespace Parsek
                     return true;
                 if (entry.Pid != 0u && world[i].pid == entry.Pid
                     && !(heldGuidKnown && worldGuidKnown))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Does the held ship stand in <paramref name="world"/> under another identity: put back from it by the
+        /// end of a flight, or the ship it was itself put back from? A ship would wait for its own copy for ever.
+        /// </summary>
+        internal static bool IsPutBackAlready(string heldGuid, IReadOnlyList<(uint pid, string guid)> world)
+        {
+            string held = VesselLaunchIdentity.NormalizeGuid(heldGuid);
+            if (held == null || world == null) return false;
+            string from = VesselLaunchIdentity.PutBackFromGuid(heldGuid);
+            for (int i = 0; i < world.Count; i++)
+            {
+                string other = VesselLaunchIdentity.NormalizeGuid(world[i].guid);
+                if (other != null && (string.Equals(other, from, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(VesselLaunchIdentity.PutBackFromGuid(world[i].guid), held, StringComparison.OrdinalIgnoreCase)))
                     return true;
             }
             return false;
@@ -810,6 +869,14 @@ namespace Parsek
             return result;
         }
 
+        // A ship on its launch site has only the time of its last loaded frame there, which says nothing.
+        private static bool IsMadeAfter(ConfigNode ship, double ut)
+        {
+            double made = UnrecordedWorldVessels.ResolveCreationUT(
+                CapturedWorldVessel.FromVesselNode(ship, isGhost: false), out UnrecordedWorldVessels.CreationBasis basis);
+            return basis == UnrecordedWorldVessels.CreationBasis.LaunchTime && made > ut + UnrecordedWorldVessels.EpsilonSeconds;
+        }
+
         // A carried hold needs its pickup still ahead of the landed clock and its pod absent
         // from the landed world (a pod the world has is left to the recompute, or stays live).
         private static bool IsCarriedRescueHold(
@@ -818,6 +885,8 @@ namespace Parsek
             if (!IsRescueHold(hold) || hold.Entry.Pid == 0u) return false;
             if (world != null && IsHeldVesselInWorld(hold.Entry, world)) return false;
             if (double.IsNaN(landingUT) || double.IsInfinity(landingUT)) return true;
+            // A ship made after the landing is no ship of that world, as for one that stood in the world.
+            if (IsUnusedShip(hold) && IsMadeAfter(hold.Snapshot, landingUT)) return false;
             // One that waits for its place has a date in the past and is still owed.
             return hold.WaitsForPlace || hold.Entry.FirstClaimUT > landingUT;
         }

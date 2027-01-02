@@ -23,10 +23,17 @@ namespace Parsek.Tests
             ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             RewindVesselHold.ResetForTesting();
+            SpawnPlaceWait.ResetForTesting();
+            SpawnPlaceWait.RealTimeOverrideForTesting = () => now;
+            SpawnPlaceWait.VesselCountOverrideForTesting = () => vessels;
         }
+
+        private float now = 100f;
+        private int vessels = 7;
 
         public void Dispose()
         {
+            SpawnPlaceWait.ResetForTesting();
             RewindVesselHold.ResetForTesting();
             ParsekLog.ResetTestOverrides();
         }
@@ -161,8 +168,11 @@ namespace Parsek.Tests
             Assert.Equal(0, RewindVesselHold.ReleaseDueRescuePods(400, n => false, null, (h, left) => 0u));
             Assert.Same(hold, Assert.Single(RewindVesselHold.Holds));
             Assert.Contains(logLines, l => l.Contains("[WARN]") && l.Contains("could not be put back, its hold stays"));
-            // Not every frame again.
-            Assert.False(RewindVesselHold.HasDueRescuePod(RewindVesselHold.Holds, 401));
+            // Tried again, but not every frame.
+            Assert.True(RewindVesselHold.HasDueRescuePod(RewindVesselHold.Holds, 401));
+            Assert.False(RewindVesselHold.HasDueHoldNotYetAsked(RewindVesselHold.Holds, 401));
+            Assert.Equal(1, RewindVesselHold.ReleaseDueRescuePods(405, n => false, null, (h, left) => Pid));
+            Assert.Empty(RewindVesselHold.Holds);
         }
 
         // ---- a rewind or a load while it waits ----
@@ -202,6 +212,116 @@ namespace Parsek.Tests
             Assert.Empty(RewindVesselHold.MergeRescueHoldsFromSave(new List<RewindVesselHold.Hold> { waiting }, null));
         }
 
+        // ---- one ship, not two: the hold and the end of the ship's own recording ----
+
+        private static Recording OwnFlight(uint pid = Pid, string guid = Guid)
+        {
+            var rec = new Recording
+            {
+                RecordingId = "rec-own", VesselName = "Base Alpha", VesselPersistentId = pid, RecordedVesselGuid = guid,
+                ExplicitStartUT = 50, ExplicitEndUT = 150, TerminalStateValue = TerminalState.Landed,
+                VesselSnapshot = Ship(), PlaybackEnabled = true,
+                Points = new List<TrajectoryPoint>
+                    { new TrajectoryPoint { ut = 50, bodyName = "Kerbin" }, new TrajectoryPoint { ut = 150, bodyName = "Kerbin" } },
+            };
+            RecordingStore.AddRecordingWithTreeForTesting(rec);
+            return rec;
+        }
+
+        private static (bool needsSpawn, string reason) EndSpawn(Recording rec)
+            => GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(rec, false, null, false, nowUT: 400);
+
+        [Theory]
+        [InlineData(Pid, Guid)]                                // the ship as it was recorded
+        [InlineData(99u, "99999999999999999999999999999999")]  // as Parsek had put it back once
+        public void AShipNoFlightUses_ComesBackOnce_ByItsHoldOnly(uint heldPid, string heldGuid)
+        {
+            RecordingStore.ResetForTesting();
+            EffectiveState.ResetCachesForTesting();
+            VesselNameStore.ResetForTesting();
+            try
+            {
+                Recording rec = OwnFlight();
+                if (heldPid != Pid)
+                    VesselNameStore.AddLink(heldGuid, Guid, VesselIdentityLinkKind.Spawn, "test");
+                Assert.True(EndSpawn(rec).needsSpawn);
+                RewindVesselHold.Hold hold = Held(900, ReFlyInvokeHold.EvidenceFlies, null);
+                hold.Entry.Pid = heldPid;
+                hold.Entry.LaunchGuid = heldGuid;
+                RewindVesselHold.WaitForItsPlace(hold, 400);
+                RewindVesselHold.Replace(new List<RewindVesselHold.Hold> { hold }, "test");
+                Assert.Equal((false, GhostPlaybackLogic.HeldForPlaceSpawnReason), EndSpawn(rec));
+
+                bool taken = true;
+                int Pass() => RewindVesselHold.RunRescuePodReleasePass(400, false, null, new List<(uint pid, string guid)>(), null,
+                    (h, left) => 1234u, null, h => false, (h, pid) => ParsekScenario.NoteHeldShipStands(h, pid, 400),
+                    waitsForPlace: h => taken);
+                Assert.Equal(0, Pass());
+                Assert.False(EndSpawn(rec).needsSpawn);
+                taken = false;
+                Assert.Equal(1, Pass());
+                Assert.Empty(RewindVesselHold.Holds);
+                Assert.False(EndSpawn(rec).needsSpawn);
+                Assert.Equal(1234u, rec.SpawnedVesselPersistentId);
+            }
+            finally
+            {
+                RecordingStore.ResetForTesting();
+                EffectiveState.ResetCachesForTesting();
+                VesselNameStore.ResetForTesting();
+            }
+        }
+
+        // Mirror: a hold of another launch of the same craft, and a hold that waits for a flight, leave the
+        // recording's own end spawn alone.
+        [Fact]
+        public void AnotherLaunchesHold_DoesNotKeepTheShipAway()
+        {
+            RecordingStore.ResetForTesting();
+            EffectiveState.ResetCachesForTesting();
+            Recording rec = OwnFlight();
+            RewindVesselHold.Hold other = Held(900, ReFlyInvokeHold.EvidenceFlies, null);
+            other.Entry.LaunchGuid = "12121212121212121212121212121212";
+            RewindVesselHold.WaitForItsPlace(other, 400);
+            RewindVesselHold.Replace(new List<RewindVesselHold.Hold> { other, Held() }, "test");
+            Assert.True(EndSpawn(rec).needsSpawn);
+            Assert.Equal(0, ParsekScenario.NoteUnusedShipStands(other, 5u, 400));
+            Assert.Equal(0u, rec.SpawnedVesselPersistentId);
+            RecordingStore.ResetForTesting();
+            EffectiveState.ResetCachesForTesting();
+        }
+
+        [Fact]
+        public void AShipThatStandsUnderAnotherIdentityAlready_DoesNotWaitForItself()
+        {
+            const string putBack = "99999999999999999999999999999999";
+            VesselNameStore.ResetForTesting();
+            VesselNameStore.AddLink(putBack, Guid, VesselIdentityLinkKind.Spawn, "test");
+            try
+            {
+                List<(uint pid, string guid)> World(string g) => new List<(uint pid, string guid)> { (99u, g) };
+                Assert.True(RewindVesselHold.IsPutBackAlready(Guid, World(putBack)));
+                Assert.True(RewindVesselHold.IsPutBackAlready(putBack, World(Guid)));
+                Assert.False(RewindVesselHold.IsPutBackAlready(Guid, World("12121212121212121212121212121212")));
+                Assert.False(RewindVesselHold.IsPutBackAlready(null, World(putBack)));
+            }
+            finally { VesselNameStore.ResetForTesting(); }
+        }
+
+        // ---- the release pass fails ----
+
+        [Fact]
+        public void APassThatFails_KeepsEveryDueShipForTheNextTry()
+        {
+            RewindVesselHold.Hold later = Held(900);
+            later.Entry.Pid = 5u;
+            RewindVesselHold.Replace(new List<RewindVesselHold.Hold> { Held(500), later }, "test");
+            Assert.Equal(1, RewindVesselHold.KeepDueHoldsWaiting(600));
+            Assert.Equal(2, RewindVesselHold.Holds.Count);
+            Assert.False(RewindVesselHold.HasDueHoldNotYetAsked(RewindVesselHold.Holds, 600));
+            Assert.False(later.WaitsForPlace);
+        }
+
         // ---- F5: chain tips ----
 
         [Fact]
@@ -213,15 +333,17 @@ namespace Parsek.Tests
             string ask = beside.Substring(beside.IndexOf(" AskPlace(", StringComparison.Ordinal));
             ask = ask.Substring(0, ask.IndexOf("\n        }", StringComparison.Ordinal));
             // Only a loaded blocker, or an end that is not on the ground, skips the ships that are not loaded.
-            Assert.Contains("if (loaded.overlap || !standing || body == null || double.IsNaN(worldPos.x))\n                return loaded;", ask);
+            Assert.Contains("if (loaded.overlap || !standing)\n                return loaded;", ask);
             Assert.Contains("return IsPlaceTaken(rec, body.Radius, lat, lon, notLoaded,", ask);
 
             string tips = Read("Ghost", "VesselGhoster.cs");
             int gather = tips.IndexOf("= VesselSpawner.ShipsNotLoadedAround(", StringComparison.Ordinal);
             int unloaded = tips.IndexOf("if (SpawnCollisionDetector.IsRecordedPlaceTaken(atLat, atLon, notLoaded,", StringComparison.Ordinal);
             Assert.True(gather >= 0 && gather < unloaded);
-            Assert.Equal(2, tips.Split(new[] { "surfaceReturn: VesselSpawner.IsSurfaceTerminal(tipRecording.TerminalStateValue)" },
-                StringSplitOptions.None).Length - 1);
+            // On the ground wreckage and kerbals count; off it every real ship does, by its orbit.
+            Assert.Contains("if (!VesselSpawner.IsSurfaceTerminal(tipRecording.TerminalStateValue))\n"
+                + "                            return SpawnCollisionDetector.CheckOverlapOffTheGround(pos,", tips);
+            Assert.Contains("candidateUT: candidateUT, surfaceReturn: true);", tips);
         }
 
         // ---- the live halves ask before they put anything back ----
@@ -236,9 +358,20 @@ namespace Parsek.Tests
             Assert.Contains("place.PutInto(BuildReleasedCopy(hold, currentUT))", release);
             string carried = Read("ParsekScenario.CarriedHolds.cs");
             int ask = carried.IndexOf("AskPlaceOfHeldShip(unused[i],", StringComparison.Ordinal);
+            int put = carried.IndexOf("if (!place.Waits\n                    && ReturnHeldShipToTheWorld(unused[i], place,", StringComparison.Ordinal);
             int wait = carried.IndexOf("RewindVesselHold.WaitForItsPlace(unused[i], cutoffUT);", StringComparison.Ordinal);
-            int put = carried.IndexOf("if (ReturnHeldShipToTheWorld(unused[i], place,", StringComparison.Ordinal);
-            Assert.True(ask >= 0 && ask < wait && wait < put);
+            Assert.True(ask >= 0 && ask < put && put < wait);
+        }
+
+        [Fact]
+        public void HeldShipsAreAskedByTheClock_AndAPassThatFailsKeepsThem()
+        {
+            string release = SourceScanText.ReadCode(System.IO.Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "Parsek", "Controllers", "ParsekScenario.RewindVesselHold.cs"));
+            Assert.Contains("&& !SpawnPlaceWait.IsDue(HeldShipsAskKey)) return;", release);
+            Assert.Contains("SpawnPlaceWait.NoteAsked(HeldShipsAskKey);", release);
+            Assert.DoesNotContain("frameCount", release);
+            Assert.Contains("RewindVesselHold.KeepDueHoldsWaiting(currentUT)", release);
         }
     }
 }

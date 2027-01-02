@@ -14,9 +14,9 @@ namespace Parsek
         /// (<see cref="ScanLiveCommittedFutureUses"/>), and returns the holds that stay, each with its
         /// first claim read again and the end spawns of its flights released. A ship no saved flight
         /// uses after <paramref name="cutoffUT"/> any more is put back into the world as a real ship;
-        /// one that cannot be put back keeps its hold, so its only copy is not lost. One whose place is
-        /// taken waits for it (<see cref="RewindVesselHold.WaitForItsPlace"/>): the ground beside it is not
-        /// read during a load, the release pass does that.
+        /// one that cannot be put back keeps its hold, so its only copy is not lost. That one, and one whose
+        /// place is taken, waits for the release pass to try again (<see cref="RewindVesselHold.WaitForItsPlace"/>):
+        /// the ground beside a ship is not read during a load.
         /// </summary>
         private static List<RewindVesselHold.Hold> RescanCarriedHolds(
             List<RewindVesselHold.Hold> carried, List<ProtoVessel> protoVessels, double cutoffUT, bool liveWorld,
@@ -56,19 +56,14 @@ namespace Parsek
             for (int i = 0; i < unused.Count; i++)
             {
                 HeldShipPlace place = AskPlaceOfHeldShip(unused[i], "held-ship-returned " + source, lookBeside: false);
-                if (place.Waits)
-                {
-                    RewindVesselHold.WaitForItsPlace(unused[i], cutoffUT);
-                    waiting++;
-                    unused[i].Carried = false;
-                    held.Add(unused[i]);
-                    continue;
-                }
-                if (ReturnHeldShipToTheWorld(unused[i], place, protoVessels, cutoffUT, liveWorld, source))
+                if (!place.Waits
+                    && ReturnHeldShipToTheWorld(unused[i], place, protoVessels, cutoffUT, liveWorld, source))
                 {
                     returned++;
                     continue;
                 }
+                if (place.Waits) waiting++;
+                RewindVesselHold.WaitForItsPlace(unused[i], cutoffUT);
                 unused[i].Carried = false;
                 held.Add(unused[i]);
             }
@@ -121,6 +116,14 @@ namespace Parsek
                         name => ReadCrewFact(roster, name, aboard.Contains(name), nowUT),
                         name => PreRewindWorldCapture.TryGetVesselKerbal(name, out ConfigNode _),
                         name => RewindVesselHold.FliesOnAnotherShipLater(name, hold, nowUT, crewRows, flights));
+                    if (copy.Vessel.TypeName == nameof(VesselType.EVA) && copy.StrippedCrew.Count > 0)
+                    {
+                        // A kerbal on foot is the ship: an empty suit is none, and he is not in two places.
+                        ParsekLog.Info(RewindVesselHold.Tag, string.Format(CultureInfo.InvariantCulture,
+                            "Held kerbal is not put back, he is elsewhere: pid={0} name='{1}' ({2}) source={3}",
+                            hold.Entry.Pid, hold.VesselName ?? "(unnamed)", copy.StrippedCrew[0].Value, source));
+                        return true;
+                    }
                     if (liveWorld)
                         ParsekFlight.Instance?.ReleaseRescuePodHold(hold.Entry.Pid, nowUT);
                     if (!CopyUnrecordedVessel(copy, roster, flightState, liveWorld, "held-ship-returned " + source))
@@ -132,13 +135,17 @@ namespace Parsek
                 reason = ex.GetType().Name + ": " + ex.Message;
             }
             if (reason == null)
+                NoteUnusedShipStands(hold, hold.Entry.Pid, nowUT);
+            if (reason == null)
                 ParsekLog.Info(RewindVesselHold.Tag, string.Format(CultureInfo.InvariantCulture,
                     "Held ship returned to the world, no saved flight uses it any more: pid={0} name='{1}' guid={2} source={3}",
                     hold.Entry.Pid, hold.VesselName ?? "(unnamed)", hold.Entry.LaunchGuid ?? "(none)", source));
             else
-                ParsekLog.Warn(RewindVesselHold.Tag, string.Format(CultureInfo.InvariantCulture,
-                    "Held ship not returned to the world, its hold stays: pid={0} name='{1}' reason={2} source={3}",
-                    hold.Entry.Pid, hold.VesselName ?? "(unnamed)", reason, source));
+                ParsekLog.WarnRateLimited(RewindVesselHold.Tag,
+                    "held-ship-not-returned|" + hold.Entry.Pid.ToString(CultureInfo.InvariantCulture) + "|" + reason,
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Held ship not returned to the world, its hold stays: pid={0} name='{1}' reason={2} source={3}",
+                        hold.Entry.Pid, hold.VesselName ?? "(unnamed)", reason, source), 60.0);
             return reason == null;
         }
 

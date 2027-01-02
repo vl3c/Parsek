@@ -175,7 +175,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ReleaseDue_AFailedSpawn_WarnsOnceAndDropsTheHold()
+        public void ReleaseDue_AFailedSpawn_WarnsAndKeepsTheHold_UntilATryWorks()
         {
             RewindVesselHold.Replace(new List<RewindVesselHold.Hold>
             {
@@ -183,8 +183,14 @@ namespace Parsek.Tests
             }, "test");
 
             Assert.Equal(0, RewindVesselHold.ReleaseDueRescuePods(600, n => true, null, (h, l) => 0u));
+            Assert.Equal(0, RewindVesselHold.ReleaseDueRescuePods(605, n => true, null, (h, l) => throw new InvalidOperationException("x")));
+            RewindVesselHold.Hold kept = Assert.Single(RewindVesselHold.Holds);
+            Assert.True(kept.WaitsForPlace);
+            Assert.False(RewindVesselHold.HasDueHoldNotYetAsked(RewindVesselHold.Holds, 605)); // the slow clock
+            Assert.Contains(logLines, l => l.Contains("[WARN]") && l.Contains("Rescue pod could not be put back, its hold stays"));
+
+            Assert.Equal(1, RewindVesselHold.ReleaseDueRescuePods(610, n => true, null, (h, l) => 77u));
             Assert.Empty(RewindVesselHold.Holds);
-            Assert.Contains(logLines, l => l.Contains("[WARN]") && l.Contains("Rescue pod release failed"));
         }
 
         // A pod with parts that are not installed keeps its hold and comes back once they are (S14-G1).

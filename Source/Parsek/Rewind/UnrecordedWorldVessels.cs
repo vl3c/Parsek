@@ -24,7 +24,7 @@ namespace Parsek
         internal const int DiscoveryStateVectorsBit = 8;
 
         // Absorbs serialization noise between a launch time and the landing UT.
-        private const double EpsilonSeconds = 1e-3;
+        internal const double EpsilonSeconds = 1e-3;
 
         private static readonly CultureInfo ic = CultureInfo.InvariantCulture;
 
@@ -62,8 +62,8 @@ namespace Parsek
             /// <summary>A kerbal on EVA whose kerbal the restored world has elsewhere (an empty EVA is no vessel).</summary>
             EvaKerbalElsewhere,
             /// <summary>A vessel on a surface (landed, splashed or on its launch site) whose spot a
-            /// vessel of the restored world holds: copying it there would put two vessels in one
-            /// place.</summary>
+            /// vessel of the restored world holds: it waits for its place
+            /// (<see cref="RewindVesselHold.HoldForItsPlace"/>).</summary>
             SpotOccupied,
         }
 
@@ -344,7 +344,7 @@ namespace Parsek
                 case CopyVerdict.AfterLanding: return "it came into being after the landing";
                 case CopyVerdict.PidInUse: return "its persistent id belongs to another vessel of the restored world";
                 case CopyVerdict.EvaKerbalElsewhere: return "a kerbal on EVA whose kerbal the restored world has elsewhere";
-                case CopyVerdict.SpotOccupied: return "it stands on the surface and a vessel of the restored world holds that spot";
+                case CopyVerdict.SpotOccupied: return "it waits for its place: a vessel of the restored world holds that spot";
                 default: return verdict.ToString();
             }
         }
@@ -513,9 +513,9 @@ namespace Parsek
         {
             internal CapturedWorldVessel Vessel;
             internal CopyVerdict Verdict;
-            /// <summary>For a BringBack: the kerbals taken out, with the reason.</summary>
+            /// <summary>For a BringBack or a SpotOccupied: the kerbals taken out, with the reason.</summary>
             internal readonly List<KeyValuePair<string, string>> StrippedCrew = new List<KeyValuePair<string, string>>();
-            /// <summary>For a BringBack: the kerbals added to the roster from the capture.</summary>
+            /// <summary>For those too: the kerbals added to the roster from the capture.</summary>
             internal readonly List<string> CreatedCrew = new List<string>();
             /// <summary>For a SpotOccupied: the vessel holding the spot, and how far.</summary>
             internal SurfacePresence? Blocker;
@@ -625,13 +625,23 @@ namespace Parsek
                     context, capturedPid, name ?? "", copiedPid);
         }
 
+        internal static void TakeOut(ConfigNode vessel, IReadOnlyList<KeyValuePair<string, string>> crew)
+        {
+            if (crew.Count == 0) return;
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < crew.Count; i++)
+                names.Add(crew[i].Key);
+            VesselSnapshotOps.RemoveSpecificCrewFromSnapshot(vessel, names);
+            FrozenCrewSnapshot.Drop(vessel, names.Contains);
+        }
+
         /// <summary>
         /// Pure apart from logging: decides every captured vessel
         /// (<see cref="ClassifyCapturedWorldVessel"/>), and for each BringBack each of its kerbals
         /// (<see cref="DecideCrewSeat"/>) through <paramref name="crewFactOf"/>, which sees the
         /// kerbals seated by earlier copies of the same pass as aboard. A surface copy (landed,
-        /// splashed or PRELAUNCH) whose spot a vessel of <paramref name="surfaceWorld"/> holds is
-        /// skipped (<see cref="FindSurfaceBlocker"/>); an earlier copy of the pass never holds a
+        /// splashed or PRELAUNCH) whose spot a vessel of <paramref name="surfaceWorld"/> holds waits for it
+        /// (<see cref="FindSurfaceBlocker"/>), unless that vessel is the ship itself; an earlier copy of the pass never holds a
         /// later one's spot, because every copy stood at its captured spot in the pre-rewind
         /// world beside the others. Logs one Info
         /// line per copied or skipped vessel (debris and untracked space objects Verbose: there
@@ -668,11 +678,21 @@ namespace Parsek
                 };
                 if (d.Verdict == CopyVerdict.BringBack)
                 {
-                    d.Blocker = FindSurfaceBlocker(v, surfaceWorld, bodyRadius, captured, out d.BlockerDistance);
-                    if (d.Blocker.HasValue)
+                    SurfacePresence? blocker = FindSurfaceBlocker(v, surfaceWorld, bodyRadius, captured, out double away);
+                    if (blocker.HasValue && VesselLaunchIdentity.NormalizeGuid(blocker.Value.Guid) is string there
+                        && string.Equals(there, VesselLaunchIdentity.NormalizeGuid(v.Guid), StringComparison.OrdinalIgnoreCase))
+                    {
+                        // Stock gave it another persistent id; it does not wait for itself.
+                        d.Verdict = CopyVerdict.InSave;
+                    }
+                    else if (blocker.HasValue)
+                    {
+                        d.Blocker = blocker;
+                        d.BlockerDistance = away;
                         d.Verdict = CopyVerdict.SpotOccupied;
+                    }
                 }
-                if (d.Verdict == CopyVerdict.BringBack)
+                if (d.Verdict == CopyVerdict.BringBack || d.Verdict == CopyVerdict.SpotOccupied)
                 {
                     var seatedHere = new List<string>();
                     DecideCopyCrew(d, crewFactOf, hasCapturedKerbal, seatedThisPass, seatedHere);
@@ -748,7 +768,7 @@ namespace Parsek
             CapturedWorldVessel v = d.Vessel;
             string line = string.Format(ic,
                 "Restored-world unrecorded vessel ({0}): {1} pid={2} guid={3} ('{4}') type={5} lct={6} landingUT={7}: {8}",
-                context, d.Verdict == CopyVerdict.BringBack ? "copy" : "skip", v.Pid, v.Guid ?? "<none>",
+                context, d.Verdict == CopyVerdict.BringBack ? "copy" : d.Verdict == CopyVerdict.SpotOccupied ? "hold" : "skip", v.Pid, v.Guid ?? "<none>",
                 v.Name ?? "<unnamed>", v.TypeName ?? "<none>", FormatCreation(v),
                 landingUT.ToString("F1", ic), CopyVerdictReason(d.Verdict));
             if (d.Verdict == CopyVerdict.UnknownCreation)
@@ -758,7 +778,7 @@ namespace Parsek
                     line += " (PRELAUNCH with no rollout row: its lct only bounds its creation from above)";
             }
             if (d.Verdict == CopyVerdict.SpotOccupied && d.Blocker.HasValue)
-                line += string.Format(ic, " (pid={0} '{1}' at {2}m; the vessel is not copied)",
+                line += string.Format(ic, " (pid={0} '{1}' at {2}m)",
                     d.Blocker.Value.Pid, d.Blocker.Value.Name ?? "<unnamed>", d.BlockerDistance.ToString("F1", ic));
             if (d.Verdict == CopyVerdict.Debris || d.Verdict == CopyVerdict.UntrackedSpaceObject
                 || d.Verdict == CopyVerdict.Ghost)
@@ -771,7 +791,7 @@ namespace Parsek
                 ParsekLog.Warn(Tag, line);
                 return;
             }
-            if (d.Verdict == CopyVerdict.BringBack)
+            if (d.Verdict == CopyVerdict.BringBack || d.Verdict == CopyVerdict.SpotOccupied)
                 line += string.Format(ic, " (crew={0} added={1} stripped={2})",
                     d.Vessel.Crew.Count, d.CreatedCrew.Count, d.StrippedCrew.Count);
             ParsekLog.Info(Tag, line);

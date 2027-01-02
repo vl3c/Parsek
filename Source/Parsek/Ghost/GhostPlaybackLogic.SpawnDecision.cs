@@ -356,10 +356,14 @@ namespace Parsek
         internal const string HeldForDamageSpawnReason =
             "the ship is held back until another flight's hit: the hold puts it back, not the end spawn";
 
+        internal const string HeldForPlaceSpawnReason =
+            "the ship is held back until its place is free: the hold puts it back, not the end spawn";
+
         /// <summary>
         /// Refuses the end spawn while the ship still waits for the last hit another flight does to it
         /// (<see cref="DamagedLaterAtUT"/>), or while a rewind's hold names it: that hold brings the ship
-        /// back at the same moment, so without this both would (flight recorder design 12.9.6). It passes
+        /// back at the same moment, so without this both would (flight recorder design 12.9.6); the same for a
+        /// hold that waits only for the ship's place. It passes
         /// by itself later, so a caller that latches one attempt asks this first. False with no clock.
         /// Separate from <see cref="TryRejectSpawnForTerminalAndSituation"/>, which the restored-world
         /// stale-copy pass reads as "never spawns".
@@ -372,6 +376,11 @@ namespace Parsek
             if (RewindVesselHold.HoldsDamagedShipOf(rec))
             {
                 reason = HeldForDamageSpawnReason;
+                return true;
+            }
+            if (RewindVesselHold.HoldsUnusedShipOf(rec))
+            {
+                reason = HeldForPlaceSpawnReason;
                 return true;
             }
             double hitUT = DamagedLaterAtUT(rec);

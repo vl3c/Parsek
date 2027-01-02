@@ -748,15 +748,15 @@ namespace Parsek
         /// not yet the landing world's), before the game's vessel list exists, and in FLIGHT
         /// until the flight globals are ready. Cheap when nothing is due. A ship held for later damage
         /// comes back the same way, without the parts it lost up to now, and its recording then knows
-        /// its ship stands (<see cref="NoteDamagedShipStands"/>). A ship whose place is taken is put beside it
+        /// its ship stands (<see cref="NoteHeldShipStands"/>). A ship whose place is taken is put beside it
         /// or waits (<see cref="VesselSpawner.AskHeldShipPlace"/>); while every due one waits, they are asked
-        /// about once a second.
+        /// again every few seconds (<see cref="SpawnPlaceWait"/>).
         /// </summary>
         private static void ReleaseDueRescuePods(double currentUT)
         {
             if (!RewindVesselHold.HasDueRescuePod(RewindVesselHold.Holds, currentUT)) return;
             if (!RewindVesselHold.HasDueHoldNotYetAsked(RewindVesselHold.Holds, currentUT)
-                && ReadFrameCountCore() % HeldPlaceAskFrames != 0) return;
+                && !SpawnPlaceWait.IsDue(HeldShipsAskKey)) return;
             // A Warp to Real has moved the clock here and puts the player beside the ship in the next frame.
             if (TimeJumpManager.HasPendingPlacement) return;
             List<ProtoVessel> protoVessels = HighLogic.CurrentGame?.flightState?.protoVessels;
@@ -764,6 +764,7 @@ namespace Parsek
             if (HighLogic.LoadedSceneIsFlight && !ReadFlightGlobalsReadyCore()) return;
             // Where the ship asked about last goes; the pass asks and then puts it back, one at a time.
             HeldShipPlace place = default;
+            SpawnPlaceWait.NoteAsked(HeldShipsAskKey);
             try
             {
                 ExtendDamageHoldsToTheLastHit();
@@ -780,26 +781,24 @@ namespace Parsek
                             place.PutInto(BuildReleasedCopy(hold, currentUT)), leftOut, preserveIdentity: true)),
                     VesselSpawner.HoldsRescuePodForMissingParts,
                     hold => DamagedShipOf(hold) != null,
-                    NoteDamagedShipStands,
+                    (hold, pid) => NoteHeldShipStands(hold, pid, currentUT),
                     (hold, takenOut) => ParsekFlight.Instance?.KeepRescuePodHold(hold.Entry.ToClaim(), takenOut),
                     hold => NextUseOfHeldShip(hold, hold.Entry.FirstClaimUT),
                     hold => (place = AskPlaceOfHeldShip(hold, "held-ship-release", lookBeside: true)).Waits);
             }
             catch (Exception ex)
             {
-                ParsekLog.Warn(RewindVesselHold.Tag,
-                    $"Rescue pod release threw {ex.GetType().Name}: {ex.Message}");
+                // Every due ship stays held and is asked again like one whose place is taken, not every frame.
+                int kept = RewindVesselHold.KeepDueHoldsWaiting(currentUT);
+                ParsekLog.WarnRateLimited(RewindVesselHold.Tag, "release-pass-threw|" + ex.GetType().Name,
+                    $"Rescue pod release threw {ex.GetType().Name}: {ex.Message}; {kept} held ship(s) wait for the next try", 60.0);
             }
         }
 
-        /// <summary>About a second at 50 frames a second.</summary>
-        private const int HeldPlaceAskFrames = 50;
-
-        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private static int ReadFrameCountCore() => UnityEngine.Time.frameCount;
+        private const string HeldShipsAskKey = "held-ships";
 
         /// <summary>Where the ship of <paramref name="hold"/> can stand now (<see cref="VesselSpawner.AskHeldShipPlace"/>).
-        /// A question that fails does not keep the ship out of the world.</summary>
+        /// A question that fails is no "free": the ship waits and is asked about again.</summary>
         private static HeldShipPlace AskPlaceOfHeldShip(RewindVesselHold.Hold hold, string site, bool lookBeside)
         {
             try
@@ -808,10 +807,12 @@ namespace Parsek
             }
             catch (Exception ex)
             {
-                ParsekLog.Warn(RewindVesselHold.Tag, string.Format(CultureInfo.InvariantCulture,
-                    "Place of held ship '{0}' pid={1} could not be asked for, it goes back as it stood: {2}: {3}",
-                    hold.VesselName ?? "(unnamed)", hold.Entry.Pid, ex.GetType().Name, ex.Message));
-                return default;
+                ParsekLog.WarnRateLimited(RewindVesselHold.Tag,
+                    "held-place-threw|" + hold.Entry.Pid.ToString(CultureInfo.InvariantCulture),
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Place of held ship '{0}' pid={1} could not be asked for, it waits: {2}: {3}",
+                        hold.VesselName ?? "(unnamed)", hold.Entry.Pid, ex.GetType().Name, ex.Message), 60.0);
+                return new HeldShipPlace { Taken = true, Waits = true, Blocker = "(asking threw)" };
             }
         }
 
@@ -891,13 +892,43 @@ namespace Parsek
         /// moment, and its search for the ship by pid misses one that carries another pid than the
         /// recorded (a ship Parsek had put back before).
         /// </summary>
-        internal static void NoteDamagedShipStands(RewindVesselHold.Hold hold, uint pid)
+        internal static void NoteHeldShipStands(RewindVesselHold.Hold hold, uint pid, double nowUT)
         {
+            if (RewindVesselHold.IsUnusedShip(hold))
+            {
+                NoteUnusedShipStands(hold, pid, nowUT);
+                return;
+            }
             Recording ship = DamagedShipOf(hold);
             bool stamped = VesselGhoster.MarkChainTipRecordingSpawned(ship, pid, "damaged ship release");
             ParsekLog.Info(RewindVesselHold.Tag, string.Format(CultureInfo.InvariantCulture,
                 "Damaged ship stands, its recording's end spawn is settled: rec={0} pid={1} stamped={2}",
                 ship?.RecordingId ?? "(none)", pid, stamped));
+        }
+
+        /// <summary>
+        /// The same for a ship no flight uses, which names no recording: every saved flight of it that is over
+        /// by <paramref name="nowUT"/> and would still put its ship back takes this one as its spawn. Left out,
+        /// the end of that flight would put a second one into the world (the search for the ship there misses
+        /// one under another pid). Returns how many took it.
+        /// </summary>
+        internal static int NoteUnusedShipStands(RewindVesselHold.Hold hold, uint pid, double nowUT)
+        {
+            int stamped = 0;
+            IReadOnlyList<Recording> flights = EffectiveState.ComputeERS();
+            for (int i = 0; flights != null && i < flights.Count; i++)
+            {
+                Recording rec = flights[i];
+                if (rec == null || rec.EndUT > nowUT || !RewindVesselHold.IsHoldOfTheShipOf(hold, rec)
+                    || !GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(rec, isActiveChainMember: false,
+                        treeContext: null, liveSameLaunchVesselPresent: false).needsSpawn
+                    || !VesselGhoster.MarkChainTipRecordingSpawned(rec, pid, "held ship returned"))
+                    continue;
+                stamped++;
+                ParsekLog.Info(RewindVesselHold.Tag, string.Format(CultureInfo.InvariantCulture,
+                    "Held ship stands again, its recording's end spawn is settled: rec={0} pid={1}", rec.RecordingId, pid));
+            }
+            return stamped;
         }
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
