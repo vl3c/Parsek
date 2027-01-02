@@ -54,9 +54,11 @@ namespace Parsek
         /// <summary>
         /// The hold of a ship that waits for its place, or could not be put back: one no flight uses
         /// (<see cref="IsUnusedShip"/>), due at once, so the release pass puts it back as soon as
-        /// it can. Without the kerbals the decision took out: history moved them on.
+        /// it can. Without the kerbals the decision took out: history moved them on. What stood beside it in
+        /// <paramref name="captured"/>, the world before the rewind, is noted with it.
         /// </summary>
-        internal static Hold HoldForItsPlace(UnrecordedWorldVessels.CopyDecision d, double landingUT)
+        internal static Hold HoldForItsPlace(
+            UnrecordedWorldVessels.CopyDecision d, double landingUT, IReadOnlyList<CapturedWorldVessel> captured)
         {
             ConfigNode copy = d.Vessel.Node.CreateCopy();
             UnrecordedWorldVessels.TakeOut(copy, d.StrippedCrew);
@@ -65,6 +67,7 @@ namespace Parsek
                 Entry = new ReFlyHoldEntry { Pid = d.Vessel.Pid, LaunchGuid = d.Vessel.Guid },
                 VesselName = d.Vessel.Name, Snapshot = copy, HeldAtUT = landingUT,
             };
+            NoteBesideLive(hold, captured, landingUT);
             WaitForItsPlace(hold, landingUT);
             return hold;
         }

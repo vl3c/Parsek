@@ -521,6 +521,9 @@ namespace Parsek
             claimsReleased = 0;
             var held = new List<RewindVesselHold.Hold>();
             if (entries == null) return held;
+            // Read before the first one is taken out: two held ships that stood side by side note each other.
+            List<CapturedWorldVessel> world = entries.Count == 0 ? null
+                : RewindVesselHold.WorldOrNull(() => RewindVesselHold.ReadSavedWorld(protoVessels));
             for (int m = 0; m < entries.Count; m++)
             {
                 ReFlyHoldEntry entry = entries[m];
@@ -565,6 +568,7 @@ namespace Parsek
                     Snapshot = snapshot,
                     HeldAtUT = heldAtUT,
                 };
+                RewindVesselHold.NoteBesideLive(hold, world, heldAtUT);
                 // A damaged ship is put back by the hold, which then stamps this claim again: one left
                 // on the vessel taken out here would read as that vessel's death.
                 Recording damagedShip = DamagedShipOf(hold);

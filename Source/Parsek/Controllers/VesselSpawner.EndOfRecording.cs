@@ -77,7 +77,7 @@ namespace Parsek
                     {
                         Vessel v = vessels[i];
                         if (v == null) continue;
-                        if (v.persistentId == excludePid || ChainTipStaleVessel.IsLeaving(v.persistentId)) continue;
+                        if (v.persistentId == excludePid || NotInTheWay.Has(v.persistentId)) continue;
                         if (!includeLoadedVessels && v.loaded) { skippedLoadedCount++; continue; }
                         if (v.mainBody != body) continue;
                         if (!(v.Landed || v.Splashed)) continue;
@@ -95,7 +95,7 @@ namespace Parsek
                     {
                         ProtoVessel pv = protoVessels[i];
                         if (pv == null) continue;
-                        if (pv.persistentId == excludePid || ChainTipStaleVessel.IsLeaving(pv.persistentId)) continue;
+                        if (pv.persistentId == excludePid || NotInTheWay.Has(pv.persistentId)) continue;
                         // Skip protos already represented by a loaded Vessel (counted above).
                         if (pv.vesselRef != null && pv.vesselRef.loaded) continue;
                         if (GhostMapPresence.IsGhostOrDroneVessel(pv.persistentId)) continue;

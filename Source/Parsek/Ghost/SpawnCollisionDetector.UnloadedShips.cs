@@ -230,7 +230,7 @@ namespace Parsek
             List<UnloadedShip> ships, Vector3d around, double range, Vector3d centre, Quaternion attitude,
             bool stands, ProtoVessel pv, VesselType type, uint pid, string launchGuid, uint exemptVesselPid, Recording spawning)
         {
-            if (!((centre - around).magnitude < range) || ChainTipStaleVessel.IsLeaving(pid)) return;
+            if (!((centre - around).magnitude < range) || NotInTheWay.Has(pid)) return;
             bool exempt = exemptVesselPid != 0 && pid == exemptVesselPid
                     && !VesselSpawner.IsRelaunchOfParentShip(spawning, pid, launchGuid)
                 || VesselSpawner.IsKerbalsOwnShip(spawning, pid, launchGuid);

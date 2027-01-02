@@ -342,7 +342,7 @@ namespace Parsek.Tests
             Assert.Equal(UnrecordedWorldVessels.CopyVerdict.SpotOccupied, d.Verdict);
             Assert.Equal(new[] { "Val Kerman" }, d.CreatedCrew.ToArray());
 
-            RewindVesselHold.Hold hold = RewindVesselHold.HoldForItsPlace(d, T);
+            RewindVesselHold.Hold hold = RewindVesselHold.HoldForItsPlace(d, T, null);
             Assert.True(RewindVesselHold.IsUnusedShip(hold) && hold.WaitsForPlace);
             Assert.True(RewindVesselHold.IsRescuePodDue(hold, T));
             Assert.Equal((30u, GuidA), (hold.Entry.Pid, hold.Entry.LaunchGuid));
@@ -381,7 +381,7 @@ namespace Parsek.Tests
             Assert.Equal(UnrecordedWorldVessels.CopyVerdict.SpotOccupied, d.Verdict);
             Assert.Equal(12.0, d.BlockerDistance);
             Assert.Contains(logLines, l => l.Contains("hold pid=30") && l.Contains("(pid=99 'Station' at 12.0m)"));
-            Assert.True(RewindVesselHold.HoldForItsPlace(d, T).WaitsForPlace);
+            Assert.True(RewindVesselHold.HoldForItsPlace(d, T, null).WaitsForPlace);
 
             Assert.Equal(UnrecordedWorldVessels.CopyVerdict.BringBack, OrbitDecision(InOrbit(30, GuidA), v => null).Verdict);
             // It is there already, under another number: it does not wait for itself.
@@ -438,7 +438,7 @@ namespace Parsek.Tests
         public void Wiring_AShipThatWaitsOrCouldNotBePutBack_IsAddedToTheHolds()
         {
             string code = FarWatchMunFixTests.Read("Controllers/ParsekScenario.UnrecordedWorldVessels.cs");
-            Assert.Contains("waiting.Add(RewindVesselHold.HoldForItsPlace(d, landingUT));", code);
+            Assert.Contains("waiting.Add(RewindVesselHold.HoldForItsPlace(d, landingUT, captured));", code);
             Assert.Contains("RewindVesselHold.AddHolds(waiting,", code);
         }
 

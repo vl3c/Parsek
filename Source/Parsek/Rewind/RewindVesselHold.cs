@@ -64,6 +64,9 @@ namespace Parsek
             /// <summary>Not saved: brought over a load (<see cref="CarryHolds"/>) and not yet checked
             /// against the saved flights.</summary>
             public bool Carried;
+            /// <summary>The ships that stood or flew near it in the world it was taken out of (<see cref="NoteBeside"/>):
+            /// no obstacle for it while they have not moved. Empty in a hold of an older build.</summary>
+            public List<CapturedWorldVessel> Beside = new List<CapturedWorldVessel>();
         }
 
         private static readonly List<Hold> holds = new List<Hold>();
@@ -155,6 +158,8 @@ namespace Parsek
         {
             holds.Clear();
             revertLaunches.Clear();
+            BodyRadiusForTesting = null;
+            WorldNowForTesting = null;
         }
 
         /// <summary>
@@ -742,6 +747,7 @@ namespace Parsek
                 ConfigNode snap = holdNode.AddNode(SnapshotNodeName);
                 h.Snapshot.CopyTo(snap);
             }
+            SaveBeside(holdNode, h);
             return holdNode;
         }
 
@@ -771,6 +777,7 @@ namespace Parsek
                     HeldAtUT = heldAtUT,
                     InLandedSave = nodes[i].GetValue(LandedSaveHoldKey) == "True",
                     WaitsForPlace = nodes[i].GetValue(WaitsForPlaceKey) == "True",
+                    Beside = LoadBeside(nodes[i]),
                 });
             }
             return result;

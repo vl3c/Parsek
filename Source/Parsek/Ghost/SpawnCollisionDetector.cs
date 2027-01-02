@@ -1392,7 +1392,7 @@ namespace Parsek
                     nonPartHits++;
                     continue;
                 }
-                if (ChainTipStaleVessel.IsLeaving(other.persistentId))
+                if (NotInTheWay.Has(other.persistentId))
                 {
                     filteredHits++;
                     continue;

@@ -3395,7 +3395,7 @@ namespace Parsek
                     notLive++;
                     continue;
                 }
-                AddReFlyInvokeHold(entry, "refly-invoke-hold", nowUT);
+                AddReFlyInvokeHold(entry, "refly-invoke-hold", nowUT, takenOutNow: true);
                 held.Add(entry);
             }
 
@@ -3406,14 +3406,15 @@ namespace Parsek
             return held;
         }
 
-        private void AddReFlyInvokeHold(ReFlyHoldEntry entry, string logContext, double nowUT)
+        private void AddReFlyInvokeHold(ReFlyHoldEntry entry, string logContext, double nowUT, bool takenOutNow = false)
         {
             host.reFlyInvokeHolds[entry.Pid] = entry.ToClaim();
             // This map ends with the scene and the session marker's list with the merge; the ship is
             // out of the world until its later flight (todo MERGED-REFLY-LOSES-HELD-SHIPS).
             VesselGhoster.GhostedVesselInfo info = host.vesselGhoster.GetGhostedInfo(entry.Pid);
             RewindVesselHold.KeepShipTakenFromTheWorld(
-                entry, info?.vesselName, info?.snapshot, nowUT, logContext, VesselSpawner.SeatWhoFlewInAHold);
+                entry, info?.vesselName, info?.snapshot, nowUT, logContext, VesselSpawner.SeatWhoFlewInAHold,
+                takenOutNow ? RewindVesselHold.ReadWorldNow : (Func<List<CapturedWorldVessel>>)null);
             for (int r = 0; r < entry.FlyingRecordingIds.Count; r++)
                 ReleaseClaim(FindTipRecordingById(entry.FlyingRecordingIds[r]), entry.FlyingRecordingIds[r]);
             // Held for later damage: the hold puts the ship back and stamps this claim again

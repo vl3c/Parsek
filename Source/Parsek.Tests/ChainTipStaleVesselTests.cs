@@ -1066,10 +1066,10 @@ namespace Parsek.Tests
             Assert.Equal(1, Count("VesselSpawner.EndOfRecording.cs", "if (ChainTipStaleVessel.StopAtFreePlace(rec)) return;"));
             Assert.Equal(1, Count("VesselSpawner.Respawn.cs", "ChainTipStaleVessel.StopAtFreePlace(rec)"));
             Assert.Equal(1, Count("ParsekKSC.cs", "if (placeAsked && ChainTipStaleVessel.StopAtFreePlace(rec))"));
-            Assert.Equal(2, Count("VesselSpawner.EndOfRecording.cs", "ChainTipStaleVessel.IsLeaving("));
-            Assert.Equal(1, Count("SpawnCollisionDetector.cs", "ChainTipStaleVessel.IsLeaving("));
-            Assert.Equal(1, Count("SpawnCollisionDetector.UnloadedShips.cs", "ChainTipStaleVessel.IsLeaving("));
-            Assert.Equal(2, Count("SpawnCollisionDetector.OrbitClearance.cs", "ChainTipStaleVessel.IsLeaving("));
+            Assert.Equal(2, Count("VesselSpawner.EndOfRecording.cs", "NotInTheWay.Has("));
+            Assert.Equal(1, Count("SpawnCollisionDetector.cs", "NotInTheWay.Has("));
+            Assert.Equal(1, Count("SpawnCollisionDetector.UnloadedShips.cs", "NotInTheWay.Has("));
+            Assert.Equal(2, Count("SpawnCollisionDetector.OrbitClearance.cs", "NotInTheWay.Has("));
         }
 
         #endregion

@@ -408,7 +408,8 @@ namespace Parsek
                         : NextUseOfChainShip(pid, launchGuid, info.snapshot, claim.FirstClaimUT, currentUT),
                     Evidence = RewindVesselHold.EvidenceChain,
                 },
-                info.vesselName, info.snapshot, currentUT, "flight-chain-feed", VesselSpawner.SeatWhoFlewInAHold);
+                info.vesselName, info.snapshot, currentUT, "flight-chain-feed", VesselSpawner.SeatWhoFlewInAHold,
+                RewindVesselHold.ReadWorldNow);
         }
 
         // A chain names the first use of the ship only. When that is over and the ship stood in the world all

@@ -771,7 +771,7 @@ namespace Parsek
                 for (int k = 0; k < d.CreatedCrew.Count; k++)
                     if (CreateKerbalFromCapture(roster, d.CreatedCrew[k], context))
                         roster[d.CreatedCrew[k]].rosterStatus = ProtoCrewMember.RosterStatus.Available;
-                waiting.Add(RewindVesselHold.HoldForItsPlace(d, landingUT));
+                waiting.Add(RewindVesselHold.HoldForItsPlace(d, landingUT, captured));
             }
             RewindVesselHold.AddHolds(waiting, "unrecorded-waits-for-place " + context);
             ParsekLog.Info(UnrecordedWorldVessels.Tag, FormatCopySummary(plan, copied, failed, landingUT, context));

@@ -106,12 +106,44 @@ namespace Parsek
                 standIn.TerminalStateValue = TerminalState.Orbiting;
                 standIn.TreeId = ship?.TreeId;
             }
+            double ut = Planetarium.GetUniversalTime();
+            HashSet<uint> beside = RewindVesselHold.StillBesideNow(hold, ut);
+            Recording recorded = ship ?? RecordingThatLeftTheCopyThere(hold, copy, EffectiveState.ComputeERS(),
+                copy.BodyIndex >= 0 && copy.BodyIndex < FlightGlobals.Bodies.Count ? FlightGlobals.Bodies[copy.BodyIndex] : null);
             string pid = hold.Entry.Pid.ToString(CultureInfo.InvariantCulture);
             return AskCopyPlace(hold.Snapshot, copy,
-                StandsInCopy(copy) && ship != null && IsSurfaceTerminal(ship.TerminalStateValue) ? ship : standIn, standIn,
-                "held-" + pid, string.Format(CultureInfo.InvariantCulture, "held ship '{0}' pid={1} guid={2} rec={3}",
+                StandsInCopy(copy) && recorded != null && IsSurfaceTerminal(recorded.TerminalStateValue) ? recorded : standIn,
+                standIn, "held-" + pid, string.Format(CultureInfo.InvariantCulture, "held ship '{0}' pid={1} guid={2} rec={3}",
                     hold.VesselName ?? "(unnamed)", pid, hold.Entry.LaunchGuid ?? "(none)", hold.Entry.RecordingId ?? "(none)"),
-                site, lookBeside);
+                site, lookBeside, beside);
+        }
+
+        private static Recording RecordingThatLeftTheCopyThere(
+            RewindVesselHold.Hold hold, CapturedWorldVessel copy, IReadOnlyList<Recording> recordings, CelestialBody body)
+            => body == null ? null
+                : RecordingThatLeftTheCopyThere(hold, copy, recordings, body.name, body.Radius);
+
+        /// <summary>
+        /// The last recording that ended where the held ship's copy stands, so what it was recorded beside (its
+        /// own debris, its kerbals, the ships of its base) is no obstacle there. Null when it was moved since,
+        /// does not stand, or was never recorded. Pure.
+        /// </summary>
+        internal static Recording RecordingThatLeftTheCopyThere(
+            RewindVesselHold.Hold hold, CapturedWorldVessel copy, IReadOnlyList<Recording> recordings,
+            string bodyName, double bodyRadius)
+        {
+            Recording last = null;
+            for (int i = 0; StandsInCopy(copy) && recordings != null && i < recordings.Count; i++)
+            {
+                Recording rec = recordings[i];
+                if (rec != null && IsSurfaceTerminal(rec.TerminalStateValue) && (last == null || rec.EndUT > last.EndUT)
+                    && VesselLaunchIdentity.LiveVesselIsShipOfRecording(rec, hold.Entry.Pid, hold.Entry.LaunchGuid)
+                    && CoexistingTreeSiblingSpawn.SiblingDisplacementMeters(
+                        rec, bodyName, copy.Latitude, copy.Longitude, bodyRadius)
+                        <= CoexistingTreeSiblingSpawn.PlacementToleranceMeters)
+                    last = rec;
+            }
+            return last;
         }
 
         /// <summary>
@@ -151,11 +183,12 @@ namespace Parsek
         /// of every real ship (<see cref="AskPlace"/>), else the level spot beside it a ship that comes back
         /// gets (<see cref="TryResolveSpotForTakenPlace"/>), or, in orbit or in the air, a little along its own
         /// orbit, else it waits. A place that cannot be read is not free: the ship waits, named once in the log.
-        /// <paramref name="asker"/> carries what the ship was recorded beside.
+        /// <paramref name="asker"/> carries what the ship was recorded beside, <paramref name="beside"/> what stood
+        /// beside it in the world it was taken from and still does: no obstacle at its own place, one at any other.
         /// </summary>
         private static HeldShipPlace AskCopyPlace(
             ConfigNode snapshot, CapturedWorldVessel copy, Recording asker, Recording standIn,
-            string key, string shipText, string site, bool lookBeside)
+            string key, string shipText, string site, bool lookBeside, HashSet<uint> beside = null)
         {
             CultureInfo ic = CultureInfo.InvariantCulture;
             List<CelestialBody> bodies = FlightGlobals.Bodies;
@@ -164,55 +197,76 @@ namespace Parsek
             if (body == null)
                 return UnknownCopyPlace(key, shipText, string.Format(ic, "body index {0}", copy.BodyIndex));
             if (!StandsInCopy(copy))
-                return AskCopyOrbit(snapshot, body, asker, key, shipText, site);
+                return AskCopyOrbit(snapshot, body, asker, key, shipText, site, beside);
             if (double.IsNaN(copy.Latitude) || double.IsNaN(copy.Longitude)
                 || !double.TryParse(snapshot.GetValue("alt"), NumberStyles.Float, ic, out double alt) || double.IsNaN(alt))
                 return UnknownCopyPlace(key, shipText, "no latitude, longitude or altitude");
 
             double lat = copy.Latitude, lon = copy.Longitude;
             SpawnBox box = ResolveSpawnBox(standIn, snapshot, null, body, placedByOrbit: false);
-            var (taken, _, blocker, _) = AskPlace(
-                asker, body, snapshot, box, body.GetWorldSurfacePosition(lat, lon, alt), site);
+            var (taken, _, blocker, _) = NotInTheWay.Without(beside, () => AskPlace(
+                asker, body, snapshot, box, body.GetWorldSurfacePosition(lat, lon, alt), site));
             if (!taken)
                 return default;
 
             bool onSite = IsOnLaunchSite(body, lat, lon);
-            SurfaceSpawnPlace beside = default;
+            SurfaceSpawnPlace spot = default;
             bool found = lookBeside && !onSite && TryResolveSpotForTakenPlace(
-                standIn, -1, body, box, null, 0u, blocker, lat, lon, alt, out beside);
+                standIn, -1, body, box, null, 0u, blocker, lat, lon, alt, out spot);
             var place = new HeldShipPlace
             {
                 Taken = true,
                 Blocker = blocker,
-                Waits = HeldShipWaits(onSite, found, found && IsOnLaunchSite(body, beside.Spot.Latitude, beside.Spot.Longitude)),
+                Waits = HeldShipWaits(onSite, found, found && IsOnLaunchSite(body, spot.Spot.Latitude, spot.Spot.Longitude)),
             };
             if (!place.Waits)
             {
-                place.Latitude = beside.Spot.Latitude;
-                place.Longitude = beside.Spot.Longitude;
-                place.Altitude = beside.Altitude;
+                place.Latitude = spot.Spot.Latitude;
+                place.Longitude = spot.Spot.Longitude;
+                place.Altitude = spot.Altitude;
                 Quaternion? attitude = ResolveSurfaceRelativeSpawnRotation(standIn, snapshot, null);
-                if (beside.GroundTurn.HasValue && attitude.HasValue)
-                    place.Rotation = TurnWithGround(beside.GroundTurn, attitude.Value);
+                if (spot.GroundTurn.HasValue && attitude.HasValue)
+                    place.Rotation = TurnWithGround(spot.GroundTurn, attitude.Value);
             }
             LogCopyPlace(place, key, shipText, site, string.Format(ic, "lat={0:F6} lon={1:F6} taken by {2} onLaunchSite={3}{4}",
                 lat, lon, blocker ?? "(unknown)", onSite,
-                place.Waits ? "" : string.Format(ic, " {0:F1}m aside", beside.Spot.NudgeMeters)));
+                place.Waits ? "" : string.Format(ic, " {0:F1}m aside", spot.Spot.NudgeMeters)));
             return place;
+        }
+
+        /// <summary>
+        /// In orbit what flew beside the ship needs no air between the two, but it must not touch: the planet has
+        /// turned the ship since its copy was made, and its neighbour it has not. Pure.
+        /// </summary>
+        internal static OrbitSpawnClearanceResult ResolveClearanceBeside(
+            HashSet<uint> beside, Func<OrbitSpawnClearanceResult> ask, Func<bool> touchesAnything)
+        {
+            if (beside != null && beside.Count > 0)
+            {
+                OrbitSpawnClearanceResult without = NotInTheWay.Without(beside, ask);
+                if (without.CanSpawn && !without.StateChanged && !touchesAnything())
+                    return without;
+            }
+            return ask();
         }
 
         // A copy that does not stand is placed by its own orbit, at any distance (stock ProtoVessel.Load).
         private static HeldShipPlace AskCopyOrbit(
-            ConfigNode snapshot, CelestialBody body, Recording asker, string key, string shipText, string site)
+            ConfigNode snapshot, CelestialBody body, Recording asker, string key, string shipText, string site,
+            HashSet<uint> beside)
         {
             Orbit orbit = OrbitOfCopy(snapshot.GetNode("ORBIT"));
             string nonFinite = "no ORBIT node";
             if (orbit == null || OrbitReseed.HasNonFiniteOrbitElement(orbit, out nonFinite))
                 return UnknownCopyPlace(key, shipText, "orbit: " + nonFinite);
             SpawnBox box = ResolveSpawnBox(asker, snapshot, null, body, placedByOrbit: true);
-            OrbitSpawnClearanceResult clearance = SpawnCollisionDetector.ResolveOrbitSpawnClearance(
-                orbit, body, Planetarium.GetUniversalTime(), box, OrbitRouteCollisionPadding,
-                ResolveEndOfRecordingCollisionExemptPid(asker), asker, site, shipText);
+            double ut = Planetarium.GetUniversalTime();
+            uint exemptPid = ResolveEndOfRecordingCollisionExemptPid(asker);
+            OrbitSpawnClearanceResult Ask() => SpawnCollisionDetector.ResolveOrbitSpawnClearance(
+                orbit, body, ut, box, OrbitRouteCollisionPadding, exemptPid, asker, site, shipText);
+            OrbitSpawnClearanceResult clearance = ResolveClearanceBeside(beside, Ask,
+                () => SpawnCollisionDetector.CheckOverlapOffTheGround(
+                    orbit.getPositionAtUT(ut), box, 0f, exemptPid, asker, site, body, ut).overlap);
             if (clearance.CanSpawn && !clearance.StateChanged)
                 return default;
             var place = new HeldShipPlace

@@ -1340,6 +1340,12 @@ reason = "the unfinished-flight seal dialog"
 DialogLockActiveForTesting = "scoped: mirrors the seal dialog's input lock; LockInput sets it when the dialog opens and ClearLock clears it when the dialog closes"
 
 [[type]]
+name = "Parsek.NotInTheWay"
+reason = "ships a place check leaves out"
+[type.fields]
+beside = "scoped: what stood beside the held ship whose own place is asked about; set and restored inside one call of Without"
+
+[[type]]
 name = "Parsek.ChainTipStaleVessel"
 reason = "chain-tip stale vessel replacement"
 [type.fields]
