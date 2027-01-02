@@ -1238,7 +1238,8 @@ namespace Parsek
                 var e = storeEvents[i];
                 if (string.IsNullOrEmpty(e.recordingId)
                     || !attemptEventCutoffs.TryGetValue(e.recordingId, out double cutoffUT)
-                    || !(e.ut > cutoffUT))
+                    || !(e.ut > cutoffUT)
+                    || CommittedTreeRestoreAttempt.IsStoredBeforeAttempt(e))
                 {
                     continue;
                 }

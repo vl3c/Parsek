@@ -22,6 +22,11 @@ window count is one lower. A route that an older save linked keeps `Unlink` on t
 says the two cannot be linked again, and its note `Round-trip linked to 'X'` in both modes. `LogisticsLinkPicker` left the Basic
 close set, `link-picker` the Esc table, and the seam lost `op=picker`. The shared picker look went with its last user.
 
+SURFACE CHANGE 2027-01-01, a flag that is part of a ship (owner, 2027-01-01 21:58 Romania: "block that action in parsek if you
+can"; 3.14, todo G3-MAGNET-BOOTS-ON-HULLS): one screen message producer joins (3.14, **109** producers, was 108), no window,
+dialog, overlay or control. The stock `Take Down` and `Pick Up` buttons of such a flag do nothing but post `Flag not taken
+down: it is part of <ship>, and KSP would delete the whole ship with it` (`FlagPickUp.RefuseAsPartOfShip`), one per press.
+
 SURFACE CHANGE 2027-01-01, spacing in a route's details (owner, 3.6): a gap of two spaces between each cargo tick box
 and its text, and the line above `Runs every:` (then `Every:`) as far from it as that is from `Priority:`. No new control.
 
@@ -2490,9 +2495,9 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (108 producers)
+### 3.14 Screen messages (109 producers)
 
-The whole non-window notification budget, grouped by trigger class: 108 producing call sites of
+The whole non-window notification budget, grouped by trigger class: 109 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
 `TestCommands/` (the sink itself and one forwarding wrapper excluded). Full per-site table with
 exact text: research note appendix 2 (its 2026-09-11 reading, 95 producers). Eight have left
@@ -2565,6 +2570,7 @@ One has joined (108, 2026-12-27): a failed Re-Fly that closed a flight with no s
 One has joined (109, 2026-12-27): a failed Re-Fly that put the game back (`RewindInvoker.ReturnToGameBeforeReFly`).
 One has left (108, 2026-12-29): `Tree merged to timeline!` had two wordings; `Flight saved to the timeline.` is one.
 One has left (107, 2026-12-29): the dock line of a looped mission (`ParsekPlaybackPolicy`), with its class.
+One has joined (109, 2027-01-01, owner): the refused take-down of a flag that is part of a ship (`FlagPickUp.RefuseAsPartOfShip`).
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -2583,6 +2589,7 @@ One has left (107, 2026-12-29): the dock line of a looped mission (`ParsekPlayba
 | Recordings table | 4 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09), the refused Stash's with its button (2026-12-26) |
 | Spawning / proximity | 5 (`VesselSpawner` 3, `ParsekFlight` 2) | the missing-parts line waits for a settled scene (2026-12-23); the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast says the same in both modes since 2026-12-31, when Basic got the window; the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |
+| Stock flag refusal | 1 (`Ghost/FlagPickUp.cs`) | Take Down or Pick Up of a flag that is part of a ship, which stock would delete with it (2027-01-01); one message per press |
 | Teleport test mode | 2 (`CheatTeleportTestMode`) | a refused player teleport (one line naming why) and the outcome of the teleport replayed after the entry reload |
 | Claimed vessel leave | 1 (`ClaimedPlayerVesselLeave`) | posted at the Space Center after a flight load outside Re-Fly onto a claimed vessel left FLIGHT; names the vessel and the date it becomes flyable |
 | Crew | 1 (`CrewReservationManager`) | posted only when a reserved kerbal is actually swapped out of a seat |

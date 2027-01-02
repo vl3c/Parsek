@@ -17,7 +17,7 @@ namespace Parsek.Tests.LoopRules
     /// <c>modded-minor-planets</c> install), <c>forged-x25-NAME</c> (a flight of <see cref="ForgedFlights"/> in stock's planets 2.5
     /// times larger, <see cref="RescaledFlights"/>, the <c>modded-rescale</c> install), <c>forged-jnsq-NAME</c> (the same list in
     /// JNSQ's planets, and its flights between bodies stock does not have, the <c>modded-jnsq</c> install), the flights of
-    /// <see cref="ProbesToJool"/> and those of <see cref="RetouchedFlights"/>.
+    /// <see cref="ProbesToJool"/>, those of <see cref="RetouchedFlights"/> and <see cref="HomeFromMinmus"/>.
     /// A new flight in any list is a preset by its name alone.
     ///
     /// <para>The host save gets the flight's tree, its sidecars and its mission entry (loop off), all written by the product;
@@ -93,6 +93,8 @@ namespace Parsek.Tests.LoopRules
                 return OuterPlanetsFlights.Make(world, preset.Substring(OuterPlanetsPrefix.Length));
             if (IsProbesToJool(preset))
                 return ProbesToJool.Make(world, preset.Substring(Prefix.Length));
+            if (preset == Prefix + HomeFromMinmus.Name)
+                return HomeFromMinmus.Make(world);
             if (IsRetouched(preset))
                 return RetouchedFlights.Make(world, preset.Substring(Prefix.Length));
             if (preset.StartsWith(Prefix, StringComparison.Ordinal))
@@ -102,7 +104,7 @@ namespace Parsek.Tests.LoopRules
 
         /// <summary>The id of the preset's tree, without making the flight.</summary>
         internal static string TreeId(string preset) => IsOldLoop(preset) ? TreeId(FlightOf(preset)) : IsProbesToJool(preset) ? ProbesToJool.TreeId(preset.Substring(Prefix.Length))
-            : ForgeIds.TreeId(ForgedFlights.FromUT, (IsRescaled(preset) ? RescaledFlights.Get(RescaledName(preset)) : IsMinorPlanets(preset)
+            : preset == Prefix + HomeFromMinmus.Name ? HomeFromMinmus.TreeId : ForgeIds.TreeId(ForgedFlights.FromUT, (IsRescaled(preset) ? RescaledFlights.Get(RescaledName(preset)) : IsMinorPlanets(preset)
             ? MinorPlanetsFlights.Get(preset.Substring(MinorPlanetsPrefix.Length)) : IsOuterPlanets(preset)
             ? OuterPlanetsFlights.Get(preset.Substring(OuterPlanetsPrefix.Length)) : IsRetouched(preset)
             ? RetouchedFlights.Get(preset.Substring(Prefix.Length)) : ForgedFlights.Get(preset.Substring(Prefix.Length))).Stops());

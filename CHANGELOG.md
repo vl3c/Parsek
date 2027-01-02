@@ -34,6 +34,12 @@ Not released yet.
   Rewatch plays on to the last docking. (REWATCH-STOPS-BEFORE-THE-LATER-MISSIONS)
 - **Fuel you let out through a drain valve stays out after a rewind,** and replays show it coming
   out of the valve. (DRAINED-FUEL-BACK-AFTER-A-REWIND)
+- **G3 Magnet Boots is supported:** a replayed kerbal stands, walks, golfs, welds and jumps on the
+  ship's hull as he did. (G3-MAGNET-BOOTS-ON-HULLS)
+- **A replayed ship no longer leaves a kerbal alone in space:** it stays while anyone from its
+  flight is beside it. Counts for new flights. (QUIET-SHIP-LEAVES-KERBAL)
+- **Taking down a flag that has become part of a ship is refused,** because KSP would delete the
+  whole ship with it. A message says so. (G3-MAGNET-BOOTS-ON-HULLS)
 - **Warp to next... in a supply route's details** warps to just before its next run starts, so you
   can watch a run from start to end. (ROUTE-WARP-TO-NEXT-RUN)
 - **No more short stutter every 10 seconds while a very large ship is recorded.**
@@ -46,6 +52,8 @@ Not released yet.
   Routes you linked before keep taking turns until you press Unlink. (ROUTE-LINK-REMOVED)
 - **Parts a kerbal attaches or takes off your own ship show on replays when it happened,** not only
   when he boards, and no longer fly in from far away. (OWN-SHIP-CONSTRUCTION-SHOWS-LATE)
+- **A ship that waits on the pad or runway no longer stands inside your next rocket:** after a
+  rewind it is left out of the view until its time comes. (WAITING-SHIP-STANDS-IN-THE-NEXT-LAUNCH)
 - **A ship no longer goes missing after a rewind because you launched the same craft again later:**
   it stands where it was, also in a Mission Rewatch. (REWIND-STRIPS-AN-EARLIER-LAUNCH)
 - **A rewind in a long career starts without a freeze:** it could stand still for five seconds with
@@ -88,6 +96,10 @@ Not released yet.
   oldest at the top. After that it stays where you scroll it. (MISSIONS-OPENS-AT-NEWEST)
 - **One Logistics button while a supply route is offered:** "Open Logistics" and "Dismiss" take the
   place of the main window's "Logistics" button until you press one.
+- **A looped flight or supply run watched far away at time warp stays in the middle of the view:**
+  the camera stood beside it or jumped at the next launch. (FAR-WATCH-DRONE-OFF-AT-WARP)
+- **A watched supply run shows its end also when the next launch is held:** the camera stays at the
+  dock and counts down, where it was cut off at once. (WATCH-CUT-AT-A-HELD-LAUNCH)
 - **Smooth time warp with a landed base or miner while recording:** no more stutter, and recordings
   of a parked ship stay small. (WARP-STANDING-SHIP-POINT-PER-STEP)
 - **Radiators and lamps that switch back and forth nonstop no longer swell a recording:** the replay
@@ -104,6 +116,8 @@ Not released yet.
   drills can fill a supply route. (STOCKALIKE-MINING-EXTENSION)
 - **Real Spawn Control works at a station that later flights still use, and in Basic mode too:** its
   button is there within 200 m of any ghost. (WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION)
+- **Warp to Real leaves you where you are beside a big station** unless one of its parts is in the
+  way, open solar panels included. (WARP-TO-REAL-ROOM-LARGER-THAN-THE-STATION)
 - **Real Spawn Control says what Warp needs:** under 100 m and 1 m/s. A ship that never becomes
   real is listed with the reason.
 - **No recording starts by itself when SAS steadies your ship with RCS** after a load, a time warp
@@ -160,6 +174,8 @@ Not released yet.
   row stays selected. (MAP-GHOST-MADE-ANEW-AT-THE-END)
 - **A ship that waits for its next flight stays in view when you launch the same craft again,** and
   two waiting ships of one craft are both shown.
+- **The map no longer draws a second line beside the orbit of a ship on a long way home:** it stood
+  there when a coast of days ended in a burn. (MAP-BRIDGE-OVER-A-LONG-COAST)
 - **A waiting ship keeps its map icon and orbit when another launch of the same craft ends** its
   replay in the same flight. (MAP-STAND-IN-TAKEN-BY-ANOTHER-LAUNCH)
 - **The launch window that lists missing parts can now buy them,** above "Unable to Launch": every
@@ -182,8 +198,8 @@ Not released yet.
   every one; most missed a stop by up to 1,600 km. (TWO-STATIONS-OF-ONE-MOON)
 - **Loops and routes by two Kerbin stations and the Mun or Minmus** dock with every one, also when
   the orbits are tilted; they missed by up to 1,900 km. (LOOP-BACK-AT-ITS-START-AND-ON)
-- **Loops and supply routes to another planet meet stations on stretched orbits too,** and drift
-  over to them before the dock, not in a rush. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
+- **Loops and supply routes to another planet meet stations on stretched orbits too,** and the stop
+  after them, and drift over to each in good time. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **A looped ship that heads home right after leaving a tilted station** drifts gently back to its
   path; it raced up to 60 km sideways. (LOOP-SLIDES-HOME-FROM-A-TILTED-STATION-IN-SECONDS)
 - **The camera stays with a watched loop or supply run that passes over your own ship,** and at its
@@ -492,6 +508,8 @@ Not released yet.
   slightly stretched orbit. (LOOP-LEAVES-AN-OVAL-SECOND-STATION)
 - **A looped or supply ship no longer slides up to 17 km away right after it undocks** when you
   switched away beside the station and flew it on later. (MOON-TURN)
+- **A supply route or loop home from a moon's station docks again** also when stages fell off before
+  it began. It could dock 1,500 km beside. (ROUTE-STAGE-OF-THE-CLIMB-HOLDS-THE-LAUNCHES)
 - **A looped flight that burns for home soon after leaving a moon** no longer waits years to launch.
   (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
 - **A looped flight meets its moon again** when it dropped a stage close to it, the Mun on its way
@@ -503,11 +521,11 @@ Not released yet.
 - **A looped or supply ship bound for another planet docks with a station you nudge** while it is
   on its way there, if its stay there is short. (LOOP-MISSES-A-STATION-PUSHED-WHILE-ON-ITS-WAY)
 - **A looped or supply ship with stops near home (stations, Mun, Minmus) before another planet**
-  docks at each, tilted or not, and no longer jumps. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
+  docks at each, also on one orbit, and no longer jumps. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **A looped ship that goes up to a tilted station lifts off from its own pad,** not up to 750 m
   beside it. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **A looped or supply ship to another planet no longer stands or jumps at its planet's edge** after
-  stops near home, or for a dropped stage that still flies. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
+  stops near home or a pass of the Mun, or for a dropped stage. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **Supply routes fly like loops here too: they meet Ike at Duna and make a big burn far from any
   planet.** A ship under way at the update keeps its path. (ROUTES-KEEP-RULES-OF-1-0-6)
 - **A looped ship is no longer drawn beside the real ship you left in orbit** after the same flight.

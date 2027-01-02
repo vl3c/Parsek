@@ -31,6 +31,11 @@ namespace Parsek.Tests
         /// reads the vessel itself. Null leaves every vessel unread.</summary>
         internal Logistics.RouteFillUntilFullTests.World Vessels;
 
+        /// <summary>A one-stop lane whose station has room for a part of the cargo only. The game's delivery asks the origin for what
+        /// fits (RouteOrchestrator.PayOriginShare over the plan); with a stand-in for the delivery it asks for the recorded load
+        /// (PayForRecordedDelivery), so <see cref="Install"/> takes what fits here.</summary>
+        internal bool FillsUp;
+
         internal uint Pid(RouteEndpoint e) => ByRootPart.TryGetValue(e.RootPartUId, out uint now) ? now : e.VesselPersistentId;
 
         internal void Stage(uint pid, double amount, double max)
@@ -51,7 +56,7 @@ namespace Parsek.Tests
             RouteOrchestrator.OriginDebitApplierForTesting = (route, ut, e, due) =>
                 new RouteOrchestrator.OriginDebitOutcome
                 {
-                    ActualDebited = Take(Pid(route.Origin), due.Resources),
+                    ActualDebited = Take(Pid(route.Origin), FillsUp ? WhatFits(Pid(route.Stops.Single().Endpoint), due.Resources) : due.Resources),
                     OriginVesselPid = Pid(route.Origin),
                 };
             // At the stop the run is at; only a run with one stop ends there (RouteOrchestrator.EmitMultiStopWindow).
@@ -122,7 +127,7 @@ namespace Parsek.Tests
         private void Deliver(uint pid, Route route, double ut, string cycleId, int stop, bool completes)
         {
             DeliveryPlan plan = RouteDeliveryPlanner.PrepareDelivery(route, stop, new TankProbe(this, pid), null);
-            Assert.False(plan.IsPartial);
+            Assert.True(FillsUp || !plan.IsPartial);
             var written = new Dictionary<string, double>();
             int units = 0;
             var unitsOfPart = new Dictionary<string, int>();
@@ -146,6 +151,9 @@ namespace Parsek.Tests
 
         private IDeliveryCapacityProbe Probe(Route route, int stop) =>
             new TankProbe(this, stopPids != null ? stopPids[stop] : Pid(route.Stops[stop].Endpoint));
+
+        private Dictionary<string, double> WhatFits(uint pid, Dictionary<string, double> load) =>
+            load.ToDictionary(r => r.Key, r => Math.Min(r.Value, Free(pid, r.Key)));
 
         private double Free(uint pid, string name) => name == Resource ? capacity[pid] - Amount[pid] : 1e9;
 

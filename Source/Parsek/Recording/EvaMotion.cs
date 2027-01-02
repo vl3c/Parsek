@@ -90,6 +90,11 @@ namespace Parsek
         /// <summary>Stock's <c>deltaHdg</c>: positive turns right.</summary>
         public float headingDelta;
         public double horizontalSpeed;
+        /// <summary>The speed his own walk asks for (<c>tgtSpeed</c>). On a hull in orbit
+        /// <see cref="horizontalSpeed"/> is the ship's.</summary>
+        public float walkSpeed;
+        /// <summary>He stands on a ship's hull with magnetic boots (<see cref="EvaMotionRules.IsOnHull"/>).</summary>
+        public bool onHull;
         public bool landedOrSplashed;
         public bool splashed;
         /// <summary>The kerbal's chest points up (stock's Dot(forward, up) &gt; 0).</summary>
@@ -112,6 +117,34 @@ namespace Parsek
     internal static class EvaMotionRules
     {
         internal const string SeatedStateName = "Seated (Command)";
+
+        // The states G3 Magnet Boots adds to KerbalEVA. They play stock's own clips.
+        internal const string HullIdleStateName = "Idle (On Hull)";
+        internal const string HullWalkStateName = "Walk (On Hull)";
+        internal const string HullJumpStateName = "Jumping (On Hull)";
+
+        /// <summary>
+        /// Whether a kerbal entering <paramref name="stateName"/> stands on a hull with magnetic boots:
+        /// in the boots' own states, and in the stock construction states he enters from them, which
+        /// stock otherwise plays floating off the ground.
+        /// </summary>
+        internal static bool IsOnHull(string stateName, bool wasOnHull)
+        {
+            switch (stateName)
+            {
+                case HullIdleStateName:
+                case HullWalkStateName:
+                case HullJumpStateName:
+                    return true;
+                case "Entering construction mode":
+                case "Exiting construction mode":
+                case "Weld Turn to face Part":
+                case "Welding part":
+                    return wasOnHull;
+                default:
+                    return false;
+            }
+        }
 
         /// <summary>jump_OnEnter: slower than this, the jump is the one on the spot.</summary>
         internal const double JumpStillSpeed = 0.2;
@@ -161,6 +194,7 @@ namespace Parsek
             {
                 case "Walk (FPS)":
                 case "Run (FPS)":
+                case HullWalkStateName:
                 case "Ladder (Lean)":
                 case "Fully Deployed Parachute":
                     return true;
@@ -182,7 +216,7 @@ namespace Parsek
                 { "Run (FPS)", r => Direction(r, EvaMotion.Run) },
                 { "Turn to Heading", Turn },
                 { "Flag-plant Terrain Acquire", Turn },
-                { "Weld Turn to face Part", r => r.landedOrSplashed ? Turn(r) : EvaMotion.Float },
+                { "Weld Turn to face Part", r => r.landedOrSplashed || r.onHull ? Turn(r) : EvaMotion.Float },
                 { "Low G Bound (Grounded - Arcade)", r => EvaMotion.Bound },
                 { "Low G Bound (Grounded - FPS)", r => EvaMotion.Bound },
                 { "Low G Bound (floating)", r => EvaMotion.Bound },
@@ -214,10 +248,13 @@ namespace Parsek
                 { "Picking Roc Sample", r => EvaMotion.RockSample },
                 { "Entering construction mode", r => EvaMotion.WeldGunDraw },
                 { "Exiting construction mode", r => EvaMotion.WeldGunPutAway },
-                { "Welding part", r => r.landedOrSplashed ? EvaMotion.Weld : EvaMotion.WeldSuspended },
+                { "Welding part", r => r.landedOrSplashed || r.onHull ? EvaMotion.Weld : EvaMotion.WeldSuspended },
                 { "Playing Golf", r => EvaMotion.Golf },
                 { "Smashing Banana", r => EvaMotion.Banana },
                 { "Spinning Wingnut", r => EvaMotion.Wingnut },
+                { HullIdleStateName, r => EvaMotion.Idle },
+                { HullWalkStateName, r => Direction(r, EvaMotion.WalkForward) },
+                { HullJumpStateName, r => r.walkSpeed < JumpStillSpeed ? EvaMotion.JumpStill : EvaMotion.JumpForward },
             };
 
         /// <summary><see cref="EvaMotion.Unknown"/> for a state this build does not know (a mod's own, or

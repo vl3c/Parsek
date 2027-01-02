@@ -31,6 +31,14 @@ namespace Parsek.TestCommands
         private Vessel evaMoveRef;
         private uint evaMoveRefPid;
         private double evaMoveRefDistStart;
+        // The ship whose hull he stands on, the frame his move is measured in; null off a hull.
+        private Vessel evaMoveHull;
+        private bool evaMoveFlagNamed;
+        // mode=hull / hold: the boots are off and he is put on the hull as soon as he floats.
+        private bool evaMovePutPending;
+        private int evaMovePuts;
+        private double evaMovePutUT;
+        private double evaMoveHeldSinceUT = double.NaN;
 
         private void EvaMoveImpl(ParsedCommand cmd)
         {
@@ -60,12 +68,13 @@ namespace Parsek.TestCommands
             bool hasJetpack = isEva && evaCtl.HasJetpack;
             double fuel = isEva ? ReadEvaFuel(evaCtl) : 0.0;
             bool onGround = active != null && active.LandedOrSplashed;
-            string refusal = TestCommandEvaMove.DecideArmRefusal(args.Mode, isEva, ragdoll, hasJetpack, fuel, onGround);
+            bool onHull = isEva && IsOnHullNow(evaCtl);
+            string refusal = TestCommandEvaMove.DecideArmRefusal(args.Mode, isEva, ragdoll, hasJetpack, fuel, onGround, onHull);
             if (refusal != null)
             {
                 RejectEvaMove(refusal, $"active={(active != null ? active.vesselName : "none")} "
                     + $"isEva={Bool(isEva)} ragdoll={Bool(ragdoll)} hasJetpack={Bool(hasJetpack)} "
-                    + $"fuel={fuel.ToString("F3", CultureInfo.InvariantCulture)} onGround={Bool(onGround)}");
+                    + $"fuel={fuel.ToString("F3", CultureInfo.InvariantCulture)} onGround={Bool(onGround)} onHull={Bool(onHull)}");
                 return;
             }
 
@@ -126,11 +135,43 @@ namespace Parsek.TestCommands
             evaMoveStartUT = Planetarium.GetUniversalTime();
             evaMoveEndUT = evaMoveStartUT + args.Seconds;
             evaMoveReleasedUT = evaMoveEndUT;
-            evaMoveStartBodyRel = BodyRelativePosition(active);
             evaMoveRef = FindEvaMoveReference(active, out evaMoveRefDistStart);
             evaMoveRefPid = evaMoveRef != null ? evaMoveRef.persistentId : 0u;
+            bool boots = args.Mode == EvaMoveMode.Hull || args.Mode == EvaMoveMode.Hold;
+            if (boots && evaMoveRef == null)
+            {
+                RejectEvaMove(TestCommandEvaMove.NoHullReason,
+                    $"kerbal={active.vesselName} ship={(evaMoveRef != null ? evaMoveRef.vesselName : "none")}");
+                return;
+            }
+            evaMoveHull = onHull || boots ? evaMoveRef : null;
+            evaMoveStartBodyRel = EvaMovePosition(active);
 
-            EvaMoveInputPatch.Arm(evaCtl.part.flightID, args.Mode == EvaMoveMode.Jetpack, worldDir);
+            switch (args.Mode)
+            {
+                case EvaMoveMode.Hull:
+                    LetGoOfHull(active);
+                    break;
+                case EvaMoveMode.Hold:
+                    if (!onHull) LetGoOfHull(active);
+                    break;
+                case EvaMoveMode.Flag:
+                    evaCtl.flagItems--;
+                    evaCtl.fsm.RunEvent(evaCtl.On_flagPlantStart);
+                    break;
+                case EvaMoveMode.Jump:
+                    EvaMoveInputPatch.Arm(evaCtl.part.flightID, false, Vector3.zero,
+                        GameSettings.EVA_Jump, GameSettings.EVA_Run);
+                    break;
+                case EvaMoveMode.Walk when onHull:
+                    EvaMoveInputPatch.Arm(evaCtl.part.flightID, false, worldDir,
+                        f > 0 ? GameSettings.EVA_forward : f < 0 ? GameSettings.EVA_back
+                            : r > 0 ? GameSettings.EVA_right : GameSettings.EVA_left);
+                    break;
+                default:
+                    EvaMoveInputPatch.Arm(evaCtl.part.flightID, args.Mode == EvaMoveMode.Jetpack, worldDir);
+                    break;
+            }
             ParsekLog.Info(Tag, TestCommandEvaMove.FormatStartLine(evaMoveKerbalName, evaMovePid, args,
                 evaMoveStartUT, packBefore, evaMoveRefPid, evaMoveRefDistStart));
             SetExecResult(PendingVerdict, null, null);
@@ -147,11 +188,14 @@ namespace Parsek.TestCommands
             bool ragdoll = alive && k.isRagdoll;
             bool packDeployed = alive && k.JetpackDeployed;
             double ut = Planetarium.GetUniversalTime();
-            double moved = alive ? (BodyRelativePosition(v) - evaMoveStartBodyRel).magnitude : double.NaN;
-            if (alive && !evaMoveEffectSeen)
+            double moved = alive ? (EvaMovePosition(v) - evaMoveStartBodyRel).magnitude : double.NaN;
+            if (alive && (evaMoveArgs.Mode == EvaMoveMode.Hull || evaMoveArgs.Mode == EvaMoveMode.Hold))
+                evaMoveEffectSeen = PollHeldOnHull(k, v, ut);
+            else if (alive && !evaMoveEffectSeen)
             {
-                evaMoveEffectSeen = evaMoveArgs.Mode == EvaMoveMode.Jetpack
-                    ? k.JetpackIsThrusting
+                evaMoveEffectSeen = evaMoveArgs.Mode == EvaMoveMode.Jetpack ? k.JetpackIsThrusting
+                    : evaMoveArgs.Mode == EvaMoveMode.Jump ? EvaStateName(k) == EvaMotionRules.HullJumpStateName
+                    : evaMoveArgs.Mode == EvaMoveMode.Flag ? HullFlagOutlivesTakeDown()
                     : TestCommandEvaMove.WalkMoved(moved);
             }
             if (evaMoveStowFires > 0) evaMovePollsSinceStow++;
@@ -168,7 +212,8 @@ namespace Parsek.TestCommands
                         + $"endUT={evaMoveEndUT.ToString("F2", CultureInfo.InvariantCulture)} "
                         + $"effect={Bool(evaMoveEffectSeen)} moved={TestCommandEvaMove.FormatMeters(moved)} "
                         + $"pack={Bool(packDeployed)} frames={Int(EvaMoveInputPatch.FramesApplied)} "
-                        + $"stowFires={Int(evaMoveStowFires)} settled={Bool(settled)}");
+                        + $"stowFires={Int(evaMoveStowFires)} settled={Bool(settled)} "
+                        + $"state='{(alive ? EvaStateName(k) : "none")}' {DescribeEvaMoveDistance(v, alive)}");
                     return;
                 case EvaMoveDecision.ReleaseDrive:
                     int frames = EvaMoveInputPatch.FramesApplied;
@@ -229,6 +274,14 @@ namespace Parsek.TestCommands
             EmitExecutedTerminal(id, seq, verb, "ERROR", null, reason, dequeueHead: true);
         }
 
+        private string DescribeEvaMoveDistance(Vessel v, bool alive)
+        {
+            Vessel near = evaMoveRef;
+            if (!alive || near == null || near.state == Vessel.State.DEAD) return "refDist=none";
+            return $"refDist={TestCommandEvaMove.FormatMeters((v.GetWorldPos3D() - near.GetWorldPos3D()).magnitude)} "
+                + $"refSpeed={TestCommandEvaMove.FormatMeters((v.obt_velocity - near.obt_velocity).magnitude)}";
+        }
+
         // One press of stock's own jetpack toggle to stow the pack after the input is released.
         private void FireEvaMoveStow()
         {
@@ -274,6 +327,177 @@ namespace Parsek.TestCommands
             return best;
         }
 
+        private static string EvaStateName(KerbalEVA k)
+            => k.fsm != null && k.fsm.CurrentState != null ? k.fsm.CurrentState.name : string.Empty;
+
+        private static bool IsOnHullNow(KerbalEVA k) => EvaMotionRules.IsOnHull(EvaStateName(k), false);
+
+        /// <summary>
+        /// One step a poll: answers the site name dialog, couples the flag to the part it stands on, presses its
+        /// Take Down. The coupling is ours: the mod's own stands behind a mark that its 0.8.2 clears just before. True
+        /// when the ship and the flag are still there after the press; stock's own code would have deleted both.
+        /// </summary>
+        private bool HullFlagOutlivesTakeDown()
+        {
+            PopupDialog popup = FindSiteRenamePopup();
+            if (popup != null)
+            {
+                evaMoveFlagNamed |= TryInvokeSiteRenameDismiss(popup);
+                return false;
+            }
+            Vessel ship = evaMoveHull;
+            if (ship == null || ship.state == Vessel.State.DEAD) return false;
+            FlagSite flag = ship.FindPartModuleImplementing<FlagSite>();
+            if (flag == null)
+            {
+                CoupleHullFlag(ship);
+                return false;
+            }
+            Part flagPart = flag.part;
+            int before = ship.parts.Count;
+            flag.Events["TakeDown"].Invoke();
+            bool kept = ship != null && ship.state != Vessel.State.DEAD && ship.parts.Contains(flagPart);
+            ParsekLog.Info(Tag, $"evamove flag take down pressed ship='{ship.vesselName}' "
+                + $"pid={ship.persistentId.ToString(CultureInfo.InvariantCulture)} partsBefore={Int(before)} "
+                + $"parts={Int(ship.parts.Count)} kept={Bool(kept)}");
+            return kept;
+        }
+
+        // Once the dialog is answered and the flag stands (stock shows Take Down only then): a flag still unfolding
+        // would pin the ship to a point in space when it is done. Stock marks a standing flag as in the ground for
+        // good, and Part.Couple would hand that on and land the ship in orbit, so the marks go first.
+        private void CoupleHullFlag(Vessel ship)
+        {
+            if (!evaMoveFlagNamed) return;
+            List<Vessel> loaded = FlightGlobals.VesselsLoaded;
+            for (int i = 0; i < loaded.Count; i++)
+            {
+                Vessel v = loaded[i];
+                FlagSite flag = v != null && v.vesselType == VesselType.Flag && !GhostMapPresence.IsGhostMapVessel(v.persistentId)
+                    ? v.FindPartModuleImplementing<FlagSite>() : null;
+                if (flag == null || !flag.Events["TakeDown"].active) continue;
+                ConfigurableJoint hold = flag.GetComponent<ConfigurableJoint>();
+                Part at = hold != null && hold.connectedBody != null ? hold.connectedBody.GetComponent<Part>() : null;
+                if (at == null || at.vessel != ship) at = ship.rootPart;
+                ParsekLog.Info(Tag, $"evamove flag coupled ship='{ship.vesselName}' part={at.partInfo?.name ?? "?"} "
+                    + $"flagPid={v.persistentId.ToString(CultureInfo.InvariantCulture)} held={Bool(hold != null)}");
+                flag.part.PermanentGroundContact = false;
+                v.permanentGroundContact = false;
+                VesselType type = ship.vesselType;
+                flag.part.attachMode = AttachModes.SRF_ATTACH;
+                flag.part.Couple(at);
+                ship.vesselType = type;
+                if (hold != null) Destroy(hold);
+                return;
+            }
+        }
+
+        /// <summary>
+        /// Puts the kerbal's feet on the side of the ship the signs name, in the ship's own frame: on the
+        /// first part a ray from outside towards its centre of mass meets, upright on it, facing the nose
+        /// and moving with it. The boots take hold by themselves. False with nothing touched when there is
+        /// no ship or the ray meets none of it.
+        /// </summary>
+        private static bool TryPutOnHull(KerbalEVA eva, Vessel kerbal, Vessel ship, int f, int r, int u)
+        {
+            const float reach = 60f;
+            const int partsLayer = 1;
+            if (ship == null || ship.packed || kerbal.packed || eva.footPivot == null || eva.part.rb == null)
+                return false;
+            Transform s = ship.transform;
+            Vector3 side = s.forward * f + s.right * r + s.up * u;
+            RaycastHit[] hits = Physics.RaycastAll(ship.CoM + side * reach, -side, reach, partsLayer,
+                QueryTriggerInteraction.Ignore);
+            Part hull = null;
+            RaycastHit at = default(RaycastHit);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Part p = hits[i].collider.GetComponentInParent<Part>();
+                if (p == null || p.vessel != ship || p.rb == null || (hull != null && hits[i].distance >= at.distance))
+                    continue;
+                hull = p;
+                at = hits[i];
+            }
+            if (hull == null) return false;
+
+            Vector3 facing = Vector3.ProjectOnPlane(u == 0 ? s.up : s.forward, at.normal);
+            kerbal.SetRotation(Quaternion.LookRotation(facing, at.normal));
+            kerbal.SetPosition(kerbal.transform.position + (at.point + at.normal * 0.05f - eva.footPivot.position));
+            // The boots read the rigidbody, which follows its transform only at the next sync.
+            Physics.SyncTransforms();
+            eva.part.rb.velocity = hull.rb.GetPointVelocity(at.point);
+            eva.part.rb.angularVelocity = hull.rb.angularVelocity;
+            kerbal.ActionGroups.SetGroup(KSPActionGroup.Gear, true);
+            ParsekLog.Info(Tag, $"evamove put on hull kerbal='{kerbal.vesselName}' ship='{ship.vesselName}' "
+                + $"part={hull.partInfo?.name ?? "?"} pid={hull.persistentId.ToString(CultureInfo.InvariantCulture)}");
+            return true;
+        }
+
+        /// <summary>
+        /// Switches the boots off; the poll puts him on the hull once he floats. Never moved while they hold him:
+        /// they lock him to the part with a joint half a second after they grip, and moved under a running grip he is
+        /// locked where he lands, feet in the hull, and thrown off at 16 m/s (EVA-33, `2027-01-01_2310`).
+        /// </summary>
+        private void LetGoOfHull(Vessel kerbal)
+        {
+            kerbal.ActionGroups.SetGroup(KSPActionGroup.Gear, false);
+            evaMovePutPending = true;
+            evaMoveHeldSinceUT = double.NaN;
+            evaMovePutUT = Planetarium.GetUniversalTime();
+            evaMoveEndUT = Math.Max(evaMoveEndUT, evaMovePutUT + TestCommandEvaMove.HullGripSeconds);
+        }
+
+        private bool PollHeldOnHull(KerbalEVA k, Vessel v, double ut)
+        {
+            bool onHull = IsOnHullNow(k);
+            if (evaMovePutPending)
+            {
+                // Two physics steps at least: the mod reads its switch once a frame.
+                if (onHull || ut - evaMovePutUT < 0.04) return false;
+                Joint[] joints = k.part.GetComponents<Joint>();
+                for (int i = 0; i < joints.Length; i++)
+                    if (joints[i].connectedBody != null
+                        && joints[i].connectedBody.GetComponentInParent<Part>()?.vessel == evaMoveRef) return false;
+                evaMovePutPending = false;
+                evaMovePuts++;
+                evaMovePutUT = ut;
+                TestCommandEvaMove.AxisSigns(evaMoveArgs.Dir, out int f, out int r, out int u);
+                if (!TryPutOnHull(k, v, evaMoveRef, f, r, u))
+                {
+                    evaMovePuts = TestCommandEvaMove.MaxHullPuts;
+                    ParsekLog.Warn(Tag, $"evamove no hull under the spot kerbal='{evaMoveKerbalName ?? string.Empty}' "
+                        + $"ship='{(evaMoveRef != null ? evaMoveRef.vesselName : "none")}'");
+                    return false;
+                }
+                evaMoveStartBodyRel = EvaMovePosition(v);
+                evaMoveEndUT = ut + Math.Max(evaMoveArgs.Seconds,
+                    TestCommandEvaMove.HullGripSeconds + TestCommandEvaMove.HeldSeconds);
+                return false;
+            }
+
+            double speed = evaMoveRef != null ? (v.obt_velocity - evaMoveRef.obt_velocity).magnitude : double.NaN;
+            bool wasHeld = evaMoveEffectSeen;
+            bool held = TestCommandEvaMove.IsHeld(onHull, speed, ut, ref evaMoveHeldSinceUT);
+            if (held && !wasHeld)
+                ParsekLog.Info(Tag, $"evamove held kerbal='{evaMoveKerbalName ?? string.Empty}' "
+                    + $"since={evaMoveHeldSinceUT.ToString("F2", CultureInfo.InvariantCulture)} puts={Int(evaMovePuts)} "
+                    + DescribeEvaMoveDistance(v, true));
+            if (evaMovePhase == EvaMovePhase.Driving
+                && TestCommandEvaMove.ShouldPutAgain(onHull, ut, evaMovePutUT, evaMovePuts))
+            {
+                ParsekLog.Info(Tag, $"evamove not held, put back kerbal='{evaMoveKerbalName ?? string.Empty}' "
+                    + $"state='{EvaStateName(k)}' puts={Int(evaMovePuts)} {DescribeEvaMoveDistance(v, true)}");
+                LetGoOfHull(v);
+            }
+            return held;
+        }
+
+        // On a hull the ship is the frame, turning or not; else the body.
+        private Vector3d EvaMovePosition(Vessel v)
+            => evaMoveHull != null && evaMoveHull.transform != null
+                ? (Vector3d)evaMoveHull.transform.InverseTransformPoint(v.GetWorldPos3D())
+                : BodyRelativePosition(v);
+
         // Body-relative position: immune to the floating-origin shifts a world position takes.
         private static Vector3d BodyRelativePosition(Vessel v)
             => v.mainBody != null ? v.GetWorldPos3D() - v.mainBody.position : v.GetWorldPos3D();
@@ -312,6 +536,12 @@ namespace Parsek.TestCommands
             evaMoveRef = null;
             evaMoveRefPid = 0u;
             evaMoveRefDistStart = -1.0;
+            evaMoveHull = null;
+            evaMoveFlagNamed = false;
+            evaMovePutPending = false;
+            evaMovePuts = 0;
+            evaMovePutUT = 0.0;
+            evaMoveHeldSinceUT = double.NaN;
         }
 
         private void RejectEvaMove(string reason, string detail)

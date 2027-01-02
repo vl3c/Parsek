@@ -63,8 +63,8 @@ namespace Parsek
         /// <summary>The burn the ship makes soon after the moon's edge and keeps; null for every other coast.</summary>
         public EarlyBurn Burn;
 
-        // Where the coast that is aimed begins.
-        private double AimedFromUT => Burn?.UT ?? StartUT;
+        /// <summary>Where the coast that is aimed begins: the ship's clock changes after it.</summary>
+        internal double AimedFromUT => Burn?.UT ?? StartUT;
 
         // The orbits between the moon's edge and that burn.
         private bool TryAddUntilTheBurn(in Aim aim, string planetName, List<OrbitSegment> into)

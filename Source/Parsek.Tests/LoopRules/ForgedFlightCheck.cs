@@ -132,7 +132,9 @@ namespace Parsek.Tests.LoopRules
                                 Seen(f.TruePlace(p.ut, out _) + new Vector3d(p.latitude, p.altitude, p.longitude)));
                         continue;
                     }
-                    ForgedStation by = f.Stations.OrderBy(x => (Beside(x, s.startUT) - Seen(f.TruePlace(s.startUT, out _))).magnitude)
+                    // Of two stations a kilometre apart the nearest may be the one it has just left.
+                    uint named = f.Committed.Find(x => x.RecordingId == s.anchorRecordingId)?.VesselPersistentId ?? s.anchorVesselId;
+                    ForgedStation by = f.Stations.Find(x => x.Pid == named) ?? f.Stations.OrderBy(x => (Beside(x, s.startUT) - Seen(f.TruePlace(s.startUT, out _))).magnitude)
                         .First(x => x.Body == s.bodyFixedFrames[0].bodyName);
                     foreach (TrajectoryPoint p in s.frames)
                     {

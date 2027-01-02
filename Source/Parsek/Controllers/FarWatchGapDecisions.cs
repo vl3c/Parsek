@@ -274,6 +274,21 @@ namespace Parsek
                 && playbackUT > endUT;
         }
 
+        /// <summary>
+        /// The loop has launched again since the last frame and the clock has gone back with it: the
+        /// replay UT <paramref name="playbackUT"/> is the next ship's, while the watch is still on the
+        /// one of launch <paramref name="followedLaunch"/>, whose run is over. Read at that time the
+        /// followed recording gives another ship's place, or, before its start, its own first point
+        /// (11.7 km off). <paramref name="lastFollowedUT"/>: the replay UT of the last tick that
+        /// followed it. Neither alone tells: a clock runs back inside a launch that flies its last
+        /// orbit once more, and newer ships are under way beside one of overlapping copies.
+        /// </summary>
+        internal static bool IsClockOnTheNextLaunch(
+            double playbackUT, double lastFollowedUT, long followedLaunch, long newestLaunch)
+        {
+            return followedLaunch >= 0 && newestLaunch > followedLaunch && playbackUT < lastFollowedUT;
+        }
+
         /// <summary>A drone coasting over a seam is held only when it would meet the ground this soon: the
         /// coast is over within a second or two frames.</summary>
         internal const double SeamCoastFallSeconds = 3.0;

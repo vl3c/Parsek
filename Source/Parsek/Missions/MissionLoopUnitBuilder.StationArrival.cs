@@ -138,7 +138,7 @@ namespace Parsek
             IReadOnlyList<Recording> committed = request.Committed;
             var members = request.MemberIndices.FindAll(m => m >= 0 && m < committed.Count && committed[m] != null).ConvertAll(m => committed[m]);
             if (!SurfaceCoupledBodiesOf(
-                    members, CollectLoopRiders(committed, request.MemberIndices, request.Tree), request.MemberIndices, committed,
+                    members, CollectLoopRiders(request), request.MemberIndices, committed,
                     planet).Contains(planet))
                 return false;
             StationLap lap = LapToTurnTo(request, read, true);
@@ -169,7 +169,7 @@ namespace Parsek
             string planet = read.Meeting.BodyName;
             double dockUT = stay.DockUT;
             IReadOnlyList<Recording> committed = request.Committed;
-            List<Recording> flown = CollectLoopRiders(committed, request.MemberIndices, request.Tree);
+            List<Recording> flown = CollectLoopRiders(request);
             foreach (int m in request.MemberIndices)
                 if (m >= 0 && m < committed.Count && committed[m] != null)
                     flown.Add(committed[m]);
@@ -456,8 +456,11 @@ namespace Parsek
                 request.MemberWindowByIndex, request.Committed, unit.LoopRiders, request.MemberIndices, request.Bodies, request.Limits, out reason);
             if (aim == null)
                 return null;
-            if (toStation)
+            bool inWholeLaps = lap?.Axis != null || TryReadStationAndPlanet(request, stay.DockUT, stay.UndockUT, out OrbitSegment around, out _)
+                && !LowOrbitWait.IsRound(around, lap?.PushedShare ?? 0.0);
+            if (toStation || inWholeLaps)
                 aim.MetLaterBy = (laterSeconds, psi) => laterSeconds;
+            aim.GroundTurnsByTheClock = inWholeLaps;
             List<MoonTrip.Piece> pieces = MoonTripPieces.DrawnFrom(
                 arrivalUT, request.MemberWindowByIndex, request.Committed, unit.LoopRiders, request.MemberIndices);
             double atMoonUT = MoonTrip.ReadNear(pieces, planet, moon).CrossingUTs[0];
@@ -480,7 +483,7 @@ namespace Parsek
         // The wait docked there up to undockUT for `aim`, whichever that is.
         private static OrbitWaitArrivalAim AimFromTheStation(
             in LaunchPlanRequest request, in OrbitArrivalTurn.LandingEligibilityInputs unit, IWaitedFor aim, List<MoonTrip.Piece> pieces,
-            MissionTripStop stay, double undockUT, StationLap lap, double holdSeconds, double firstShiftSeconds, out string reason)
+            MissionTripStop stay, double undockUT, StationLap lap, double holdSeconds, double firstShiftSeconds, out string reason, bool onlyInWholeLaps = false)
         {
             if (!TryReadStationAndPlanet(request, stay.DockUT, undockUT, out OrbitSegment station,
                     out TrajectoryMath.BoundaryFrame.BodyRotation planet))
@@ -492,7 +495,8 @@ namespace Parsek
             OrbitWaitArrivalAim docked = OrbitWaitArrivalAim.TryReadDocked(
                 aim, pieces, stay.DockUT, undockUT, station, lapSeconds, planet,
                 WaitAtTheEdge(lap, lapSeconds, holdSeconds, firstShiftSeconds),
-                out reason, MoonStationLock.ClockOf(request.StationAtTheMoon), lap?.PushedShare ?? 0.0);
+                out reason, MoonStationLock.ClockOf(request.StationAtTheMoon), lap?.PushedShare ?? 0.0,
+                request.Settings.FollowsTimingOf106 ? null : lap, RoomToWaitDocked(request, unit), onlyInWholeLaps);
             if (docked == null)
                 return null;
             if (RoomToWaitDocked(request, unit) >= lapSeconds + docked.LongestWaitSeconds)
@@ -534,7 +538,7 @@ namespace Parsek
         /// supply route holds while that one is not in its place, and is timed to its recorded one (<see cref="TryReadAsRecorded"/>).
         /// </summary>
         private static StationMetNext ReadNextStationThere(
-            in LaunchPlanRequest request, out StationLockResult read, out MissionTripStop stay, out double undockUT, out string reason)
+            in LaunchPlanRequest request, out StationLockResult read, out MissionTripStop stay, out double undockUT, out string reason, bool waitsInWholeLaps = false)
         {
             read = default(StationLockResult);
             undockUT = double.NaN;
@@ -558,7 +562,7 @@ namespace Parsek
                 reason = "the second station is " + read.Match.Class;
                 return null;
             }
-            StationLap lap = LapToTurnTo(by, read, true);
+            StationLap lap = LapToTurnTo(by, read, !waitsInWholeLaps);
             if (lap?.IsFollowed(request.Settings.FollowsTimingOf106) != true)
             {
                 reason = "no turn about the pole follows the second station";
@@ -604,10 +608,10 @@ namespace Parsek
         // arrival is then timed to the first one alone.
         private static StationMetNext WaitForTheNextStation(
             in LaunchPlanRequest request, in OrbitArrivalTurn.LandingEligibilityInputs unit, StationLap lap, bool comesDown,
-            double holdSeconds, double firstShiftSeconds, out OrbitWaitArrivalAim wait)
+            double holdSeconds, double firstShiftSeconds, out OrbitWaitArrivalAim wait, bool inWholeLaps = false)
         {
             wait = null;
-            StationMetNext next = ReadNextStationThere(request, out StationLockResult read, out MissionTripStop stay, out double undockUT, out string why);
+            StationMetNext next = ReadNextStationThere(request, out StationLockResult read, out MissionTripStop stay, out double undockUT, out string why, inWholeLaps);
             if (next != null && comesDown)
                 why = "the flight comes down to the planet's ground too";
             else if (next != null && lap?.IsFollowed(request.Settings.FollowsTimingOf106) != true)
@@ -616,7 +620,7 @@ namespace Parsek
                 wait = AimFromTheStation(
                     request, unit, new NextStationAim(next, read.Match.PeriodSeconds, next.Lap.Eccentricity),
                     MoonTripPieces.DrawnFrom(unit.RecordedArrivalUT, request.MemberWindowByIndex, request.Committed, unit.LoopRiders, request.MemberIndices),
-                    stay, undockUT, lap, holdSeconds, firstShiftSeconds, out why);
+                    stay, undockUT, lap, holdSeconds, firstShiftSeconds, out why, inWholeLaps);
             if ((next != null || why != null) && !SuppressLogging)
                 ParsekLog.InfoRateLimited("Reaim", "next-station|" + request.Mission.Id + "|" + why,
                     $"MissionLoopUnit: mission='{request.Mission.Name}' goes on from station={request.TargetStation.Candidate.StationPid} " +
@@ -695,7 +699,12 @@ namespace Parsek
             {
                 next = WaitForTheNextStation(request, unit, lap, comesDown, hold.HoldSeconds, firstShiftSeconds, out fromTheStation);
                 lap = next != null || comesDown ? lap : LapToTurnTo(request, read, false);
+                // No turn about the pole leads from the one to the other where one of them is tilted: the ship then leaves the first as it did in the recording.
+                if (next == null && !comesDown && !request.Settings.FollowsTimingOf106)
+                    next = WaitForTheNextStation(request, unit, lap, false, hold.HoldSeconds, firstShiftSeconds, out fromTheStation, true);
             }
+            else if (!comesDown && !request.Settings.FollowsTimingOf106 && lap?.IsFollowed(false) == false)
+                lap = LapToTurnTo(request, read, false);
             if (next != null)
             {
                 Func<TrackSection, bool> besideTheFirst = unit.IsBesideItsStation;
@@ -777,7 +786,7 @@ namespace Parsek
                     request.TargetStation, 1, null, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
                 GuideOntoTheStation(approaches, request.TargetStation, request);
                 StationLockResult read = request.StationAtTheMoon;
-                if (launch.Reaim?.NextStation != null && (read.HaveMeeting || ReadNextStationThere(request, out read, out _, out _, out _) != null))
+                if (launch.Reaim?.NextStation != null && (read.HaveMeeting || ReadNextStationThere(request, out read, out _, out _, out _, true) != null))
                 {
                     LoopStationApproachPlan next = LaterApproach(
                         read, GhostPlaybackLogic.SecondWaitAtTarget.NextStationDock, approaches, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);

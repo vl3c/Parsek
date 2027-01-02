@@ -234,7 +234,7 @@ namespace Parsek
                 if (Math.Abs(piece.endUT - bend.ChangesAtUT(extra)) <= SamePieceSeconds)
                     afterSeconds = Math.Min(bend.EndUT, drawn.EndUT) - piece.endUT + extra;
                 else if (Math.Abs(piece.startUT - bend.ChangesAtUT(extra)) <= SamePieceSeconds)
-                    beforeSeconds = piece.startUT - Math.Max(bend.StartUT, drawn.StartUT) + extra;
+                    beforeSeconds = piece.startUT - Math.Max(bend.AimedFromUT, drawn.StartUT) + extra;
             }
             return beforeSeconds != 0.0 || afterSeconds != 0.0;
         }

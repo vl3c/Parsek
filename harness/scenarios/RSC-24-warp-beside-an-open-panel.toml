@@ -1,0 +1,91 @@
+schema = 1
+id = "RSC-24-warp-beside-an-open-panel"
+tier = "nightly"
+# RSC-24: WARP TO REAL WHERE AN OPEN SOLAR PANEL OF THE STATION REACHES THE PLAYER'S SHIP (flight recorder design 14.5
+# step 4, todo WARP-TO-REAL-ROOM-LARGER-THAN-THE-STATION). RSC-23's station at the same place, its panels open: one of
+# them reaches into the Kerbal X, which stands about 14 m from the station's middle, so the Warp slides the ship and its
+# probe back along the orbit until the panel is clear, and no farther. The two lanes differ in the panels' saved state
+# alone: a build that reads every panel folded passes RSC-23 and reds here.
+#
+# First flight 2027-01-01_1254 PASS: slide 5.0 m, distance 19.0 m, with the panels 2 m nearer to the station's middle,
+# where the panel came within 2 m of the ship and did not touch it. Stock's Gigantor reaches 6.8 m from its foot when
+# open and 1.3 m when folded (OSC-1, 2027-01-01_1258); moved out, it overlaps the
+# ship by at least 1 m (in that flight the ship was clear after 2 m, not after 1). Run 2027-01-01_1315: slide 7.0 m,
+# distance 21.0 m.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 its own recording, so no other lane's flight
+# holds it. 2 explicit-UT 1x waits (428: two sightings; 492: past the spawn at 481.19). 3 dwells minimal. 4 and 5 no
+# burn, no coast. 6 no mission. 7 one recording. 8 tier by measured p50 after the first flights. 9 `flight_efficiency.py`
+# after the first green flight.
+description = "Real Spawn Control where an open solar panel reaches the ship: over eva2-lko-crewed plus the station-panels-open preset (RSC-23's station with its panels open), press the Ready row's Warp, and require the group slid back along the orbit until the panel is clear and the station real on its recorded orbit with no blocked or moved spawn."
+instanceProfile = "stock-minimal"
+tags = ["RSC-24", "real-spawn-control", "time-jump", "ui-seam", "injected-recordings", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "station-panels-open"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "complexity", mode = "advanced" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "open", window = "main" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "428", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction", args = { op = "open", window = "spawncontrol" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rsc24-before-warp" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "warp", window = "spawncontrol" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "492", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "rsc24-after-spawn" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c1", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D13 = ["real-spawn-control"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+# The injected recording only: nothing records.
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[Flight\\] Proximity notification: 'Panel Station' recording #0 distance=1[3-5]m endUT=481\\.2",
+  "uiaction warp window=spawncontrol vessel=Panel Station recording=0 departure=false",
+  # The room is asked for by the station's 17 parts.
+  "\\[TimeJump\\] Placement spawn room: ref=panel-station-rec slide=-[67]\\.[0-9]m cleared=true steps=[0-9]+ members=2 [^\\r\\n]*padding=2\\.0m [^\\r\\n]*firstOverlap=Kerbal X by=parts stationParts=17",
+  "\\[TimeJump\\] Placement jump: ref=panel-station-rec kind=Ready T0=4[23][0-9]\\.[0-9] T1=481\\.2 placeUT=481\\.[0-9]{2} group=2 moved=3620499050,2614652043 refGapToDrawn=[0-9]{1,2}\\.[0-9]m slide=-[67]\\.[0-9]m ",
+  # Real on its recorded spot, where the placement expects it.
+  "\\[Spawner\\] Orbital vessel spawn for #0 \\(Panel Station\\) pid=[0-9]+ lat=-?[0-9]+\\.[0-9]+ lon=-?[0-9]+\\.[0-9]+ alt=[0-9]+\\.[0-9] terminal=Orbiting",
+  "\\[TimeJump\\] Placement spawn check: ref=panel-station-rec pid=[0-9]+ ut=48[1-9]\\.[0-9]{2} toActive=2[0-2]\\.[0-9]m expected=2[0-2]\\.[0-9]m drift=[0-9]\\.[0-9]m orbitGap=[0-9]\\.[0-9]m spawnedBeforePlacement=false ",
+  "(?m)listhandles kind=committed count=1 truncated=false$",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "warp-button-disabled",
+  "warp-no-candidate-row",
+  "Placement jump refused",
+  "Placement jump dropped",
+  # The check at the spawn found the spot taken: it reads another shape than the click did.
+  "Spawn blocked for #[0-9]+ \\(Panel Station\\)",
+  "Orbit spawn clearance: [^\\r\\n]*outcome=(PhaseShifted|Blocked)",
+  "Spawn ABANDONED for #[0-9]+ \\(Panel Station\\)",
+]
+
+[runtime]
+# LoadGame 660, two WarpToUT 660 each, 240 for the other steps.
+budgetSeconds = 2220
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

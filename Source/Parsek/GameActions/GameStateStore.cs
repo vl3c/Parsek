@@ -912,12 +912,13 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Removes tagged events for one recording only after a UT cutoff. Used by
-        /// in-place Re-Fly discard: the original recording id is also the active
-        /// attempt id, so full id-based purge would delete pre-Re-Fly history.
+        /// Removes tagged events for one recording only after a UT cutoff. Used when a
+        /// committed-tree restore attempt is dropped: the committed recording's id is also
+        /// the attempt's, so a full id-based purge would delete committed history. Events
+        /// <paramref name="keep"/> names stay whatever their UT (null: none).
         /// </summary>
         internal static int PurgeEventsForRecordingAfterUT(
-            string recordingId, double cutoffUT, string reason)
+            string recordingId, double cutoffUT, string reason, Func<GameStateEvent, bool> keep = null)
         {
             if (string.IsNullOrEmpty(recordingId)
                 || double.IsNaN(cutoffUT)
@@ -935,7 +936,8 @@ namespace Parsek
                 var e = events[i];
                 if (!string.IsNullOrEmpty(e.recordingId)
                     && string.Equals(e.recordingId, recordingId, StringComparison.Ordinal)
-                    && e.ut > cutoffUT)
+                    && e.ut > cutoffUT
+                    && (keep == null || !keep(e)))
                 {
                     liveRemoved.Add(e);
                     events.RemoveAt(i);
@@ -943,7 +945,7 @@ namespace Parsek
             }
 
             var milestoneRemoved = MilestoneStore.PurgeTaggedEventsAfterUT(
-                recordingId, cutoffUT, reason);
+                recordingId, cutoffUT, reason, keep);
 
             var allPurged = new List<GameStateEvent>(liveRemoved.Count + milestoneRemoved.Count);
             allPurged.AddRange(liveRemoved);

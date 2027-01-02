@@ -65,7 +65,7 @@ namespace Parsek
         /// (<see cref="TurnedBodies.DegreesOn"/>). Pure.</summary>
         internal static LaunchSideTurn AtArrival(
             double degrees, double arrivalUT, in TurnedBodies turned, Func<string, double> daySecondsOf)
-            => new LaunchSideTurn(degrees, double.PositiveInfinity, turned.Planet, daySecondsOf(turned.Planet), turned.Moon, 0.0)
+            => new LaunchSideTurn(degrees, double.PositiveInfinity, turned.Planet, daySecondsOf(turned.Planet), turned.Moon, 0.0, turned.Axis)
                 { StartUT = arrivalUT, atArrival = turned, dayOf = daySecondsOf };
 
         /// <summary>This turn on a flight that starts at a moon of <paramref name="moonOfThePlanet"/>: what was
