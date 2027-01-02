@@ -26,8 +26,9 @@ id = "WSH-16-waiting-ship-not-drawn-on-the-launch-site"
 # (2) explicit-UT waits. (3) 1x: the drive, 15 s in the wait, 15 s over the recovery. (4)(5) none. (6) retry none.
 # (7) exact counts. (8) operator until measured. (9) owed. No mouse, no focus.
 # =====================================================================================
-# STATUS: NOT YET GREEN (authored 2027-01-02). `2027-01-02_0021` INVALID in its set-up: it drove at UT 27, with the brakes
-# still held. All times moved 720 s on since.
+# STATUS: FLOWN 2027-01-02 on adad2cd95f. `2027-01-02_0105` PARSEK-FAIL(expectation) by this file's own pattern alone: it
+# asked for the line from UT 870 on, and it came at 869.9, as the scene began. The pattern was widened and read again over
+# that log: all hold. Before it `2027-01-02_0021` INVALID: it drove at UT 27, with the brakes still held.
 tier = "operator"
 description = "A ship that waits for a later flight or its recovery on the runway or the launchpad is not drawn into the player's next launch: a rover drives off the runway's start and back and is recovered later, a rocket on the pad is flown later, and after a Rewind to Launch a new ship is launched on the runway while both wait; neither model is drawn, and the rocket keeps its map vessel."
 instanceProfile = "stock-minimal"
@@ -129,11 +130,11 @@ required = [
   "MISSIONMARK label=wsh16-launch [\\s\\S]*?launchfromeditor complete scene=FLIGHT [^\\r\\n]*site=Runway situation=PRELAUNCH ",
   # ---- the rover stands there, and is not drawn ----
   "MISSIONMARK label=wsh16-rover-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh16-launch (?:(?!MISSIONMARK label=wsh16-warp )[\\s\\S])*?Ghost stands where it ended until the ship is recovered or gone: #[0-9]+ \"rover fuel 0\" id=\\1 ",
-  "MISSIONMARK label=wsh16-rover-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh16-launch (?:(?!MISSIONMARK label=wsh16-warp )[\\s\\S])*?Waiting ship not drawn, it stands on a launch site: \"rover fuel 0\" id=\\1 site=KSC runway UT=8[7-9][0-9]\\.[0-9] from=(?:7[5-9][0-9]|8[0-5][0-9])\\.[0-9] until=10[2-5][0-9]\\.[0-9] visitors=0",
+  "MISSIONMARK label=wsh16-rover-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh16-launch (?:(?!MISSIONMARK label=wsh16-warp )[\\s\\S])*?Waiting ship not drawn, it stands on a launch site: \"rover fuel 0\" id=\\1 site=KSC runway UT=8[6-9][0-9]\\.[0-9] from=(?:7[5-9][0-9]|8[0-5][0-9])\\.[0-9] until=10[2-5][0-9]\\.[0-9] visitors=0",
   "MISSIONMARK label=wsh16-rover-([0-9a-f]{32})-end [\\s\\S]*?MISSIONMARK label=wsh16-before-recovery (?:(?!MISSIONMARK label=wsh16-recovered )[\\s\\S])*?Continuation coast ReleaseShipRemoved: #[0-9]+ \"rover fuel 0\" id=\\1 [^\\r\\n]*ut=10[2-5][0-9]\\.[0-9] ",
   # ---- the rocket on the pad: its stand-in is built, is not drawn, and keeps its map vessel ----
   "MISSIONMARK label=wsh16-launch (?:(?!MISSIONMARK label=wsh16-warp )[\\s\\S])*?Claimed vessel hold ghost shown: pid=2200110038 name='Logi Cargo Rig' ",
-  "MISSIONMARK label=wsh16-launch (?:(?!MISSIONMARK label=wsh16-warp )[\\s\\S])*?Waiting ship not drawn, it stands on a launch site: \"Logi Cargo Rig\" id=\\(held\\) site=KSC pad UT=8[7-9][0-9]\\.[0-9] from=-Infinity until=11[12][0-9]\\.[0-9] visitors=[01]",
+  "MISSIONMARK label=wsh16-launch (?:(?!MISSIONMARK label=wsh16-warp )[\\s\\S])*?Waiting ship not drawn, it stands on a launch site: \"Logi Cargo Rig\" id=\\(held\\) site=KSC pad UT=8[6-9][0-9]\\.[0-9] from=-Infinity until=11[12][0-9]\\.[0-9] visitors=[01]",
   "MISSIONMARK label=wsh16-launch (?:(?!MISSIONMARK label=wsh16-warp )[\\s\\S])*?Held ship listed on the flight map: pid=2200110038 name='Logi Cargo Rig' ",
 ]
 forbidden = [
