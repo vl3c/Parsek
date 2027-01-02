@@ -69,6 +69,7 @@ namespace Parsek
             shipLastBody = null;
             loopEndHeldRecordingId = null;
             passGoesOn = false;
+            groundKeepsWatch = false;
         }
 
         // ------------------------------------------------------------------ item 17
@@ -153,7 +154,7 @@ namespace Parsek
         private TerminalState? EndSpawnTerminalOf(string recordingId)
         {
             Recording rec = EndSpawnRecordingOf(recordingId);
-            return rec != null ? rec.TerminalStateValue : null;
+            return EscapingEnding.HoldEnding(rec);
         }
 
         /// <summary>The armed recording, read from the committed list by id (null when gone).</summary>
@@ -600,7 +601,7 @@ namespace Parsek
                 return;
             if (!surfaceHeld && loopCopyCoast != betweenCopies)
             {
-                TerminalState? terminal = rec.TerminalStateValue;
+                TerminalState? terminal = EscapingEnding.HoldEnding(rec);
                 bool unfinishedOnClearOrbit = betweenCopies && FarWatchGapDecisions.EndsWithVesselFlyingOn(terminal)
                     && ParsekPlaybackPolicy.EndsUnfinishedOnClearOrbit(rec, out _);
                 bool ghostCoasts = host.IsWatchedLineEndCoastingForFarWatch(index);
@@ -916,7 +917,7 @@ namespace Parsek
                 pastEndHoldIndex = index;
                 pastEndHoldTicks = 0;
                 pastEndMinAltM = double.NaN;
-                TerminalState? terminal = rec.TerminalStateValue;
+                TerminalState? terminal = EscapingEnding.HoldEnding(rec);
                 string clearOrbitEvidence = null;
                 bool fliesOn = FarWatchGapDecisions.EndsWithVesselFlyingOn(terminal);
                 bool unfinishedOnClearOrbit = fliesOn
@@ -1113,7 +1114,8 @@ namespace Parsek
             bool onShipBody = ship != null && body != null && ship.mainBody == body;
             double dist = resolved && ship != null ? (world - ship.GetWorldPos3D()).magnitude : double.NaN;
             FarWatchMissionCopyStep step = FarWatchGapDecisions.DecideMissionCopyAfterHold(
-                state == FarWatchState.Following && followGhost, flying, resolved, onShipBody, dist);
+                state == FarWatchState.Following && followGhost, flying, resolved, onShipBody, dist,
+                resolved && FarWatchGroundView.Needs(onShipBody, ReadHeightOverGround(body, world), dist));
             ParsekLog.Info(Tag, string.Format(ic,
                 "mission copy after the hold root=#{0} id={1} flying={2} onShipBody={3} distToShipKm={4} step={5} betweenLaunches={6} loopUT={7}",
                 root, rec.RecordingId, flying, onShipBody,

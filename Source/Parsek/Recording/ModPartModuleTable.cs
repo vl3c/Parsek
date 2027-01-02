@@ -470,6 +470,14 @@ namespace Parsek
         /// <summary>Orbital Material Science's exposure lab: a platform that folds out and a robot arm.</summary>
         internal const string MepLabModuleName = "MEP_Module";
         internal const string ElevatorModuleName = "WBIElevator";
+        // Sunk Works Maritime. The engine and the RCS unit are subclasses of stock's, whose own recording they use.
+        internal const string AquaticEngineModuleName = "WBIAquaticEngine";
+        internal const string AquaticRcsModuleName = "WBIAquaticRCS";
+        internal const string ScrewTransformField = "propellerTransformName", ScrewSpeedField = "propellerRPM";
+        /// <summary>The nozzle power above which <c>WBIAquaticRCS.UpdatePowerFX</c> turns its screw.</summary>
+        internal const float ScrewStartPower = 0.1f;
+        internal const string SupercavitatorModuleName = "WBISupercavitator";
+        internal const string BallastTankModuleName = "WBIBallastTank";
 
         internal const string LaunchErectorModuleName = "CZ10BLaunchErector";
         internal const string RecoveryNetModuleName = VesselSnapshotOps.NetControllerModuleName;
@@ -1059,6 +1067,42 @@ namespace Parsek
                     {
                         kind = ModPoseKind.Balloon, targetField = KerBalloonInflatedField,
                         transformField = KerBalloonTransformField,
+                    },
+                },
+            },
+            // Sunk Works Maritime. Reverse thrust turns the thrust transform, and the plume with it, at once.
+            new ModPartModuleRow
+            {
+                moduleName = AquaticEngineModuleName, family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.Turn, targetField = "isReverseThrust",
+                        transformField = "thrustVectorTransformName", aboutY = true, sign = 180f, rate = 1000f,
+                    },
+                },
+            },
+            // The bubble follows the speed and the angle of attack, so it is read while it changes.
+            new ModPartModuleRow
+            {
+                moduleName = SupercavitatorModuleName, family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.Bubble, targetField = "CavityScale", transformField = "cavityTransformName",
+                        step = 0.1f, settleSeconds = 0.5, spacingSeconds = 0.2, rate = 2f, backRate = 5f, automatic = true,
+                    },
+                },
+            },
+            // Only blowing the ballast shows; flooding is a sound.
+            new ModPartModuleRow
+            {
+                moduleName = BallastTankModuleName, family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.Effect, targetField = "ventState", onText = "VentingBallast",
+                        transformField = "ventBallastEffect",
                     },
                 },
             },

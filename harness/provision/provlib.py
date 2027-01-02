@@ -1368,8 +1368,10 @@ def pinned_release_artifacts(pins: Dict) -> List[PinnedArtifact]:
 # (``SpaceY/SpaceYExpanded``), for two releases that share a GameData folder: each pin then
 # owns its own subfolder, or its own files (``000_KSPBurst/KSPBurst.cfg``). A zip whose GameData folder is not at its root, or is spelled
 # another way, names it in the optional ``gamedataRoot``
-# (``Mk2Expansion-1.9.1.4/GameData``, ``Gamedata``). A zip's other content (a bundled copy
-# of a mod the profile gets elsewhere) stays in the zip.
+# (``Mk2Expansion-1.9.1.4/GameData``, ``Gamedata``). A repository that IS the mod's folder
+# (Parts/ and the configs at its root, no folder above them) sets ``gamedataRootIsFolder``:
+# what is under ``gamedataRoot`` then lands in the one declared folder. A zip's other content
+# (a bundled copy of a mod the profile gets elsewhere) stays in the zip.
 # ---------------------------------------------------------------------------
 
 PINNED_MOD_KIND = "gamedata-mod"
@@ -1442,6 +1444,9 @@ def validate_pinned_mod_pin(key: str, pin: Optional[Dict]) -> Optional[str]:
                 "(or up to two folders deeper)" % key)
     if "gamedataRoot" in pin and not _is_plain_relative_path(pin["gamedataRoot"], None):
         return "[%s] gamedataRoot must be a plain relative path inside the zip" % key
+    if pin.get("gamedataRootIsFolder") and (
+            "gamedataRoot" not in pin or len(folders) != 1 or is_bare_gamedata_file(folders[0])):
+        return "[%s] gamedataRootIsFolder needs a gamedataRoot and exactly one folder" % key
     return None
 
 
@@ -1595,7 +1600,8 @@ def all_pinned_artifacts(pins: Dict) -> List[PinnedArtifact]:
 
 
 def plan_pinned_mod_install(names: Sequence[str], gamedata_folders: Sequence[str],
-                            gamedata_root: Optional[str] = None) -> List[Tuple[str, str]]:
+                            gamedata_root: Optional[str] = None,
+                            root_is_folder: bool = False) -> List[Tuple[str, str]]:
     """``(zip_entry, dest_relpath)`` for a pinned mod's zip: entries under
     ``GameData/<folder>/`` land as-is and a bare-rooted ``<folder>/...`` is wrapped
     under ``GameData/``, for each declared folder only; a declared bare DLL
@@ -1603,6 +1609,8 @@ def plan_pinned_mod_install(names: Sequence[str], gamedata_folders: Sequence[str
     outside the declared names (a README at the zip root, a second mod bundled in)
     are skipped. ``gamedata_root`` (the pin's ``gamedataRoot``) names the zip's GameData
     folder when it is nested or spelled another way; only entries under it are then read.
+    With ``root_is_folder`` (the pin's ``gamedataRootIsFolder``) that directory is the content
+    of the one declared folder itself.
     The orchestrator still runs ``gamedata_dest_escapes`` on each dest."""
     folders = tuple(gamedata_folders or ())
     out: List[Tuple[str, str]] = []
@@ -1614,6 +1622,8 @@ def plan_pinned_mod_install(names: Sequence[str], gamedata_folders: Sequence[str
             if not e.startswith(gamedata_root + "/"):
                 continue
             rel = e[len(gamedata_root) + 1:]
+            if root_is_folder:
+                rel = folders[0] + "/" + rel
         else:
             rel = e[len(GAMEDATA_DIR) + 1:] if e.startswith(GAMEDATA_DIR + "/") else e
         if not pinned_mod_entry_stays_in_folder(rel, folders):

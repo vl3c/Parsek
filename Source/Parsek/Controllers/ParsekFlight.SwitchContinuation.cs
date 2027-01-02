@@ -115,7 +115,7 @@ namespace Parsek
         /// Handles the old-vessel transition to background and, when Parsek is idle,
         /// arms the post-switch watcher for the new active vessel instead of starting
         /// immediately on focus change alone. A vessel of a committed tree does not wait for
-        /// that watcher when no tree is live: the 1 Hz committed-tree restore starts it first
+        /// that watcher when no tree is live: the committed-tree restore of the next frame starts it
         /// (design 5.4 "When recording starts after a switch"). Fires regardless of on-rails state,
         /// unlike OnPhysicsFrame.
         /// </summary>
@@ -156,6 +156,9 @@ namespace Parsek
                     $"(vessel '{newVessel?.vesselName}')");
                 return;
             }
+
+            if (!newVesselIsDrone)
+                SwitchContinuation.NoteVesselChange(previousChangePid, lastVesselChangePid);
 
             LogOnVesselSwitchCompleteRecState(
                 "OnVesselSwitchComplete:entry",

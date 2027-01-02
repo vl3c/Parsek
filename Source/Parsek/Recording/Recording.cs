@@ -644,6 +644,19 @@ namespace Parsek
         /// <summary>Root part id of the vessel the flight started docked to, 0 when it did not.</summary>
         internal uint StartDockedOriginRootPartUId => RouteOriginProof?.StartDockedOriginRootPartUId ?? 0u;
 
+        /// <summary>
+        /// For the piece a commit appends to a saved recording: takes the depot an undock of the later
+        /// flight bound. A cut keeps the start-docked proof on the first half, and here that half is
+        /// dropped for the committed row <paramref name="oldTip"/>, which was saved while docked and is
+        /// not written. A row whose own undock named the depot keeps the only answer.
+        /// </summary>
+        internal void TakeBoundOriginProof(Recording oldTip, Recording live)
+        {
+            if (RouteOriginProof == null && live.StartDockedOriginRootPartUId != 0u
+                && oldTip.StartDockedOriginRootPartUId == 0u)
+                RouteOriginProof = live.RouteOriginProof.DeepClone();
+        }
+
         // The game's own delta-v readout at launch, burns, staging, separations and the end
         // (design-mission-profile.md section 8.1), in UT order; null = none (an old flight,
         // a background-only recording, or the stock Delta-V calculation off). Display data
@@ -1120,6 +1133,37 @@ namespace Parsek
                 copy.Add(source[i]);
             Controllers = copy;
             return true;
+        }
+
+        internal bool HasStartAmounts => StartResources != null || StartInventory != null || StartCrew != null;
+
+        internal bool HasEndAmounts => EndResources != null || EndInventory != null || EndCrew != null;
+
+        /// <summary>
+        /// Reads the end resources, stored parts and crew from a snapshot taken at this
+        /// recording's end (the caller decides whether it was). Returns the counts, for its log.
+        /// </summary>
+        internal string TakeEndAmounts(ConfigNode endSnapshot, Func<ConfigNode, Dictionary<string, int>> crewOf)
+        {
+            EndResources = VesselSnapshotOps.ExtractResourceManifest(endSnapshot);
+            EndInventory = VesselSnapshotOps.ExtractInventoryManifest(endSnapshot, out int slots);
+            EndInventorySlots = slots;
+            EndCrew = crewOf(endSnapshot);
+            return $"resources={EndResources?.Count ?? 0} inventory={EndInventory?.Count ?? 0} " +
+                $"slots={slots} crew={EndCrew?.Count ?? 0}";
+        }
+
+        /// <summary>
+        /// Drops the end biome and amounts together with the ending they belong to: the ship flies
+        /// on, or a predicted landing turned into a loss.
+        /// </summary>
+        internal void ClearEndFacts()
+        {
+            EndBiome = null;
+            EndResources = null;
+            EndInventory = null;
+            EndInventorySlots = 0;
+            EndCrew = null;
         }
 
         /// <summary>
@@ -1727,6 +1771,17 @@ namespace Parsek
             RouteHarvestWindows = kept.Count > 0 ? kept : null;
             second.RouteHarvestWindows = moved.Count > 0 ? moved : null;
         }
+
+        /// <summary>
+        /// Whether the start shows no launch: no launch site was captured, and the start situation is known and is
+        /// not Prelaunch. A launch start always carries its site (<c>FlightRecorder.ShouldCaptureLaunchSite</c>), so
+        /// a launch whose save was lost or pruned is not claimed, nor is an unknown situation (a recording written
+        /// before start locations were captured) or an EVA start.
+        /// </summary>
+        internal bool StartsWithoutLaunch =>
+            string.IsNullOrEmpty(LaunchSiteName) && !string.IsNullOrEmpty(StartSituation)
+            && !string.Equals(StartSituation, "Prelaunch", StringComparison.Ordinal)
+            && !string.Equals(StartSituation, "EVA", StringComparison.Ordinal);
 
         /// <summary>
         /// Copies start location fields from a source recording.

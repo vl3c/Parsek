@@ -213,7 +213,7 @@ namespace Parsek
             foreach ((float _, float r) in sections)
                 radius = Math.Max(radius, r);
             float low = sections[0].h, high = sections[sections.Count - 1].h;
-            Quaternion rotation = PartRotation(part);
+            Quaternion rotation = ReadPartRotation(part);
             shell = new ShapeBox
             {
                 Center = position + TrajectoryMath.PureRotateVector(rotation, new Vector3(0f, (low + high) * 0.5f, 0f)),

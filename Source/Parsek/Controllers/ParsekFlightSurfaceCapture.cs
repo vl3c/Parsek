@@ -21,6 +21,13 @@ namespace Parsek
             this.host = host;
         }
 
+        /// <summary>
+        /// Pure: a flag event is a fixed spot on the body, so a flag that moves over it has none to replay: a
+        /// kerbal in magnetic boots (the mod G3 Magnet Boots) has planted it on a ship in space, and a
+        /// replay would leave it standing in the sky. Stock plants flags on the ground only, at rest.
+        /// </summary>
+        internal static bool HasNoFixedPlace(double flagSurfaceSpeed) => flagSurfaceSpeed > 1.0;
+
         internal void OnAfterFlagPlanted(FlagSite flagSite)
         {
             if (flagSite == null || flagSite.vessel == null || flagSite.part == null) return;
@@ -32,6 +39,20 @@ namespace Parsek
 
             ParsekLog.Verbose("Flight",
                 $"Flag planted: '{flagSite.vessel.vesselName}' by '{flagSite.placedBy}' — date stamped");
+
+            if (ConnectionProducerClassifier.FlagIsPartOfShip(flagSite.part, flagSite.vessel.rootPart))
+            {
+                ParsekLog.Info("Flight",
+                    $"Flag by '{flagSite.placedBy}' is a part of '{flagSite.vessel.vesselName}' - no flag event");
+                return;
+            }
+            if (HasNoFixedPlace(flagSite.vessel.srfSpeed))
+            {
+                ParsekLog.Info("Flight",
+                    $"Flag by '{flagSite.placedBy}' moves over the ground at {flagSite.vessel.srfSpeed.ToString("F1", CultureInfo.InvariantCulture)} m/s, " +
+                    "on a ship and not on the ground - no flag event");
+                return;
+            }
 
             // Recording-specific: capture FlagEvent. The planting kerbal may be the
             // foreground recorder's vessel OR a background-tracked tree member: an EVA

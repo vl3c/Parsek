@@ -11,7 +11,7 @@ namespace Parsek.Tests
     /// <c>scripts/refactor/split_logisticswindowui.py</c> is now <c>LogisticsWindowUI.cs</c>
     /// (every field, constant, property, the candidate display and legibility types and the
     /// constructor, plus the testing seams, the window lifecycle and draw, the styles and the
-    /// small shared helpers) and the seven
+    /// small shared helpers) and the six
     /// <c>LogisticsWindowUI.&lt;Area&gt;.cs</c> files that script writes. A source gate that read
     /// "LogisticsWindowUI.cs" as a whole reads exactly that set as one text: the main file
     /// first, then the area files in ordinal file-name order, each file whole, so a member's
@@ -26,13 +26,12 @@ namespace Parsek.Tests
         internal const string Detail = "LogisticsWindowUI.Detail.cs";
         internal const string Formatting = "LogisticsWindowUI.Formatting.cs";
         internal const string Legibility = "LogisticsWindowUI.Legibility.cs";
-        internal const string LinkPicker = "LogisticsWindowUI.LinkPicker.cs";
         internal const string Rows = "LogisticsWindowUI.Rows.cs";
         internal const string Sections = "LogisticsWindowUI.Sections.cs";
 
         internal static readonly string[] SplitFileNames =
         {
-            Actions, Detail, Formatting, Legibility, LinkPicker, Rows, Sections,
+            Actions, Detail, Formatting, Legibility, Rows, Sections,
         };
 
         /// <summary>

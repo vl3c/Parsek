@@ -2618,7 +2618,7 @@ namespace Parsek
                     if (kv.Value == null) continue;
                     List<ChainClaimedVessel> held = kv.Value.HeldBackVessels();
                     for (int h = 0; h < held.Count; h++)
-                        Offer(held[h]);
+                        Offer(PastTheClaimsBeforeTheHold(held[h]));
                 }
             }
             foreach (var kv in host.reFlyInvokeHolds)
@@ -3739,12 +3739,35 @@ namespace Parsek
         {
             if (claim.Pid == 0)
                 return claim;
+            claim = PastTheClaimsBeforeTheHold(claim);
             if (host.reFlyInvokeHolds.TryGetValue(claim.Pid, out ChainClaimedVessel invoke))
                 claim.FirstClaimUT = EarlierUse(claim, invoke);
             IReadOnlyList<RewindVesselHold.Hold> holds = RewindVesselHold.Holds;
             for (int i = 0; i < holds.Count; i++)
                 if (holds[i]?.Entry != null && holds[i].Entry.Pid == claim.Pid)
                     claim.FirstClaimUT = EarlierUse(claim, holds[i].Entry.ToClaim());
+            return claim;
+        }
+
+        /// <summary>
+        /// A chain names the FIRST claim on the ship. A rewind that took the ship out of the world after that
+        /// claim holds it for the next use (<see cref="RewindVesselHold.MovePassedChainClaims"/>), in the form it
+        /// had at the landing, so the claim is the hold's.
+        /// </summary>
+        internal static ChainClaimedVessel PastTheClaimsBeforeTheHold(ChainClaimedVessel claim)
+        {
+            IReadOnlyList<RewindVesselHold.Hold> holds = RewindVesselHold.Holds;
+            for (int i = 0; claim.Pid != 0 && i < holds.Count; i++)
+            {
+                ReFlyHoldEntry entry = holds[i]?.Entry;
+                if (entry != null && entry.Pid == claim.Pid && claim.FirstClaimUT <= holds[i].HeldAtUT
+                    && entry.FirstClaimUT > claim.FirstClaimUT
+                    && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(entry.LaunchGuid, claim.LaunchGuid))
+                {
+                    claim.FirstClaimUT = entry.FirstClaimUT;
+                    return claim;
+                }
+            }
             return claim;
         }
 
@@ -4166,7 +4189,7 @@ namespace Parsek
                     GhostPlaybackState state;
                     bool visuals = host.engine.TryGetGhostState(index, out state) && state != null
                         && GhostPlaybackEngine.HasLoadedGhostVisuals(state);
-                    string skip = ParsekPlaybackPolicy.DecideHeldGhostEndOrbit(rec.TerminalStateValue,
+                    string skip = ParsekPlaybackPolicy.DecideHeldGhostEndOrbit(EscapingEnding.HoldEnding(rec),
                         IsChainTipHeldGhost(id), visuals);
                     if (skip != null)
                         continue;
@@ -4426,7 +4449,7 @@ namespace Parsek
                 && UnfinishedClearOrbitFor(rec);
             WatchedHoldPlacement placement = ParsekPlaybackPolicy.DecideWatchedHoldPlacement(
                 true, pastEnd, coasting, GhostPlaybackEngine.HasLoadedGhostVisuals(state),
-                placedThisFrame, rec.TerminalStateValue, out reason, unfinishedOnClearOrbit);
+                placedThisFrame, EscapingEnding.HoldEnding(rec), out reason, unfinishedOnClearOrbit);
             if (placement == WatchedHoldPlacement.None)
             {
                 // A frame something else placed the ghost: its Unity position is current, so

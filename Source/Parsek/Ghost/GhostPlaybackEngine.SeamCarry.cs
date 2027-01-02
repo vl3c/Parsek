@@ -21,8 +21,13 @@ namespace Parsek
         // The rows carried this frame that wait for their successors' ghosts.
         private readonly List<int> seamCarriedRows = new List<int>();
 
-        // IsGhostDrawnNow, made once so that asking allocates nothing.
+        // IsGhostDrawnNow and IsSkippedThisFrame, made once so that asking allocates nothing.
         private Func<int, bool> isGhostDrawnNow;
+        private Func<int, bool> isSkippedThisFrame;
+
+        // The members drawn this frame at the very end of their windows, where others take over as soon as they are drawn.
+        private readonly List<(int Row, GhostPlaybackLogic.LoopUnit Unit, double CurrentUT, double LoopUT)> waitingToBeTakenOver =
+            new List<(int, GhostPlaybackLogic.LoopUnit, double, double)>();
 
         /// <summary>
         /// Is row <paramref name="i"/>'s ghost carried across its seam at <paramref name="ut"/>, and from which UT?
@@ -152,6 +157,42 @@ namespace Parsek
                     return true;
             }
             return false;
+        }
+
+        /// <summary><see cref="GhostPlaybackLogic.IsTakenOverAtItsEnd"/> of this frame's ghosts.</summary>
+        private bool IsUnitMemberTakenOver(
+            in GhostPlaybackLogic.LoopUnit unit, int i, double currentUT, double loopUT,
+            IReadOnlyList<IPlaybackTrajectory> trajectories, bool isDrawnNow)
+            => GhostPlaybackLogic.IsTakenOverAtItsEnd(unit, i, currentUT, loopUT, trajectories, this, isDrawnNow,
+                isSkippedThisFrame ?? (isSkippedThisFrame = IsSkippedThisFrame), isGhostDrawnNow ?? (isGhostDrawnNow = IsGhostDrawnNow));
+
+        /// <summary>Does this member go off because others draw its ship where the clock stands? The watched one stays until the
+        /// watch has moved on.</summary>
+        private bool IsUnitMemberTakenOverNow(
+            in GhostPlaybackLogic.LoopUnit unit, int i, FrameContext ctx, double loopUT,
+            IReadOnlyList<IPlaybackTrajectory> trajectories, GhostPlaybackState state, long unitCycle)
+        {
+            if (i == ctx.protectedIndex || unit.TakenOverAtItsEnd(i, loopUT) == null)
+                return false;
+            if (IsUnitMemberTakenOver(unit, i, ctx.currentUT, loopUT, trajectories,
+                    isDrawnNow: state != null && state.loopCycleIndex == unitCycle && IsGhostDrawnNow(i)))
+                return true;
+            waitingToBeTakenOver.Add((i, unit, ctx.currentUT, loopUT));
+            return false;
+        }
+
+        /// <summary>After every row had its turn: a member whose ship the others came up with this frame goes off in it.</summary>
+        private void HideMembersTakenOver(IReadOnlyList<IPlaybackTrajectory> trajectories)
+        {
+            foreach ((int row, GhostPlaybackLogic.LoopUnit unit, double currentUT, double loopUT) in waitingToBeTakenOver)
+                if (ghostStates.TryGetValue(row, out GhostPlaybackState state) && IsGhostDrawnNow(row)
+                    && !(IsGhostHeld != null && IsGhostHeld(row))
+                    && IsUnitMemberTakenOver(unit, row, currentUT, loopUT, trajectories, isDrawnNow: true))
+                {
+                    DeactivateGhostMesh(state);
+                    ResetGhostAppearanceTracking(state);
+                }
+            waitingToBeTakenOver.Clear();
         }
 
         /// <summary>Where the ghost was a moment before its last sample, read by placing it there.</summary>

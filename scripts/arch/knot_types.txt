@@ -199,6 +199,8 @@ InertRecordingTrees                     core
 InheritedEngineState                    core
 InventoryPayloadItem                    with InventoryPayloadItem
 JoinedFlight                            core
+KeptDepot                               core
+KeptReadings                            core
 KerbalDeathRepPenalty                   core
 KerbalDismissalPatch                    with FacilityMenuUpgradeBlockPatch
 KerbalRosterFacade                      core
@@ -253,8 +255,6 @@ LogisticsDormantPresentation            core
 LogisticsEndpointRescan                 core
 LogisticsFlowPresentation               core
 LogisticsHoldPresentation               core
-LogisticsIntervalPresentation           core
-LogisticsLinkPresentation               core
 LogisticsNearMissPresentation           core
 LogisticsRejectPresentation             core
 LogisticsRoutePresentation              core
@@ -295,6 +295,7 @@ MissionCountingFlight                   core
 MissionCountingRows                     core
 MissionCrossTreeDock                    core
 MissionEventDigest                      core
+MissionFlight                           core
 MissionGroupLink                        core
 MissionLoopUnitBuilder                  core
 MissionMemberWindows                    core
@@ -332,6 +333,7 @@ MoonTripPieces                          core
 MoonTurn                                cut 4
 MoonWay                                 core
 MoonsArrivalAim                         cut 4
+NextShip                                core
 NoSaveSceneExit                         cut 3
 NoTurn                                  cut 4
 OneLaunch                               cut 4
@@ -377,7 +379,6 @@ PhaseFactory                            core
 PhasingKnobConfig                       cut 2
 PhasingKnobInput                        cut 2
 PhysicsFramePatch                       core
-PickerWindowLayout                      core
 PlacementPlan                           core
 PlanetTie                               cut 4
 PlaybackRows                            core
@@ -524,6 +525,7 @@ RouteHarvestWindow                      with InventoryPayloadItem
 RouteHistoryBuilder                     core
 RouteIds                                core
 RouteIntervalSwitch                     core
+RouteKeptCargo                          core
 RouteLadderChain                        core
 RouteLastUndock                         core
 RouteLaunchGate                         core
@@ -545,6 +547,7 @@ RouteRunPrompt                          core
 RouteRunRoom                            core
 RouteRunRoomReader                      core
 RouteRunTable                           core
+RouteRunWarp                            cut 3
 RouteSaveWindow                         core
 RouteSendOncePresentation               core
 RouteSplitStay                          core
@@ -561,7 +564,6 @@ RouteTrimSection                        core
 RouteTrimSectionSet                     core
 RouteTrimService                        core
 RouteTrimWindowUI                       core
-RouteWindowBasisPresentation            core
 RowContext                              core
 RowDeriveContext                        core
 SameStationLaunch                       core

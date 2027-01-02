@@ -1,0 +1,89 @@
+schema = 1
+id = "PP-190-part-parity-sunkworks-stowed"
+tier = "operator"
+# SUNK WORKS MARITIME 1.4.4, STOWED (todo SUNK-WORKS-MARITIME).
+# Every part as it is built, in every skin, beside its Parsek ghost in LKO on modded-sunkworks
+# (harness/provision/profiles/modded-sunkworks.toml). PP-159's shape: `source=` is the first path segment
+# of a part's model url, and the mod and its WildBlueCore live in GameData/WildBlueIndustries.
+#
+# The boat hull is measured in its default shape and colours; PP-191's cells do every colour. The divers' gear
+# is measured as cargo; PP-192 does it on a kerbal.
+#
+# SIZING. About 35 part configs; two resumable run steps of 480 s are far more than they need. If the last step
+# answers `done=false` the run reads INVALID(parity-incomplete): add a run step, never a longer step.
+#
+# GATES. The instrument gates (controls, completeness, the Python recompute) gate.
+# The part verdicts are REPORT-ONLY: there is no baseline, and a difference is a finding to file in
+# docs/dev/todo-and-known-bugs.md.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-159's host and steps. (2) The one
+# game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is the measurement. (4)/(5) No
+# burns, no coasts. (6) No retry. (7) Recording count pinned
+# at 0. (8) Tier: operator. (9) flight_efficiency.py after the first green flight.
+#
+# Authored 2027-01-01. Green run 2027-01-01_2238, 112 s, commit 4f6b85f5.
+description = "GREEN 2027-01-01_2238 (todo SUNK-WORKS-MARITIME): part ghost parity of Sunk Works Maritime on modded-sunkworks: every part stowed, in every skin, beside its Parsek ghost in LKO, over two resumable PartParitySweep steps (instrument gates gating, part verdicts report-only)."
+instanceProfile = "modded-sunkworks"
+tags = ["part-parity", "ghost-visual", "wild-blue", "modded-sunkworks", "pending-flight", "PP-190"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  # Through the Space Center first, so the mods' scenario modules join a save made without them: Wild Blue's
+  # tank module reads WBIOmniScenario when a ship is saved, and without it no snapshot of the part is made.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp190", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp190", op = "run", source = "WildBlueIndustries", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp190", op = "run", source = "WildBlueIndustries", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # The run-step summary line (every control ok, no case crashed) and the seam's OK line.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp190 op=run ok=true label=pp190 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp190 elapsed=[0-9.]+s label=pp190 done=(true|false) ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # A member Parsek reads that the installed mod lacks (SupportedMods).
+  "\\[Parsek\\]\\[WARN\\]\\[Mods\\]",
+]
+
+[runtime]
+# The step budgets, plus the slower boot of the modded install.
+budgetSeconds = 2160
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

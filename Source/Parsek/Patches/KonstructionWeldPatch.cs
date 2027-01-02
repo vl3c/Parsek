@@ -15,27 +15,26 @@ namespace Parsek.Patches
         internal const string TypeName = "Konstruction.ModuleWeldablePort";
         internal const string ModuleName = "ModuleWeldablePort";
         internal const string MethodName = "PerformWeld";
-        // Konstruction.WeldingData: A is the ship that stays, B the one that is moved up to it.
+        // Konstruction.WeldingData, and Kaboom!'s copy of it: A is the ship that stays, B the one that is
+        // moved up to it.
         internal const string MovedPart = "LinkedPartB";
         internal const string MovedPort = "DockingPortB";
-        internal const string FarPort = "DockingPortA";
 
-        private static PropertyInfo movedPart, movedPort, farPort;
+        private static PropertyInfo movedPart, movedPort;
 
-        /// <summary>The weld method with the three parts of its first argument, or null.</summary>
-        internal static MethodInfo Resolve(Type module, out PropertyInfo moved, out PropertyInfo port, out PropertyInfo far)
+        /// <summary>The weld method with the two parts of its first argument, or null.</summary>
+        internal static MethodInfo Resolve(Type module, out PropertyInfo moved, out PropertyInfo port)
         {
-            moved = port = far = null;
+            moved = port = null;
             MethodInfo method = module == null ? null : AccessTools.DeclaredMethod(module, MethodName);
             ParameterInfo[] parameters = method?.GetParameters();
             if (parameters == null || parameters.Length == 0) return null;
             moved = PartOf(parameters[0].ParameterType, MovedPart);
             port = PartOf(parameters[0].ParameterType, MovedPort);
-            far = PartOf(parameters[0].ParameterType, FarPort);
-            return moved != null && port != null && far != null ? method : null;
+            return moved != null && port != null ? method : null;
         }
 
-        private static PropertyInfo PartOf(Type data, string name)
+        internal static PropertyInfo PartOf(Type data, string name)
         {
             PropertyInfo property = data.GetProperty(name, BindingFlags.Public | BindingFlags.Instance);
             return property != null && property.CanRead && property.PropertyType == typeof(Part) ? property : null;
@@ -46,13 +45,13 @@ namespace Parsek.Patches
         {
             Type module = AccessTools.TypeByName(TypeName);
             if (module == null) return false;
-            if (Resolve(module, out movedPart, out movedPort, out farPort) != null) return true;
+            if (Resolve(module, out movedPart, out movedPort) != null) return true;
             ParsekLog.Warn(JointWeld.Tag, "Konstruction is loaded but " + TypeName + "." + MethodName
                 + " is not the known one: ships welded at their ports replay as parted");
             return false;
         }
 
-        static MethodBase TargetMethod() => Resolve(AccessTools.TypeByName(TypeName), out _, out _, out _);
+        static MethodBase TargetMethod() => Resolve(AccessTools.TypeByName(TypeName), out _, out _);
 
         static void Prefix(object __0)
         {
@@ -60,9 +59,8 @@ namespace Parsek.Patches
             if (__0 == null) return;
             var moved = movedPart.GetValue(__0, null) as Part;
             var port = movedPort.GetValue(__0, null) as Part;
-            var far = farPort.GetValue(__0, null) as Part;
-            if (moved == null || port == null || far == null) return;
-            JointWeld.BeginWeld(moved, port, far);
+            if (moved == null || port == null) return;
+            JointWeld.BeginWeld(moved, port);
         }
 
         static void Finalizer() => JointWeld.EndWeld();

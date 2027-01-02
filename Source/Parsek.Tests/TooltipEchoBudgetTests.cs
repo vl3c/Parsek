@@ -151,9 +151,9 @@ namespace Parsek.Tests
             yield return new object[] { "UI/MissionsWindowUI.cs", 1355f, 0, TooltipEchoBox.SingleLine };
             // Logistics: first-open default new Rect(..., 1556, 500). Single-line strip:
             // the composed Supply-Run cost tooltip was rewritten constant-length (no
-            // embedded funds amounts), the Nx cadence tooltip and the status-cell hold
-            // tooltip were trimmed to one line; all pinned by the runtime-builder gates.
-            yield return new object[] { "UI/LogisticsWindowUI.cs", 1556f, 20, TooltipEchoBox.SingleLine };
+            // embedded funds amounts) and the status-cell hold
+            // tooltip was trimmed to one line; all pinned by the runtime-builder gates.
+            yield return new object[] { "UI/LogisticsWindowUI.cs", 1556f, 17, TooltipEchoBox.SingleLine };
             // Real Spawn Control: first-open default new Rect(..., 750, 200). Single-line
             // strip: one tooltipped control whose fixed text is short; long runtime
             // vessel names overflow into the marquee.
@@ -548,29 +548,11 @@ namespace Parsek.Tests
 
         // catches: any of the Logistics window's runtime-composed tooltips growing past
         // its SINGLE-line strip (the source scan cannot see these - they are builders,
-        // not literals). The Nx cadence tooltip is the longest composed text in the
-        // window; the status-cell hold tooltip must stay one hard-newline-free line.
+        // not literals). The status-cell hold tooltip must stay one hard-newline-free line.
         [Fact]
         public void RuntimeComposedLogisticsTooltips_FitTheSingleLineStrip()
         {
             int budget = BudgetChars(1556f, TooltipEchoBox.SingleLine);
-
-            string flatNx = LogisticsIntervalPresentation.BuildNxCellTooltip(
-                windowedBasis: false, multiplier: 4, basisLabel: null, formattedTransit: "99y 425d 5h 59m 59s");
-            string windowedNx = LogisticsIntervalPresentation.BuildNxCellTooltip(
-                windowedBasis: true, multiplier: 3, basisLabel: "Kerbin-Mun synodic", formattedTransit: "12.5d",
-                runGap: LongRunGap());
-            Assert.Contains(LongRunGap(), windowedNx);
-            Assert.DoesNotContain("\n", flatNx);
-            Assert.DoesNotContain("\n", windowedNx);
-            Assert.True(flatNx.Length <= budget,
-                string.Format("BuildNxCellTooltip(flat) is {0} chars, over the {1}-char "
-                    + "single-line Logistics help-strip budget: \"{2}\"",
-                    flatNx.Length, budget, flatNx));
-            Assert.True(windowedNx.Length <= budget,
-                string.Format("BuildNxCellTooltip(windowed) is {0} chars, over the {1}-char "
-                    + "single-line Logistics help-strip budget: \"{2}\"",
-                    windowedNx.Length, budget, windowedNx));
 
             // Status-cell hold hover: the dated detail line, fed REAL DescribeHold
             // productions - a hand-typed clause can drift from what the builder actually
@@ -647,7 +629,6 @@ namespace Parsek.Tests
             var texts = new List<string>
             {
                 LogisticsRoutePresentation.RouteHeaderTooltip,
-                LogisticsRoutePresentation.EveryHeaderTooltip,
                 LogisticsRoutePresentation.NextHeaderTooltip,
                 LogisticsRoutePresentation.StatusHeaderTooltip,
                 LogisticsRoutePresentation.RunsTooltip,
@@ -656,9 +637,21 @@ namespace Parsek.Tests
                 // reason (both runtime-picked, so the literal scan cannot see them).
                 LogisticsRoutePresentation.FormatUpdatePartsTooltip(100.0, date),
                 LogisticsRoutePresentation.UpdatePartsInFlightReason,
+                // The detail block's Warp to next... hovers and greyed reasons.
+                LogisticsRoutePresentation.RouteWarpTooltip + LogisticsRoutePresentation.RouteWarpHeldNote,
+                LogisticsRoutePresentation.RouteWarpStopTooltip,
+                LogisticsRoutePresentation.RouteWarpPausedReason,
+                LogisticsRoutePresentation.RouteWarpBrokenReason,
+                LogisticsRoutePresentation.RouteWarpLastRunReason,
+                LogisticsRoutePresentation.RouteWarpUnknownReason,
+                LogisticsRoutePresentation.RouteWarpTooCloseReason,
                 "Sending one run. " + LogisticsRoutePresentation.FormatDeliveringTooltip(1.0, 2.0, date),
-                LogisticsRoutePresentation.EveryTooltip(true, "(launch window schedule)"),
-                LogisticsRoutePresentation.EveryTooltip(true, "(launch window schedule)", LongRunGap()),
+                LogisticsRoutePresentation.EveryTooltip(RouteWindowBasis.FlatInterval, null, null, 99.9 * 426.0 * 21600.0),
+                LogisticsRoutePresentation.EveryTooltip(
+                    RouteWindowBasis.ZeroDriftSchedule, "(launch window schedule)", LongRunGap(), 300.0),
+                LogisticsRoutePresentation.EveryTooltip(RouteWindowBasis.ReaimWindows, "(Kerbin transfer)", LongRunGap(), 300.0),
+                LogisticsRoutePresentation.EveryAtFloorReason,
+                LogisticsRoutePresentation.EverySendingReason,
                 LogisticsRoutePresentation.FormatNextTooltip(
                     LogisticsCountdownPresentation.CountdownBranch.RechecksIn, 100.0, true, true, date),
                 LogisticsRoutePresentation.FormatNextTooltip(

@@ -311,15 +311,7 @@ namespace Parsek.TestCommands
         {
             if (string.IsNullOrEmpty(treeId))
                 return null;
-            RecordingTree tree = null;
-            List<RecordingTree> trees = RecordingStore.CommittedTrees;
-            for (int i = 0; trees != null && i < trees.Count; i++)
-                if (trees[i] != null && string.Equals(trees[i].Id, treeId, System.StringComparison.Ordinal))
-                {
-                    // The first match, as the Profile window's own lookup takes it.
-                    tree = trees[i];
-                    break;
-                }
+            RecordingTree tree = JoinedFlight.Find(RecordingStore.CommittedTrees, treeId);
             if (tree == null)
                 return null;
             Mission mission = MissionStore.FindOriginalMission(treeId);
@@ -708,7 +700,7 @@ namespace Parsek.TestCommands
                     Recording root = RewatchSession.ResolveRoot(RewatchSession.MissionTreeId);
                     bool rewindOpen = RewindLauncher.CanRewindPreFileCheck(root != null ? "probe" : null,
                         out string rewindReason, false);
-                    bool ffOpen = RewindLauncher.CanFastForwardPreRuntime(root, out string ffReason, false);
+                    bool ffOpen = RewindLauncher.CanFastForwardPreRuntime(root, out string ffReason);
                     bool rewatching = RewatchHooks.CallIsRunning();
                     string warpTo = MissionsWindowUI.MissionWarpToDisabledReason(true, true, false, true, true, rewatching);
                     string timeline = TimelineWindowUI.WarpToTimeDisabledReason(true, null, false, false, rewatching);

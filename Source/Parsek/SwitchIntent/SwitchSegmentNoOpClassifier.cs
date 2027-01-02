@@ -48,7 +48,8 @@ namespace Parsek
     /// surface, segment events are not flushed at the live decision point and
     /// nothing meaningful is missed because those events ride flushed part
     /// events); a flag plant; a dock target; a science-lab payout during the
-    /// segment (see <see cref="LabPaidScience"/>); any non-boring track section
+    /// segment (see <see cref="LabPaidScience"/>); science data that came aboard or
+    /// left (see <see cref="ScienceDataMoved"/>); any non-boring track section
     /// (atmospheric flight, exo-propulsive thrust, surface motion / rover driving,
     /// or airless-body approach — see <see cref="GhostPlaybackLogic.IsBoringEnvironment"/>);
     /// or a change in orbit elements between the segment's first and last orbital
@@ -110,6 +111,47 @@ namespace Parsek
                 string.Format(CultureInfo.InvariantCulture,
                     "{0}: kept rec={1} vessel=\"{2}\" - {3} lab payout(s) since={4:R}",
                     caller, segment.RecordingId, segment.VesselName ?? "(null)", payouts, sinceUT));
+            return true;
+        }
+
+        /// <summary>
+        /// Science data came to the ship or left it: taken or stored by a kerbal, sent, processed in
+        /// a lab, thrown away, or put straight into a container by a mod. Only this visit says so;
+        /// dropped, the next rewind puts the ship back from its older snapshot, where a taken result
+        /// is still aboard and a gathered one is missing (design 12.6, "Running/collecting science
+        /// experiments"). A stock run of an experiment writes no such move: its
+        /// <see cref="PartEventType.ScienceExperimentRun"/> keeps the visit. Data that only changed
+        /// part on one ship is written nowhere and changes nothing, like pumped fuel.
+        /// <para>A move AT <paramref name="sinceUT"/> is the saved flight's: a shortened ending puts
+        /// its later moves on the new end (<see cref="ScienceDataMoveList.ClampPastUT"/>), and the
+        /// tracker sees a change only after the visit began. Logs the keep.</para>
+        /// </summary>
+        private static bool ScienceDataMoved(
+            Recording segment, double sinceUT, string caller, out string keepReason)
+        {
+            keepReason = null;
+            List<ScienceDataMove> moves = segment.ScienceDataMoves;
+            if (moves == null)
+                return false;
+            int count = 0;
+            ScienceDataMove first = null;
+            for (int i = 0; i < moves.Count; i++)
+            {
+                ScienceDataMove m = moves[i];
+                if (m == null || m.IsRaw || (!double.IsNaN(sinceUT) && !(m.UT > sinceUT)))
+                    continue;
+                if (first == null) first = m;
+                count++;
+            }
+            if (first == null)
+                return false;
+            keepReason = "science-data:" + first.Cause;
+            ParsekLog.Info("SwitchSegment",
+                string.Format(CultureInfo.InvariantCulture,
+                    "{0}: kept rec={1} vessel=\"{2}\" - {3} science data move(s) since={4:R}, first side={5} " +
+                    "cause={6} subject='{7}' ut={8:F2}",
+                    caller, segment.RecordingId, segment.VesselName ?? "(null)", count, sinceUT,
+                    first.Side, first.Cause, first.SubjectId, first.UT));
             return true;
         }
 
@@ -227,6 +269,10 @@ namespace Parsek
 
             // A lab paid science while the segment was being recorded.
             if (LabPaidScience(segment, double.NaN, "IsNoOpSegment", GameStateStore.Events, out keepReason))
+                return false;
+
+            // Science data came aboard or left.
+            if (ScienceDataMoved(segment, double.NaN, "IsNoOpSegment", out keepReason))
                 return false;
 
             // A drive order given, changed or cancelled (BonVoyage): the ship goes elsewhere because of this visit.
@@ -425,6 +471,10 @@ namespace Parsek
 
             // A lab paid science since the resume; a payout of the committed history does not count.
             if (LabPaidScience(segment, sinceUT, "IsNoOpResumeTail", GameStateStore.Events, out keepReason))
+                return false;
+
+            // Science data came aboard or left since the resume.
+            if (ScienceDataMoved(segment, sinceUT, "IsNoOpResumeTail", out keepReason))
                 return false;
 
             // A drive order given, changed or cancelled since the resume (BonVoyage).
@@ -628,6 +678,9 @@ namespace Parsek
         /// <item>A mod pose the module works by itself (Firespitter's slats, by speed and angle of
         /// attack) does not count; a flap, air brake or tilt the player set does.</item>
         /// <item>A kerbal's helmet going off or on never counts, like his lamp.</item>
+        /// <item>A drain valve the player opened, set or shut counts: what it lets out leaves the ship. One
+        /// that was open before, ran its tank empty or is only closed by the end of a recording does not
+        /// (<see cref="DrainValveEvents.IsPlayerAct"/>).</item>
         /// <item>Cosmetic light / thermal-animation events never count, nor does a mod part's
         /// light that is an animation clip (<see cref="LightOnlyClips"/>).</item>
         /// </list>
@@ -692,6 +745,11 @@ namespace Parsek
                 // As the paint: DeployLimitPoll writes what a slider changed before the segment at its start.
                 case PartEventType.DeployLimitSet:
                     if (owner == null || evt.ut > owner.StartUT + DeployLimitPoll.StartSlackSeconds) return true;
+                    passive.StateSeeds++;
+                    return false;
+                case PartEventType.DrainValveOpened:
+                case PartEventType.DrainValveClosed:
+                    if (DrainValveEvents.IsPlayerAct(evt)) return true;
                     passive.StateSeeds++;
                     return false;
                 // What the kerbal's body does. Walking shows as surface motion, a flag and an

@@ -253,17 +253,18 @@ namespace Parsek.Tests
             Assert.False(TestCommandRouteCommand.IsStatusOperation("delete"));
             Assert.False(TestCommandRouteCommand.IsStatusOperation("goto"));
             Assert.False(TestCommandRouteCommand.IsStatusOperation("watch"));
+            Assert.False(TestCommandRouteCommand.IsStatusOperation("warp-next"));
             Assert.False(TestCommandRouteCommand.IsStatusOperation("create"));
             Assert.False(TestCommandRouteCommand.IsStatusOperation(null));
         }
 
         [Fact]
-        public void TheActionVocabularyIsExactlyTheFifteenTokens()
+        public void TheActionVocabularyIsExactlyTheSixteenTokens()
         {
             Assert.Equal(
                 new[] { "create", "send-once", "pause", "activate",
                         "link", "unlink", "set-cadence", "rescan", "delete", "trim", "sections",
-                        "goto", "watch", "cancel", "cargo" },
+                        "goto", "watch", "cancel", "cargo", "warp-next" },
                 TestCommandRouteCommand.KnownActions);
             // Every admitted action is either create or a route operation - no token can
             // pass IsKnownAction and then fall through both appliers.
@@ -441,6 +442,22 @@ namespace Parsek.Tests
                 TestCommandRouteCommand.ClassifyLink("a", null, partnerId, null));
             Assert.Equal("link-no-candidate",
                 TestCommandRouteCommand.LinkRefusalToken(RouteLinkRefusal.NoCandidate));
+        }
+
+        // catches: an action=link without partner= taking itself, a route that already has a
+        // partner, or a broken row, instead of the first free route in list order.
+        [Fact]
+        public void FirstUnlinkedPartner_IsTheFirstOtherFreeRoute()
+        {
+            Route R(string id, string linkedTo = null) => new Parsek.Tests.Generators.RouteFixtureBuilder()
+                .WithId(id).WithLinkedRouteId(linkedTo).Build();
+            var routes = new List<Route> { R("a"), null, R(""), R("b", "c"), R("c", "b"), R("z"), R("m") };
+
+            Assert.Equal("z", TestCommandRouteCommand.FirstUnlinkedPartner(routes, "a").Id);
+            Assert.Equal("a", TestCommandRouteCommand.FirstUnlinkedPartner(routes, "z").Id);
+            Assert.Null(TestCommandRouteCommand.FirstUnlinkedPartner(new List<Route> { R("a"), R("b", "c") }, "a"));
+            Assert.Null(TestCommandRouteCommand.FirstUnlinkedPartner(routes, ""));
+            Assert.Null(TestCommandRouteCommand.FirstUnlinkedPartner(null, "a"));
         }
 
         [Fact]

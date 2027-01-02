@@ -178,10 +178,10 @@ namespace Parsek
             if (!string.IsNullOrEmpty(treeId)
                 && NodesByTreeId.TryGetValue(treeId, out List<DockEventNode> list))
                 return list;
-            if (!JoinedFlight.IsJoinedId(treeId))
+            if (!JoinedTreeId.IsJoinedId(treeId))
                 return EmptyNodes;
             var joined = new List<DockEventNode>();
-            foreach (string part in treeId.Split(JoinedFlight.Separator))
+            foreach (string part in treeId.Split(JoinedTreeId.Separator))
                 foreach (DockEventNode node in NodesForTree(part))
                     if (!joined.Contains(node))
                         joined.Add(node);

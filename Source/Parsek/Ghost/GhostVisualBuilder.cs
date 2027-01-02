@@ -770,23 +770,31 @@ namespace Parsek
         private static Transform FindTransformByPath(Transform root, string path)
         {
             if (string.IsNullOrEmpty(path)) return root;
-            string[] parts = path.Split(PathSep);
-            Transform cur = root;
-            for (int i = 0; i < parts.Length; i++)
+            return FindByPath(root, path.Split(PathSep), 0,
+                t => t.childCount, (t, i) => t.GetChild(i), t => t.name);
+        }
+
+        /// <summary>
+        /// Pure: the first node, in depth-first order, that the whole path leads to, or null.
+        /// Siblings can share a name while only one of them holds the rest of the path (the
+        /// Stockalike Mining Extension's 2.5 m drill keeps its three flaps under three pieces
+        /// called HousingBase), so a branch that ends early falls back to the next namesake, as
+        /// Unity's clip binding does.
+        /// </summary>
+        internal static T FindByPath<T>(T node, string[] path, int depth,
+            System.Func<T, int> childCount, System.Func<T, int, T> child, System.Func<T, string> name)
+            where T : class
+        {
+            if (depth == path.Length) return node;
+            int count = childCount(node);
+            for (int i = 0; i < count; i++)
             {
-                Transform found = null;
-                for (int c = 0; c < cur.childCount; c++)
-                {
-                    if (cur.GetChild(c).name == parts[i])
-                    {
-                        found = cur.GetChild(c);
-                        break;
-                    }
-                }
-                if (found == null) return null;
-                cur = found;
+                T next = child(node, i);
+                if (name(next) != path[depth]) continue;
+                T found = FindByPath(next, path, depth + 1, childCount, child, name);
+                if (found != null) return found;
             }
-            return cur;
+            return null;
         }
 
         internal static Transform FindTransformRecursive(Transform parent, string name)
@@ -1494,8 +1502,8 @@ namespace Parsek
                 }
             }
 
-            // A kerbal's backpack, jetpack and parachute pack, from his inventory.
-            AddEvaPackModels(prefab, partNode, partName, persistentId, modelRoot, partRoot.transform,
+            // A kerbal's backpack, jetpack, parachute pack and worn gear, from his inventory.
+            AddEvaPackModels(prefab, partNode, partName, persistentId, modelRoot, modelNode.transform, partRoot.transform,
                 cloneMap, ref meshCount, ref added);
 
             // Flag decals: stock paints the vessel's flag on its flight start, which a prefab
@@ -1615,6 +1623,7 @@ namespace Parsek
                 modelNode.transform, cloneMap, raiseRcsVisualOnly, selectedVariantGameObjects, partSize,
                 damagedFilterNames, plumeRcsModules, flamelessRcsModules);
             GhostFxFingerprint.LogRcsInfos(partName, rcsInfos);
+            AddDrainValveFx(prefab, persistentId, partName, modelNode.transform, partSize, ref rcsInfos);
 
             string ladderAnimName;
             string ladderAnimRootName;
@@ -1716,7 +1725,7 @@ namespace Parsek
                 BuildModPartSpins(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform,
                     cloneMap, deployableInfo, ref synthesizedMotionInfos);
                 BuildModPartPoses(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
-                    partName, ref synthesizedMotionInfos);
+                    partName, partSize, ref synthesizedMotionInfos);
                 PoseAdjustableLegs(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform, cloneMap);
                 PoseWindTurbineHead(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform, cloneMap);
                 AddGearSwivels(prefab, partNode, deployableInfo, modelRoot, cloneMap, persistentId, partName);

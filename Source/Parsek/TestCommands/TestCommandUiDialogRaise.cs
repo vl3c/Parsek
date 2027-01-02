@@ -75,6 +75,10 @@ namespace Parsek.TestCommands
         /// <see cref="UiDialogPressPolicy.SafeButtonOnly"/>, or null.</summary>
         internal string SafeButton;
 
+        /// <summary>A confirm a lane may press although it changes the game, or null. Only for one
+        /// that loses nothing: Fast-Forward moves the clock.</summary>
+        internal string LaneButton;
+
         /// <summary>True when the spawn site takes a <c>ControlTypes.All</c> input lock
         /// that only its own button callbacks release, so a dismiss WITHOUT a press must
         /// clear it explicitly or the lane wedges behind it.</summary>
@@ -302,6 +306,7 @@ namespace Parsek.TestCommands
                 NeedsRecording = true,
                 Press = UiDialogPressPolicy.SafeButtonOnly,
                 SafeButton = "Cancel",
+                LaneButton = "Fast-Forward",
             },
 
             // UnfinishedFlightSealHandler.ShowConfirmation(rec). The ONE spawn site in the
@@ -320,8 +325,7 @@ namespace Parsek.TestCommands
             },
 
             // LogisticsWindowUI.SpawnDeleteRouteConfirmation(route), reached through an
-            // internal wrapper over the SAME private method (the OpenLinkPickerForTesting
-            // precedent). Silently returns on a null route, so the applier resolves a
+            // internal wrapper over the SAME private method. Silently returns on a null route, so the applier resolves a
             // committed route first. `Delete` removes the route from the store.
             new UiRaisableDialog
             {
@@ -437,7 +441,8 @@ namespace Parsek.TestCommands
         internal static bool IsPressAllowed(UiRaisableDialog spec, string button)
         {
             if (spec.Press == UiDialogPressPolicy.AnyButton) return true;
-            return string.Equals(spec.SafeButton, button, StringComparison.Ordinal);
+            return string.Equals(spec.SafeButton, button, StringComparison.Ordinal)
+                || (spec.LaneButton != null && string.Equals(spec.LaneButton, button, StringComparison.Ordinal));
         }
 
         /// <summary>The comma-joined buttons <c>press=</c> may name for a dialog, or
@@ -448,7 +453,8 @@ namespace Parsek.TestCommands
             if (spec.Press == UiDialogPressPolicy.AnyButton)
                 return spec.Buttons == null || spec.Buttons.Length == 0
                     ? "-" : string.Join("|", spec.Buttons);
-            return string.IsNullOrEmpty(spec.SafeButton) ? "-" : spec.SafeButton;
+            if (string.IsNullOrEmpty(spec.SafeButton)) return "-";
+            return spec.LaneButton == null ? spec.SafeButton : spec.SafeButton + "|" + spec.LaneButton;
         }
 
         /// <summary>The dialog's buttons as the payload reports them, reusing

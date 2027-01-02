@@ -1988,6 +1988,26 @@ namespace Parsek
                 return built;
             }
 
+            // The ship is on its open orbit for good. The endpoint seed's walk reads closed orbits only and
+            // would give an ellipse it flew before (a planet's pull threw it out of the Sun's reach).
+            if (EscapingEnding.StaysOnItsPath(traj as Recording)
+                && TryResolveTerminalOrbitGhostSeed(traj, out inclination, out eccentricity, out semiMajorAxis,
+                    out lan, out argumentOfPeriapsis, out meanAnomalyAtEpoch, out epoch, out bodyName))
+            {
+                diagnostics = new GhostProtoOrbitSeedDiagnostics
+                {
+                    Source = "terminal-orbit",
+                    EndpointBodyName = bodyName,
+                    TailUT = double.NaN,
+                    TailSma = double.NaN,
+                    TailEcc = double.NaN,
+                    LatestSegmentEndUT = double.NaN,
+                    RotationDriftSeconds = double.NaN
+                };
+                PopulateTailSeedDiagnostics(traj, double.NaN, ref diagnostics);
+                return true;
+            }
+
             // PREDICTED-TAIL defect B: the endpoint seed walks the recording's OWN segments, and a
             // chain HEAD has none - the scene-exit predicted tail lives on the TIP. Hand it the
             // effective tip's list so `endpoint-segment` can seed the ghost instead of the resolver
@@ -2152,7 +2172,7 @@ namespace Parsek
 
             if (traj == null
                 || string.IsNullOrEmpty(traj.TerminalOrbitBody)
-                || traj.TerminalOrbitSemiMajorAxis <= 0.0)
+                || (traj.TerminalOrbitSemiMajorAxis <= 0.0 && !EscapingEnding.StaysOnItsPath(traj as Recording)))
             {
                 return false;
             }
@@ -2374,7 +2394,7 @@ namespace Parsek
                 DiscoveryLevels.Owned, UntrackedObjectClass.C,
                 double.PositiveInfinity, double.PositiveInfinity);
 
-            vtype = ResolveVesselType(traj.VesselSnapshot, traj.RecordingId);
+            vtype = ResolveShownType(traj);
             vesselName = GhostVesselNamePrefix + (traj.VesselName ?? "Unknown");
 
             ConfigNode vesselNode = ProtoVessel.CreateVesselNode(
@@ -2522,15 +2542,24 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The type a ghost of <paramref name="recordingId"/> shows (ruling 11): the ship's chosen
-        /// type when its decision's type row covers the leg
-        /// (<see cref="VesselNameStore.TryGetDisplayType"/>, O(1)), else the snapshot's.
+        /// The type a replayed ship shows, in its icon, its markers and the map's type filters:
+        /// the ship's chosen type when its decision's type row covers the leg (ruling 11,
+        /// <see cref="VesselNameStore.TryGetDisplayType"/>, O(1)), else the type it was recorded
+        /// with. Only a flight's last piece has a vessel snapshot, and a crashed one has none, so
+        /// the ghost snapshot answers for the others. Ship when neither names a type.
         /// </summary>
-        internal static VesselType ResolveVesselType(ConfigNode vesselSnapshot, string recordingId)
+        internal static VesselType ResolveShownType(IPlaybackTrajectory ship)
+            => TryResolveShownType(ship, out VesselType type) ? type : VesselType.Ship;
+
+        /// <summary><see cref="ResolveShownType"/>; false when nothing recorded names a type.</summary>
+        internal static bool TryResolveShownType(IPlaybackTrajectory ship, out VesselType type)
         {
-            if (VesselNameStore.TryGetDisplayType(ShipRowId.Recorded(recordingId), out VesselType chosen))
-                return chosen;
-            return ResolveVesselType(vesselSnapshot);
+            type = VesselType.Ship;
+            if (ship == null)
+                return false;
+            return VesselNameStore.TryGetDisplayType(ShipRowId.Recorded(ship.RecordingId), out type)
+                || VesselNameStore.TryParseSnapshotType(ship.VesselSnapshot, out type)
+                || VesselNameStore.TryParseSnapshotType(ship.GhostVisualSnapshot, out type);
         }
 
         /// <summary>

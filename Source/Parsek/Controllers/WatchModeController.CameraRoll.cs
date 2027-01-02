@@ -87,6 +87,7 @@ namespace Parsek
             shownViewFrame = ReadRollFrameCore();
             shownViewForward = pivot.forward;
             shownViewUp = pivot.up;
+            LogHorizonLevel(cam, pivot);
         }
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]

@@ -238,7 +238,7 @@ namespace Parsek
         {
             return traj != null
                 && !string.IsNullOrEmpty(traj.TerminalOrbitBody)
-                && traj.TerminalOrbitSemiMajorAxis > 0;
+                && (traj.TerminalOrbitSemiMajorAxis > 0 || EscapingEnding.StaysOnItsPath(traj as Recording));
         }
 
         // ------------------------------------------------------------------
@@ -247,7 +247,8 @@ namespace Parsek
 
         /// <summary>
         /// Pure: does this recording have orbital data suitable for map presence?
-        /// True if terminal orbit body is set and SMA > 0.
+        /// True if terminal orbit body is set and SMA > 0, or the ship left the Sun for good
+        /// (<see cref="EscapingEnding.StaysOnItsPath"/>).
         /// </summary>
         /// <remarks>
         /// Logs via <see cref="ParsekLog.VerboseOnChange"/> keyed on
@@ -405,6 +406,20 @@ namespace Parsek
         }
 
         /// <summary>
+        /// PURE: the ending the terminal-orbit map source reads at <paramref name="currentUT"/>. Past its end a
+        /// ship on its way out of the Sun's reach waits on that open orbit as an orbiting one does
+        /// (<see cref="EscapingEnding.HoldEnding"/>); before it, <paramref name="terminal"/> is unchanged, so its
+        /// recorded flight is drawn as before.
+        /// </summary>
+        internal static TerminalState? EndOrbitEnding(IPlaybackTrajectory traj, TerminalState? terminal, double currentUT)
+        {
+            return terminal == TerminalState.SubOrbital && traj != null && currentUT >= traj.EndUT
+                && EscapingEnding.StaysOnItsPath(traj as Recording)
+                ? TerminalState.Orbiting
+                : terminal;
+        }
+
+        /// <summary>
         /// Emit the structured "source-resolve" decision line. Pulled out of
         /// <see cref="ResolveMapPresenceGhostSource"/>'s inner local function
         /// because C# 7 forbids closing over <c>out</c>/<c>ref</c> parameters,
@@ -514,7 +529,7 @@ namespace Parsek
         {
             if (traj == null)
                 return false;
-            return IsTerminalStateEligibleForTerminalOrbitMapPresence(traj.TerminalStateValue)
+            return IsTerminalStateEligibleForTerminalOrbitMapPresence(EndOrbitEnding(traj, traj.TerminalStateValue, currentUT))
                 && currentUT >= PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(traj);
         }
 
@@ -1950,7 +1965,7 @@ namespace Parsek
                 return true;
             }
 
-            if (!IsTerminalStateEligibleForTerminalOrbitMapPresence(terminal))
+            if (!IsTerminalStateEligibleForTerminalOrbitMapPresence(EndOrbitEnding(traj, terminal, currentUT)))
             {
                 skipReason = "terminal-" + terminal.Value;
                 detail = CombineSourceDetails(
@@ -2114,7 +2129,8 @@ namespace Parsek
             // recording (a toggled-off, superseded or rewind-retired one) is no proof the vessel
             // moved on, so an unspawned tip keeps its map vessel.
             List<Recording> lookedPast = null;
-            if (!string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
+            string takenOverBy = JoinedFlight.TakenOverBy(rec);
+            if (takenOverBy != null
                 || IsChainMidSegmentIn(rec, committed))
             {
                 ContinuationTakeover takeover = GhostCommNetMath.ResolveContinuationTakeover(
@@ -2125,9 +2141,8 @@ namespace Parsek
                         || (takeover.Kind == ContinuationTakeoverKind.HoldUntil
                             && sampleUT >= takeover.TakeoverUT)))
                 {
-                    bool superseding = !string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
-                        && string.Equals(carrier.RecordingId, rec.TerminalSpawnSupersededByRecordingId,
-                            StringComparison.Ordinal);
+                    bool superseding = takenOverBy != null
+                        && string.Equals(carrier.RecordingId, takenOverBy, StringComparison.Ordinal);
                     reason = superseding
                         ? TrackingStationGhostSkipTerminalSpawnSuperseded
                         : TrackingStationGhostSkipChainContinued;

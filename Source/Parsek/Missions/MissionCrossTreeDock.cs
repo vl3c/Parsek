@@ -112,7 +112,7 @@ namespace Parsek
             {
                 RecordingTree foreignTree = allTrees[t];
                 if (foreignTree?.BranchPoints == null || foreignTree.Id == null
-                    || string.Equals(foreignTree.Id, myTree.Id, StringComparison.Ordinal))
+                    || JoinedTreeId.HasPart(myTree.Id, foreignTree.Id))
                     continue;
                 scannedTrees++;
 

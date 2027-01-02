@@ -28,6 +28,27 @@ namespace Parsek
             return Is(rec, (liveBodies ?? RecordingOptimizer.StockBodyFacts)(rec.TerminalOrbitBody));
         }
 
+        /// <summary>
+        /// Does the ship fly on along its open last orbit for good? Only an escape from the root body (the
+        /// Sun): no sphere of influence ends there, so that orbit is its path until a later flight takes it.
+        /// An escape from a moon or a planet goes on around the next body, which the last orbit does not say.
+        /// </summary>
+        internal static bool StaysOnItsPath(Recording rec)
+        {
+            if (!Is(rec)) return false;
+            RecordingOptimizer.BodyFacts body =
+                (liveBodies ?? RecordingOptimizer.StockBodyFacts)(rec.TerminalOrbitBody);
+            return body.Known && string.IsNullOrEmpty(body.ParentName);
+        }
+
+        /// <summary>
+        /// The ending as every reader of "where is the ship after its recording" asks for it (the flight's and
+        /// the map's holds, the coast of a watch, the relay, the Tracking Station): an escape from the Sun stays
+        /// on its orbit as an <see cref="TerminalState.Orbiting"/> end does. Any other ending is its own.
+        /// </summary>
+        internal static TerminalState? HoldEnding(Recording rec)
+            => StaysOnItsPath(rec) ? TerminalState.Orbiting : rec?.TerminalStateValue;
+
         internal static bool Is(Recording rec, RecordingOptimizer.BodyFacts body)
             => rec != null && Is(rec.TerminalStateValue, rec.TerminalOrbitAsSegment(), rec.EndUT, body);
 
