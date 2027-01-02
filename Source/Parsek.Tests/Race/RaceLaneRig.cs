@@ -178,7 +178,7 @@ namespace Parsek.Tests.Race
                 Assert.True((DateTime.UtcNow - began).TotalSeconds < 20, "the exchange does not end:\n" + string.Join("\n", log));
             }
             while (!TestCommandRaceCommand.IsSyncDone(session.Local.LastSyncRealTime, lastSync,
-                (DateTime.UtcNow - began).TotalSeconds + (afterADoing ? 0 : TestCommandRaceCommand.SyncMinSeconds), StepToTheLastShare()));
+                (DateTime.UtcNow - began).TotalSeconds + (afterADoing ? 0 : TestCommandRaceCommand.SyncMinSeconds), StepToTheLastShare(session.Sync)));
             LogSync(lastSync);
         }
 
@@ -188,7 +188,7 @@ namespace Parsek.Tests.Race
             session.Sync.RequestSyncNow();
             DateTime began = DateTime.UtcNow;
             while (!TestCommandRaceCommand.IsRequestedSyncDone(session.Sync.IsSyncRequested, TestCommandRaceCommand.SyncMinSeconds,
-                StepToTheLastShare()))
+                StepToTheLastShare(session.Sync)))
             {
                 Thread.Sleep(5);
                 Assert.True((DateTime.UtcNow - began).TotalSeconds < 20, "the exchange does not end:\n" + string.Join("\n", log));
@@ -197,11 +197,11 @@ namespace Parsek.Tests.Race
         }
 
         /// <summary>A frame of the applier. The numbers of a flight go out at the next look, up to a second after they are counted: the clock runs ahead to it.</summary>
-        private bool StepToTheLastShare()
+        internal static bool StepToTheLastShare(RaceSyncDriver sync)
         {
-            if (session.Sync.Step())
+            if (sync.Step())
                 return true;
-            if (!session.Sync.HasNumbersToShare)
+            if (!sync.HasNumbersToShare)
                 return false;
             RaceClock.AheadForTesting += TimeSpan.FromSeconds(0.1);
             return true;
