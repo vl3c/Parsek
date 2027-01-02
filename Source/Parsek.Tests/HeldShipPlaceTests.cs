@@ -366,13 +366,47 @@ namespace Parsek.Tests
             Assert.Contains("return IsPlaceTaken(rec, body.Radius, lat, lon, notLoaded,", ask);
 
             string tips = Read("Ghost", "VesselGhoster.cs");
-            int gather = tips.IndexOf("= VesselSpawner.ShipsNotLoadedAround(", StringComparison.Ordinal);
-            int unloaded = tips.IndexOf("if (SpawnCollisionDetector.IsRecordedPlaceTaken(atLat, atLon, notLoaded,", StringComparison.Ordinal);
-            Assert.True(gather >= 0 && gather < unloaded);
-            // On the ground wreckage and kerbals count; off it every real ship does, by its orbit.
-            Assert.Contains("if (!VesselSpawner.IsSurfaceTerminal(tipRecording.TerminalStateValue))\n"
-                + "                            return SpawnCollisionDetector.CheckOverlapOffTheGround(pos,", tips);
-            Assert.Contains("candidateUT: candidateUT, surfaceReturn: true);", tips);
+            // The walk back is for an end off the ground, where every real ship counts by its orbit.
+            Assert.Contains("if (!VesselSpawner.IsSurfaceTerminal(tipRecording.TerminalStateValue)\n"
+                + "                    && ShouldRunWalkbackRescan(", tips);
+            Assert.Contains("(pos, candidateUT, candidateRotation) => SpawnCollisionDetector.CheckOverlapOffTheGround(", tips);
+        }
+
+        // A landed chain tip whose place is taken waited for ever in flight, while the Space Center put the
+        // same ship beside it (owner ruling 2026-12-29: exactly where it stood, else beside).
+        [Theory]
+        [InlineData(TerminalState.Landed, true, true)]
+        [InlineData(TerminalState.Splashed, true, true)]
+        [InlineData(TerminalState.Landed, false, false)]   // no spot beside it: it waits
+        [InlineData(TerminalState.SubOrbital, true, false)] // does not stand: it walks back along its track
+        public void ALandedChainTip_GoesBesideItsTakenPlace_AndWaitsOnlyWhenThereIsNoSpot(
+            TerminalState end, bool spotThere, bool goesBeside)
+        {
+            var tip = new Recording { RecordingId = "tip", VesselName = "Base Alpha", TerminalStateValue = end, VesselSnapshot = Ship() };
+            var turn = new Quaternion(0f, 0.5f, 0f, 0.8660254f);
+            double lat = 1.5, lon = -70.25, alt = 66.5;
+            Assert.Equal(goesBeside, VesselGhoster.TakeSpotBeside(tip, "Wreckage", "chain-tip",
+                () => spotThere ? new SurfaceSpawnPlace
+                {
+                    Altitude = 70.25, GroundTurn = turn,
+                    Spot = new SpawnCollisionDetector.DeOverlapResult { Latitude = 1.501, Longitude = -70.251, NudgeMeters = 12 },
+                } : (SurfaceSpawnPlace?)null,
+                ref lat, ref lon, ref alt, out Quaternion? groundTurn));
+            Assert.Equal(goesBeside ? (1.501, -70.251, 70.25) : (1.5, -70.25, 66.5), (lat, lon, alt));
+            Assert.Equal(goesBeside ? turn : (Quaternion?)null, groundTurn);
+            // Its recording keeps its own place: the next return asks for that one again.
+            Assert.Equal("1.5", tip.VesselSnapshot.GetValue("lat"));
+            Assert.Equal(goesBeside, logLines.Exists(l => l.Contains("Chain tip 'Base Alpha' rec=tip comes back 12.0m from its place")));
+        }
+
+        [Theory]
+        [InlineData("SpawnAtChainTip")]      // at once, when it comes due
+        [InlineData("TrySpawnBlockedChain")] // and each time it is asked about again
+        public void EveryQuestionOfAChainTipLooksBesideItsPlace(string question)
+        {
+            var method = ILCallSet.Method(typeof(VesselGhoster), question);
+            Assert.Equal(1, ILCallSet.CallCount(method, typeof(VesselGhoster), "TakeSpotBeside"));
+            Assert.Equal(1, ILCallSet.CallCount(method, typeof(VesselGhoster), "FindSpotBeside"));
         }
 
         // ---- the live halves ask before they put anything back ----

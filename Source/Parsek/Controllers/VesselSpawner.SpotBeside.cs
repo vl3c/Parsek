@@ -373,23 +373,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The ships that are not loaded around the end of <paramref name="track"/>, for a walk back along it,
-        /// where the loaded ones are met by their colliders; null for an end that is not on the ground.
-        /// </summary>
-        internal static List<LandedSpot> ShipsNotLoadedAround(
-            Recording rec, CelestialBody body, ConfigNode snapshot, List<TrajectoryPoint> track,
-            out LandedFootprint footprint)
-        {
-            footprint = default;
-            if (!IsSurfaceTerminal(rec.TerminalStateValue) || track == null || track.Count == 0)
-                return null;
-            TrajectoryPoint end = track[track.Count - 1];
-            footprint = ResolveSpawnFootprint(rec, snapshot, end, end.latitude, end.longitude);
-            return GatherExistingLandedVesselPositions(body, 0u, null, end.latitude, end.longitude,
-                includeLoadedVessels: false, spawnFootprint: footprint);
-        }
-
-        /// <summary>
         /// Is the place at <paramref name="worldPos"/> free of every real ship, loaded or not, for the ship
         /// of <paramref name="rec"/>? For an entry that waits when it is not: a chain tip and a held ship.
         /// A loaded ship is seen by its colliders, one that is not by its saved parts. A place that is not
@@ -486,7 +469,7 @@ namespace Parsek
         /// plane, on the runway), else the nearest level spot beside it, else any clear spot of the
         /// track. False only when there is no clear spot at all.
         /// </summary>
-        private static bool TryResolveSpotForTakenPlace(
+        internal static bool TryResolveSpotForTakenPlace(
             Recording rec, int index, CelestialBody body, SpawnBox spawnBox,
             List<TrajectoryPoint> walkPoints, uint exemptVesselPid, string blockerName,
             double lat, double lon, double alt, out SurfaceSpawnPlace place)

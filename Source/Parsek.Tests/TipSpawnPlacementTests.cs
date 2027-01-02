@@ -244,7 +244,7 @@ namespace Parsek.Tests
             // Nothing moves the ship after its spot was tested.
             Assert.Single(Regex.Matches(eorWalk, @"walkAlt = walkResult\.point\.altitude;"));
             Assert.Equal(2, Regex.Matches(eorWalk, @"walkAlt = ").Count);
-            Assert.Contains("walkedBack: true);", chainWalk);
+            Assert.Contains("heightChosen: true);", chainWalk);
         }
 
         // ---- Splashed spawns keep their recorded depth (owner ruling 2026-11-17), on every path ----
@@ -383,11 +383,12 @@ namespace Parsek.Tests
         /// <summary>Runs the real chain-tip spawn of a landed rover up to stock's vessel load and
         /// returns the altitude it would load at. The ground under the recorded end is
         /// <paramref name="endGround"/> and the rover's root ended 0.6 m over it.</summary>
-        private static double SpawnChainTipRover(double endGround, double spawnLat, double spawnAlt, bool walkedBack)
+        private static double SpawnChainTipRover(double endGround, double spawnLat, double spawnAlt, bool heightChosen, Quaternion? groundTurn = null)
         {
             const string owner = "parsek.tests.chaintipheight";
             var snapshot = new ConfigNode("VESSEL");
             snapshot.AddValue("sit", "LANDED");
+            snapshot.AddValue("rot", "0,0,0,1");
             snapshot.AddNode("PART").AddValue("name", "roverBody");
             var tip = new Recording
             {
@@ -396,6 +397,7 @@ namespace Parsek.Tests
                 TerminalPosition = new SurfacePosition
                 {
                     body = "Mun", latitude = 1.0, longitude = 2.0, altitude = endGround + 0.6,
+                    rotation = new Quaternion(0f, 0f, 0f, 1f), rotationRecorded = true,
                 },
             };
             var harmony = new Harmony(owner);
@@ -425,7 +427,8 @@ namespace Parsek.Tests
                             : wanted[i].Name == "spawnAlt" ? spawnAlt
                             : wanted[i].Name == "spawnVelocity" ? Vector3d.zero
                             : wanted[i].Name == "body" ? mun
-                            : wanted[i].Name == "walkedBack" ? walkedBack
+                            : wanted[i].Name == "heightChosen" ? heightChosen
+                            : wanted[i].Name == "groundTurn" ? groundTurn
                             : (object)null;
                     Assert.Equal(77u, spawn.Invoke(new VesselGhoster(), args));
                     return double.Parse(respawned.GetValue("alt"), System.Globalization.CultureInfo.InvariantCulture);
@@ -450,14 +453,25 @@ namespace Parsek.Tests
         [InlineData(80.0)]
         public void ChainTipThatWalkedBack_SpawnsAtTheHeightItsSpotWasTestedAt(double endGround)
         {
-            Assert.Equal(90.6, SpawnChainTipRover(endGround, 1.001, 90.6, walkedBack: true), 6);
+            Assert.Equal(90.6, SpawnChainTipRover(endGround, 1.001, 90.6, heightChosen: true), 6);
+        }
+
+        // A tip put beside its place turns with the ground there (owner ruling 2026-12-29).
+        [Fact]
+        public void ChainTipBesideItsPlace_TurnsWithTheGround_AtTheHeightTheSearchChose()
+        {
+            SpawnChainTipRover(100.0, 1.001, 90.6, heightChosen: true);
+            string level = respawned.GetValue("rot");
+            Assert.Equal(90.6, SpawnChainTipRover(100.0, 1.001, 90.6, heightChosen: true,
+                groundTurn: new Quaternion(0f, 0.6f, 0f, 0.8f)), 6);
+            Assert.NotEqual(level, respawned.GetValue("rot"));
         }
 
         // Mirror: a tip that did not move keeps its floor over the ground it ended on.
         [Fact]
         public void ChainTipAtItsRecordedEnd_IsStillFlooredOverTheGroundThere()
         {
-            Assert.Equal(102.0, SpawnChainTipRover(100.0, 1.0, 100.6, walkedBack: false), 6);
+            Assert.Equal(102.0, SpawnChainTipRover(100.0, 1.0, 100.6, heightChosen: false), 6);
         }
 
         // ---- S2: a sea spawn is seen as over water and written SPLASHED ----

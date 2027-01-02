@@ -415,7 +415,7 @@ namespace Parsek.Tests
             Assert.Equal(1, Count(eor, "recordedPlace.RestoreTo(rec.VesselSnapshot,"));
             // The way back along the track sees the ships that have no colliders too.
             Assert.Equal(1, Count(eor, "SpawnCollisionDetector.IsRecordedPlaceTaken(atLat, atLon,"));
-            Assert.Equal(1, Count(tips, "SpawnCollisionDetector.IsRecordedPlaceTaken(atLat, atLon, notLoaded,"));
+            Assert.Equal(1, Count(tips, "VesselSpawner.TryResolveSpotForTakenPlace(tip, -1, body, spawnBox,"));
             Assert.Equal(1, Count(beside, "shipsNotLoaded: notLoaded, footprint: footprint"));
             // A spot beside is searched with every ship an obstacle again.
             Assert.Contains("GatherExistingLandedVesselPositions(body, 0u, null, lat, lon,", beside);
