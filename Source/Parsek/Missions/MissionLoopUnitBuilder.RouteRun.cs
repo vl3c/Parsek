@@ -61,9 +61,10 @@ namespace Parsek
         }
 
         // One ship at most is on its way, and the other clock has none that left when it did, no longer takes it to a station it
-        // is to meet or is docked at, or waits another time on the orbit it goes round now. Between planets a launch may move by
-        // days within its window: the ship has the weeks of that coast to go over. Round the planet it left it has not.
-        private static bool LosesItsShip(
+        // is to meet or is docked at, aims it from another place on, or waits another time on the orbit it goes round now. Between
+        // planets a launch may move by days within its window: the ship has the weeks of that coast to go over. Round the planet it
+        // left it has not.
+        internal static bool LosesItsShip(
             in GhostPlaybackLogic.LoopUnit was, in GhostPlaybackLogic.LoopUnit unit, double nowUT, out double launchUT, out double untilUT)
         {
             launchUT = untilUT = double.NaN;
@@ -91,6 +92,7 @@ namespace Parsek
                 || (fliesOn && Math.Abs(readUntilUT - untilUT) > SameClockSeconds)
                 || (!coasts && IsAtAnotherTimeThere(was, recordedUT, unit, readAtUT))
                 || (!StaysOnItsWay(unit, nowUT) && MissesADock(was, recordedUT, unit, readAtUT, nowUT))
+                || !MissionRelaunchSchedule.AimsFromTheSamePlace(was.RelaunchSchedule, unit.RelaunchSchedule, nowUT, recordedUT)
                 || (GhostPlaybackLogic.CirclesNow(was, nowUT, recordedUT) && WaitsAnotherTime(was, unit, recordedUT, nowUT));
         }
 

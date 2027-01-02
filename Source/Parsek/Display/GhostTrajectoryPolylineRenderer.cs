@@ -365,8 +365,10 @@ namespace Parsek.Display
             new Dictionary<BridgeConicKey, BridgeConicSamples>();
 
         /// <summary>Cap for <see cref="bridgeConicSampleCache"/>; on overflow the whole cache is
-        /// dropped (entries are cheap to resample).</summary>
-        private const int BridgeConicSampleCacheCap = 32;
+        /// dropped (entries are cheap to resample). An entry is 61 points, 1.5 KB. A bridge into the
+        /// orbit stock draws takes two after a coast of days (its own samples and the ones close to the
+        /// seam), and each launch of a loop has its own.</summary>
+        private const int BridgeConicSampleCacheCap = 64;
 
         private static readonly Dictionary<string, LastGoodOnLine> lastGoodOnLine =
             new Dictionary<string, LastGoodOnLine>(StringComparer.Ordinal);
@@ -1131,8 +1133,11 @@ namespace Parsek.Display
         // drawn direction and enters the conic along the conic's drawn direction at the join. The
         // join sits a gap-scaled arc length along the conic (ComputeBridgeJoinLength), so a small
         // gap blends over a short stretch and a large one over a longer one. While the bridge
-        // draws, a cached forward arc's draw range starts at the join sample (TrimArcUnderBridge),
-        // so the conic's lead-in is REPLACED, never double-drawn.
+        // draws, a cached forward arc's draw range starts at the join sample (TrimArcUnderBridge), or
+        // at the join itself where that lies between two samples (TrimArcToJoinPoint), so the conic's
+        // lead-in is REPLACED, never double-drawn. A conic drawn by stock cannot be trimmed: the
+        // bridge must then lie on it, so the join never sits much past the wanted length
+        // (IsBridgeJoinWithinLength).
         // ------------------------------------------------------------------
 
         /// <summary>
@@ -1186,6 +1191,17 @@ namespace Parsek.Display
 
         /// <summary>Longest join length, as a fraction of the local radius (1 R, about 57 deg of arc).</summary>
         internal const double BridgeJoinMaxRadiusFraction = 1.0;
+
+        /// <summary>
+        /// The farthest a join may sit past the wanted join length, as a factor of it. Samples that
+        /// cannot meet it are taken again over a shorter stretch of the conic
+        /// (<see cref="ResolveBridgeSpanHalvings"/>); where that fails too, no bridge draws.
+        /// </summary>
+        internal const double BridgeJoinMaxOvershootFactor = 1.25;
+
+        /// <summary>Most halvings of the on-demand sample span (a stop for the loop only: 40 take
+        /// a thousand years below a second).</summary>
+        internal const int BridgeSpanMaxHalvings = 40;
 
         /// <summary>
         /// Pure leg-construction (§1.3). Collects every non-orbital sample from
@@ -1654,6 +1670,13 @@ namespace Parsek.Display
                 // range ends at (len-1 - join sample) so the bridge REPLACES the arc's tail.
                 // -1 = draw to the last sample.
                 public int drawEndIndex;
+                // A bridge that joins between two of this arc's samples: the arc's first
+                // (joinsAtStart) or last (joinsAtEnd) drawn vertex is drawn at the join, in metres
+                // from the body (TrimArcToJoinPoint).
+                public bool joinsAtStart;
+                public Vector3d startJoin;
+                public bool joinsAtEnd;
+                public Vector3d endJoin;
                 // The head's own arc of a member with a map vessel (map icons plan step 7): drawn
                 // only on a frame whose placement record says the vessel's stock line is not shown
                 // (ShouldForwardDrawCurrentArc, read in the draw pass, after the placement pass has
@@ -2968,7 +2991,8 @@ namespace Parsek.Display
                     {
                         var bridge = pendingBridges[b];
                         if (bridge.filteredOut) continue;
-                        if (!TryDrawSeamBridge(fwdScene, bridge, frame, out int joinIndex)) continue;
+                        if (!TryDrawSeamBridge(fwdScene, bridge, frame, out int joinIndex,
+                                out bool joinBetweenSamples, out Vector3d joinPoint)) continue;
                         bridgeDrawn++;
                         if (bridge.clipArcPendingIndex >= 0
                             && bridge.clipArcPendingIndex < pendingForwardArcs.Count
@@ -2978,7 +3002,16 @@ namespace Parsek.Display
                         {
                             var pd = pendingForwardArcs[bridge.clipArcPendingIndex];
                             int len = clipSet.arcs[bridge.arcIndex].bodyRelOffsets.Length;
-                            TrimArcUnderBridge(bridge.atLegStart, len, joinIndex, ref pd.drawStartIndex, ref pd.drawEndIndex);
+                            if (!joinBetweenSamples)
+                            {
+                                TrimArcUnderBridge(bridge.atLegStart, len, joinIndex, ref pd.drawStartIndex, ref pd.drawEndIndex);
+                            }
+                            else if (TrimArcToJoinPoint(bridge.atLegStart, len, joinIndex,
+                                ref pd.drawStartIndex, ref pd.drawEndIndex))
+                            {
+                                if (bridge.atLegStart) { pd.joinsAtEnd = true; pd.endJoin = joinPoint; }
+                                else { pd.joinsAtStart = true; pd.startJoin = joinPoint; }
+                            }
                             pendingForwardArcs[bridge.clipArcPendingIndex] = pd;
                         }
                     }
@@ -3024,9 +3057,7 @@ namespace Parsek.Display
                             fp.drawStartIndex);
                     }
                     // A stay ellipse (3.5) is counted apart: count= stays the run arcs' reading.
-                    if (DrawForwardArc(
-                            fwdScene, ref arc, pendingTargetLayer, frame,
-                            fp.drawStartIndex, fp.drawEndIndex))
+                    if (DrawForwardArc(fwdScene, ref arc, pendingTargetLayer, frame, fp))
                     {
                         if (fset.hasStayKey) stayEllipsesDrawn++;
                         else fwdArcsDrawn++;
@@ -3288,19 +3319,13 @@ namespace Parsek.Display
             /// Fills <see cref="bridgeArcSliceScratch"/> with the bridge's conic samples (body-local
             /// metres), index growing away from the seam: an end-side bridge takes the conic's
             /// LEAD-IN forward, a start-side one its TAIL reversed (slice[0] = the conic end). Hands
-            /// back the conic's body and the seconds between the two samples at the seam (NaN when
-            /// unknown), which give the conic's speed there for the time-gap part of the join length.
-            /// False when the cached arc or the on-demand samples are gone.
+            /// back the conic as it is drawn. False when the cached arc or the on-demand samples are
+            /// gone.
             /// </summary>
             private bool TryFillBridgeConicSlice(GameScenes scene, PendingBridgeDraw bridge,
-                out string bodyName, out double nearSampleDtSeconds)
+                out OrbitSegment conic)
             {
-                // Conic-side sample slice into the fixed 61-point scratch, index growing away from
-                // the seam: an end-side bridge takes the conic's LEAD-IN forward, a start-side one its
-                // TAIL reversed (slice[0] = the conic end). The seconds between the two samples at the
-                // seam give the conic's speed there for the time-gap part of the join length.
-                bodyName = null;
-                nearSampleDtSeconds = double.NaN;
+                conic = bridge.sampleSegment;
                 if (bridge.arcIndex >= 0)
                 {
                     if (!forwardArcCache.TryGetValue(bridge.arcRecordingId, out var fset)
@@ -3313,31 +3338,33 @@ namespace Parsek.Display
                     int last = offs.Length - 1;
                     for (int i = 0; i <= BridgeMergeSampleCount; i++)
                         bridgeArcSliceScratch[i] = bridge.atLegStart ? offs[last - i] : offs[i];
-                    bodyName = arc.bodyName;
-                    double[] uts = arc.sampleUTs;
-                    if (uts != null && uts.Length == offs.Length)
-                        nearSampleDtSeconds = bridge.atLegStart
-                            ? uts[last] - uts[last - 1] : uts[1] - uts[0];
+                    conic = arc.sourceSegment;
+                    return true;
                 }
-                else
-                {
-                    CelestialBody sampleBody = ResolveBodyByName(scene, bridge.sampleSegment.bodyName);
-                    var samples = GetBridgeConicSamples(
-                        bridge.sampleKeyRecordingId, bridge.sampleSegment, sampleBody,
-                        tail: bridge.atLegStart);
-                    if (samples == null || samples.Length <= BridgeMergeSampleCount) return false;
-                    for (int i = 0; i <= BridgeMergeSampleCount; i++)
-                        bridgeArcSliceScratch[i] = bridge.atLegStart
-                            ? samples[BridgeMergeSampleCount - i] : samples[i];
-                    bodyName = bridge.sampleSegment.bodyName;
-                    if (sampleBody != null)
-                        nearSampleDtSeconds = ComputeBridgeSampleSpanSeconds(
-                            bridge.sampleSegment.startUT, bridge.sampleSegment.endUT,
-                            ForwardRenderWindow.ComputePeriod(
-                                bridge.sampleSegment.semiMajorAxis, sampleBody.gravParameter))
-                            / BridgeMergeSampleCount;
-                }
+                return TryFillBridgeSliceOnDemand(
+                    bridge, conic, ResolveBodyByName(scene, conic.bodyName), halvings: 0);
+            }
+
+            /// <summary>Fills <see cref="bridgeArcSliceScratch"/> as
+            /// <see cref="TryFillBridgeConicSlice"/> does, with on-demand samples of
+            /// <paramref name="conic"/> over its span halved <paramref name="halvings"/> times.</summary>
+            private bool TryFillBridgeSliceOnDemand(PendingBridgeDraw bridge, in OrbitSegment conic,
+                CelestialBody body, int halvings)
+            {
+                var samples = GetBridgeConicSamples(
+                    bridge.sampleKeyRecordingId, conic, body, bridge.atLegStart, halvings);
+                if (samples == null || samples.Length <= BridgeMergeSampleCount) return false;
+                for (int i = 0; i <= BridgeMergeSampleCount; i++)
+                    bridgeArcSliceScratch[i] = bridge.atLegStart
+                        ? samples[BridgeMergeSampleCount - i] : samples[i];
                 return true;
+            }
+
+            /// <summary>Scales the slice from metres to the map's scaled space.</summary>
+            private void ScaleBridgeSlice(double invScale)
+            {
+                for (int i = 0; i <= BridgeMergeSampleCount; i++)
+                    bridgeArcSliceScratch[i] *= invScale;
             }
 
             /// <summary>
@@ -3353,13 +3380,19 @@ namespace Parsek.Display
             /// the same strobe-free scaled-centre geometry the arc draw uses. The join sits a
             /// gap-scaled length along the conic (<see cref="ComputeBridgeJoinLength"/>,
             /// <see cref="ResolveBridgeJoinIndex"/>), returned in <paramref name="joinIndex"/> for the
-            /// arc trim. Returns false (the sweep hides any prior line) when the leg did not draw this
+            /// arc trim. When the samples are too far apart to join near that length (a coast of days),
+            /// the conic is sampled again close to the seam; the join then lies between two samples of a
+            /// cached arc (<paramref name="joinBetweenSamples"/>, at <paramref name="joinPoint"/> in
+            /// metres from the body), and the index counts that arc's whole samples before it. Returns false (the sweep hides any prior line) when the leg did not draw this
             /// frame, the caches are gone, the body is unresolvable, a gate refuses the drawn seam, or
             /// the curve is degenerate.
             /// </summary>
-            private bool TryDrawSeamBridge(GameScenes scene, PendingBridgeDraw bridge, int frame, out int joinIndex)
+            private bool TryDrawSeamBridge(GameScenes scene, PendingBridgeDraw bridge, int frame, out int joinIndex,
+                out bool joinBetweenSamples, out Vector3d joinPoint)
             {
                 joinIndex = 0;
+                joinBetweenSamples = false;
+                joinPoint = Vector3d.zero;
                 if (!polylineCache.TryGetValue(bridge.legRecordingId, out var legSet)
                     || legSet.legs == null
                     || bridge.legIndex < 0 || bridge.legIndex >= legSet.legs.Length)
@@ -3372,8 +3405,9 @@ namespace Parsek.Display
                 if (m < 2 || leg.scratchScaledSpace == null || leg.lastDrawnFrame != frame)
                     return false;
 
-                if (!TryFillBridgeConicSlice(scene, bridge, out string bodyName, out double nearSampleDtSeconds))
+                if (!TryFillBridgeConicSlice(scene, bridge, out OrbitSegment conic))
                     return false;
+                string bodyName = conic.bodyName;
 
                 CelestialBody body = ResolveBodyByName(scene, bodyName);
                 if (body == null) return false;
@@ -3386,8 +3420,7 @@ namespace Parsek.Display
                 // Everything below in scaled space, body-relative: the slice converted in place, the
                 // leg's drawn end and its outward direction read from the points it just drew.
                 double invScale = ScaledSpace.InverseScaleFactor;
-                for (int i = 0; i <= BridgeMergeSampleCount; i++)
-                    bridgeArcSliceScratch[i] *= invScale;
+                ScaleBridgeSlice(invScale);
                 int pi = bridge.atLegStart ? 0 : m - 1;
                 int pn = bridge.atLegStart ? 1 : m - 2;
                 Vector3d legEndRel = (Vector3d)(leg.scratchScaledSpace[pi] - center);
@@ -3429,7 +3462,49 @@ namespace Parsek.Display
                         5.0);
                     return false;
                 }
-                if (!measure.GapAhead)
+
+                // Dynamic length: blend over a gap-scaled stretch of the conic.
+                double gapLength = (seamRel - legEndRel).magnitude;
+                double localRadius = seamRel.magnitude;
+                double conicSpeed = ConicSpeedAtRadius(
+                    body.gravParameter, conic.semiMajorAxis, localRadius / invScale) * invScale;
+                double joinLength = ComputeBridgeJoinLength(
+                    gapLength, localRadius, bridge.seamTimeGapSeconds, conicSpeed);
+                int join = ResolveBridgeJoinIndex(bridgeArcSliceScratch, BridgeMergeSampleCount, joinLength);
+                double joinAt = BridgeLengthToIndex(bridgeArcSliceScratch, join);
+
+                // Samples too far apart to join near the wanted length (they follow the whole coast):
+                // take them again close to the seam. The seam's own sample stays the same point.
+                int arcSamplesBeforeJoin = join - 1;
+                int halvings = 0;
+                bool resampled = false;
+                if (!IsBridgeJoinWithinLength(joinAt, joinLength))
+                {
+                    halvings = ResolveBridgeSpanHalvings(
+                        BridgeBaseSpanSeconds(conic, body), joinLength, conicSpeed);
+                    bool sampled = TryFillBridgeSliceOnDemand(bridge, conic, body, halvings);
+                    if (sampled)
+                    {
+                        ScaleBridgeSlice(invScale);
+                        join = ResolveBridgeJoinIndex(bridgeArcSliceScratch, BridgeMergeSampleCount, joinLength);
+                        joinAt = BridgeLengthToIndex(bridgeArcSliceScratch, join);
+                    }
+                    if (!sampled || !IsBridgeJoinWithinLength(joinAt, joinLength))
+                    {
+                        double kmScale = ScaledSpace.ScaleFactor / 1000.0;
+                        ParsekLog.VerboseRateLimited(DriverTag, "bridge-far." + lineKey,
+                            FormatSeamBridgeNoNearJoin(bridge.legRecordingId, bridge.legIndex, sideName,
+                                joinAt * kmScale, joinLength * kmScale, halvings, sampled),
+                            5.0);
+                        return false;
+                    }
+                    resampled = true;
+                }
+
+                // The signed-gap gate reads the conic's direction at the seam, so it runs on the
+                // samples the bridge is drawn from.
+                if (!IsSeamGapAhead(legEndRel, seamRel,
+                        ResolveSliceOnwardTangent(bridgeArcSliceScratch, BridgeMergeSampleCount, 0)))
                 {
                     ParsekLog.VerboseRateLimited(DriverTag, "bridge-overshoot." + lineKey,
                         string.Format(System.Globalization.CultureInfo.InvariantCulture,
@@ -3442,15 +3517,6 @@ namespace Parsek.Display
                     return false;
                 }
 
-                // Dynamic length: blend over a gap-scaled stretch of the conic, then the curve.
-                double gapLength = (seamRel - legEndRel).magnitude;
-                double localRadius = seamRel.magnitude;
-                double conicSpeed = nearSampleDtSeconds > 0.0 && !double.IsInfinity(nearSampleDtSeconds)
-                    ? (bridgeArcSliceScratch[1] - bridgeArcSliceScratch[0]).magnitude / nearSampleDtSeconds
-                    : double.NaN;
-                double joinLength = ComputeBridgeJoinLength(
-                    gapLength, localRadius, bridge.seamTimeGapSeconds, conicSpeed);
-                int join = ResolveBridgeJoinIndex(bridgeArcSliceScratch, BridgeMergeSampleCount, joinLength);
                 Vector3d conicOnward = ResolveSliceOnwardTangent(
                     bridgeArcSliceScratch, BridgeMergeSampleCount, join);
                 double tangentScale = 0.0;
@@ -3468,7 +3534,9 @@ namespace Parsek.Display
                         5.0);
                     return false;
                 }
-                joinIndex = join;
+                joinBetweenSamples = resampled;
+                joinIndex = joinBetweenSamples ? arcSamplesBeforeJoin : join;
+                joinPoint = bridgeArcSliceScratch[join] / invScale;
 
                 if (!bridgeLineByRecording.TryGetValue(lineKey, out var entry))
                 {
@@ -3513,17 +3581,14 @@ namespace Parsek.Display
                 // scratches are consumed synchronously within this call, so the capture is safe.
                 double kmPerUnit = ScaledSpace.ScaleFactor / 1000.0;
                 ParsekLog.VerboseRateLimited(DriverTag, "bridge-draw." + lineKey,
-                    () => string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "Seam bridge drawn: rec={0} leg={1} side={2} src={3} angleDeg={4:F2} body={5} " +
-                        "shape=hermite join={6} gapKm={7:F1} joinLenKm={8:F1} seamDt={9:F1}s " +
-                        "tangentKm={10:F1} curveDevKm={11:F1} anchored={12} seamTurnDeg={13:F2}",
+                    () => FormatSeamBridgeDrawn(
                         bridge.legRecordingId, bridge.legIndex, sideName,
                         bridge.arcIndex >= 0 ? "cached-arc" : "sampled-conic",
-                        angleDeg, bodyName ?? "?", join,
+                        angleDeg, bodyName, join,
                         gapLength * kmPerUnit, joinLength * kmPerUnit, bridge.seamTimeGapSeconds,
                         tangentScale * kmPerUnit,
                         MaxChordDeviation(bridgePointScratch, BridgeMergeSampleCount + 1) * kmPerUnit,
-                        leg.wasAnchored, leg.drawnSeamTurnDeg),
+                        leg.wasAnchored, leg.drawnSeamTurnDeg, joinAt * kmPerUnit, halvings),
                     2.0);
                 return true;
             }
@@ -5617,8 +5682,9 @@ namespace Parsek.Display
             /// </summary>
             private bool DrawForwardArc(
                 GameScenes scene, ref ForwardArc arc, int targetLayer, int drawFrame,
-                int drawStartIndex = 0, int drawEndIndex = -1)
+                in PendingForwardArcDraw pending)
             {
+                int drawStartIndex = pending.drawStartIndex, drawEndIndex = pending.drawEndIndex;
                 var line = arc.vectorLine;
                 if (line == null || arc.bodyRelOffsets == null || arc.scratchScaledSpace == null)
                     return false;
@@ -5659,6 +5725,13 @@ namespace Parsek.Display
                             (Vector3)ScaledSpace.LocalToScaledSpace(bodyPos + arc.bodyRelOffsets[i]);
                 }
 
+                // A bridge that joins between two samples: the arc's drawn end is moved to the join.
+                // The scratch is refilled from the offsets every frame, so nothing stays moved.
+                if (pending.joinsAtStart && drawStartIndex >= 0 && drawStartIndex < m)
+                    arc.scratchScaledSpace[drawStartIndex] = ScaledArcPoint(body, scaledXform, pending.startJoin);
+                if (pending.joinsAtEnd && drawEndIndex > 0 && drawEndIndex < m)
+                    arc.scratchScaledSpace[drawEndIndex] = ScaledArcPoint(body, scaledXform, pending.endJoin);
+
                 CopyLegIntoVectorLine(line, arc.scratchScaledSpace, 0);
                 // SEAM BRIDGE clips (playtest 6/7): when this arc is a bridge's NEXT-side target, its
                 // draw range starts at the bridge's join sample (the bridge curve covers the lead-in
@@ -5678,6 +5751,13 @@ namespace Parsek.Display
                 arc.lastDrawnFrame = drawFrame;
                 return true;
             }
+
+            /// <summary>One body-relative point of a forward arc in scaled space, by the same two
+            /// conversions <see cref="DrawForwardArc"/> gives the arc's own samples.</summary>
+            private static Vector3 ScaledArcPoint(CelestialBody body, Transform scaledXform, Vector3d bodyRel)
+                => scaledXform != null
+                    ? scaledXform.position + (Vector3)(bodyRel * ScaledSpace.InverseScaleFactor)
+                    : (Vector3)ScaledSpace.LocalToScaledSpace(body.position + bodyRel);
         }
     }
 }

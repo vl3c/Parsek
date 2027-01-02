@@ -19,6 +19,11 @@ namespace Parsek
         private LoopStationApproachPlan stationHoldPlan;
         private Vector3d stationHoldOffset;
 
+        /// <summary>The launch of its loop the watch is on, or the one whose end it holds at; -1 for none.</summary>
+        internal long WatchedLaunch => watchedOverlapCycleIndex >= 0 ? watchedOverlapCycleIndex
+            : watchedOverlapCycleIndex == GhostPlaybackEngine.WatchHoldCycleIndex && (lineEndHold || IsLoopEndCountdownRunning)
+                ? lineEndHoldCycle : -1L;
+
         internal void StartLineEndHold(int index, IPlaybackTrajectory traj, long endedCycle)
         {
             lineEndHold = true;

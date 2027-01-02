@@ -357,12 +357,55 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Optimizer companion of the live-list retags
+        /// (<see cref="GameStateStore.RetagEventsForSplitSecondHalf"/>,
+        /// <see cref="GameStateStore.RetagEventsForRecording"/>): moves the bundled events of
+        /// <paramref name="fromRecordingId"/> at or after <paramref name="fromUT"/> to
+        /// <paramref name="toRecordingId"/>. A save or a commit can bundle a flight's events
+        /// before the flight is cut or joined, and an event left on a piece that ends before it
+        /// has the wrong owner. Order and <see cref="Milestone.LastReplayedEventIndex"/> stay.
+        /// Returns the number moved.
+        /// </summary>
+        internal static int RetagBundledEvents(string fromRecordingId, string toRecordingId, double fromUT)
+        {
+            if (string.IsNullOrEmpty(fromRecordingId) || string.IsNullOrEmpty(toRecordingId)
+                || string.Equals(fromRecordingId, toRecordingId, StringComparison.Ordinal)
+                || double.IsNaN(fromUT))
+            {
+                return 0;
+            }
+
+            int retagged = 0;
+            for (int i = 0; i < milestones.Count; i++)
+            {
+                List<GameStateEvent> bundled = milestones[i].Events;
+                for (int j = 0; j < bundled.Count; j++)
+                {
+                    GameStateEvent e = bundled[j];
+                    if (!string.Equals(e.recordingId, fromRecordingId, StringComparison.Ordinal)
+                        || !(e.ut >= fromUT))
+                        continue;
+                    e.recordingId = toRecordingId;
+                    bundled[j] = e;
+                    retagged++;
+                }
+            }
+            if (retagged > 0)
+                ParsekLog.Info("MilestoneStore",
+                    $"RetagBundledEvents: '{fromRecordingId}' -> '{toRecordingId}' " +
+                    $"fromUT={fromUT.ToString("R", CultureInfo.InvariantCulture)} " +
+                    $"retagged={retagged.ToString(CultureInfo.InvariantCulture)}");
+            return retagged;
+        }
+
+        /// <summary>
         /// Removes tagged events for one recording only after a UT cutoff.
-        /// Preserves earlier events with the same recording id, which is needed
-        /// when an in-place Re-Fly records its attempt onto the origin id.
+        /// Preserves earlier events with the same recording id, and every event
+        /// <paramref name="keep"/> names (null: none): a UT past the cutoff does not prove the
+        /// caller's attempt captured the event.
         /// </summary>
         internal static List<GameStateEvent> PurgeTaggedEventsAfterUT(
-            string recordingId, double cutoffUT, string reason)
+            string recordingId, double cutoffUT, string reason, Func<GameStateEvent, bool> keep = null)
         {
             var removed = new List<GameStateEvent>();
             if (string.IsNullOrEmpty(recordingId)
@@ -382,7 +425,8 @@ namespace Parsek
                     var e = m.Events[j];
                     if (!string.IsNullOrEmpty(e.recordingId)
                         && string.Equals(e.recordingId, recordingId, StringComparison.Ordinal)
-                        && e.ut > cutoffUT)
+                        && e.ut > cutoffUT
+                        && (keep == null || !keep(e)))
                     {
                         removed.Add(e);
                         m.Events.RemoveAt(j);

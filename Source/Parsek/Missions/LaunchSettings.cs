@@ -27,7 +27,7 @@ namespace Parsek
                 && !(mission.IsRouteOwned && double.IsNaN(mission.LoopRules107FromUT));
             MeetsAStationAgain = TurnsPastMoons && !timing.DocksBackAreOneStop;
             LimitsOfHome = !timing.EarlierRules && !timing.StockLimits && TurnsPastMoons;
-            KeepsEarlyBurns = KnowsLoneStands = CountsLapsAsFlown = LandsWithinALap = TurnsPastMoons && !timing.EarlierRules;
+            KeepsEarlyBurns = LeavesOutStagesNotDrawn = KnowsLoneStands = CountsLapsAsFlown = LandsWithinALap = TurnsPastMoons && !timing.EarlierRules;
             UntouchedFliesOneShip = LeavesOutOwnShips = !route && !timing.EarlierRules && !timing.IsOf106;
             FinishesOneShip = UntouchedFliesOneShip && timing.FinishesOneShip;
             ReservesLandingRoom = timing.ReservesLandingRoom;
@@ -171,6 +171,10 @@ namespace Parsek
         /// <summary>A flight home from a moon with a big burn soon after it left is aimed on the coast after that burn
         /// (<see cref="MoonBend.Burn"/>). Off before 1.0.7: such a flight waits for the moon to come back.</summary>
         internal readonly bool KeepsEarlyBurns;
+
+        /// <summary>A stage that no launch draws, let go before the part the mission flies or after it, or by a ship it leaves
+        /// out, has no say in the launches (<see cref="MissionLoopUnitBuilder.CollectLoopRiders"/>). Off before 1.0.7.</summary>
+        internal readonly bool LeavesOutStagesNotDrawn;
 
         /// <summary>A landed vessel left alone, on record with its place alone, is known to stand there. Off
         /// before 1.0.7: it counts as one that flies on beside the ship.</summary>

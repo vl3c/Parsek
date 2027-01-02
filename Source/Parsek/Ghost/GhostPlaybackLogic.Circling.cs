@@ -389,6 +389,37 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// Brings the loop stamps of <paramref name="state"/> to a physics tick at <paramref name="liveUT"/>, for a read of
+        /// the ghost between two frames. The replay offset is the live time less <paramref name="playbackUT"/>, so with the
+        /// last frame's stamp a body-fixed place comes out short by the turn of its body since that frame: 435 m a tick in a
+        /// low orbit of Kerbin at 100x, 1,791 km at 30.7 Mm at 10,000x. In a wait the knob shift grows with the offset and is
+        /// taken anew with it. It is left as stamped where the clock does not give the drawn one: on a launch cut's unit,
+        /// whose shift is asked at the recorded time read (<see cref="ResolveReadKnobShiftSeconds"/>), and for a station
+        /// approach's carrier outside a wait, whose shift carries its skew. The next frame stamps it again. Nothing to do
+        /// for a ghost that is in no loop. True when it stamped. Pure.
+        /// </summary>
+        internal static bool StampForTick(
+            GhostPlaybackState state, int index, IPlaybackTrajectory traj, double liveUT, double playbackUT, LoopUnitSet units)
+        {
+            if (state?.loopTurnBackBodies == null || double.IsNaN(liveUT))
+                return false;
+            state.loopTurnBackLiveUT = liveUT;
+            if (state.landingTurnRiderBody != null)
+                state.landingTurnRiderLiveUT = liveUT;
+            bool member = units != null && units.IsMember(index);
+            int owner = member || traj == null ? index : traj.LoopSyncParentIdx;
+            if (units == null || double.IsNaN(playbackUT) || !units.TryGetUnitForMember(owner, out LoopUnit unit)
+                || unit.TakesLaunchCut
+                || (member && unit.StationApproachOf(index) != null
+                    && !TryGetCirclingOrbit(index, traj, liveUT, playbackUT, units, out _, CoastLeadClock.Flight)
+                    && ComputeUnitMemberCoastLeadSeconds(index, liveUT, playbackUT, units, traj, CoastLeadClock.Flight) == 0.0))
+                return true;
+            state.bodyFixedShiftSeconds = ComputeUnitMemberBodyFixedShiftSeconds(
+                owner, liveUT, playbackUT, units, member ? -1 : index);
+            return true;
+        }
+
         /// <summary>Test seam: a member's recorded vessel pid in place of the committed list's.</summary>
         internal static Func<int, uint> CirclingMemberPidForTesting;
 

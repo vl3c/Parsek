@@ -283,7 +283,7 @@ namespace Parsek
             in LaunchPlanRequest request, string moon, MoonCarriedTurn turn, StationOverhead atPlanet, StationOverhead atMoon, double fromUT, double untilUT)
         {
             List<MoonTrip.Piece> pieces = MoonTripPieces.DrawnPieces(request.MemberWindowByIndex, request.Committed,
-                CollectLoopRiders(request.Committed, request.MemberIndices, request.Tree), fromUT);
+                CollectLoopRiders(request), fromUT);
             for (int i = 0; i < pieces.Count; i++)
             {
                 MoonTrip.Piece piece = pieces[i];
@@ -407,7 +407,7 @@ namespace Parsek
             if (!landed.Exists(s => s.startUT <= hold && s.endUT >= hold))
                 return WayDownDeclineNoStay;
             // Only what stands idle is left out.
-            var drawn = new List<Recording>(CollectLoopRiders(committed, request.MemberIndices, request.Tree));
+            var drawn = new List<Recording>(CollectLoopRiders(request));
             drawn.AddRange(members);
             double idleFrom = landed.Where(s => s.startUT <= hold).Min(s => s.startUT);
             foreach (TrackSection s in SectionsOf(drawn))
@@ -442,7 +442,7 @@ namespace Parsek
         // between the two instants: from the undock on the flight no longer turns with the ground.
         private static string ComesDownAfter(in LaunchPlanRequest request, string planet, double fromUT, double untilUT)
         {
-            var all = new List<Recording>(CollectLoopRiders(request.Committed, request.MemberIndices, request.Tree));
+            var all = new List<Recording>(CollectLoopRiders(request));
             foreach (int m in request.MemberIndices)
                 if (m >= 0 && m < request.Committed.Count && request.Committed[m] != null)
                     all.Add(request.Committed[m]);
@@ -463,7 +463,7 @@ namespace Parsek
             IReadOnlyList<Recording> committed = request.Committed;
             HashSet<string> coupled = SurfaceCoupledBodiesOf(
                 request.MemberIndices.Where(m => m >= 0 && m < committed.Count && committed[m] != null).Select(m => committed[m]).ToList(),
-                CollectLoopRiders(committed, request.MemberIndices, request.Tree), request.MemberIndices, committed);
+                CollectLoopRiders(request), request.MemberIndices, committed);
             return coupled.Contains(planet) ? planet : coupled.Contains(moon) ? moon : null;
         }
 

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
@@ -96,6 +97,23 @@ namespace Parsek.Logistics
                 return false;
             }
             return true;
+        }
+
+        /// <summary>
+        /// Pure: the recordings a tree teardown really discards, those
+        /// <paramref name="isCommitted"/> does not name. A committed one survives the teardown
+        /// with the span it was flown in, which is not the discarded flight's.
+        /// </summary>
+        internal static List<Recording> SelectDiscarded(
+            IEnumerable<Recording> recordings, Func<string, bool> isCommitted)
+        {
+            var discarded = new List<Recording>();
+            foreach (Recording rec in recordings)
+            {
+                if (rec != null && !isCommitted(rec.RecordingId))
+                    discarded.Add(rec);
+            }
+            return discarded;
         }
 
         /// <summary>

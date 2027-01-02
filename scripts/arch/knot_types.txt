@@ -102,6 +102,7 @@ EarlierLoopRun                          core
 EarningsWindowCheck                     core
 EffectiveState                          core
 EligibilityInputs                       with AimedMoonExit
+EndedRunLaunches                        cut 1
 EndpointOwner                           core
 EndpointPartScope                       core
 EndpointScopedCache                     core
@@ -752,6 +753,7 @@ WarpToTimeConsumer                      core
 WarpToTimeController                    core
 WatchModeController                     cut 1
 WatchWarpCapController                  cut 1
+WatchedRunEnd                           cut 1
 WayDown                                 with LandingWait
 WayDownCoast                            with LandingWait
 WayWithTheGround                        core
