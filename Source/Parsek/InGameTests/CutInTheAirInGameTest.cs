@@ -49,7 +49,9 @@ namespace Parsek.InGameTests
                 bodyName = body.bodyName, rotation = Quaternion.identity, recordedGroundClearance = double.NaN,
             };
             List<Recording> recordings = Pieces(part, At, saved);
-            var engine = new GhostPlaybackEngine(flight.Positioner);
+            // Row 1 is the next piece of row 0, as the flight scene tells the engine.
+            var engine = new GhostPlaybackEngine(flight.Positioner) { ResolveChainNextIndex = i => i == 0 ? 1 : -1 };
+            double seam = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(recordings[1]);
             var ghosts = new HashSet<GameObject>();
             var table = new SeamCarryTable();
             int frames = 0, inHole = 0, none = 0, twice = 0;
@@ -63,8 +65,9 @@ namespace Parsek.InGameTests
                 for (int i = 0; i < flags.Length; i++)
                     flags[i] = new TrajectoryPlaybackFlags
                     {
-                        recordingId = recordings[i].RecordingId, chainEndUT = recordings[i].EndUT,
+                        recordingId = recordings[i].RecordingId, isMidChain = i == 0, chainEndUT = recordings[1].EndUT,
                         vesselPersistentId = recordings[i].VesselPersistentId,
+                        isChainSeamSuccessor = i == 1 && ut >= seam - 1e-6 && engine.ghostStates.ContainsKey(0),
                     };
                 table.Stamp(flags, recordings, 1);
                 engine.UpdatePlayback(recordings, flags, new FrameContext
