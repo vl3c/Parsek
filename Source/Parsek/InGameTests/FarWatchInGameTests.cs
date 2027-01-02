@@ -760,7 +760,7 @@ namespace Parsek.InGameTests
             FarWatchInGameFixture fx = FarWatchInGameFixture.RequireScene();
             int idx = fx.FindFarGhost(null);
             if (idx < 0)
-                InGameAssert.Skip("needs a non-debris ghost past 200 km from the ship or at another body");
+                InGameAssert.Skip("needs a non-debris ghost past 60 km from the ship or at another body");
             bool mapWasOn = MapView.MapIsEnabled;
             MapViewFiltering.VesselTypeFilter filterBefore = MapViewFiltering.vesselTypeFilter;
             CommNetUI.DisplayMode flightBefore = CommNetUI.ModeFlightMap, stationBefore = CommNetUI.ModeTrackingStation;
