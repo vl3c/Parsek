@@ -1,0 +1,156 @@
+# MINE-25: GAS FROM SPACEDUST'S SCOOP IS MINED CARGO, AND THE SCOOP WORKS THROUGH A TIME JUMP
+# (todo SPACEDUST-SCOOPS-NO-ROUTE; owner request 2027-01-01). FLOWN GREEN 2027-01-01_2217 (f4ba9d7d, 266 s).
+#
+# THE FLIGHT is MINE-5b's with a scoop in place of the drills: a rover takes nitrogen and oxygen out of
+# Kerbin's air, drives into a depot, moves the gas over, undocks and commits. Without the scoop's harvest
+# window the gas is cargo with no recorded source and `RouteCommand action=create` answers
+# `candidate-ineligible UntrackedCargoGain`.
+#
+# THE HOST, `scoop-rover-depot` (harness/tools/build_scoop_rover_depot.py): SpaceDust's 1.25 m atmosphere
+# processor on top of the rover, looking at the sky. The gases are SpaceDustNext's: SpaceDust alone gathers
+# none of them at Kerbin, so a green transfer also shows that the pack is in.
+#
+# WHAT IS EXPECTED, from the mods' files: 0.95 to 1.0 kg of nitrogen and about 0.29 kg of oxygen in a cubic
+# metre, 2 cubic metres a second at rest: about 2.4 and 0.5 units/s. About 40 s of scooping give 60 to 110
+# nitrogen and 12 to 25 oxygen; the depot's first tank holds 200 of each. The processor draws 20 power/s
+# (1800 aboard) and warms its loop by about 2.8 K/s; it gathers in full up to 400 K and switches itself off
+# at 600 K, so 40 s and then the jump are safe.
+#
+# THE JUMP. The scoop runs again when the clock jumps to 8000: both tanks of the rover are full after it
+# (400 of each). SpaceDust has no clock to catch up, so without Parsek's call they stay near 0.
+#
+# THE SPACE CENTER FIRST. SpaceDust reads its map of gases at the start of a scene and needs its own scenario
+# module for that. A game that goes straight from the main menu into flight has none yet: the mod logs
+# `Critical error loading SpaceDustResource` and no scoop finds anything until the next scene (flown so
+# 2027-01-01_2139: both tanks stayed at 0). A player always comes through the Space Center.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) MINE-5b's flight, which has no such part. (2) Explicit-UT
+# WarpToUT waits. (3) 40 s of scooping, the drive, two settles. (4)/(5) No burns, no coasts. (6) A press
+# with no such button, a dock that fails, an empty transfer and a refused route each stop the flight.
+# (7) One route, one cycle. (8) Operator: the install is no nightly one. (9) flight_efficiency.py owed.
+schema = 1
+id = "MINE-25-scooped-gas-depot-route"
+tier = "operator"
+description = "A rover gathers nitrogen and oxygen with SpaceDust's atmosphere processor, docks to a depot, hands the gas over and undocks; the flight is offered as a supply route that starts where the gas was gathered, its one run delivers both gases, and the scoop also works through the time jump that run is waited for with."
+instanceProfile = "modded-nertea"
+tags = ["mining", "logistics", "harvest", "route", "dock", "time-jump", "mod-support", "spacedust", "modded-nertea", "MINE-25"]
+
+[fixture]
+saveTemplate = "fixtures/saves/scoop-rover-depot"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # Rover (110406740) and depot (3950359723) start with no gas.
+  { cmd = "ReadVesselResources", args = { pid = "110406740,3950359723", resources = "LqdNitrogen,LqdOxygen", expect = "LqdNitrogen:0;LqdOxygen:0", tolerance = "0.01" }, label = "r0", expect = "OK" },
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                               expect = "OK" },
+  { cmd = "PartAction",          args = { button = "menu", part = "spacedust-atmosphere-processor-125-1", event = "EnableHarvester" }, expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "75", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "PartAction",          args = { button = "menu", part = "spacedust-atmosphere-processor-125-1", event = "DisableHarvester" }, expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "80", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "LqdNitrogen,LqdOxygen,ElectricCharge" }, label = "rm", expect = "OK" },
+  # Drive into the depot until the ports couple.
+  { cmd = "MissionMark",         args = { label = "mine25-dock" },                        expect = "OK" },
+  { cmd = "DriveVessel",         args = { wheelThrottle = "0.5", seconds = "20", untilDocked = "true", maxSpeed = "0.25" }, label = "dk", expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "106", maxRate = "1" },                    expect = "OK", budget = 120 },
+  # The depot's first ore tank (build_miner_rover_depot.py prints it).
+  { cmd = "PartAction",          args = { button = "transfer", part = "RadialOreTank", partPid = "864846284", resource = "LqdNitrogen" }, label = "trn", expect = "OK" },
+  { cmd = "PartAction",          args = { button = "transfer", part = "RadialOreTank", partPid = "864846284", resource = "LqdOxygen" }, label = "tro", expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "mine25-undock" },                      expect = "OK" },
+  { cmd = "PartAction",          args = { button = "undock" }, label = "und",             expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "116", maxRate = "1" },                    expect = "OK", budget = 120 },
+  # What was gathered is all at the depot.
+  { cmd = "ReadVesselResources", args = { pid = "${und.newPid}", resources = "LqdNitrogen,LqdOxygen", expect = "LqdNitrogen:${rm.LqdNitrogen};LqdOxygen:${rm.LqdOxygen}", tolerance = "0.01" }, label = "rdep", expect = "OK" },
+  # Commit; CommitTree on the still-active rover re-takes the committed tree; stop and discard
+  # the copy, the committed original stays (MINE-5b's order).
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "SealSlot",            args = { tree = "${c0.rec0tree}" },                      expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",        args = { action = "create", tree = "${c0.rec0tree}", name = "MINE25 Gas Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",        args = { action = "send-once", route = "MINE25 Gas Run" }, expect = "OK", budget = 120 },
+  # The scoop runs again, and the clock jumps past the route's run.
+  { cmd = "PartAction",          args = { button = "menu", part = "spacedust-atmosphere-processor-125-1", event = "EnableHarvester", pid = "110406740" }, expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "mine25-jump" },                        expect = "OK" },
+  { cmd = "TimeJump",            args = { ut = "8000" },                                  expect = "OK", budget = 300 },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "mine25-scooped" },                     expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "LqdNitrogen,LqdOxygen", expect = "LqdNitrogen:400;LqdOxygen:400", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "mine25-delivered" },                   expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "${und.newPid}", resources = "LqdNitrogen,LqdOxygen", expect = "LqdNitrogen:${rdep.LqdNitrogen};LqdOxygen:${rdep.LqdOxygen}", tolerance = "0.01" }, label = "rdel", expect = "OK" },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D5 = ["cross-tree-foreign-dock", "undock-split"]
+D6 = ["time-jump"]
+D7 = ["dock-undock"]
+D10 = ["harvest-provenance", "dock-producer", "delivery", "resource-cargo"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+branchPoints   = { Dock = { min = 1, max = 1 }, Undock = { min = 1, max = 1 } }
+
+[expectations.routes]
+count           = { min = 1, max = 1 }
+completedCycles = { min = 1, max = 1 }
+statuses        = { Paused = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  "partaction applied button=menu pid=110406740 part='spacedust-atmosphere-processor-125-1' partId=626395918 event=EnableHarvester ",
+  # The mod finds both gases where the rover stands. The scoop opens and closes a harvest window of its own, with no limit on what it may have gathered
+  # and the rate it was read at beside it.
+  "Harvest window opened: window=[^ \\r\\n]+ ut=[0-9.]+ converters=\\[3576582182:ModuleSpaceDustHarvester:\\] res=[0-9]+ atStart=0 trigger=toggle plausibleRates=\\[[^\\]\\r\\n]*LqdNitrogen:Infinity[^\\]\\r\\n]*LqdOxygen:Infinity[^\\]\\r\\n]*\\] [^\\r\\n]* uncappedRates=\\[[^\\]\\r\\n]*LqdNitrogen:2\\.[0-9]+,LqdOxygen:0\\.[3-9][0-9]*[^\\]\\r\\n]*\\]",
+  "Harvest window closed: window=[^ \\r\\n]+ ut=[0-9.]+ res=[1-9][0-9]* atStop=0 trigger=toggle ",
+  # Both gases were gathered and handed over whole.
+  "partaction applied button=transfer pid=110406740 part='RadialOreTank' [^\\r\\n]* resource=LqdNitrogen moved=[1-9][0-9]{1,2}\\.[0-9]{4} sources=[12] destBefore=0\\.0000 ",
+  "partaction applied button=transfer pid=110406740 part='RadialOreTank' [^\\r\\n]* resource=LqdOxygen moved=[1-9][0-9]?\\.[0-9]{4} sources=[12] destBefore=0\\.0000 ",
+  "(?s)MISSIONMARK label=mine25-undock (?:(?!sealslot complete).)*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 [^\\r\\n]*match=true",
+  # The route starts where the gas was gathered and its one run delivers both.
+  "RouteAnalysis: undocked start fully harvest-covered -> harvest origin originRec=[0-9a-f]{32} resources=2",
+  "RouteAnalysis eligible: source=[0-9a-f]{32} window=[^ \\r\\n]+ stops=1 resources=2 [^\\r\\n]*harvestData=1 harvestOrigin=1 midTreeOrigin=0",
+  "routecommand create gate tree=[0-9a-f]{32} treeFound=True dismissed=False sealed=True eligible=True status=Eligible alreadyPromoted=False refusal=None",
+  "routecommand complete action=create tree=[0-9a-f]{32} route=[^ \\r\\n]+ name='MINE25 Gas Run' status=Paused ",
+  "Delivery write: route=[^ \\r\\n]+ dest=[^\\r\\n]+ pid=[0-9]+ resource=LqdNitrogen requested=[1-9][0-9.E+-]* written=[1-9][0-9.E+-]* ",
+  "Delivery write: route=[^ \\r\\n]+ dest=[^\\r\\n]+ pid=[0-9]+ resource=LqdOxygen requested=[1-9][0-9.E+-]* written=[1-9][0-9.E+-]* ",
+  # The scoop worked through the jump: one scoop, and both tanks full.
+  "(?s)MISSIONMARK label=mine25-jump (?:(?!MISSIONMARK).)*?Converter jump policy \\([^)\\r\\n]*\\): [^\\r\\n]* gasScoops=1(?![0-9])",
+  "(?s)MISSIONMARK label=mine25-scooped (?:(?!MISSIONMARK).)*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 [^\\r\\n]*match=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction rejected",
+  "routecommand rejected",
+  "BLOCKED kind=DestinationFull",
+  "\\[Parsek\\]\\[WARN\\][^\\r\\n]*Gas scoop",
+  "harvest-origin delivery capped to plausible harvest",
+]
+
+[runtime]
+# Two LoadGames (300 s each at most), about 90 s of 1x, a commit, a seal, a route create, the TimeJump and a save.
+# Expected wall about 5 min with this install's long boot.
+budgetSeconds = 1800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

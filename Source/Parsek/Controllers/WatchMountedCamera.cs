@@ -43,8 +43,8 @@ namespace Parsek
         /// <summary>The cabin this view looks out of, or null for a camera on the hull. A cabin's
         /// pose, lens and picture come from <see cref="WatchCabinView"/>.</summary>
         internal GhostCabinSpec Cabin;
-        /// <summary>Whose eyes the view uses, in a cabin or outside, as the snapshots name him; null for
-        /// a camera on the hull.</summary>
+        /// <summary>Whose eyes the view uses, in a cabin or outside, by his own name
+        /// (<see cref="CrewOwnNames"/>); null for a camera on the hull.</summary>
         internal string Kerbal;
         /// <summary>The part is a kerbal outside a ship and the view is his own. The pose comes from
         /// <see cref="WatchKerbalView"/>.</summary>

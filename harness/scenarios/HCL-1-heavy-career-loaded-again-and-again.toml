@@ -1,0 +1,114 @@
+schema = 1
+id = "HCL-1-heavy-career-loaded-again-and-again"
+# =====================================================================================
+# HCL-1: THE OWNER'S LARGE CAREER COMES UP IN FLIGHT SIX TIMES IN ONE GAME (todo FREEZE-ON-LOAD-ONCE).
+# Not flown yet. RSC-19 `2027-01-01_0347` stood still 27 s after its first load, in the frames in which the flight
+# scene comes up, and four later loads of the same save were fine. This lane repeats that moment.
+#
+# THE HOST is RSC-19's: the operator-local fixture `warp-to-real-station` (its spec says how it is staged), on the
+# copy of the owner's modded game. It never leaves his PC.
+#
+# ONE ROUND: load into flight, go on for ten seconds, drop the recording the save resumes, load the same save at the
+# Space Center. The Space Center between two rounds makes the planet mods let go of the ship's surroundings and read
+# them from the disk again, as a first load does: the frozen run stood in the frames in which those textures came in.
+#
+# WHAT RED MEANS. A round that stands still runs out its LoadGame wait, and run.py takes the stacks of every thread
+# before it ends the game (`[Hang]` lines; harness/README.md "A game that stands still"). KILLED with a
+# `driver.hangEvidence` folder is the result this lane is flown for: read its report.txt. Green says only that six
+# more loads were fine.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 RSC-19 loads once and then flies its own claim.
+# 2 UTs from marks. 3 dwell: the freeze came within a second of the first frames, ten seconds cover it. 4 no warp.
+# 6 no retry: a second attempt would hide the one that stood still. 7 counts open: the host is a career in use.
+# 8 operator (local fixture). Takes no mouse and no focus. Six rounds, because each load of this game leaves memory
+# behind and the PC has 31 GB.
+# =====================================================================================
+tier = "operator"
+description = "The owner's large modded career (operator-local fixture warp-to-real-station, steam-mirror) is loaded into flight six times in one game, by way of the Space Center each time, and goes on for ten seconds each time; a load that stands still leaves the stacks of every thread behind."
+instanceProfile = "steam-mirror"
+tags = ["HCL-1", "load", "career", "steam-mirror", "operator-local-fixture"]
+
+[fixture]
+saveTemplate       = "fixtures/local-saves/warp-to-real-station"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- round 1 ----
+  { cmd = "LoadGame",      args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",    args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",    args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",    args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionMark",   args = { label = "hcl1-round1" }, label = "r1", expect = "OK" },
+  { cmd = "WarpToUT",      args = { ut = "${r1.ut+10}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark",   args = { label = "hcl1-round1-runs" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree",   expect = "OK" },
+  { cmd = "LoadGame",      args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  # ---- round 2 ----
+  { cmd = "LoadGame",      args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",   args = { label = "hcl1-round2" }, label = "r2", expect = "OK" },
+  { cmd = "WarpToUT",      args = { ut = "${r2.ut+10}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark",   args = { label = "hcl1-round2-runs" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree",   expect = "OK" },
+  { cmd = "LoadGame",      args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  # ---- round 3 ----
+  { cmd = "LoadGame",      args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",   args = { label = "hcl1-round3" }, label = "r3", expect = "OK" },
+  { cmd = "WarpToUT",      args = { ut = "${r3.ut+10}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark",   args = { label = "hcl1-round3-runs" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree",   expect = "OK" },
+  { cmd = "LoadGame",      args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  # ---- round 4 ----
+  { cmd = "LoadGame",      args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",   args = { label = "hcl1-round4" }, label = "r4", expect = "OK" },
+  { cmd = "WarpToUT",      args = { ut = "${r4.ut+10}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark",   args = { label = "hcl1-round4-runs" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree",   expect = "OK" },
+  { cmd = "LoadGame",      args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  # ---- round 5 ----
+  { cmd = "LoadGame",      args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",   args = { label = "hcl1-round5" }, label = "r5", expect = "OK" },
+  { cmd = "WarpToUT",      args = { ut = "${r5.ut+10}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark",   args = { label = "hcl1-round5-runs" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree",   expect = "OK" },
+  { cmd = "LoadGame",      args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  # ---- round 6 ----
+  { cmd = "LoadGame",      args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",   args = { label = "hcl1-round6" }, label = "r6", expect = "OK" },
+  { cmd = "WarpToUT",      args = { ut = "${r6.ut+10}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark",   args = { label = "hcl1-round6-runs" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree",   expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.analyzer]
+gating = false
+
+[expectations.logContracts]
+required = [
+  "MISSIONMARK label=hcl1-round6-runs ",
+]
+forbidden = []
+
+[runtime]
+# The first load with its boot about 120 s, each later one under 60, two a round.
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

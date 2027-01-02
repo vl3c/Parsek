@@ -170,7 +170,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # Resource Pack, Avalanche and Pasiphae Launch Systems, the host of the part parity lane PP-141
 # (todo PASIPHAE-AVALANCHE).
 # modded-nertea is modded-compat plus Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future
-# Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2).
+# Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2), and SpaceDustNext,
+# for MINE-25 (todo SPACEDUST-SCOOPS-NO-ROUTE).
 # stock-nofixes is stock-minimal without KSPCommunityFixes and the config-only mods (only what
 # Parsek needs and the test stack), the host of the lanes NCF-1 to NCF-4 (todo
 # NEXT-TESTS-TO-BUILD-2026-11-11).
@@ -217,7 +218,10 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-kiu is modded-restock plus the KIU Pack, RealChute and the dev install's Waterfall, the
 # host of the part parity lanes PP-144 to PP-146 and of PP-156 (todo KIU-PACK-SUPPORT).
 # modded-wheels is modded-restock plus REKT, Recycled Parts, Retro Future, PLANA and Critter Crawler, the host
-# of the part parity lanes PP-181 to PP-184 (todo KSPWHEEL-PACKS).
+# of the part parity lanes PP-181 to PP-184 (todo KSPWHEEL-PACKS), and Stockalike Mining Extension, the host
+# of PP-188 and MINE-24 (todo STOCKALIKE-MINING-EXTENSION).
+# modded-sunkworks is stock-minimal plus Sunk Works Maritime, the host of the lanes PP-190 to PP-193
+# (todo SUNK-WORKS-MARITIME).
 # modded-jnsq is stock-minimal plus JNSQ, whose planets replace stock's, with Kopernicus and
 # Kronometer, the host of the lanes PP-165 to PP-168 (todo RESCALED-SYSTEMS-SUPPORT).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
@@ -233,7 +237,8 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-lights", "modded-background", "modded-wildblue", "modded-rescale", "modded-cryo",
                                       "modded-avalanche", "modded-seamless", "modded-krash", "modded-kiu",
                                       "modded-funding", "modded-paint", "modded-buffalo", "modded-pbr",
-                                      "modded-scrapyard", "modded-jnsq", "modded-wheels")
+                                      "modded-scrapyard", "modded-jnsq", "modded-wheels",
+                                      "modded-sunkworks")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -670,6 +675,14 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # at another UT. No RP. Consumer:
                                         # WSH-15-station-waits-between-two-dockings.
                                         "drift-station-visited",
+                                        # depot-visited: ONE committed tree APPENDED
+                                        # to miner-rover-pad: a crew ship docks to the
+                                        # Ore Depot and leaves it, all before the
+                                        # save's clock. `--filter InjectDepotVisited`;
+                                        # refuses a save at another UT. No RP.
+                                        # Consumer:
+                                        # SR-3-revert-between-two-dockings.
+                                        "depot-visited",
                                         # old-ground-route: no recording. The
                                         # two-stop relay route of
                                         # rover-relay-c-recorded as a build
@@ -3885,6 +3898,13 @@ INVOKEREWIND_FAULT_KEY = "reflyFault"
 INVOKEREWIND_FAULT_VALUES: Tuple[str, ...] = ("ship-missing",)
 INVOKEREWIND_FAULT_INVALID_REASON = "refly-fault-arg-invalid"
 
+# `InvokeRewind liveFlight=save` (lane LVF-1): the Re-Fly starts from a running recording, as a
+# player's click does, and the flight is saved first. Without it the verb answers recording-active.
+# `InvokeRewindToLaunch` takes the same arg for the Rewind button.
+INVOKEREWIND_LIVE_FLIGHT_KEY = "liveFlight"
+INVOKEREWIND_LIVE_FLIGHT_VALUES: Tuple[str, ...] = ("save",)
+INVOKEREWIND_LIVE_FLIGHT_INVALID_REASON = "live-flight-arg-invalid"
+
 # S4.4 `RecordingState awaitRecorderLive=`: a named-condition WAIT on the read verb.
 # With `refly` the seam DEFERS the read (`refly-recorder-not-live`) until a recorder is
 # live AND a re-fly session marker is live - the state in which a bare LoadGame refuses
@@ -4468,16 +4488,16 @@ UIACTION_POPUP_VALUES: Tuple[str, ...] = (
 # ABSENT IS THE DEFAULT AND MEANS "dismiss without pressing", because most of these
 # confirms MUTATE the save - a route delete is permanent, a seal is permanent, a warp
 # moves UT - so a census lane that pressed them would destroy the fixture it is
-# photographing. The seam refuses every mutating confirm (`press-not-allowed`), which is
-# why this closed set is exactly the two harmless labels.
+# photographing. The seam refuses every mutating confirm (`press-not-allowed`) but
+# `Fast-Forward`, which only moves the clock (lane LVF-2).
 #
-# Both happen to be single words, and that is NOT load-bearing - an earlier version of this
+# All happen to be single words, and that is NOT load-bearing - an earlier version of this
 # comment said it was. The wire percent-encodes the space, % and = alike (TestCommandProtocol
 # on the C# side, the identical byte test in run.py's encoder), so a future row whose safe
 # button reads "No, cancel" needs no encoder work. The set is closed only because it is small
 # and fixed, which is what lets a typo'd press= fail pre-launch instead of after a KSP boot.
 UIACTION_PRESS_KEY = "press"
-UIACTION_PRESS_VALUES: Tuple[str, ...] = ("OK", "Cancel")
+UIACTION_PRESS_VALUES: Tuple[str, ...] = ("OK", "Cancel", "Fast-Forward")
 
 # Per-window tab vocabularies. A window absent from this map has NO tab selector, and
 # `op=tab` against it is the seam's `window-has-no-tabs` REJECTED - which is why the
@@ -4874,11 +4894,13 @@ RECOVER_MERGE_DIALOG_VALUES: Tuple[str, ...] = ("refly",)
 
 # `ExitToSpaceCenter quitWithoutSaving=true`: drive stock's Esc-menu "Quit without saving"
 # (onSceneConfirmExit, then LoadScene, no save) instead of the saving Space Center exit.
-# Closed, one value; a VERB_SCOPED_CLOSED_ARGS row (ExitQuitWithoutSavingSourceSyncTests
-# keeps the key, value and reason byte-equal to TestCommandExitToSpaceCenter).
+# `altimeter` presses the altimeter's Space Center button and Leave Anyway in the dialog stock
+# opens on a ladder. Closed; a VERB_SCOPED_CLOSED_ARGS row (ExitQuitWithoutSavingSourceSyncTests
+# keeps the key, values and reasons byte-equal to TestCommandExitToSpaceCenter).
 EXIT_QUIT_WITHOUT_SAVING_VERB = "ExitToSpaceCenter"
 EXIT_QUIT_WITHOUT_SAVING_KEY = "quitWithoutSaving"
-EXIT_QUIT_WITHOUT_SAVING_VALUES: Tuple[str, ...] = ("true",)
+EXIT_QUIT_WITHOUT_SAVING_VALUES: Tuple[str, ...] = ("true", "altimeter")
+EXIT_ALTIMETER_DIALOG_MISSING_REASON = "exittospacecenter-altimeter-dialog-missing"
 EXIT_QUIT_WITHOUT_SAVING_INVALID_REASON = "exittospacecenter-quitwithoutsaving-arg-invalid"
 
 # ExitToMainMenu: mirrored from TestCommands/TestCommandExitToMainMenu.cs
@@ -7093,15 +7115,16 @@ CLEANVESSEL_ERROR_REASONS: Tuple[str, ...] = (
 
 
 # CheatTeleport: mirrored from TestCommands/TestCommandCheatTeleport.cs
-# (CheatTeleportSourceSyncTests). `op=orbit|orbit-direct`, `body=` and `sma=` REQUIRED;
-# `confirm=` 0 or 1 (`orbit-direct`: 0 only, it opens no dialog).
+# (CheatTeleportSourceSyncTests). `op=orbit|orbit-direct|escape-direct`, `body=` and `sma=`
+# REQUIRED; `confirm=` 0 or 1 (the direct ops: 0 only, they open no dialog).
 CHEATTELEPORT_VERB = "CheatTeleport"
 CHEATTELEPORT_OP_KEY = "op"
 CHEATTELEPORT_BODY_KEY = "body"
 CHEATTELEPORT_SMA_KEY = "sma"
 CHEATTELEPORT_CONFIRM_KEY = "confirm"
-CHEATTELEPORT_OPS: Tuple[str, ...] = ("orbit", "orbit-direct")
 CHEATTELEPORT_DIRECT_OP = "orbit-direct"
+CHEATTELEPORT_ESCAPE_OP = "escape-direct"
+CHEATTELEPORT_OPS: Tuple[str, ...] = ("orbit", CHEATTELEPORT_DIRECT_OP, CHEATTELEPORT_ESCAPE_OP)
 CHEATTELEPORT_ARG_KEYS: Tuple[str, ...] = ("op", "body", "sma", "confirm")
 CHEATTELEPORT_REASONS: Tuple[str, ...] = (
     "cheatteleport-op-arg-missing", "cheatteleport-op-arg-invalid",
@@ -7555,9 +7578,9 @@ def validate_krash_practice_step(index: int, step_args: Dict) -> List[str]:
 
 
 def validate_cheat_teleport_step(index: int, step_args: Dict) -> List[str]:
-    """Pre-launch shape check for one ``CheatTeleport`` step: ``op=orbit|orbit-direct``, a
-    non-blank ``body=`` and a positive finite ``sma=`` REQUIRED, ``confirm=`` 0 or 1 when present
-    (``orbit-direct``: 0 only), and no other key."""
+    """Pre-launch shape check for one ``CheatTeleport`` step:
+    ``op=orbit|orbit-direct|escape-direct``, a non-blank ``body=`` and a positive finite ``sma=`` REQUIRED, ``confirm=`` 0 or 1 when present
+    (the direct ops: 0 only), and no other key."""
     errors: List[str] = []
     op = step_args.get(CHEATTELEPORT_OP_KEY)
     if op is None or str(op) == "":
@@ -7590,10 +7613,10 @@ def validate_cheat_teleport_step(index: int, step_args: Dict) -> List[str]:
     if confirm is not None and str(confirm) not in ("0", "1"):
         errors.append("driver.steps[%d].args.%s: %r is not 0 or 1; the seam answers REJECTED "
                       "cheatteleport-confirm-arg-invalid" % (index, CHEATTELEPORT_CONFIRM_KEY, confirm))
-    elif confirm is not None and str(confirm) == "1" and str(op) == CHEATTELEPORT_DIRECT_OP:
+    elif confirm is not None and str(confirm) == "1" and str(op) in (CHEATTELEPORT_DIRECT_OP, CHEATTELEPORT_ESCAPE_OP):
         errors.append("driver.steps[%d].args.%s: op=%s opens no dialog to confirm; the seam "
                       "answers REJECTED cheatteleport-confirm-arg-invalid"
-                      % (index, CHEATTELEPORT_CONFIRM_KEY, CHEATTELEPORT_DIRECT_OP))
+                      % (index, CHEATTELEPORT_CONFIRM_KEY, op))
     known = CHEATTELEPORT_ARG_KEYS
     extra = sorted(str(k) for k in step_args if k not in known)
     if extra:
@@ -9237,6 +9260,7 @@ VERB_SCOPED_CLOSED_ARGS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
     LOADGAME_BACKUP_FAULT_KEY: ("LoadGame", LOADGAME_BACKUP_FAULT_VALUES),
     LOADGAME_LOAD_FAULT_KEY: ("LoadGame", LOADGAME_LOAD_FAULT_VALUES),
     INVOKEREWIND_FAULT_KEY: ("InvokeRewind", INVOKEREWIND_FAULT_VALUES),
+    INVOKEREWIND_LIVE_FLIGHT_KEY: ("InvokeRewind", INVOKEREWIND_LIVE_FLIGHT_VALUES),
     RECORDINGSTATE_AWAIT_RECORDER_LIVE_KEY: ("RecordingState",
                                              RECORDINGSTATE_AWAIT_RECORDER_LIVE_VALUES),
     SWITCHCLICK_SITE_KEY: ("SimulateStockSwitchClick", SWITCHCLICK_SITE_VALUES),
@@ -11572,6 +11596,9 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # validate_refly_revert_step checks it.
             if cmd == REFLYREVERT_VERB and arg_key == INVOKEREWIND_FAULT_KEY:
                 continue
+            # InvokeRewindToLaunch takes InvokeRewind's `liveFlight=save`; the value is the row's.
+            if cmd == "InvokeRewindToLaunch" and arg_key == INVOKEREWIND_LIVE_FLIGHT_KEY:
+                owner_verb = cmd
             # MapCamera reads its own `focus=` (a body name) and `copy=` (oldest|newest; UiAction owns the table row
             # for op=pointer's true/false); validate_map_camera_step checks it.
             if cmd == MAPCAMERA_VERB and arg_key in MAPCAMERA_KEYS:
@@ -16421,6 +16448,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # does not start at the main menu (only that load is Cold), both the SPEC's.
     "load-fault-arg-invalid": "driver-arg",
     "refly-fault-arg-invalid": "driver-arg",
+    "live-flight-arg-invalid": "driver-arg",
     "load-fault-not-from-main-menu": "driver-arg",
     # LoadGame focusPid= (vessel names): a malformed pid and a scene= beside it are the
     # SPEC's fault, and so are a pid the save does not carry and one it carries twice.

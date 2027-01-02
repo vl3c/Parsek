@@ -79,7 +79,8 @@ namespace Parsek
         /// <summary>
         /// <paramref name="windows"/> with the moment between two recordings of one ship, at a dock, undock, EVA or boarding or
         /// between two pieces of a chain, on each member that ends there (<see cref="SeamCarry.BuildLinks"/>). A member the
-        /// mission cuts short is not at its seam, and a recording the mission leaves out takes nothing over. The given
+        /// mission cuts short is not at its seam, and a recording the mission leaves out takes nothing over. Each member also
+        /// names those that take its ship over where its window ends, if all have begun by then. The given
         /// windows themselves when there is no seam. Pure.
         /// </summary>
         internal static Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> WithSeams(
@@ -92,17 +93,41 @@ namespace Parsek
                 if (of.Key >= 0 && of.Key < committed.Count && committed[of.Key] != null && of.Value.EndUT > of.Value.StartUT)
                     rows.Add(of.Key);
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> held = null;
-            foreach (SeamCarryLink link in SeamCarry.BuildLinks(rows.ConvertAll(row => committed[row])))
+            void TakesOver(int from, int[] next)
+            {
+                double endUT = windows[from].EndUT;
+                // One of them begins a moment later: until then this one alone shows that ship.
+                if (Array.Exists(next, s => windows[s].StartUT > endUT + LoopTiming.BoundaryEpsilon))
+                    return;
+                next = Array.FindAll(next, s => s != from && windows[s].StartUT <= endUT + LoopTiming.BoundaryEpsilon
+                    && windows[s].EndUT > endUT + LoopTiming.BoundaryEpsilon);
+                if (next.Length == 0 || endUT < committed[from].EndUT - LoopTiming.BoundaryEpsilon)
+                    return;
+                held = held ?? new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>(windows);
+                held[from] = held[from].TakenOverAtItsEnd(next);
+            }
+            var seamless = new Dictionary<int, int>();
+            List<SeamCarryLink> links = SeamCarry.BuildLinks(rows.ConvertAll(row => committed[row]), seamless);
+            foreach (KeyValuePair<int, int> cut in seamless)
+                TakesOver(rows[cut.Key], new[] { rows[cut.Value] });
+            foreach (int row in rows)
+                if (windows[row].NextRecordingId != null && windows[row].StationTail == null)
+                    TakesOver(row, rows.FindAll(next => committed[next].RecordingId == windows[row].NextRecordingId).ToArray());
+            foreach (SeamCarryLink link in links)
             {
                 int from = rows[link.From];
                 GhostPlaybackLogic.LoopUnit.MemberWindow window = windows[from];
+                // A ship that broke up ends with its explosion.
+                if (link.Successors != null && window.NextRecordingId == null
+                    && (committed[from].TerminalStateValue != TerminalState.Destroyed || LinkedOldTip.Is(committed[from], committed)))
+                    TakesOver(from, Array.ConvertAll(link.Successors, s => rows[s]));
                 // A window that is cut short ends before the seam, one with a tail is drawn through it.
                 if (link.Successors == null || Math.Abs(window.EndUT - committed[from].EndUT) > LoopTiming.BoundaryEpsilon
                     || !(link.FirstUT > link.FromUT)
                     || !Array.Exists(link.Successors, s => windows[rows[s]].StartUT <= link.UntilUT + LoopTiming.BoundaryEpsilon))
                     continue;
                 held = held ?? new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>(windows);
-                held[from] = window.Held(link.FromUT, link.FirstUT);
+                held[from] = held[from].Held(link.FromUT, link.FirstUT);
             }
             return held ?? windows;
         }

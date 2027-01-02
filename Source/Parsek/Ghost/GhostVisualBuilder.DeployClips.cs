@@ -247,6 +247,8 @@ namespace Parsek
         /// same Animation ends with <c>anim.Stop()</c>, which stops every clip there. The part then
         /// stands in its model's own pose, whatever <c>animTime</c> was saved, until the player plays
         /// the clip: the doors of Ven's shielded docking ports stand open after every load.
+        /// A folded <c>ModuleDeployablePart</c> is not such a clip, though its <c>startFSM</c> also stops what
+        /// it has just enabled: the real RTGigaDish1, whose model is built open, stands folded (measured, PP-187).
         /// </summary>
         internal static bool IsClipStoppedAtStart(IList<ClipStart> starts, string clip)
         {

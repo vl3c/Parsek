@@ -52,9 +52,9 @@ namespace Parsek.Tests.Generators
             };
         }
 
-        internal static ConfigNode HostVessel(uint pid)
+        internal static ConfigNode HostVessel(uint pid, string host = Host)
         {
-            ConfigNode save = FixtureCorpus.LoadNode(Path.Combine(FixtureCorpus.HarnessSavesRoot(), Host, "persistent.sfs"));
+            ConfigNode save = FixtureCorpus.LoadNode(Path.Combine(FixtureCorpus.HarnessSavesRoot(), host, "persistent.sfs"));
             return save.GetNode("GAME").GetNode("FLIGHTSTATE").GetNodes("VESSEL")
                 .Single(v => v.GetValue("persistentId") == pid.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }

@@ -285,7 +285,7 @@ namespace Parsek
         /// <summary>
         /// Where a held row is located. An origin-cargo hold sits at the origin
         /// (<paramref name="originPlace"/> / <paramref name="originVessel"/>); a pickup-source
-        /// hold ("source:" / "source-reserved:" tokens carry the source's pid and name) names
+        /// hold ("source:" / "source-reserved:" / "source-kept:" tokens carry the source's pid and name) names
         /// that vessel, live name first; every other hold (destination full, endpoint lost,
         /// a linked-route wait, unavailable flights) has no single place, so "-".
         /// </summary>
@@ -306,7 +306,7 @@ namespace Parsek
                 ? token.Substring("source:".Length)
                 : token.StartsWith("source-reserved:", StringComparison.Ordinal)
                     ? token.Substring("source-reserved:".Length)
-                    : null;
+                    : RouteKeptCargo.IsToken(token) ? token.Substring(RouteKeptCargo.TokenPrefix.Length) : null;
             if (sourceBody != null)
             {
                 string[] parts = sourceBody.Split(new[] { ':' }, 3);

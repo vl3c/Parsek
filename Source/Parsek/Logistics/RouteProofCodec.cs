@@ -279,18 +279,8 @@ namespace Parsek
             // Plausibility bound: the node's presence means "bounded" (even
             // with no values - no converter produces a routable resource);
             // absent reads back null = unbounded.
-            if (window.PlausibleRates != null)
-            {
-                ConfigNode ratesNode = node.AddNode("PLAUSIBLE_RATES");
-                var names = new List<string>(window.PlausibleRates.Keys);
-                names.Sort(StringComparer.Ordinal);
-                for (int i = 0; i < names.Count; i++)
-                {
-                    if (string.IsNullOrEmpty(names[i]))
-                        continue;
-                    ratesNode.AddValue(names[i], window.PlausibleRates[names[i]].ToString("R", ic));
-                }
-            }
+            SerializeRates(node, "PLAUSIBLE_RATES", window.PlausibleRates);
+            SerializeRates(node, "UNCAPPED_RATES", window.UncappedRates);
 
             // Converted-input names: the node's presence means "known" (even with no
             // values - no converter makes a routable output); absent reads back null.
@@ -305,6 +295,37 @@ namespace Parsek
                         inputsNode.AddValue("resource", inputNames[i]);
                 }
             }
+        }
+
+        private static void SerializeRates(ConfigNode node, string nodeName, Dictionary<string, double> rates)
+        {
+            if (rates == null)
+                return;
+            ConfigNode ratesNode = node.AddNode(nodeName);
+            var names = new List<string>(rates.Keys);
+            names.Sort(StringComparer.Ordinal);
+            for (int i = 0; i < names.Count; i++)
+            {
+                if (!string.IsNullOrEmpty(names[i]))
+                    ratesNode.AddValue(names[i], rates[names[i]].ToString("R", CultureInfo.InvariantCulture));
+            }
+        }
+
+        private static Dictionary<string, double> DeserializeRates(ConfigNode ratesNode)
+        {
+            if (ratesNode == null)
+                return null;
+            var rates = new Dictionary<string, double>(StringComparer.Ordinal);
+            for (int i = 0; i < ratesNode.values.Count; i++)
+            {
+                ConfigNode.Value v = ratesNode.values[i];
+                if (v == null || string.IsNullOrEmpty(v.name))
+                    continue;
+                if (double.TryParse(v.value, NumberStyles.Float, CultureInfo.InvariantCulture, out double rate)
+                    && !double.IsNaN(rate) && rate >= 0.0)
+                    rates[v.name] = rate;
+            }
+            return rates;
         }
 
         private static RouteHarvestWindow DeserializeHarvestWindow(ConfigNode node)
@@ -364,20 +385,8 @@ namespace Parsek
                 window.SituationAtOpen = situation;
             }
 
-            ConfigNode ratesRead = node.GetNode("PLAUSIBLE_RATES");
-            if (ratesRead != null)
-            {
-                window.PlausibleRates = new Dictionary<string, double>(StringComparer.Ordinal);
-                for (int i = 0; i < ratesRead.values.Count; i++)
-                {
-                    ConfigNode.Value v = ratesRead.values[i];
-                    if (v == null || string.IsNullOrEmpty(v.name))
-                        continue;
-                    if (double.TryParse(v.value, inv, ic, out double rate)
-                        && !double.IsNaN(rate) && rate >= 0.0)
-                        window.PlausibleRates[v.name] = rate;
-                }
-            }
+            window.PlausibleRates = DeserializeRates(node.GetNode("PLAUSIBLE_RATES"));
+            window.UncappedRates = DeserializeRates(node.GetNode("UNCAPPED_RATES"));
 
             ConfigNode inputsRead = node.GetNode("CONVERTER_INPUTS");
             if (inputsRead != null)

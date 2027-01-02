@@ -63,6 +63,9 @@ namespace Parsek
         /// <summary>A KerBalloons balloon, posed by <see cref="GhostPlaybackLogic.UpdateKerBalloons"/>; null
         /// for every other pose.</summary>
         public KerBalloonGhost balloon;
+        /// <summary>A supercavitator's bubble, drawn by <see cref="GhostPlaybackLogic.UpdateSupercavities"/>; null
+        /// for every other pose.</summary>
+        public SupercavityGhost bubble;
         /// <summary>LabArm: the clips of <see cref="MepLabArm.Clips"/> on this ghost and their lengths. The
         /// target is then a point of <see cref="MepLabArm.SecondsAt"/>; null for every other kind.</summary>
         public ModClipGhostInfo[] armClips;
@@ -83,6 +86,8 @@ namespace Parsek
         public List<ModPoseLabel> labels;
         /// <summary>Emit: the emitters that run while the target is not 0.</summary>
         public List<KspEmitterRef> emitters;
+        /// <summary>Effect: the particles of the group, at the target as their power.</summary>
+        public RcsGhostInfo effect;
         /// <summary>Clip: the clip the target poses.</summary>
         public ModClipGhostInfo heldClip;
         /// <summary>Clip: where it stands until the part first deploys, and whether the start snapshot is
@@ -131,7 +136,7 @@ namespace Parsek
         /// and smoke change at once.</summary>
         internal static double ModPoseValueAt(ModPoseGhostInfo p, double ut)
         {
-            if (p.groups != null || p.labels != null || p.emitters != null) return p.target;
+            if (p.groups != null || p.labels != null || p.emitters != null || p.effect != null) return p.target;
             double elapsed = ut - p.segmentStartUT;
             if (double.IsNaN(elapsed) || double.IsInfinity(elapsed) || elapsed < 0.0) elapsed = 0.0;
             double travel = p.target - p.segmentStartValue;
@@ -158,7 +163,11 @@ namespace Parsek
                     : TryRoundOnTheWay(p, at, target, out double start) ? start : RoundStart(at, target, up);
             }
             else
+            {
                 p.segmentStartValue = snap ? target : ModPoseValueAt(p, ut);
+                // Hiding a bubble, or showing it, is no change of its size.
+                if (p.bubble != null && target * p.segmentStartValue < 0.0) p.segmentStartValue = -p.segmentStartValue;
+            }
             p.segmentStartUT = ut;
             p.segmentRate = double.NaN;
             p.target = target;
@@ -294,6 +303,7 @@ namespace Parsek
                 }
                 SetModPoseSpawn(p, p.armClips != null ? (float)ModPoseTargetOf(p, saved) : saved);
                 if (p.balloon != null) DriveKerBalloon(state, p, KerBalloonFillAt(p, 0.0));
+                else if (p.bubble != null) DriveSupercavity(state, p, p.spawnTarget, 0.0);
                 else if (MayWriteModPose(state, p)) WriteModPose(p, ModPoseShown(p, p.spawnTarget));
                 applied++;
             }
@@ -366,6 +376,11 @@ namespace Parsek
                     if (DriveKerBalloon(state, synth.modPoses[i], KerBalloonFillAt(synth.modPoses[i], currentUT))) moved++;
                     continue;
                 }
+                if (synth.modPoses[i].bubble != null)
+                {
+                    if (DriveSupercavity(state, synth.modPoses[i], ModPoseValueAt(synth.modPoses[i], currentUT), currentUT)) moved++;
+                    continue;
+                }
                 double value = ModPoseShownAt(synth.modPoses[i], currentUT);
                 // The deploy clip writes the whole of a transform a held clip shares with it.
                 if (!MayWriteModPose(state, synth.modPoses[i])
@@ -393,7 +408,8 @@ namespace Parsek
                     if (DriveKerBalloon(state, synth.modPoses[i], KerBalloonFillAt(synth.modPoses[i], 0.0))) restored++;
                     continue;
                 }
-                WriteModPose(synth.modPoses[i], value);
+                if (synth.modPoses[i].bubble != null) DriveSupercavity(state, synth.modPoses[i], value, 0.0);
+                else WriteModPose(synth.modPoses[i], value);
                 restored++;
             }
             return restored;
@@ -507,7 +523,7 @@ namespace Parsek
                 WriteModClip(p.armClips[clip], position);
                 return;
             }
-            if (p.groups != null || p.labels != null || p.emitters != null || p.heldClip != null)
+            if (p.groups != null || p.labels != null || p.emitters != null || p.effect != null || p.heldClip != null)
             {
                 WriteModPoseChoice(p, value);
                 return;
@@ -541,6 +557,7 @@ namespace Parsek
                 if (material != null) material.SetTextureOffset(p.labels[i].property, p.labels[i].OffsetOf(value));
             }
             SetKspEmittersEnabled(p.emitters, value != 0.0);
+            if (p.effect != null) WriteEffectGroup(p.effect, (float)value);
             // Positions only: the deploy clip scales a transform this one moves.
             for (int i = 0; p.heldClip != null && i < p.heldClip.transforms.Count; i++)
             {

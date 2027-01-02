@@ -321,6 +321,30 @@ namespace Parsek.Tests
             AssertGolden("0D5935A960A92D21", 21);
         }
 
+        // Unit A, whose member 1 takes the ship over at the very end of member 0.
+        private static GhostPlaybackLogic.LoopUnit SeamUnit() => SpanUnit().WithMemberWindows(
+            new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>
+            {
+                { 0, new GhostPlaybackLogic.LoopUnit.MemberWindow(1000, 1050).TakenOverAtItsEnd(new[] { 1 }) },
+            });
+
+        // catches: a ship that waits at the seam of two recordings drawn by both (its lamps count twice), or a watched
+        // one taken away before the camera moved on.
+        [UnityEntryFact]
+        public void UnitMember_AtTheVeryEndOfItsWindow_GoesOffWhereTheNextRecordingDrawsTheShip()
+        {
+            List<IPlaybackTrajectory> trajs = SpanTrajs();
+            string Ask(int watched)
+            {
+                transcript.Clear();
+                GhostPlaybackEngine engine = NewEngine(Set(SeamUnit()));
+                Member(engine, 0, trajs[0], Ctx(1350, 1f, protectedIndex: watched), trajs, false, null, false, "at-its-end");
+                return string.Join("\n", transcript);
+            }
+            Assert.Contains("member #0 hidden: loopUT=1050.00", Ask(watched: -1));
+            Assert.DoesNotContain("member #0 hidden", Ask(watched: 0));
+        }
+
         // ------------------------------------------------------------------
         // Unit B: mission self-overlap. Span [1000, 1300], overlap cadence 60 < span. Member 0 is
         // the full span; member 1 is trimmed to a zero-length window.
