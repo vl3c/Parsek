@@ -56,6 +56,7 @@
 # The ship itself went from the replay after the stand picture (todo QUIET-SHIP-LEAVES-KERBAL, lane EVA-34);
 # with that fixed it stays under her. Fourth, `2027-01-02_0116` on b7847bc4: the ship is under her in every picture, but
 # PARSEK-FAIL on the `quiet end of` line: no cut was due this time (`terminal-mismatch`), so each end passes now.
+# Fifth, `2027-01-02_0224` on c8df2322: PASS, the ship is cut at UT 491.1, her own end, instead of 433.9.
 # =============================================================================
 # Budget: load 300, warps and EVA verbs 1300, commit and exit 240, rewatch 420 + 420, its waits 540.
 schema = 1
