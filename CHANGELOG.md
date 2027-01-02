@@ -60,6 +60,8 @@ Not released yet.
   hundreds of recordings. (REWIND-STRIP-CHECK-FREEZE)
 - **A dropped stage's engine no longer sounds on a later part of the replay** when it was still
   burning as it left. (DROPPED-STAGE-ENGINE-LIT-AGAIN-AFTER-A-CUT)
+- **A dropped stage or probe no longer stops for a moment on replays as it leaves the air,**
+  and then jumps on. (SECOND-PIECE-STARTS-BEFORE-ITS-SECTION)
 - **A kerbal who leaves an outside seat is shown once on replays:** he could stand there twice when
   you had just switched to his rover. (SEAT-LEFT-UNRECORDED-KERBAL-TWICE)
 - **A short visit to a parked ship is kept when you only took, sent or processed science there:**

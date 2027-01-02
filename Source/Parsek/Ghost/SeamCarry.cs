@@ -183,7 +183,8 @@ namespace Parsek
                     double pause = startUT - rec.EndUT;
                     if (pause <= Epsilon && pause >= -MaxGapSeconds)
                         seamless?.Add(i, next);
-                    if (pause > Epsilon && (pause <= MaxStandingPauseSeconds || EndsOnTheGround(rec)))
+                    if ((pause > Epsilon && (pause <= MaxStandingPauseSeconds || EndsOnTheGround(rec)))
+                        || (Math.Abs(pause) <= Epsilon && StandsStillBeforeItsEnd(rec)))
                         links.Add(new SeamCarryLink
                         {
                             From = i, Successors = pause <= MaxGapSeconds ? new[] { next } : null,
@@ -234,6 +235,13 @@ namespace Parsek
                     return new List<int> { i };
             return null;
         }
+
+        // In the air a ghost is held at its last sample to the end of its recording, and a recording cut where the
+        // ship left the air can end a sample interval after it (RecordingOptimizer.MeetAtCut, for the ones cut
+        // before that). In space the recording is drawn on to its end.
+        private static bool StandsStillBeforeItsEnd(Recording rec) =>
+            BaseUT(rec) < rec.EndUT - Epsilon && rec.TrackSections != null && rec.TrackSections.Count > 0
+            && rec.TrackSections[rec.TrackSections.Count - 1].environment == SegmentEnvironment.Atmospheric;
 
         // A ship that ended on the ground is still there when the next piece starts, however long nobody recorded it. One
         // that ended in the air is not where it ended. A section keeps its name for a moment after a touchdown.

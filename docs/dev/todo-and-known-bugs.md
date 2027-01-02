@@ -876,6 +876,19 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
+## ~~SECOND-PIECE-STARTS-BEFORE-ITS-SECTION: a probe or stage stands still for a moment on replays where its recording is cut as it leaves the air, then jumps on~~ [FOUND 2027-01-02, lane GS-8 red (`2027-01-02_0230`), not from PR #4279 which flew it; FIXED 2027-01-02 (1.0.7), unit tests, in-game cell in SGH-3; lanes GS-8 and SGH-3 owed; OPEN, tiny: a ship of its own in a saved flight; recordings and replay, low]
+
+- What happened: for up to one sampling gap (here 0.14 s, at most about 0.5 s) the first piece stood still at its last sample, since a ghost in the air is not drawn on past its samples, and then the second piece was drawn further on: 210 m at 1.5 km/s. Meanwhile the second piece counted as under way and was hidden as `coverage-retired` (`no-covering-section`), the line GS-8 is red on.
+- Cause: when a probe recorded in the background leaves the air, its new section opens at the moment of the change (UT 162.76) but takes the sample before it along (`Boundary point seeded: ... ut=162.62`). The optimizer cut at 162.76 and put an interpolated sample there, but then rebuilt the flat list from the sections, which brought the 162.62 sample back, and `StampExplicitBoundsFromPayload` took it as the second piece's start. A piece of a ship that came off another is only drawn inside its sections.
+- Older than this find: the green GS-8 `2026-12-26_0538` has the same hole of one or two frames (starts 162.46, section from 162.52).
+- Fix, new cuts: both pieces get the sample on the cut in their sections, on the path between the samples around it (`RecordingOptimizer.MeetAtCut`). Where a flight is cut does not change, so no new split rule version.
+- Fix, flights already saved, which are not changed: such a piece starts at its first section (`PlaybackTrajectoryBoundsResolver.TryGetGhostPlayablePayloadBounds`), and until then the first piece is moved on by its motion (`SeamCarry.StandsStillBeforeItsEnd`).
+- Two of the 104 chain pairs in the committed fixtures have the hole: a dropped stage by 0.06 s and a ship of its own by 0.08 s.
+- Left: a ship of its own (not one that came off another) in a flight saved before this is drawn twice for that moment, on one path, the second piece being right. New flights do not have it.
+- Tests: `CutBeforeFirstSampleTests`, `CutInTheAirInGameTest` (category `SectionTailHole`).
+
+---
+
 ## TWO-STATIONS-OF-ONE-MOON: some loops and routes to two stations round one moon still miss them, step or leave seldom [the fault itself FIXED 2026-12-31 (1.0.7), lanes FFL-188, FFL-189, FFL-192 and FFL-197 green; OPEN: the shapes below; mission loops and supply routes, low]
 
 - Built: the ship waits at each stop until the next is in place (the row `each-stop`, "Where a wait goes" of `route-and-loop-rules.md`), also with a low orbit on the way home and with a stop at both moons. A Kerbin station some 10 km or less from the height of the low orbit, or a second ship beside it there, keeps the old timing.
