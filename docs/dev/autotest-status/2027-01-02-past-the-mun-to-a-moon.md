@@ -5,3 +5,7 @@ Eve to Ike are now timed so that every moon they pass is in place. No new lane: 
 Gilly on three launches, over a save and an F9; FFL-10 reads Ike's edge with no step where it had up to 0.03 of its space; V32T
 opens launch 0 at Gilly in the Tracking Station. All three are re-pinned and flown dry (LP-10 and FFL-10 by
 `ReplayLaneSpecTests`); their flights are owed.
+
+Also in this branch: a ship that circles beside a pushed station stays in its place up to the wait where its recording ends there
+(todo PUSHED-STATION-LONG-STAYS). FFL-184 flies such a wait, in a recording that goes on, so it guards against a change for the
+worse; the case itself is proved by `LeaveIntoTheNextRecordingTests`.
