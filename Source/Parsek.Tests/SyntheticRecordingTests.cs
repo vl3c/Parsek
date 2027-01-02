@@ -9493,7 +9493,8 @@ namespace Parsek.Tests
         internal const string ReturnToTakenPlaceShipName = "Wreck Returner";
         internal const string ReturnToTakenPlaceKerbalName = "Bill Kerman";
         internal const string ReturnToTakenPlaceShipId = "return-on-wreckage";
-        internal const string ReturnToTakenPlaceKerbalId = "return-on-the-pad";
+        // An id of the game's own shape: ReadVesselResources takes no other (SPO-1).
+        internal const string ReturnToTakenPlaceKerbalId = "b1115a4d50f74e0ab1115a4d50f74e0a";
         internal const double ReturnToTakenPlaceStartOffsetSeconds = 60.0;
         internal const double ReturnToTakenPlaceWindowSeconds = 600.0;
         /// <summary>7 m north of the middle of the pad, 5 m from the nearest clamp.</summary>

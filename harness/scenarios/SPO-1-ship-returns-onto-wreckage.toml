@@ -71,7 +71,7 @@ steps = [
   { cmd = "LaunchSiteProbe", args = { facility = "VAB", craft = "Settings Probe", answer = "proceed" }, expect = "OK", budget = 120 },
   # The launched probe is on the pad, in flight; Bill's vessel is asked for there.
   { cmd = "WarpToUT",   args = { ut = "1150" }, expect = "OK", budget = 120 },
-  { cmd = "ReadVesselResources", args = { rec = "return-on-the-pad" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "b1115a4d50f74e0ab1115a4d50f74e0a" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "spo1-launched" }, expect = "OK" },
   { cmd = "SaveGame",   expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit", expect = "OK" },
@@ -109,7 +109,7 @@ required = [
   "launchsiteprobe complete path=spacecenter site=LaunchPad dialog=LaunchSiteWarning [^\\r\\n]*pressed=proceed outcome=launched obstructingBefore=4 ",
   "launchsiteprobe closing the recovery summary path=spacecenter vessel=Bill_Kerman ",
   # The ship that was launched flies, and no Bill stands on its pad.
-  "launchsiteprobe complete path=spacecenter [^\\r\\n]*outcome=launched [\\s\\S]*?\\[FLIGHT GLOBALS\\]: Switching To Vessel Settings Probe [\\s\\S]*?readvesselresources vessel index=0 rec=return-on-the-pad found=false[\\s\\S]*?MISSIONMARK label=spo1-launched ",
+  "launchsiteprobe complete path=spacecenter [^\\r\\n]*outcome=launched [\\s\\S]*?\\[FLIGHT GLOBALS\\]: Switching To Vessel Settings Probe [\\s\\S]*?readvesselresources vessel index=0 rec=b1115a4d50f74e0ab1115a4d50f74e0a found=false[\\s\\S]*?MISSIONMARK label=spo1-launched ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -120,7 +120,7 @@ forbidden = [
   "spiral-exhausted",
   "launchsiteprobe rejected",
   "launchsiteprobe no launch behind the closed recovery summary",
-  "readvesselresources vessel index=0 rec=return-on-the-pad found=true",
+  "readvesselresources vessel index=0 rec=b1115a4d50f74e0ab1115a4d50f74e0a found=true",
   "launchsiteprobe error",
   "Spawn RETIRED",
   "Spawn ABANDONED",
