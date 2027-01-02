@@ -19,6 +19,7 @@ namespace Parsek.Tests
     {
         private const string HashA = "0123456789abcdef";
         private const string HashB = "fedcba9876543210";
+        private const string OtherRules = "ffffffffffffffff";
         private static readonly DateTime Old = new DateTime(2026, 5, 1, 12, 0, 0, DateTimeKind.Utc);
         private static readonly DateTime Today = new DateTime(2026, 6, 30, 12, 0, 0, DateTimeKind.Utc);
 
@@ -245,12 +246,42 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void OtherBuildOfParsek_ReadsEverySave()
+        public void ListMadeByOtherReadingRules_ReadsEverySave()
         {
             TwoSavesReadByAnEarlierRun();
-            var entries = SaveReferenceListFile.TryRead(dir, SaveReferenceListFile.CurrentBuild, out _);
-            File.WriteAllBytes(ListFile, SaveReferenceListFile.Encode(dir, Guid.NewGuid(), entries));
-            AssertAllSavesAreRead("other-build");
+            var entries = SaveReferenceListFile.TryRead(dir, SaveReferenceListFile.ReadingRules, out _);
+            File.WriteAllBytes(ListFile, SaveReferenceListFile.Encode(dir, OtherRules, entries));
+            AssertAllSavesAreRead("other-rules");
+        }
+
+        /// <summary>The list of Parsek 1.0.6: version 1, with the build's id where the rules stand now.</summary>
+        [Fact]
+        public void ListOfParsek106_ReadsEverySave()
+        {
+            TwoSavesReadByAnEarlierRun();
+            byte[] data = File.ReadAllBytes(ListFile);
+            BitConverter.GetBytes(1).CopyTo(data, 4);
+            Guid.NewGuid().ToByteArray().CopyTo(data, 8);
+            BitConverter.GetBytes(Crc32.Compute(data, 0, data.Length - 4)).CopyTo(data, data.Length - 4);
+            File.WriteAllBytes(ListFile, data);
+            AssertAllSavesAreRead("other-version");
+        }
+
+        /// <summary>An update of Parsek is another build with another module id. Nothing of the
+        /// build is in the file, so the next build believes it.</summary>
+        [Fact]
+        public void ListFile_NamesNoBuild_SoTheNextBuildBelievesIt()
+        {
+            TwoSavesReadByAnEarlierRun();
+            byte[] data = File.ReadAllBytes(ListFile);
+            System.Reflection.Assembly parsek = typeof(SaveReferenceListFile).Assembly;
+            string bytes = BitConverter.ToString(data);
+            Guid build = parsek.ManifestModule.ModuleVersionId;
+            Assert.DoesNotContain(BitConverter.ToString(build.ToByteArray()), bytes);
+            Encoding latin1 = Encoding.GetEncoding("ISO-8859-1");
+            Assert.DoesNotContain(build.ToString("N").Substring(0, 16), latin1.GetString(data));
+            Assert.DoesNotContain(parsek.GetName().Version.ToString(3), latin1.GetString(data));
+            Assert.Equal(SaveReferenceListFile.ReadingRules, Encoding.ASCII.GetString(data, 8, 16));
         }
 
         [Fact]
@@ -277,18 +308,18 @@ namespace Parsek.Tests
         {
             TwoSavesReadByAnEarlierRun();
             byte[] data = File.ReadAllBytes(ListFile);
-            Guid build = SaveReferenceListFile.CurrentBuild;
-            Assert.Equal(2, SaveReferenceListFile.TryDecode(data, dir, build, out _).Count);
+            const string rules = SaveReferenceListFile.ReadingRules;
+            Assert.Equal(2, SaveReferenceListFile.TryDecode(data, dir, rules, out _).Count);
             for (int length = 0; length < data.Length; length++)
             {
-                Assert.Null(SaveReferenceListFile.TryDecode(data.Take(length).ToArray(), dir, build, out string cut));
+                Assert.Null(SaveReferenceListFile.TryDecode(data.Take(length).ToArray(), dir, rules, out string cut));
                 Assert.NotNull(cut);
             }
             for (int i = 0; i < data.Length; i++)
             {
                 byte[] changed = (byte[])data.Clone();
                 changed[i] ^= 0x41;
-                Assert.Null(SaveReferenceListFile.TryDecode(changed, dir, build, out string flipped));
+                Assert.Null(SaveReferenceListFile.TryDecode(changed, dir, rules, out string flipped));
                 Assert.NotNull(flipped);
             }
             File.WriteAllBytes(ListFile, data.Take(data.Length / 2).ToArray());
@@ -308,8 +339,8 @@ namespace Parsek.Tests
                 new SaveReferenceListFile.Entry { RelativePath = "Backup/s \u00e4.sfs", Length = 7, LastWriteUtc = Old, References = refs },
                 new SaveReferenceListFile.Entry { RelativePath = "b.sfs", Length = 9, LastWriteUtc = Today, References = none },
             };
-            Guid build = Guid.NewGuid();
-            var back = SaveReferenceListFile.TryDecode(SaveReferenceListFile.Encode(dir, build, entries), dir, build, out _);
+            const string rules = OtherRules;
+            var back = SaveReferenceListFile.TryDecode(SaveReferenceListFile.Encode(dir, rules, entries), dir, rules, out _);
             Assert.Equal(2, back.Count);
             Assert.Equal("Backup/s \u00e4.sfs", back[0].RelativePath);
             Assert.Equal(7, back[0].Length);
@@ -434,6 +465,10 @@ namespace Parsek.Tests
         {
             TwoSavesReadByAnEarlierRun();
             ParsekFileCollector.Run("test", null);
+            // A file written in the clock tick the lists were taken over in counts as older.
+            DateTime taken = DateTime.UtcNow;
+            while (DateTime.UtcNow <= taken)
+                System.Threading.Thread.Sleep(1);
             string fresh = Write(dir, "Parsek/RewindPoints/rp-now.sfs", "x", DateTime.UtcNow);
             Assert.Equal(1, ParsekFileCollector.DeleteRewindPointFilesDroppedByRevert(new[] { "rp-now" }, null));
             Assert.False(File.Exists(fresh));

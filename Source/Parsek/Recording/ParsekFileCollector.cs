@@ -472,7 +472,7 @@ namespace Parsek
                 return;
             listFileDiffers[saveDir] = false;
             List<SaveReferenceListFile.Entry> entries =
-                SaveReferenceListFile.TryRead(saveDir, SaveReferenceListFile.CurrentBuild, out string reason);
+                SaveReferenceListFile.TryRead(saveDir, SaveReferenceListFile.ReadingRules, out string reason);
             if (entries == null)
             {
                 ParsekLog.Verbose(Tag, $"Save list file not used: reason={reason} - every save is read");
@@ -543,7 +543,7 @@ namespace Parsek
                 }
                 if (entries.Count == 0 && !File.Exists(path))
                     return;
-                byte[] data = SaveReferenceListFile.Encode(saveDir, SaveReferenceListFile.CurrentBuild, entries);
+                byte[] data = SaveReferenceListFile.Encode(saveDir, SaveReferenceListFile.ReadingRules, entries);
                 FileIOUtils.SafeWriteBytes(data, path, Tag, flushToDisk: false);
                 listFileDiffers[saveDir] = false;
                 ParsekLog.Verbose(Tag,

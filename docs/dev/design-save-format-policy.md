@@ -69,8 +69,8 @@ and writes it back, and drops the format-2 part of an unfinished flight inside a
 mid-flight.
 
 Not versioned: the `.pann` annotation cache, which is recomputed whenever it does not match, and
-`Parsek/save-references.cache` (`SaveReferenceListFile`), which is ignored and rebuilt whenever it was
-written by any other build. Also not a
+`Parsek/save-references.cache` (`SaveReferenceListFile`), which is ignored and rebuilt whenever its
+version or its reading rules are not this build's. Also not a
 `SaveFormat` row: the compressed Rewind-to-Launch save (`Parsek/Saves/<name>.sfs.gz`, a plain gzip
 of the stock `.sfs`, `LogIO/RewindFileContainer.cs`; `docs/dev/design-recorder-format-step.md`
 8.2): the extension names the container and the payload is KSP's own save, so a later container

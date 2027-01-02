@@ -11,16 +11,25 @@ namespace Parsek
     /// <see cref="ParsekFileCollector"/> read in each save file of the folder, so the next run of
     /// the game need not read an unchanged save again. A derived cache like <c>.pann</c>, outside
     /// the save format registry: it holds nothing the saves do not, and any doubt about it
-    /// (missing, truncated, damaged, another version, another build of Parsek, another folder)
-    /// reads as no file at all. The build is part of the key because what the scanner collects may
-    /// change with it. The folder is stored as a hash, so a copied save folder carries no path.
+    /// (missing, truncated, damaged, another version, other reading rules, another folder)
+    /// reads as no file at all. The folder is stored as a hash, so a copied save folder carries no
+    /// path.
     /// </summary>
     internal static class SaveReferenceListFile
     {
         internal const string FileName = "save-references.cache";
-        internal const int CurrentVersion = 1;
+        internal const int CurrentVersion = 2;
+        /// <summary>
+        /// Names the rules a list was made by, and is written into it: a list made by other rules
+        /// could lack a name, and a file in use would be taken for unused. It is the fingerprint of
+        /// the code that reads a save and keeps the list, so a build that changes none of it keeps
+        /// the lists of the build before. <c>SaveReferenceListRulesTests</c> fails when that code
+        /// changes and this does not, and prints the new value.
+        /// </summary>
+        internal const string ReadingRules = "0bb9127dd6639c21";
         private const uint Magic = 0x46525350; // "PSRF"
-        private const int HeaderLength = 4 + 4 + 16 + 32;
+        private const int RulesLength = 16;
+        private const int HeaderLength = 4 + 4 + RulesLength + 32;
         private const int CrcLength = 4;
         private const long MaxFileBytes = 64L * 1024 * 1024;
 
@@ -33,14 +42,12 @@ namespace Parsek
             public SaveReferences References;
         }
 
-        internal static Guid CurrentBuild => typeof(SaveReferenceListFile).Module.ModuleVersionId;
-
         internal static string PathFor(string saveDir)
         {
             return Path.Combine(saveDir, "Parsek", FileName);
         }
 
-        internal static byte[] Encode(string saveDir, Guid build, IReadOnlyList<Entry> entries)
+        internal static byte[] Encode(string saveDir, string rules, IReadOnlyList<Entry> entries)
         {
             var strings = new List<string>();
             var indexes = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -63,7 +70,7 @@ namespace Parsek
             {
                 writer.Write(Magic);
                 writer.Write(CurrentVersion);
-                writer.Write(build.ToByteArray());
+                writer.Write(RulesKey(rules));
                 writer.Write(FolderKey(saveDir));
                 writer.Write(strings.Count);
                 for (int i = 0; i < strings.Count; i++)
@@ -92,7 +99,7 @@ namespace Parsek
         /// Reads the file, or returns null with the reason. Never throws and never returns a part
         /// of a file.
         /// </summary>
-        internal static List<Entry> TryRead(string saveDir, Guid build, out string reason)
+        internal static List<Entry> TryRead(string saveDir, string rules, out string reason)
         {
             try
             {
@@ -107,7 +114,7 @@ namespace Parsek
                     reason = "too-large";
                     return null;
                 }
-                return TryDecode(File.ReadAllBytes(info.FullName), saveDir, build, out reason);
+                return TryDecode(File.ReadAllBytes(info.FullName), saveDir, rules, out reason);
             }
             catch (Exception ex)
             {
@@ -116,7 +123,7 @@ namespace Parsek
             }
         }
 
-        internal static List<Entry> TryDecode(byte[] data, string saveDir, Guid build, out string reason)
+        internal static List<Entry> TryDecode(byte[] data, string saveDir, string rules, out string reason)
         {
             if (data == null || data.Length < HeaderLength + CrcLength)
             {
@@ -145,20 +152,15 @@ namespace Parsek
                 using (var stream = new MemoryStream(data, 8, bodyEnd - 8, false))
                 using (var reader = new BinaryReader(stream, new UTF8Encoding(false, true)))
                 {
-                    if (new Guid(reader.ReadBytes(16)) != build)
+                    if (!SameBytes(reader.ReadBytes(RulesLength), RulesKey(rules)))
                     {
-                        reason = "other-build";
+                        reason = "other-rules";
                         return null;
                     }
-                    byte[] folder = reader.ReadBytes(32);
-                    byte[] expected = FolderKey(saveDir);
-                    for (int i = 0; i < expected.Length; i++)
+                    if (!SameBytes(reader.ReadBytes(32), FolderKey(saveDir)))
                     {
-                        if (folder[i] != expected[i])
-                        {
-                            reason = "other-folder";
-                            return null;
-                        }
+                        reason = "other-folder";
+                        return null;
                     }
 
                     var strings = new string[ReadCount(reader, stream)];
@@ -211,6 +213,26 @@ namespace Parsek
         private static HashSet<string>[] SetsOf(SaveReferences refs)
         {
             return new[] { refs.RecordingIds, refs.RecordingVersionKeys, refs.RewindPointIds, refs.RewindSaveNames };
+        }
+
+        private static byte[] RulesKey(string rules)
+        {
+            byte[] key = Encoding.ASCII.GetBytes(rules);
+            if (key.Length != RulesLength)
+                throw new ArgumentException("rules key length", nameof(rules));
+            return key;
+        }
+
+        private static bool SameBytes(byte[] a, byte[] b)
+        {
+            if (a.Length != b.Length)
+                return false;
+            for (int i = 0; i < a.Length; i++)
+            {
+                if (a[i] != b[i])
+                    return false;
+            }
+            return true;
         }
 
         private static byte[] FolderKey(string saveDir)
