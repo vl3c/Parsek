@@ -467,6 +467,17 @@ namespace Parsek.Tests
             Run(visit, 200);
             Assert.Equal("", stage.Log);
             Assert.False(LaunchSiteRecoverPrompt.HoldsWarp());
+            // Held back, not hidden: the log names each ship once, one that comes later too.
+            stage.Add(2);
+            Run(visit, 200);
+            Assert.Equal("", stage.Log);
+            Assert.Single(log, l => l.Contains("Launch site question held back for automation: ship='S1' pid=1 "));
+            Assert.Single(log, l => l.Contains("Launch site question held back for automation: ship='S2' pid=2 "));
+            stage.World.RemoveAll(s => s.Pid == 2);
+            // An arrival that would not have asked names nothing.
+            log.Clear();
+            Run(Visit(LoadKind.PlainRewind), 200);
+            Assert.DoesNotContain(log, l => l.Contains("held back for automation"));
 
             LaunchSiteRecoverPrompt.LaneWantsNextArrival = true;
             Run(Visit(), 90);

@@ -4,6 +4,12 @@ Authored 2027-01-02 with the launch site question (owner ruling of that day, rec
 has flown. Both are on `miner-pad-neighbour`, a sandbox, so the money of a recovery is not in them. With the
 command seam armed the question does not come by itself: `ExitToSpaceCenter siteQuestion=ask` lets it come at
 that arrival, `UiAction op=raise popup=siterecover` asks at once, `op=dismiss ... press=Recover|Fly` answers.
+
+Every other lane that reaches the Space Center with a ship on the pad or runway goes on as before: the question is held
+back there and the log names each ship it was about (`Launch site question held back for automation: ship=`). WSH-16
+(a rover on the runway) and SPO-1 (a kerbal on the pad) require that line. Older lanes stay unasked on purpose: an
+answer would recover or switch to a ship they go on to use.
+
 RWY-1 brings a new injected preset, `runway-old-flight`: a recording as a build before 1.0.7 saved it.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |

@@ -61,7 +61,8 @@ namespace Parsek
         private static bool arrivalFromEditor;
 
         /// <summary>Automation leaves ships on the runway and goes on: set once by the command seam when it is
-        /// armed, and then the question comes only to a lane that asks for it.</summary>
+        /// armed, and then the question comes only to a lane that asks for it. In every other visit the log names each ship
+        /// it would have asked about (<see cref="TickHeld"/>).</summary>
         internal static bool HeldForAutomation;
 
         /// <summary>The seam's ExitToSpaceCenter asks for the question at the arrival it starts.</summary>
@@ -132,6 +133,7 @@ namespace Parsek
         private readonly IStage stage;
         private readonly bool asksAboutFound;
         private bool on;
+        private bool heldForAutomation;
         private readonly HashSet<uint> leftAlone = new HashSet<uint>();
         private bool baselineTaken;
         private int frames, sinceScan;
@@ -157,7 +159,8 @@ namespace Parsek
             bool lane = LaneWantsNextArrival;
             LaneWantsNextArrival = false;
             bool asks = AsksOnArrival(arrivalKind, arrivalColdReason, arrivalFromEditor);
-            Current = new LaunchSiteRecoverPrompt(!HeldForAutomation || lane, asks, stage);
+            bool held = HeldForAutomation && !lane;
+            Current = new LaunchSiteRecoverPrompt(!held, asks, stage) { heldForAutomation = held };
             ParsekLog.Info(Tag, string.Format(IC,
                 "Space Center arrival: kind={0} coldReason={1} fromEditor={2} asksAboutShipsFound={3} automation={4} lane={5}",
                 arrivalKind, arrivalColdReason ?? "-", arrivalFromEditor, asks, HeldForAutomation, lane));
@@ -196,16 +199,17 @@ namespace Parsek
         /// is open (<see cref="KscMarkerRefresh"/>).</summary>
         internal void Tick(bool buildingScreenOpen)
         {
-            if (!on)
+            if (!on && !heldForAutomation)
                 return;
             try
             {
-                TickCore(buildingScreenOpen);
+                if (on) TickCore(buildingScreenOpen);
+                else TickHeld();
             }
             catch (Exception ex)
             {
                 // A question that cannot be asked must not hold the Space Center.
-                on = false;
+                on = heldForAutomation = false;
                 if (standing) stage.CloseDialog();
                 standing = answering = false;
                 ParsekLog.Warn(Tag, "Launch site question failed, not asked in this visit: "
@@ -251,6 +255,23 @@ namespace Parsek
             AskNext();
         }
 
+        /// <summary>A test lane that did not ask for the question: nothing is shown, each ship it is about is
+        /// named once.</summary>
+        private void TickHeld()
+        {
+            if (!baselineTaken)
+                TakeBaseline();
+            if (frames < int.MaxValue) frames++;
+            if (frames < SettleFrames || ++sinceScan < ScanEveryFrames)
+                return;
+            sinceScan = 0;
+            foreach (Ship s in stage.ReadShips())
+                if (leftAlone.Add(s.Pid))
+                    ParsekLog.Info(Tag, string.Format(IC,
+                        "Launch site question held back for automation: ship='{0}' pid={1} site={2} kind={3}",
+                        s.Name, s.Pid, s.Site.SiteName, s.Site.Kind));
+        }
+
         private void TakeBaseline()
         {
             baselineTaken = true;
@@ -271,6 +292,7 @@ namespace Parsek
         internal bool AskNow()
         {
             on = baselineTaken = true;
+            heldForAutomation = false;
             // An answer under way is seen through first, or its ship would be asked about again.
             while (answering)
                 TickAnswer();

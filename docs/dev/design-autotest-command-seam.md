@@ -1250,7 +1250,9 @@ like `LoadGame`, which additionally parses a cold save off disk.
 
 **`siteQuestion=ask` (2027-01-02, lanes RWY-1 and LSQ-1).** The launch site question (Recover / Fly, recorder
 design 13.1) comes to a player by itself at the Space Center. With the seam armed it does not, because lanes leave
-ships on the runway and go on (`LaunchSiteRecoverPrompt.HeldForAutomation`); this argument lets it come at the arrival
+ships on the runway and go on (`LaunchSiteRecoverPrompt.HeldForAutomation`); no lane hangs on it or has a ship recovered under it, and the log
+names each ship once that a player would have been asked about, `[LaunchSiteAsk] Launch site question held back for
+automation: ship='...' pid=... site=... kind=...` (read by WSH-16 and SPO-1). `run.py` arms the seam in every lane. This argument lets it come at the arrival
 the step starts. The step then completes when the dialog stands or no ship is left to ask about, and its payload carries
 `siteQuestion=<pid>` or `siteQuestion=none`; neither within the budget is ERROR
 `exittospacecenter-sitequestion-timeout`, another value REJECTED `exittospacecenter-sitequestion-arg-invalid`. The answer
