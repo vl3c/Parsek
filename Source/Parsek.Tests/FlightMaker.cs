@@ -150,7 +150,7 @@ namespace Parsek.Tests
         /// <summary>On rails, from its lowest point on.</summary>
         internal FlightMaker Orbit(double seconds, double lowest, double highest, bool isPredicted = false)
         {
-            double radius = FlightFactsBodies.Of(world).Value.Radius;
+            double radius = FlightFactsBodies.Of(world).Radius;
             var path = new OrbitSegment
             {
                 startUT = ut, endUT = ut + seconds, bodyName = world, semiMajorAxis = radius + (lowest + highest) / 2,

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
-using System.Text;
 
 namespace Parsek
 {
@@ -44,26 +43,79 @@ namespace Parsek
         /// </summary>
         internal static string KeyOf(Recording rec)
         {
-            var ic = CultureInfo.InvariantCulture;
-            var key = new StringBuilder(160);
-            key.Append(rec.PrecHash).Append('|').Append(rec.GhostSnapshotHash).Append('|').Append(rec.VesselSnapshotHash).Append('|').Append(rec.EvaCrewName)
-                .Append('|').Append(rec.TerminalStateValue == null ? "-" : ((int)rec.TerminalStateValue.Value).ToString(ic)).Append(rec.TerminalPredicted ? "p" : "")
-                .Append('|').Append(Bits(rec.TerrainHeightAtEnd)).Append('|').Append(Bits(rec.StartUT)).Append('|').Append(Bits(rec.EndUT))
-                .Append('|').Append(rec.TerminalOrbitBody).Append(' ').Append(Bits(rec.TerminalOrbitSemiMajorAxis)).Append(' ').Append(Bits(rec.TerminalOrbitEccentricity));
-            foreach (KeyValuePair<string, int> crew in rec.StartCrew ?? new Dictionary<string, int>())
-                key.Append('|').Append(crew.Key).Append(crew.Value.ToString(ic));
-            foreach (CrewSeating seating in rec.CrewSeatings ?? new List<CrewSeating>())
-                key.Append('|').Append(Bits(seating.UT)).Append(' ').Append(seating.Seats.Count.ToString(ic));
+            var key = new Mark();
+            key.Add(rec.PrecHash);
+            key.Add(rec.GhostSnapshotHash);
+            key.Add(rec.VesselSnapshotHash);
+            key.Add(rec.EvaCrewName);
+            key.Add(rec.TerminalStateValue == null ? -1 : (long)rec.TerminalStateValue.Value);
+            key.Add(rec.TerminalPredicted ? 1 : 0);
+            key.Add(rec.TerrainHeightAtEnd);
+            key.Add(rec.StartUT);
+            key.Add(rec.EndUT);
+            key.Add(rec.TerminalOrbitBody);
+            key.Add(rec.TerminalOrbitSemiMajorAxis);
+            key.Add(rec.TerminalOrbitEccentricity);
+            key.Add(rec.StartCrew?.Count ?? 0);
+            if (rec.StartCrew != null)
+            {
+                foreach (KeyValuePair<string, int> crew in rec.StartCrew)
+                {
+                    key.Add(crew.Key);
+                    key.Add(crew.Value);
+                }
+            }
+            key.Add(rec.CrewSeatings?.Count ?? 0);
+            for (int i = 0; i < (rec.CrewSeatings?.Count ?? 0); i++)
+            {
+                key.Add(rec.CrewSeatings[i].UT);
+                key.Add(rec.CrewSeatings[i].Seats.Count);
+            }
             // What a window says does not change once it is closed.
-            foreach (RouteConnectionWindow window in rec.RouteConnectionWindows ?? new List<RouteConnectionWindow>())
-                key.Append('|').Append(window?.WindowId).Append(' ').Append(Bits(window?.UndockUT ?? 0));
-            foreach (FlightNote note in rec.FlightNotes ?? new List<FlightNote>())
-                key.Append('|').Append(((int)note.Kind).ToString(ic)).Append(' ').Append(Bits(note.UT)).Append(' ').Append(Bits(note.Value));
+            key.Add(rec.RouteConnectionWindows?.Count ?? 0);
+            for (int i = 0; i < (rec.RouteConnectionWindows?.Count ?? 0); i++)
+            {
+                key.Add(rec.RouteConnectionWindows[i]?.WindowId);
+                key.Add(rec.RouteConnectionWindows[i]?.UndockUT ?? 0);
+            }
+            key.Add(rec.FlightNotes?.Count ?? 0);
+            for (int i = 0; i < (rec.FlightNotes?.Count ?? 0); i++)
+            {
+                key.Add((long)rec.FlightNotes[i].Kind);
+                key.Add(rec.FlightNotes[i].UT);
+                key.Add(rec.FlightNotes[i].Value);
+            }
             return key.ToString();
         }
 
-        /// <summary>A number as it is held: every snapshot makes the key of every flight, and to write digits takes ten times as long.</summary>
-        internal static string Bits(double value) => BitConverter.DoubleToInt64Bits(value).ToString("x", CultureInfo.InvariantCulture);
+        /// <summary>
+        /// One number out of many. Every snapshot makes the key of every flight, and a key of text would leave some kilobytes of each to
+        /// be tidied; two contents of one flight have the same number once in 10^19.
+        /// </summary>
+        private struct Mark
+        {
+            private ulong mixed;
+
+            internal void Add(long value)
+            {
+                unchecked
+                {
+                    mixed = (mixed + 0x632BE59BD9B4E019UL ^ (ulong)value) * 0x9E3779B97F4A7C15UL;
+                    mixed ^= mixed >> 32;
+                }
+            }
+
+            internal void Add(double value) => Add(BitConverter.DoubleToInt64Bits(value));
+
+            internal void Add(string text)
+            {
+                Add((long)(text?.Length ?? -1));
+                for (int i = 0; i < (text?.Length ?? 0); i++)
+                    Add((long)text[i]);
+            }
+
+            public override string ToString() => mixed.ToString("x16", CultureInfo.InvariantCulture);
+        }
     }
 
     /// <summary>
@@ -77,7 +129,7 @@ namespace Parsek
 
         private readonly Queue<Recording> waiting = new Queue<Recording>();
         private readonly FlightFactsMemory memory;
-        private readonly Func<string, FlightBody?> bodyOf;
+        private readonly Func<string, FlightBody> bodyOf;
         private readonly Func<string, double> densityOf;
         private readonly Stopwatch clock = new Stopwatch();
         private FlightFactsWalk walk;
@@ -89,7 +141,7 @@ namespace Parsek
 
         /// <param name="flights">The ones that are shown, and no others: <see cref="EffectiveState.ComputeERS"/>.</param>
         /// <param name="densityOf"><see cref="FlightRead.DensityOf"/>.</param>
-        internal FlightFactsPass(IEnumerable<Recording> flights, FlightFactsMemory memory, Func<string, FlightBody?> bodyOf, Func<string, double> densityOf = null)
+        internal FlightFactsPass(IEnumerable<Recording> flights, FlightFactsMemory memory, Func<string, FlightBody> bodyOf, Func<string, double> densityOf = null)
         {
             this.densityOf = densityOf;
             this.memory = memory;
@@ -193,7 +245,7 @@ namespace Parsek
         }
 
         /// <summary>A walk over a recording that fills the facts.</summary>
-        internal static FlightFactsWalk Open(Recording rec, Func<string, FlightBody?> bodyOf, out FlightFacts facts, Func<string, double> densityOf = null)
+        internal static FlightFactsWalk Open(Recording rec, Func<string, FlightBody> bodyOf, out FlightFacts facts, Func<string, double> densityOf = null)
         {
             facts = new FlightFacts
             {
