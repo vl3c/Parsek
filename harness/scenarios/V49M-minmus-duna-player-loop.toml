@@ -93,7 +93,7 @@ steps = [
   # 300 s before the burn low over Kerbin that ends the coast of two days: its line is ahead on the map.
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+195892}" },         expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+195904}", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "MapCamera", args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "3000000", hold = "4.5" }, expect = "OK" },
+  { cmd = "MapCamera", args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "4500000", hold = "4.5" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "v49m-kerbin-burn-ahead" },  expect = "OK" },
   { cmd = "DumpMapGeometry", args = { label = "v49m-kerbin-burn-ahead" },    expect = "OK" },
   # 60 s before Kerbin's edge.

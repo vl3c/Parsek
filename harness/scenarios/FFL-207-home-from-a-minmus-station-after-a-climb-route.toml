@@ -3,7 +3,7 @@ id = "FFL-207-home-from-a-minmus-station-after-a-climb-route"
 tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE HOME FROM A MINMUS STATION MEETS ITS STATIONS, WHATEVER FELL OFF ON THE CLIMB 27 DAYS BEFORE.
-# AUTHORED 2027-01-01, never flown. Flown dry by `RouteTimelineLaneTests` (todo ROUTE-STAGE-OF-THE-CLIMB-HOLDS-THE-LAUNCHES).
+# AUTHORED 2027-01-01, green on its first flight (`2027-01-01_2323`). Also flown dry by `RouteTimelineLaneTests` (todo ROUTE-STAGE-OF-THE-CLIMB-HOLDS-THE-LAUNCHES).
 #
 # In gameplay terms: a tanker undocks from a depot round Minmus, drifts out of its space on a high orbit, burns for home an
 # hour later and docks with a lab 150 km over Kerbin. The same recording holds three stages dropped on the climb from Kerbin,
