@@ -100,6 +100,33 @@ STANDING
 			vtype = Relay
 		}
 	}
+	STATS
+	{
+		S
+		{
+			id = anomalies
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = flags
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = launches
+			r = 1
+			v = 0
+		}
+		S
+		{
+			id = routes
+			r = 1
+			v = 0
+		}
+	}
 	NAMES
 	{
 		VESSEL
@@ -134,4 +161,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 2007 034e02586915393cbcab94dabc857a999216c5e262113139d39fc5ec5462e7df
+// parsek-proof 2204 d879e7cec79e51dd7253f7a401db4d9d226d1643a1a4372e835b970544501176

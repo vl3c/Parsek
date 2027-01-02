@@ -217,9 +217,6 @@ namespace Parsek
             return null;
         }
 
-        /// <summary>The flight of it that was under way at a date, or that ended last before it.</summary>
-        internal ShipFlight FlightAt(double ut) => Flights.LastOrDefault(f => f.Facts.StartUT <= ut);
-
         /// <summary>It was in space at some time in between.</summary>
         internal bool WasInSpace(double fromUT, double untilUT) => Meets(f => f.InSpace, fromUT, untilUT);
 
