@@ -317,7 +317,8 @@ namespace Parsek
             ringUT[next] = ut;
             ringG[next] = g;
             ringCount++;
-            while (ringUT[(ringFirst + 1) % RingSize] <= ut - GForceSeconds && ringCount > 1)
+            // By half a tick, as the dates of ticks do not add up to whole seconds.
+            while (ringCount > 1 && ringUT[ringFirst] < ut - GForceSeconds - 0.01)
             {
                 ringFirst = (ringFirst + 1) % RingSize;
                 ringCount--;

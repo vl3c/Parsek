@@ -608,8 +608,8 @@ namespace Parsek.Tests
 
         /// <summary>KSP's own moons are in no game whose planet list has others.</summary>
         [Theory]
-        [InlineData("Mun Minmus", "mun-and-back mun-and-minmus")]
-        [InlineData("Mun Laythe Vall Tylo Bop", "mun-and-back")]
+        [InlineData("Mun Minmus", "mun-and-back mun-and-minmus cheapest-mun-trip")]
+        [InlineData("Mun Laythe Vall Tylo Bop", "mun-and-back cheapest-mun-trip")]
         [InlineData("Iota Ceti", "")]
         public void AnEntryThatNamesWorlds_IsThereWhereTheyAre(string worlds, string ids)
         {

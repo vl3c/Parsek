@@ -196,6 +196,19 @@ namespace Parsek.Tests
         }
 
         /// <summary>The same numbers as a search over every second of a noisy flight.</summary>
+        // catches: the low of before a parachute opened, held against the whole time that the g-force fell after it.
+        [Fact]
+        public void AFallingGForce_IsNotHeldDownByWhatWasBeforeIt()
+        {
+            Begin();
+            ship.GForce = 0;
+            Fly(2);
+            double g = 3;
+            Fly(20, () => ship.GForce = g -= 0.001);
+            watch.Flush(ut, false);
+            Assert.InRange(Last(FlightNoteKind.GForce) ?? 0, 2.9, 3.0);
+        }
+
         [Fact]
         public void TheGForce_IsTheHighestLowOfAnySecond()
         {
