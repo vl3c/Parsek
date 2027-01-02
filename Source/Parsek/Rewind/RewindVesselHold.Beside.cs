@@ -235,7 +235,7 @@ namespace Parsek
             for (int i = 0; saved != null && i < saved.Count; i++)
             {
                 ProtoVessel pv = saved[i];
-                if (pv == null || GhostMapPresence.IsGhostMapVessel(pv.persistentId)) continue;
+                if (pv == null || GhostMapPresence.IsGhostOrDroneVessel(pv.persistentId)) continue;
                 var orbit = new ConfigNode("ORBIT");
                 pv.orbitSnapShot?.Save(orbit);
                 world.Add(ReadPlace(pv.persistentId, pv.vesselID, pv.vesselName, pv.vesselType, pv.situation,
@@ -256,7 +256,7 @@ namespace Parsek
             for (int i = 0; live != null && i < live.Count; i++)
             {
                 Vessel v = live[i];
-                if (v == null || v.orbit == null || GhostMapPresence.IsGhostMapVessel(v.persistentId)) continue;
+                if (v == null || v.orbit == null || GhostMapPresence.IsGhostOrDroneVessel(v.persistentId)) continue;
                 var orbit = new ConfigNode("ORBIT");
                 new OrbitSnapshot(v.orbit).Save(orbit);
                 world.Add(ReadPlace(v.persistentId, v.id, v.vesselName, v.vesselType, v.situation,

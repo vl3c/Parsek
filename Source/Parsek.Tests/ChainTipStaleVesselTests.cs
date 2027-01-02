@@ -990,8 +990,8 @@ namespace Parsek.Tests
             {
                 asks++;
                 Assert.True(ChainTipStaleVessel.AsksOnly(rec));
-                Assert.True(ChainTipStaleVessel.IsLeaving(StationPid)); // no obstacle for the tip
-                Assert.False(ChainTipStaleVessel.IsLeaving(TransportPid));
+                Assert.True(NotInTheWay.IsLeaving(StationPid)); // no obstacle for the tip
+                Assert.False(NotInTheWay.IsLeaving(TransportPid));
                 Assert.False(VesselSpawner.TryAdoptExistingSourceVesselForSpawn(rec, "test", "the live ship is not the result"));
                 Spawn(rec);
             };
@@ -1008,7 +1008,7 @@ namespace Parsek.Tests
             Assert.Empty(restored);
             Assert.True(stationLive);
             Assert.False(tip.VesselSpawned);
-            Assert.False(ChainTipStaleVessel.IsLeaving(StationPid));
+            Assert.False(NotInTheWay.IsLeaving(StationPid));
 
             taken = false;
             RunSite(site, tip);
@@ -1017,7 +1017,7 @@ namespace Parsek.Tests
             Assert.Empty(restored);
             Assert.Equal(1, spawns);
             Assert.Equal(StationPid, tip.SpawnedVesselPersistentId);
-            Assert.False(ChainTipStaleVessel.IsLeaving(StationPid));
+            Assert.False(NotInTheWay.IsLeaving(StationPid));
         }
 
         [Fact]
@@ -1045,7 +1045,7 @@ namespace Parsek.Tests
             RunSite("SPACECENTER", tip);
 
             Assert.Empty(removed);
-            Assert.False(ChainTipStaleVessel.IsLeaving(StationPid));
+            Assert.False(NotInTheWay.IsLeaving(StationPid));
             Assert.False(ChainTipStaleVessel.AsksOnly(tip));
         }
 

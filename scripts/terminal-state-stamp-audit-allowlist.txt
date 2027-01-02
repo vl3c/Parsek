@@ -79,3 +79,9 @@ Source/Parsek/UI/Gallery/GuiMockStructureStates.cs | TerminalStateValue = termin
 # the same way: a fixture stating its own starting verdict, never in a store, unreachable
 # after the profile builder returns.
 Source/Parsek/UI/Gallery/GuiMock.Profile.cs | rec.TerminalStateValue = terminal;
+
+# Stand-ins for the place question of a ship put back from its own copy (HeldShipStandIn, CopyStandIn):
+# built, asked about and dropped in one call, in no list, never saved, and with no crew end states.
+Source/Parsek/Controllers/VesselSpawner.HeldShipPlace.cs | standIn.TerminalStateValue = copy.Situation == "SPLASHED" ? TerminalState.Splashed : TerminalState.Landed;
+Source/Parsek/Controllers/VesselSpawner.HeldShipPlace.cs | TerminalStateValue = copy.Situation == "SPLASHED" ? TerminalState.Splashed
+Source/Parsek/Controllers/VesselSpawner.HeldShipPlace.cs | standIn.TerminalStateValue = TerminalState.Orbiting;

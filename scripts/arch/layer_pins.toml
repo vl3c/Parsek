@@ -9,8 +9,8 @@
 # reds nothing. A count may fall without a re-pin; the slack is not enforced until
 # someone re-pins, so re-pin in the PR that lowers a count, and raise one only for a
 # deliberate change the PR explains.
-# 51 backward module pairs, 458 type pairs.
-# Pinned from Parsek.dll 2027-01-01
+# 51 backward module pairs, 459 type pairs.
+# Pinned from Parsek.dll 2027-01-02
 
 [[backward]]
 edge = "Recording -> Logistics"
@@ -134,7 +134,7 @@ pairs = [
 [[backward]]
 edge = "Ghost -> Controllers"
 layers = "features -> entry"
-count = 42
+count = 43
 pairs = [
     "ClaimedVesselForGhosting -> IClaimedVesselRemovalTarget",
     "GhostChainWalker -> ParsekScenario",
@@ -174,6 +174,7 @@ pairs = [
     "VesselGhoster -> ClaimedVesselRemoval",
     "VesselGhoster -> IClaimedVesselRemovalTarget",
     "VesselGhoster -> LiveClaimedVesselRemovalTarget",
+    "VesselGhoster -> SurfaceSpawnPlace",
     "VesselGhoster -> TerminalOrbitDeferredSpawnState",
     "VesselGhoster -> TerminalOrbitSpawnSafety",
     "VesselGhoster -> TerminalOrbitSpawnSafetyDecision",
@@ -511,7 +512,7 @@ pairs = [
     "ClickReservationGate -> ContractReserveInput",
     "CommittedFutureIndexCache -> DisplayNames",
     "CommittedFutureIndexCache -> Mission",
-    "CommittedFutureIndexCache -> MissionStore",
+    "CommittedFutureIndexCache -> MissionFlight",
     "LedgerOrchestrator -> RewatchHooks",
 ]
 

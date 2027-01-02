@@ -219,12 +219,8 @@ namespace Parsek
         // The replacement in progress: the tip and the live vessels it takes the place of, from the
         // question for the tip's place to the end of its spawn. They are no obstacle for it.
         private static string leavingFor;
-        private static HashSet<uint> leavingPids;
         private static bool askingOnly;
         private static bool placeFound;
-
-        /// <summary>Is this live vessel about to make room for the tip that is being placed?</summary>
-        internal static bool IsLeaving(uint pid) => leavingPids != null && leavingPids.Contains(pid);
 
         /// <summary>Is the spawn of <paramref name="rec"/> that runs now only the question for its place?</summary>
         internal static bool AsksOnly(Recording rec)
@@ -245,7 +241,7 @@ namespace Parsek
         private static void ForgetLeaving()
         {
             leavingFor = null;
-            leavingPids = null;
+            NotInTheWay.SetLeaving(null);
             askingOnly = false;
             placeFound = false;
         }
@@ -258,7 +254,7 @@ namespace Parsek
         private static bool HasFreePlace(Recording rec, List<uint> livePids, Action askPlace)
         {
             leavingFor = rec.RecordingId;
-            leavingPids = new HashSet<uint>(livePids);
+            NotInTheWay.SetLeaving(new HashSet<uint>(livePids));
             askingOnly = true;
             placeFound = false;
             bool found = false;
