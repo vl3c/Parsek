@@ -102,7 +102,7 @@ namespace Parsek.Tests.Race
         [Fact]
         public void TheHoverNamesTheParts_ThereWereByThen()
         {
-            Assert.Equal("0 points, day 12 | Bogdan, day 12, 1:00:00. 0 points: flown with parts outside this game's list: a, b or more. "
+            Assert.Equal("0 points, day 12 | Mun landing: Bogdan, day 12, 1:00:00. 0 points: flown with parts outside this game's list: a, b or more. "
                     + "0 points: flown with parts with changed values: c or more. A game day is 6 hours.",
                 Says(View(Race(Mark("outside", "a", 1), Mark("outside", "b", 2), Mark("changed", "c", 3), Mark("outside", "d", Day(13)))), Bogdan));
         }
@@ -127,14 +127,14 @@ namespace Parsek.Tests.Race
             race.Of(Bogdan).SaveMarks.Add(Mark(FactCapture.ResearchUnderOtherTree, "heavyRocketry", Day(15)));
             Assert.Equal("Mun/Orbit: Bogdan @241200 25.00; Mun/Landing: Ana @522000 31.00", Held(race.Board()));
             SpaceRaceView view = View(race);
-            Assert.Equal("0 points, day 18 | Bogdan, day 18, 1:00:00. 0 points: after research under another tech tree on day 15. A game day is 6 hours.",
+            Assert.Equal("0 points, day 18 | Mun landing: Bogdan, day 18, 1:00:00. 0 points: after research under another tech tree on day 15. A game day is 6 hours.",
                 Says(view, Bogdan));
             Assert.Equal("", SpaceRaceText.PlayerWord(view.Players[1]));
             Assert.Equal("Nothing synced yet. Tick to see Bogdan's flights after the next loading screen. "
                 + "Nothing scores from day 15 on: research under another tech tree.", NameHoverUnshared(view.Players[1]));
             race.Of(Bogdan).SaveMarks.RemoveAt(1);
             race.Reached(Bogdan, "Mun/ReturnFromSurface", Day(31));
-            Assert.Contains("0 points, day 31 | Bogdan, day 31, 1:00:00. 0 points: after a debug action outside a flight on day 30.",
+            Assert.Contains("0 points, day 31 | Home from Mun surface: Bogdan, day 31, 1:00:00. 0 points: after a debug action outside a flight on day 30.",
                 Says(View(race), Bogdan, "Mun/ReturnFromSurface"));
         }
 
