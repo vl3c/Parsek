@@ -354,12 +354,35 @@ namespace Parsek
                 Around = orbit.referenceBody.name,
                 GravParameterAround = orbit.referenceBody.gravParameter,
                 SphereRadius = body.sphereOfInfluence,
-                Orbit = new OrbitSegment
-                {
-                    bodyName = body.name, semiMajorAxis = orbit.semiMajorAxis, eccentricity = orbit.eccentricity, inclination = orbit.inclination,
-                    longitudeOfAscendingNode = orbit.LAN, argumentOfPeriapsis = orbit.argumentOfPeriapsis,
-                    meanAnomalyAtEpoch = orbit.meanAnomalyAtEpoch, epoch = orbit.epoch,
-                },
+                Orbit = WayOf(body, orbit),
+            };
+        }
+
+        private static OrbitSegment WayOf(CelestialBody body, Orbit orbit)
+        {
+            return new OrbitSegment
+            {
+                bodyName = body.name, semiMajorAxis = orbit.semiMajorAxis, eccentricity = orbit.eccentricity, inclination = orbit.inclination,
+                longitudeOfAscendingNode = orbit.LAN, argumentOfPeriapsis = orbit.argumentOfPeriapsis,
+                meanAnomalyAtEpoch = orbit.meanAnomalyAtEpoch, epoch = orbit.epoch,
+            };
+        }
+
+        /// <summary>A body of the loaded game for the reading of flights (<see cref="FlightFactsPass"/>); null for a name it does not have.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static FlightBody? FlightBodyOf(string name)
+        {
+            CelestialBody body = FlightGlobals.fetch != null ? FlightGlobals.Bodies.Find(b => b.name == name) : null;
+            if (body == null)
+                return null;
+            Orbit orbit = body.orbitDriver != null ? body.orbitDriver.orbit : null;
+            bool isSun = orbit == null || orbit.referenceBody == null || orbit.referenceBody == body;
+            return new FlightBody
+            {
+                Name = body.name, Around = isSun ? null : orbit.referenceBody.name, Radius = body.Radius, GravParameter = body.gravParameter,
+                RotationSeconds = body.rotates ? body.rotationPeriod : 0, AirHeight = body.atmosphere ? body.atmosphereDepth : 0,
+                SphereRadius = isSun ? double.PositiveInfinity : body.sphereOfInfluence, HasGround = body.hasSolidSurface, HasSea = body.ocean,
+                Orbit = isSun ? new OrbitSegment() : WayOf(body, orbit),
             };
         }
 
