@@ -57,6 +57,8 @@ namespace Parsek
             // What a window says does not change once it is closed.
             foreach (RouteConnectionWindow window in rec.RouteConnectionWindows ?? new List<RouteConnectionWindow>())
                 key.Append('|').Append(window?.WindowId).Append(' ').Append(Bits(window?.UndockUT ?? 0));
+            foreach (FlightNote note in rec.FlightNotes ?? new List<FlightNote>())
+                key.Append('|').Append(((int)note.Kind).ToString(ic)).Append(' ').Append(Bits(note.UT)).Append(' ').Append(Bits(note.Value));
             return key.ToString();
         }
 
@@ -76,6 +78,7 @@ namespace Parsek
         private readonly Queue<Recording> waiting = new Queue<Recording>();
         private readonly FlightFactsMemory memory;
         private readonly Func<string, FlightBody?> bodyOf;
+        private readonly Func<string, double> densityOf;
         private readonly Stopwatch clock = new Stopwatch();
         private FlightFactsWalk walk;
         private FlightFacts reading;
@@ -85,8 +88,10 @@ namespace Parsek
         private bool logged;
 
         /// <param name="flights">The ones that are shown, and no others: <see cref="EffectiveState.ComputeERS"/>.</param>
-        internal FlightFactsPass(IEnumerable<Recording> flights, FlightFactsMemory memory, Func<string, FlightBody?> bodyOf)
+        /// <param name="densityOf"><see cref="FlightRead.DensityOf"/>.</param>
+        internal FlightFactsPass(IEnumerable<Recording> flights, FlightFactsMemory memory, Func<string, FlightBody?> bodyOf, Func<string, double> densityOf = null)
         {
+            this.densityOf = densityOf;
             this.memory = memory;
             this.bodyOf = bodyOf;
             foreach (Recording rec in flights)
@@ -141,7 +146,7 @@ namespace Parsek
                     return true;
                 }
                 readingKey = FlightFactsMemory.KeyOf(rec);
-                walk = Open(rec, bodyOf, out reading);
+                walk = Open(rec, bodyOf, out reading, densityOf);
                 return false;
             }
             // Flown on, cut or joined since it was opened.
@@ -188,16 +193,16 @@ namespace Parsek
         }
 
         /// <summary>A walk over a recording that fills the facts.</summary>
-        internal static FlightFactsWalk Open(Recording rec, Func<string, FlightBody?> bodyOf, out FlightFacts facts)
+        internal static FlightFactsWalk Open(Recording rec, Func<string, FlightBody?> bodyOf, out FlightFacts facts, Func<string, double> densityOf = null)
         {
             facts = new FlightFacts
             {
                 RecordingId = rec.RecordingId, StartUT = rec.StartUT, EndUT = rec.EndUT, Ending = EndingOf(rec.TerminalStateValue), EndingIsPredicted = rec.TerminalPredicted,
             };
-            return new FlightFactsWalk(new FlightRead { Rec = rec, Facts = facts, Craft = new FlightCraft(rec), BodyOf = bodyOf }, new FlightReader[]
+            return new FlightFactsWalk(new FlightRead { Rec = rec, Facts = facts, Craft = new FlightCraft(rec), BodyOf = bodyOf, DensityOf = densityOf }, new FlightReader[]
             {
                 new FlightStretchReader(), new FlightWorldReader(), new FlightSpeedReader(), new FlightSunReader(), new FlightAirReader(), new FlightPartReader(),
-                new FlightHandoverReader(),
+                new FlightHandoverReader(), new FlightNoteReader(),
             });
         }
 

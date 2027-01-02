@@ -25,6 +25,11 @@ namespace Parsek
         Percent,
         /// <summary>When it was done, as the Milestones tab shows a date: the time of the game in seconds.</summary>
         Date,
+        /// <summary>kN.</summary>
+        Force,
+        /// <summary>Metres a second squared, as KSP's gravity detector shows it.</summary>
+        Gravity,
+        Science,
     }
 
     /// <summary>
@@ -69,6 +74,9 @@ namespace Parsek
                 case StatUnit.Temperature: return new[] { new Band(100, 1, 1, " K"), new Band(Any, 1, 0, " K") };
                 case StatUnit.Pressure: return new[] { new Band(10, 1, 3, " kPa"), new Band(100, 1, 2, " kPa"), new Band(Any, 1, 1, " kPa") };
                 case StatUnit.Percent: return new[] { new Band(Any, 1, 1, "%") };
+                case StatUnit.Force: return new[] { new Band(1000, 1, 1, " kN"), new Band(Any, 1, 0, " kN") };
+                case StatUnit.Gravity: return new[] { new Band(Any, 1, 2, " m/s2") };
+                case StatUnit.Science: return new[] { new Band(Any, 1, 1, " science") };
                 default: return new[] { new Band(Any, 1, 0, "") };
             }
         }

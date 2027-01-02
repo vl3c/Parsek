@@ -178,8 +178,10 @@ test; where the sketch notes already have one, that one is used.
 (all would tie).
 
 **Ore:** stock draws the seed of its ore map at random for each save (`ResourceScenario.Seed`, saved as `GameSeed`), so the same spot is rich in one game and
-poor in another. A new game gives every player the seed made from the game's id, as `game.Seed` already is. Games created before have no "richest ore
-spot".
+poor in another. A new game gives every player the seed made from the game's id, as `game.Seed` already is (`RaceOreMap`). Games created before have no "richest ore
+spot": the rule asks the SAVE whether its seed is the one of the game's id, and not the shared file. That needs nothing new in the file, and a save that
+got its seed in another way (an older Parsek, an edited save) is found out too. With the seed stock saves the one of Breaking Ground's surface features, so those
+are at the same places for everybody as well.
 
 ### 4a. What a saved flight does not tell, and the limits that follow
 
@@ -202,7 +204,23 @@ Found on the committed fixtures while building R9-02. Each limit has a test.
   flight nothing is added.
 - **Longest drive** is all the way on wheels between two flights, stops within it: where a recording ends says only when the player left the rover.
 - **Cargo:** less than one unit is what a tank loses by rounding; electric charge is no cargo. Stored parts are one row, "parts".
-- **Most science in one transmission** is in no recording (stock pays a transmission out in pieces), so it waits for the watch (R9-03).
+- **What the watch noted** (source N) is there for flights flown after R9-03 in a multiplayer game alone. An older flight has no number in those entries.
+- **Undocking** is saved as no dropped part. "In one piece" asks the other ships of the launch: one that began before the orbit came off it. Gap: a piece with no probe core
+  that was undocked is debris and is not seen.
+- **In one piece** also means no dock on the way. Landed in one piece needs a launch, a time in space and every part of the launch 10 s after the landing.
+- **Heaviest, most expensive, most parts in orbit** are weighed when the ship comes into the orbit or a flight begins there. What a kerbal builds on to it in orbit counts from the next
+  flight on. Fuel from a drill on a caught asteroid too.
+- **Leanest tanker:** only the first docking, as fuel taken on the way was not in the weight at the launch; not after a drill ran; not on the ground of the launch world,
+  where a truck would win. Stored parts are left out: their weight is not saved.
+- **Hardest landing** takes the sink speed of the last physics tick before the touch, and no part may be lost for 10 s. It does not fall back on the samples, which are up to some
+  seconds old and say more than the truth for a ship that brakes.
+- **Hardest g-force:** of a ship that is destroyed, the last 10 s do not count. Every other reading counts to the end.
+- **Most thrust** asks for a flight that reached space, before or after it.
+- **Most antennas:** those built into pods and probe cores are left out (stock's type `INTERNAL`), and so is one that is not extended or is broken.
+- **Farthest signal:** from the middle of Kerbin, while the ship is connected home. In a game without CommNet there is none.
+- **Strongest gravity** is read as stock's detector reads, up to three radii above a world.
+- **Most science in one transmission** adds what one antenna sent while it stayed busy, divided by the science setting of the game. Stock pays a transmission out in pieces and
+  names no antenna: it is the busy one that sends that subject. What a lab sends names no experiment and is not heard.
 
 ## 5. The tabs
 
@@ -242,7 +260,8 @@ Measured 2027-01-02 on the committed fixtures (mono, a cloud machine, so the PC 
 
 1. **R9-01** the plan and the rulings in the design (this file, 4.3, 6.1, 7.13, 10, 11).
 2. **R9-02** the table, the block `STATS`, the comparison, with the entries that need no new reading (S); the walk, the join and the simple entries (F). Measure.
-3. **R9-03** the watch and its notes, with their entries (N), and the ore seed of new games.
+3. **R9-03** the watch and its notes, with their entries (N), and the ore seed of new games. Built: not flown. "Cheapest Mun trip" and "lightest to land and return" are R9-04's;
+   the weight and the value at the launch that they need are in the facts (`FlightFacts.WeightAtLaunch`, `ValueAtLaunch`).
 4. **R9-04** trips, rounds of a world, formation (T and the pairs).
 5. **R9-05** the two tabs, the changed header and Ranking, KSC heights, the gallery's pictures.
 6. **R9-06** lanes: one scripted game with two players flies a landing, a dock with cargo, a splashdown and a dropped stage, and the
