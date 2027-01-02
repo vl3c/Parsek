@@ -289,6 +289,8 @@ STANDING = _allowed(STANDING=_allowed(
                                  # The numbers of a station's parts that a docked ship's recording has too.
                                  HIDES=_allowed("recordingId parts"),
                                  LAUNCH=_allowed("ut turn way orbit tilt hurry aside"))),
+    # The player's own numbers for the Statistics and Records tabs: results, never what they were made of.
+    STATS=_allowed(S=_allowed("id r v ut recordingId")),
     NAMES=_allowed(VESSEL=_NAMED, MISSION=_NAMED),
     DISCLOSURE=_allowed("testTooling contentDiffers", SAVE_MARK=_MARK, DEBUG_COMPLETION=_allowed("id ut"),
                         MOD_LIST=MOD_LIST, DIFFICULTY=DIFFICULTY),

@@ -288,6 +288,19 @@ class PlantedLeakTests(_FolderCase):
         self.assert_only(rf.LEAK_NAME, self.scan({ANA_STANDING: standing(
             extra=rows.replace("body = Kerbin", "body = Jebediah Kerman"))}), ANA_STANDING, "body")
 
+    def test_the_numbers_of_the_tabs_are_shared(self):
+        """A total has neither a date nor a flight, a record both."""
+        rows = ("\tSTATS\n\t{\n\t\tS\n\t\t{\n\t\t\tid = launches\n\t\t\tr = 1\n\t\t\tv = 12\n\t\t}\n"
+                "\t\tS\n\t\t{\n\t\t\tid = peak/Mun\n\t\t\tr = 2\n\t\t\tv = 6620\n\t\t\tut = 33123456.2\n"
+                "\t\t\trecordingId = %s\n\t\t}\n\t}\n" % FLIGHT)
+        report = self.scan({ANA_STANDING: standing(extra=rows)})
+        self.assertEqual((rf.STATUS_PASS, ()), (report.status, report.findings))
+        self.assert_only(rf.LEAK_KEY, self.scan(
+            {ANA_STANDING: standing(extra=rows.replace("\t\t\tv = 12", "\t\t\tcargo = 12"))}), ANA_STANDING, "cargo")
+        self.assert_only(rf.LEAK_RIVAL, self.scan(
+            {ANA_STANDING: standing(extra=rows.replace(FLIGHT, BOBS_FLIGHT)), BOB_STANDING: standing(BOB, BOBS_FLIGHT, BOBS_MISSION)}),
+            ANA_STANDING)
+
     def test_money_inside_a_node_that_is_not_shared_keeps_its_name(self):
         report = self.scan(self.with_line(ANA_RECORD, "CAREER\n{\n\tfunds = 7\n}"))
         self.assertEqual({rf.LEAK_KEY, rf.LEAK_MONEY}, {f.leak for f in report.findings})
@@ -981,7 +994,7 @@ class WriterSourceSyncTests(unittest.TestCase):
                 written.add(at[value.group(1)] + (consts[value.group(2)],))
         self.assertGreater(len(written), 50)
         self.assertLessEqual({("STANDING", "LEFTOVERS", "L", "vtype"), ("STANDING", "FLAGS", "F", "pickupUT"),
-                              ("STANDING", "SEEN", "RIVAL", "seq"),
+                              ("STANDING", "SEEN", "RIVAL", "seq"), ("STANDING", "STATS", "S", "recordingId"),
                               ("STANDING", "MILESTONES", "M", "COAST", "REACHED", "sphereRadius")}, written)
         for path in sorted(written):
             with self.subTest(path="/".join(path)):
