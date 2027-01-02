@@ -173,6 +173,93 @@ namespace Parsek.Tests.LoopRules
             Assert.All(docks.Skip(before), d => Assert.InRange(d.UT, next, next + 7000.0));
         }
 
+        // catches: the windows counted anew once the player sets "Every" after a push, which moves no launch: cargo of long ago handed over
+        // a second time, and that of the two ships docked round Ike at once.
+        [Theory]
+        [InlineData(0.33, 2)]
+        [InlineData(2.75, 1)]
+        [InlineData(4.3, 1)]
+        public void EveryIsSetAfterAPush_NoShipIsLostAndNothingIsHandedOver(double changed, int shipsUp)
+        {
+            LoopFlight f = Fly(DunaIkeKerbin, true);
+            var got = new List<(int Stop, double UT)>();
+            TakeDeliveries(got);
+            double launchUT = f.Unit.Launches.LaunchUT(0);
+            Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(f.Unit, launchUT + 1.0, out _, out double endUT));
+            double takes = endUT - launchUT, step = takes / 300.0, now = launchUT + 0.31 * takes;
+            Ticks(f.NowUT, now, step);
+            world.ShiftStation(StationOf("Duna"), now, 30.0);
+            Ticks(now + 1.0, now = launchUT + changed * takes, step);
+            int before = got.Count;
+            Assert.Equal(shipsUp, ShipsUp(f.Route, now));
+            RouteCadence.ApplyMultiplier(f.Route, 2, now);
+            Ticks(now + 1.0, now + 2.0, step);
+            Assert.Equal(shipsUp, ShipsUp(f.Route, now + 2.0));
+            Assert.Equal(before, got.Count);
+        }
+
+        // catches: the same on a loop; and a loop whose ships leave at every second window without any but the recorded one.
+        [Theory]
+        [InlineData(0.5, false)]
+        [InlineData(0.5, true)]
+        [InlineData(2.0, false)]
+        [InlineData(2.0, true)]
+        [InlineData(4.0, false)]
+        [InlineData(4.0, true)]
+        public void TheIntervalOfALoopIsSetAfterAPush_ItsShipsAreThoseItHasWithoutThePush(double windows, bool pushed)
+        {
+            LoopFlight f = Fly(DunaIkeKerbin, false);
+            double window = f.Unit.ReaimSchedule.Value.SynodicPeriodSeconds, now = f.Unit.Launches.LaunchUT(0) + 0.9 * window;
+            world.ClockUT = now;
+            f.BuildAgain(now);
+            List<Vector3d> was = Drawn(f, now);
+            if (pushed)
+            {
+                world.ShiftStation(StationOf("Duna"), now, 30.0);
+                PushedStationTests.Build(f, now);
+            }
+            f.Mission.LoopTimeUnit = LoopTimeUnit.Sec;
+            f.Mission.LoopIntervalSeconds = windows * window;
+            PushedStationTests.Build(f, now);
+            List<Vector3d> drawn = Drawn(f, now);
+            Assert.Equal(windows + " " + pushed + " 2 drawn", windows + " " + pushed + " " + drawn.Count + " drawn");
+            foreach (Vector3d ship in was)
+                Assert.InRange(drawn.Min(d => (d - ship).magnitude), 0.0, 5000.0);
+        }
+
+        // catches: a launch announced before the route was switched off flown after it is on again, with no cargo.
+        [Fact]
+        public void ARouteIsSwitchedOffAndOnAfterAPush_NoShipLeavesAtALaunchOfBefore()
+        {
+            LoopFlight f = Fly(DunaIkeEve, true);
+            TakeDeliveries(new List<(int Stop, double UT)>());
+            double launchUT = f.Unit.Launches.LaunchUT(0);
+            Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(f.Unit, launchUT + 1.0, out _, out double endUT));
+            double takes = endUT - launchUT, step = takes / 300.0, now = launchUT + 0.11 * takes;
+            Ticks(f.NowUT, now, step);
+            world.BurnStation(StationOf("Ike"), now, -3.0, 0.0, 0.0);
+            Ticks(now + 1.0, now + step, step);
+            RouteOrchestrator.TryPause(f.Route, world.ClockUT);
+            Ticks(now + 2.0 * step, launchUT + 1.2 * takes, step);
+            Assert.Equal(RouteStatus.Paused, f.Route.Status);
+            Assert.True(RouteOrchestrator.TryActivate(f.Route, world.ClockUT));
+            now = world.ClockUT;
+            Ticks(now + 1.0, now + step, step);
+            double firstUT = Enumerable.Range(0, f.Route.CachedLoopUnit.Value.Ships.Count).Min(i => f.Route.CachedLoopUnit.Value.Ships[i].Launches.LaunchUT(0));
+            for (double ut = now + 2.0 * step; ut < Math.Min(firstUT, launchUT + 3.6 * takes); ut += step)
+            {
+                Ticks(ut, ut, step);
+                Assert.Equal(0, ShipsUp(f.Route, world.ClockUT));
+            }
+        }
+
+        private static int ShipsUp(Route route, double ut)
+        {
+            GhostPlaybackLogic.LoopUnit unit = route.CachedLoopUnit.Value;
+            return unit.Ships == null ? (GhostPlaybackLogic.TryGetRunUnderWay(unit.At(ut), ut, out _, out _) ? 1 : 0)
+                : Enumerable.Range(0, unit.Ships.Count).Count(i => GhostPlaybackLogic.TryGetRunUnderWay(unit.Ships[i].At(ut), ut, out _, out _));
+        }
+
         private void TakeDeliveries(List<(int Stop, double UT)> got)
         {
             RouteOrchestrator.LoopUnitBodyInfoForTesting = world.Bodies;

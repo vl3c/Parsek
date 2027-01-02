@@ -39,7 +39,7 @@ namespace Parsek
                 // Loaded with the clock further back, they are another timeline's.
                 && !(nowUT < kept.SavedUT - ClockSlackSeconds) ? kept.Windows : default;
 
-        /// <summary>False where the kept ones are of another flight or other settings: switched on anew, given another interval, trimmed.</summary>
+        /// <summary>False where the kept ones are of another flight or other settings: switched on anew, trimmed.</summary>
         internal static bool AreWindowsOf(string missionId, ulong flight)
             => windowsOf.TryGetValue(missionId, out WindowsOfFlight kept) && (kept.Flight == flight || kept.Flight == NextFlight);
 
@@ -109,7 +109,8 @@ namespace Parsek
                     && ulong.TryParse(node.GetValue("flight"), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out kept.Flight)
                     && Number(node.GetValue("firstLaunchUT"), out kept.FirstLaunchUT) && Number(node.GetValue("savedUT"), out kept.SavedUT))
                 {
-                    if (Number(node.GetValue("furtherFromUT"), out kept.FurtherFromUT) && Numbers(node.GetValue("furtherFirst"), out double[] first))
+                    if (Number(node.GetValue("furtherFromUT"), out kept.FurtherFromUT) && Numbers(node.GetValue("furtherFirst"), out double[] first)
+                        && Array.TrueForAll(first, w => w >= 0.0 && w < 1e6))
                         kept.FurtherFirst = Array.ConvertAll(first, w => (long)w);
                     windowsOf[mission] = kept;
                 }

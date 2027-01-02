@@ -1035,8 +1035,9 @@ namespace Parsek
             Mission mission, in GhostPlaybackLogic.LoopUnit unit, IReadOnlyList<Recording> committed)
         {
             var ic = CultureInfo.InvariantCulture;
-            return mission.LoopAnchorUT.ToString("R", ic) + "|" + mission.LoopTimeUnit
-                + "|" + mission.LoopIntervalSeconds.ToString("R", ic) + RowsKey(mission, unit, committed);
+            return mission.LoopAnchorUT.ToString("R", ic)
+                // Of a flight that waits docked for a moon the interval picks among its windows, and moves none of them.
+                + (WaitsForAMoon(unit) ? "" : "|" + mission.LoopTimeUnit + "|" + mission.LoopIntervalSeconds.ToString("R", ic)) + RowsKey(mission, unit, committed);
         }
 
         private static string RowsKey(Mission mission, in GhostPlaybackLogic.LoopUnit unit, IReadOnlyList<Recording> committed)

@@ -706,13 +706,13 @@ namespace Parsek
                 turns = 0;
             first += turns * plan.Windows;
             firstLaunch = ship + (turns - gone) * plan.Ships;
-            countsOn = !plan.IsOf106 && plan.Stride == 1 && plan.Mission.KeptWindows.Count > 0 && WaitsForAMoon(recorded);
+            countsOn = !plan.IsOf106 && plan.Mission.KeptWindows.Count > 0 && WaitsForAMoon(recorded);
             if (atWindow.HasValue)
             {
                 first = atWindow.Value;
                 leaveFromUT = double.NegativeInfinity;
             }
-            else if (countsOn && finishes == null && plan.Mission.IsRouteOwned
+            else if (countsOn && plan.Stride == 1 && finishes == null && plan.Mission.IsRouteOwned
                 && StationLaunchCommitment.TryGetFirstWindowOf(plan.Mission.Id, plan.Mission.RouteShipsFromUT, ship, plan.Ships, out long flown))
             {
                 first = firstLaunch = flown;

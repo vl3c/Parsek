@@ -167,6 +167,18 @@ namespace Parsek
         internal static void KeepRouteRun(string missionId, LoopRun run) => KeepRun(RouteRunKey(missionId), run);
 
         // A mission id holds no line break.
+        /// <summary>A supply route is switched on anew at <paramref name="nowUT"/>: a launch announced before that, which a pushed station
+        /// had moved (<see cref="LoopRun.LeftBy"/>), is none of its own, and no ship leaves at it.</summary>
+        internal static void ForgetLaunchesToCome(string missionId, double nowUT)
+        {
+            var toCome = new List<string>();
+            foreach (KeyValuePair<string, LoopRun> kept in runs)
+                if (kept.Value.LeftBy != null && kept.Value.WayFromUT > nowUT && ShipRowId.Recorded(kept.Key) == missionId)
+                    toCome.Add(kept.Key);
+            foreach (string key in toCome)
+                runs.Remove(key);
+        }
+
         private const string RouteRunEnd = "\nrun";
         private static string RouteRunKey(string missionId) => string.IsNullOrEmpty(missionId) ? null : missionId + RouteRunEnd;
 
