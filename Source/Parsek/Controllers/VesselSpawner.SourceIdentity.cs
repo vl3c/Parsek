@@ -95,7 +95,7 @@ namespace Parsek
             if (sourcePid == 0)
                 return false;
 
-            // The bypass checks run on every spawn attempt, including the 1 s retry of a
+            // The bypass checks run on every spawn attempt, including the retries of a
             // spawn-blocked chain tip, so each verdict is rate-limited per source pid with the
             // deciding pids in the key: a first or CHANGED verdict prints at once.
             if (replayTargetSourcePid != 0 && sourcePid != replayTargetSourcePid)
@@ -216,7 +216,7 @@ namespace Parsek
                     out reason);
                 if (!allow)
                 {
-                    // Re-reached by the 1 s retry of a blocked chain tip: rate-limited per
+                    // Re-reached by the retries of a blocked chain tip: rate-limited per
                     // recording, with the deciding reason and pids in the key so a changed
                     // verdict prints at once.
                     ParsekLog.InfoRateLimited("Spawner",

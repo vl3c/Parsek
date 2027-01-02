@@ -1667,7 +1667,7 @@ namespace Parsek
                     spawnBlockedChainTip,
                     holdForWarpWatch,
                     rewatchHold || TimeJumpManager.IsSpawnDeferredForPendingPlacement(info.recordingId)
-                        || (index >= 0 && index < committed.Count && VesselSpawner.WaitsForNextAsk(committed[index])));
+                        || (index >= 0 && index < committed.Count && WaitsForNextAskForHold(committed[index])));
                 if (holdForWarpWatch && decision == HeldGhostAction.Hold)
                 {
                     ParsekLog.VerboseRateLimited("Policy",
@@ -1919,7 +1919,7 @@ namespace Parsek
                         holdForWarpWatch: false,
                         spawnDeferredForPlacement: rewatchHold
                             || TimeJumpManager.IsSpawnDeferredForPendingPlacement(id)
-                            || VesselSpawner.WaitsForNextAsk(committed[index]));
+                            || WaitsForNextAskForHold(committed[index]));
 
                 if (decision == HeldGhostAction.RetrySpawn && warpActive)
                 {
@@ -2013,6 +2013,10 @@ namespace Parsek
         /// </summary>
         private bool WaitsForItsPlaceForHold(Recording rec)
             => IsSpawnBlockedChainTipForHold(rec) || VesselSpawner.WaitsForItsPlace(rec);
+
+        /// <summary>It waits, and it is too early to ask again (<see cref="SpawnPlaceWait"/>).</summary>
+        private bool WaitsForNextAskForHold(Recording rec)
+            => WaitsForItsPlaceForHold(rec) && !SpawnPlaceWait.IsDue(rec.RecordingId);
 
         /// <summary>
         /// True when the held recording is the tip of an active ghost chain whose spawn is

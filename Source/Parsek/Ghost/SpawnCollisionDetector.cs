@@ -140,7 +140,7 @@ namespace Parsek
                 return new Bounds(Vector3.zero, Vector3.one * FallbackBoundsSize);
             }
 
-            // Runs on every 1 s retry of a spawn-blocked chain tip: rate-limited, keyed by the
+            // Runs on every retry of a spawn-blocked chain tip: rate-limited, keyed by the
             // part counts so a different vessel still prints at once.
             ParsekLog.VerboseRateLimited(Tag,
                 "vessel-bounds|" + parts.Count.ToString(IC) + "|" + partNodes.Length.ToString(IC),
@@ -174,7 +174,7 @@ namespace Parsek
                     string line =
                         $"ParsePartPositions: rock part '{partName}' half extent " +
                         $"{halfExtent.ToString("F1", IC)}m source={source}";
-                    // Runs on every 1 s retry of a spawn-blocked chain tip: rate-limited, keyed
+                    // Runs on every retry of a spawn-blocked chain tip: rate-limited, keyed
                     // by the part and the source so a different rock still prints at once.
                     if (source == PartExtentSourceFallbackLargest)
                         ParsekLog.InfoRateLimited(Tag, "rock-extent|" + partName + "|" + source,
@@ -775,7 +775,7 @@ namespace Parsek
             bool timeoutReached = elapsed >= timeoutSeconds;
             bool blockerStationary = blockerDistanceChangeMeters < movementThreshold;
 
-            // Called on every 1 s retry of a spawn-blocked chain tip: rate-limited, keyed by
+            // Called on every retry of a spawn-blocked chain tip: rate-limited, keyed by
             // the verdict so a change (timeout reached, blocker moved) prints at once.
             ParsekLog.VerboseRateLimited(Tag,
                 "walkback-trigger|" + timeoutReached + "|" + blockerStationary,

@@ -470,7 +470,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Called each frame for chains where SpawnBlocked == true.
+        /// Called for chains where SpawnBlocked == true, each time the place is asked about (SpawnPlaceWait).
         /// Propagates ghost position via GhostExtender, rechecks overlap.
         /// If clear: spawns at propagated position, clears SpawnBlocked, returns PID.
         /// If still blocked: returns 0.
@@ -555,13 +555,13 @@ namespace Parsek
             {
                 double blockedDuration = currentUT - chain.BlockedSinceUT;
 
-                // Trajectory walkback: if blocked for > 5s and blocker hasn't moved,
+                // Trajectory walkback: at the first question after the block when the blocker hasn't moved,
                 // walk backward along the recorded trajectory to find a valid spawn position.
                 // Skip walkback if already exhausted (entire trajectory was scanned with no valid spot).
                 float distanceChange = Math.Abs(distance - chain.BlockedInitialDistance);
                 if (ShouldRunWalkbackRescan(chain, CurrentRealTime())
                     && SpawnCollisionDetector.ShouldTriggerWalkback(
-                        chain.BlockedSinceUT, currentUT, 5.0, distanceChange, 1.0f)
+                        chain.BlockedSinceUT, currentUT, WalkbackAfterSeconds, distanceChange, 1.0f)
                     && tipRecording.Points != null && tipRecording.Points.Count > 1)
                 {
                     uint walkbackResult = TryWalkbackSpawn(
@@ -575,6 +575,7 @@ namespace Parsek
                         return walkbackResult;
                 }
 
+                SpawnPlaceWait.NoteAsked(tipId);
                 string exhaustedSuffix = chain.WalkbackExhausted ? " [walkback exhausted]" : "";
                 ParsekLog.VerboseRateLimited("SpawnCollision", "blocked-recheck-" + chain.OriginalVesselPid,
                     string.Format(ic,
@@ -779,6 +780,7 @@ namespace Parsek
                     tipRecording, spawnBody, currentUT, spawnBox, "chain-tip-blocked",
                     ref orbit, ref velocity, ref lat, ref lon, ref alt, out string blockerName))
             {
+                SpawnPlaceWait.NoteAsked(tipId);
                 ParsekLog.VerboseRateLimited("SpawnCollision", "blocked-recheck-" + chain.OriginalVesselPid,
                     string.Format(ic,
                         "Spawn still blocked: vessel={0} overlaps with {1} (orbit spawn, no clear spot within {2}m along its orbit, blocked {3}s)",
@@ -1308,7 +1310,7 @@ namespace Parsek
                 return walkbackPid;
             }
 
-            // The tip position is still blocked (the direct retry keeps running every 1 s), but
+            // The tip position is still blocked (the direct retry keeps running), but
             // a rescan would find the same point and fail the same way: back it off.
             if (RecordWalkbackSpawnFailure(chain, CurrentRealTime()))
             {
@@ -1754,18 +1756,24 @@ namespace Parsek
             chain.SpawnBlocked = true;
             chain.BlockedSinceUT = currentUT;
             chain.BlockedInitialDistance = distance;
+            SpawnPlaceWait.NoteAsked(chain.TipRecordingId);
         }
 
         /// <summary>
         /// Real seconds between two full-trajectory walkback rescans after a walkback found a
         /// clear point but the spawn there failed. The rescan is the expensive part of a blocked
         /// retry (an overlap check per sub-step of the whole trajectory) and its answer only
-        /// changes when a loaded vessel moves, which the 1 s direct retry at the tip position
+        /// changes when a vessel moves, which the direct retry at the tip position
         /// already notices. A plain backoff is used instead of caching the scan result because
         /// that result depends on every loaded vessel's position, so a cache would need world
         /// invalidation to be correct; the backoff bounds the cost with no such coupling.
         /// </summary>
         internal const double WalkbackRescanBackoffSeconds = 10.0;
+
+        /// <summary>Game seconds a tip is blocked before it walks back. A little less than the real time
+        /// between two questions (<see cref="SpawnPlaceWait.RetrySeconds"/>), which lag makes longer than the
+        /// game's, so that the second question walks back and not the third.</summary>
+        internal const double WalkbackAfterSeconds = 4.0;
 
         /// <summary>Pure: may the full-trajectory walkback rescan run at <paramref name="nowRealTime"/>?</summary>
         internal static bool ShouldRunWalkbackRescan(GhostChain chain, double nowRealTime)

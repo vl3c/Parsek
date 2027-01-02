@@ -341,7 +341,7 @@ namespace Parsek
         /// computed from the same seed, start and bodies is reused while it answers the spawn
         /// UT: it reaches past it, or it ended before its own horizon (a crash, the transition
         /// bound, an encounter search that stopped), which a longer horizon would end the same
-        /// way. A blocked spawn retries every second, so a long carry runs once, not on every
+        /// way. A blocked spawn is retried every few seconds, so a long carry runs once, not on every
         /// retry, and every retry reads the same path. A new path reaches
         /// <see cref="SpawnCarryHorizonMarginFraction"/> of the gap (at least
         /// <see cref="SpawnCarryHorizonMarginMinSeconds"/>) past the spawn UT, so a retry a few
