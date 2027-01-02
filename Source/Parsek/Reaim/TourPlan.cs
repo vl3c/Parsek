@@ -571,6 +571,9 @@ namespace Parsek.Reaim
         /// another side. Off for the launches of 1.0.6.</summary>
         internal bool KeepsItsMoonsInReach { get; set; }
 
+        /// <summary>True when the ship, or the one it parted from, passed a moon of its home (<see cref="PassesAMoonAtHome"/>).</summary>
+        internal bool LeftPastAMoonOfHome { get; set; }
+
         private const double LockedShare = 1e-3;
         // Tylo's orbit takes it 0.6% of its space off, Ike's 18%.
         internal const double NoticedShare = 0.01;

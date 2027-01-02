@@ -403,6 +403,7 @@ namespace Parsek
                     tour.DigestWithoutStations = ReaimWindowDigest.Mix(tour.DigestWithoutStations, -plan.Pieces.Count - 1);
                 }
             }
+            plan.LeftPastAMoonOfHome = plan.PassesAMoonAtHome || tour.PartsFrom?.Plan.LeftPastAMoonOfHome == true;
             plan.KeepsItsMoonsInReach = meetsMoonsBesideTheGround && plan.MoonAims.Any(aimed => aimed?.LimitsTheLaunch == true);
             return true;
         }

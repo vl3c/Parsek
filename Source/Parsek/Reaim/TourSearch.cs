@@ -388,7 +388,7 @@ namespace Parsek.Reaim
         private bool ComesInFromAnotherSide(TourAim aim)
         {
             int end = plan.Pieces.Count - 1;
-            return plan.KeepsItsMoonsInReach && (plan.PassesAMoonAtHome || aimer.StartIsGiven) && plan.IsDirect && plan.AimsAtItsLastMoon && !aimer.ReachesItsMoon(end, aim.AnchorUT[end], aim.TurnDeg[end]);
+            return plan.KeepsItsMoonsInReach && plan.LeftPastAMoonOfHome && plan.IsDirect && plan.AimsAtItsLastMoon && !aimer.ReachesItsMoon(end, aim.AnchorUT[end], aim.TurnDeg[end]);
         }
 
         // Ends with the launch that comes in turned by as little more as it takes to have the moon in reach, or with null. The corner is at the planet's
