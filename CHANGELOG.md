@@ -108,6 +108,8 @@ Not released yet.
   drills can fill a supply route. (STOCKALIKE-MINING-EXTENSION)
 - **Real Spawn Control works at a station that later flights still use, and in Basic mode too:** its
   button is there within 200 m of any ghost. (WARP-TO-REAL-MISSING-AT-A-CHAIN-STATION)
+- **Warp to Real leaves you where you are beside a big station** unless one of its parts is in the
+  way, open solar panels included. (WARP-TO-REAL-ROOM-LARGER-THAN-THE-STATION)
 - **Real Spawn Control says what Warp needs:** under 100 m and 1 m/s. A ship that never becomes
   real is listed with the reason.
 - **No recording starts by itself when SAS steadies your ship with RCS** after a load, a time warp

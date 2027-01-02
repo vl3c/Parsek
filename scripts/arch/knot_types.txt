@@ -601,6 +601,7 @@ SnapshotSidecarCodec                    core
 SpawnCollisionDetector                  core
 SpawnControlPresentation                cut 1
 SpawnControlUI                          cut 1
+SpawnRoomCheck                          core
 SpawnWarpOutcomeWatch                   core
 SplitMutationLedger                     core
 SplitParentLinks                        core
