@@ -1,27 +1,38 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Parsek
 {
     internal static partial class RecordingOptimizer
     {
         /// <summary>
-        /// Who is recorded beside whom, for the boring-tail trim. A kerbal on a ship's hull or ladder,
-        /// or a ship that has just left a station, is recorded as an offset from that ship (a Relative
-        /// track section naming its recording). Cutting the ship's quiet end before the last such moment
-        /// would take the ship away from under them on every replay, so the trim reads this first.
-        /// Only recordings of one flight count, never debris, and never a superseded recording
-        /// (it is not played). A landed ship is nobody's anchor (recorder design 10): the real one stands
-        /// where the replayed one stood.
+        /// Who is beside whom in a flight, for the boring-tail trim. Cutting a ship's quiet end while a kerbal
+        /// stands on its hull, holds on to its ladder or floats beside it, or while a ship that has just left it is
+        /// still recorded against it, would take it away from them on every replay, so the trim asks here first.
+        /// Two witnesses, the later one counts:
+        /// <list type="bullet">
+        /// <item>a Relative track section that names the ship's recording;</item>
+        /// <item>a kerbal outside who is within range of the ship by both recorded places. A section cannot name
+        /// a recording younger than its own (<c>AnchorDetector.IsRecordingAnchorDAGOrderEligible</c>), and the ship
+        /// gets a younger one each time another kerbal goes out or in.</item>
+        /// </list>
+        /// Only recordings of one flight count, never debris or a superseded recording (it is not played). On
+        /// the ground neither holds anything: the real ship stands where the replayed one stood. A kerbal's own
+        /// recording is held by nobody.
         /// </summary>
         internal sealed class RecordedBeside
         {
+            /// <summary>The longest gap between two samples of a ship its place is read across.</summary>
+            private const double MaxSampleGapSeconds = 10.0;
+
             private readonly IReadOnlyList<Recording> recordings;
             private readonly Dictionary<string, Recording> byId =
                 new Dictionary<string, Recording>(StringComparer.Ordinal);
             // The ship (its chain of recordings) -> the rows recorded as an offset from it.
             private readonly Dictionary<string, List<int>> beside =
                 new Dictionary<string, List<int>>(StringComparer.Ordinal);
+            private readonly List<int> kerbals = new List<int>();
 
             internal RecordedBeside(
                 IReadOnlyList<Recording> recordings, IReadOnlyList<RecordingSupersedeRelation> supersedes)
@@ -39,6 +50,8 @@ namespace Parsek
                     if (rec == null || rec.IsDebris || rec.TrackSections == null
                         || IsSupersededForOptimizer(rec, supersedes))
                         continue;
+                    if (IsKerbal(rec))
+                        kerbals.Add(i);
                     for (int s = 0; s < rec.TrackSections.Count; s++)
                     {
                         string ship = AnchorLine(rec, rec.TrackSections[s]);
@@ -53,13 +66,18 @@ namespace Parsek
             }
 
             /// <summary>
-            /// The list positions in the order the trim takes them: whoever is recorded beside a ship
-            /// before the ship, so that their own quiet end, cut first, holds nothing.
+            /// The list positions in the order the trim takes them: the kerbals, then whoever is recorded
+            /// beside a ship before the ship, so that their own quiet end, cut first, holds nothing.
             /// </summary>
             internal List<int> TrimOrder()
             {
                 var order = new List<int>(recordings.Count);
                 var seen = new bool[recordings.Count];
+                for (int i = 0; i < kerbals.Count; i++)
+                {
+                    seen[kerbals[i]] = true;
+                    order.Add(kerbals[i]);
+                }
                 for (int i = 0; i < recordings.Count; i++)
                     AddAfterCompanions(i, seen, order);
                 return order;
@@ -80,33 +98,135 @@ namespace Parsek
             }
 
             /// <summary>
-            /// The last moment another recording of the flight is kept against this ship, and that
-            /// recording; NaN and null when none is. Read from the recordings as they are now, after
-            /// the trims made so far.
+            /// The last moment another recording of the flight is beside this ship, and that recording;
+            /// NaN and null when none is. Read from the recordings as they are now, after the trims made so far.
             /// </summary>
             internal double LastUT(Recording ship, out Recording companion)
             {
                 companion = null;
                 double lastUT = double.NaN;
-                if (ship == null || !beside.TryGetValue(Line(ship), out List<int> rows))
+                if (ship == null || IsKerbal(ship))
                     return lastUT;
                 string line = Line(ship);
-                for (int i = 0; i < rows.Count; i++)
+                if (beside.TryGetValue(line, out List<int> rows))
                 {
-                    Recording rec = recordings[rows[i]];
-                    for (int s = rec.TrackSections.Count - 1; s >= 0; s--)
+                    for (int i = 0; i < rows.Count; i++)
                     {
-                        if (!string.Equals(AnchorLine(rec, rec.TrackSections[s]), line, StringComparison.Ordinal))
-                            continue;
-                        double endUT = Math.Min(rec.TrackSections[s].endUT, rec.EndUT);
-                        if (double.IsNaN(lastUT) || endUT > lastUT)
+                        Recording rec = recordings[rows[i]];
+                        for (int s = rec.TrackSections.Count - 1; s >= 0; s--)
                         {
-                            lastUT = endUT;
-                            companion = rec;
+                            if (!string.Equals(AnchorLine(rec, rec.TrackSections[s]), line, StringComparison.Ordinal))
+                                continue;
+                            double endUT = Math.Min(rec.TrackSections[s].endUT, rec.EndUT);
+                            if (double.IsNaN(lastUT) || endUT > lastUT)
+                            {
+                                lastUT = endUT;
+                                companion = rec;
+                            }
                         }
                     }
                 }
+
+                if (!EndsCoastingInSpace(ship))
+                    return lastUT;
+                List<TrajectoryPoint> shipPlaces = null;
+                for (int i = 0; i < kerbals.Count; i++)
+                {
+                    Recording kerbal = recordings[kerbals[i]];
+                    if (!string.Equals(kerbal.TreeId, ship.TreeId, StringComparison.Ordinal)
+                        || kerbal.EndUT <= ship.StartUT || kerbal.EndUT <= lastUT)
+                        continue;
+                    shipPlaces = shipPlaces ?? Places(ship);
+                    double untilUT = LastUTInRange(kerbal, shipPlaces, lastUT);
+                    if (double.IsNaN(untilUT))
+                        continue;
+                    lastUT = untilUT;
+                    companion = kerbal;
+                }
                 return lastUT;
+            }
+
+            // The kerbal's samples from the last one back, to the first in range of the ship: she is beside it until
+            // her next sample. NaN when that is no later than knownUT.
+            private static double LastUTInRange(Recording kerbal, List<TrajectoryPoint> ship, double knownUT)
+            {
+                if (ship.Count < 2)
+                    return double.NaN;
+                double range = AnchorDetector.RelativeFrameRangeLimit(currentlyRelative: true);
+                double nextUT = kerbal.EndUT;
+                List<TrajectoryPoint> places = Places(kerbal);
+                for (int i = places.Count - 1; i >= 0; i--)
+                {
+                    TrajectoryPoint place = places[i];
+                    if (nextUT <= knownUT || place.ut < ship[0].ut)
+                        return double.NaN;
+                    if (TryPlaceAt(ship, place.ut, out TrajectoryPoint at)
+                        && SessionMerger.BodyFixedDistanceMeters(at, place) <= range)
+                        return nextUT;
+                    nextUT = place.ut;
+                }
+                return double.NaN;
+            }
+
+            // Where the samples put the ship over the ground at ut. False outside them and in a long gap.
+            private static bool TryPlaceAt(List<TrajectoryPoint> places, double ut, out TrajectoryPoint at)
+            {
+                at = default;
+                int low = 0, high = places.Count - 1;
+                if (!(ut >= places[low].ut) || !(ut <= places[high].ut))
+                    return false;
+                while (high - low > 1)
+                {
+                    int middle = (low + high) / 2;
+                    if (places[middle].ut <= ut) low = middle;
+                    else high = middle;
+                }
+                TrajectoryPoint before = places[low], after = places[high];
+                double gap = after.ut - before.ut;
+                if (gap > MaxSampleGapSeconds
+                    || !string.Equals(before.bodyName, after.bodyName, StringComparison.Ordinal))
+                    return false;
+                double part = gap > 0.0 ? (ut - before.ut) / gap : 0.0;
+                double turn = after.longitude - before.longitude;
+                turn -= 360.0 * Math.Round(turn / 360.0);
+                at = before;
+                at.ut = ut;
+                at.latitude += (after.latitude - before.latitude) * part;
+                at.longitude += turn * part;
+                at.altitude += (after.altitude - before.altitude) * part;
+                return true;
+            }
+
+            // The samples that are places over the ground: a Relative section's own are offsets in metres,
+            // its body-fixed ones are not.
+            private static List<TrajectoryPoint> Places(Recording rec)
+            {
+                var places = new List<TrajectoryPoint>();
+                for (int s = 0; s < rec.TrackSections.Count; s++)
+                {
+                    TrackSection section = rec.TrackSections[s];
+                    List<TrajectoryPoint> samples =
+                        section.referenceFrame == ReferenceFrame.Absolute ? section.frames
+                        : section.referenceFrame == ReferenceFrame.Relative ? section.bodyFixedFrames
+                        : null;
+                    for (int i = 0; samples != null && i < samples.Count; i++)
+                    {
+                        if (places.Count == 0 || samples[i].ut >= places[places.Count - 1].ut)
+                            places.Add(samples[i]);
+                    }
+                }
+                return places;
+            }
+
+            private static bool EndsCoastingInSpace(Recording ship)
+            {
+                int count = ship.TrackSections?.Count ?? 0;
+                return count > 0 && ship.TrackSections[count - 1].environment == SegmentEnvironment.ExoBallistic;
+            }
+
+            private static bool IsKerbal(Recording rec)
+            {
+                return !string.IsNullOrEmpty(rec.EvaCrewName);
             }
 
             private string AnchorLine(Recording rec, TrackSection section)
@@ -128,7 +248,7 @@ namespace Parsek
                 return string.IsNullOrEmpty(rec.ChainId) || rec.ChainIndex < 0
                     ? "recording|" + rec.RecordingId
                     : "chain|" + rec.TreeId + "|" + rec.ChainId + "|"
-                        + rec.ChainBranch.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        + rec.ChainBranch.ToString(CultureInfo.InvariantCulture);
             }
         }
 
@@ -142,6 +262,17 @@ namespace Parsek
                     return rec.Points[i].ut;
             }
             return rec.EndUT;
+        }
+
+        /// <summary>The samples up to and including <paramref name="trimUT"/>; 0 when none lies past it.</summary>
+        private static int CountPointsToKeep(Recording rec, double trimUT)
+        {
+            for (int i = 0; i < rec.Points.Count; i++)
+            {
+                if (rec.Points[i].ut > trimUT)
+                    return i;
+            }
+            return 0;
         }
     }
 }

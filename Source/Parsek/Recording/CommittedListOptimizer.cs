@@ -955,14 +955,16 @@ namespace Parsek
                 }
                 else
                 {
-                    double besideUntilUT = beside.LastUT(recordings[i], out Recording companion);
+                    double besideUntilUT = double.NaN;
+                    Recording companion = null;
+                    Recording ship = recordings[i];
                     trimmed = RecordingOptimizer.TrimBoringTailInternal(
                         recordings[i],
                         recordings,
                         RecordingOptimizer.DefaultTailBufferSeconds,
                         logSkipReason: false,
                         skipCategory: out skipCategory,
-                        besideUntilUT: besideUntilUT);
+                        besideUntil: () => besideUntilUT = beside.LastUT(ship, out companion));
                     if (skipCategory == "recorded-beside")
                         ParsekLog.Info("RecordingStore",
                             $"Optimization pass: quiet end of '{recordings[i].VesselName}' ({recordings[i].RecordingId}) " +

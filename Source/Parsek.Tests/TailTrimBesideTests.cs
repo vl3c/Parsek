@@ -61,7 +61,7 @@ namespace Parsek.Tests
             return rec;
         }
 
-        // Outside from UT 110; kept against `anchor` until `besideUntil`, by herself after that.
+        // Outside from UT 110; kept against `anchor` until `besideUntil`, by herself and 5 km off after that.
         private static Recording Kerbal(string anchor, double besideUntil, double endUT, string tree = "tree")
         {
             var rec = new Recording
@@ -82,7 +82,8 @@ namespace Parsek.Tests
                 {
                     environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.Absolute,
                     startUT = besideUntil, endUT = endUT,
-                    frames = rec.Points.Where(p => p.ut >= besideUntil).ToList(),
+                    frames = rec.Points.Where(p => p.ut >= besideUntil)
+                        .Select(p => { p.altitude = 5000.0; return p; }).ToList(),
                 });
             return rec;
         }
@@ -135,6 +136,84 @@ namespace Parsek.Tests
             var tip = Ship("tip");
             tip.ChainId = "c"; tip.ChainIndex = 1;
             Assert.Equal(300.0, EndAfterTrim(tip, head, Kerbal("head", 300.0, 300.0)));
+        }
+
+        // The ship got a younger recording when another kerbal went out and in: no section of the kerbal still outside
+        // can name it. Both places over the ground are recorded, `metersOff` apart until `nearUntil`, then 5 km.
+        private static Recording KerbalByPlace(double metersOff, double nearUntil)
+        {
+            Recording rec = Kerbal(null, 300.0, 300.0);
+            for (int i = 0; i < rec.Points.Count; i++)
+            {
+                TrajectoryPoint p = rec.Points[i];
+                p.longitude = OrbitLongitude(p.ut);
+                p.altitude = 100000.0 + (p.ut <= nearUntil ? metersOff : 5000.0);
+                rec.Points[i] = p;
+            }
+            TrackSection only = rec.TrackSections[0];
+            only.referenceFrame = ReferenceFrame.Absolute;
+            only.frames = rec.Points.ToList();
+            rec.TrackSections[0] = only;
+            return rec;
+        }
+
+        // Across the date line at 200.
+        private static double OrbitLongitude(double ut)
+        {
+            double lon = 180.0 + (ut - 200.0) * 0.18;
+            return lon > 180.0 ? lon - 360.0 : lon;
+        }
+
+        private static Recording ShipByPlace()
+        {
+            Recording ship = Ship();
+            for (int s = 0; s < ship.TrackSections.Count; s++)
+            {
+                TrackSection section = ship.TrackSections[s];
+                for (int i = 0; i < section.frames.Count; i++)
+                {
+                    TrajectoryPoint p = section.frames[i];
+                    p.longitude = OrbitLongitude(p.ut);
+                    p.altitude = 100000.0;
+                    section.frames[i] = p;
+                }
+            }
+            return ship;
+        }
+
+        [Fact]
+        public void AKerbalOutsideWhoseRecordingCannotNameTheShip_KeepsItByPlace()
+        {
+            Assert.Equal(300.0, EndAfterTrim(ShipByPlace(), KerbalByPlace(3.0, 300.0)));
+            // Out of range after 220: her next sample is at 221, the ship's at 222.
+            Assert.Equal(222.0, EndAfterTrim(ShipByPlace(), KerbalByPlace(3.0, 220.0)));
+            Assert.Equal(130.0, EndAfterTrim(ShipByPlace(), KerbalByPlace(3000.0, 300.0)));
+        }
+
+        [Fact]
+        public void OnTheGround_AKerbalNearbyKeepsNothing()
+        {
+            Recording ship = ShipByPlace();
+            TrackSection coast = ship.TrackSections[1];
+            coast.environment = SegmentEnvironment.SurfaceStationary;
+            ship.TrackSections[1] = coast;
+            Assert.Equal(130.0, EndAfterTrim(ship, KerbalByPlace(3.0, 300.0)));
+        }
+
+        // Review finding: the later cut must not hide from the terminal check what refused the ordinary one.
+        [Fact]
+        public void ATailTheOrdinaryCutRefuses_StaysWhole()
+        {
+            Recording ship = Ship();
+            OrbitSegment late = ship.OrbitSegments[0];
+            OrbitSegment early = late;
+            early.endUT = 200.0;
+            early.eccentricity = 0.06;
+            late.startUT = 200.0;
+            ship.OrbitSegments.Clear();
+            ship.OrbitSegments.Add(early);
+            ship.OrbitSegments.Add(late);
+            Assert.Equal(300.0, EndAfterTrim(ship, Kerbal("ship", 250.0, 300.0)));
         }
 
         [Fact]
