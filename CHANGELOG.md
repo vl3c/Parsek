@@ -736,7 +736,7 @@ Not released yet.
 - **Replays follow a cargo bay's Deploy Limit slider** when you move it during the flight.
   (DEPLOY-SLIDER-MOVED-IN-FLIGHT)
 - **Looped flights and routes no longer freeze the game for half a second** when their station loads
-  or unloads; the stop when a very long loop starts is half as long. (LOOPED-FLIGHTS-LONG-FRAMES)
+  or unloads; the stop when a very long loop starts is much shorter. (LOOPED-FLIGHTS-LONG-FRAMES)
 - **A looped ship that waits in orbit right after its climb has its orbit line on the flight map.**
   (LOOP-WAIT-ON-A-ROW-WITHOUT-ORBIT-NO-LINE)
 - **A replayed ship's mission time counts from its launch,** in the Tracking Station and on the map,
