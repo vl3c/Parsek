@@ -1010,7 +1010,8 @@ namespace Parsek
         /// Writes the two grep-stable lines (design sections 2.12 and 12.6). The pool
         /// fields are <c>pool=&lt;Funds|Science|Reputation|-&gt; ut= before= after=</c>; a
         /// world-object refusal replaces them with <c>world=&lt;kerbal|facility&gt;:&lt;id&gt;
-        /// ut=</c>, a sealing row in the retire set with
+        /// ut=</c>, a lost contract credit with <c>credit=&lt;Type&gt;:&lt;ActionId&gt; ut=</c>,
+        /// a sealing row in the retire set with
         /// <c>reason=recordingAction:&lt;Type&gt;:&lt;ActionId&gt;</c>.
         /// </summary>
         internal static void LogVerdict(ReFlyMergeDominanceVerdict v, string context, int closureCount)
