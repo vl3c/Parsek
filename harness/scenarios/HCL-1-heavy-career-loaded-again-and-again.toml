@@ -4,7 +4,7 @@ id = "HCL-1-heavy-career-loaded-again-and-again"
 # HCL-1: THE OWNER'S LARGE CAREER COMES UP IN FLIGHT SIX TIMES IN ONE GAME (todo FREEZE-ON-LOAD-ONCE).
 # Flown green 2027-01-02, `_0158`, `_0212` and `_0415`: 18 loads into flight and 15 at the Space Center, no freeze.
 # RSC-19 `2027-01-01_0347` stood still 27 s after its first load, in the frames in which the flight
-# scene comes up, and four later loads of the same save were fine. This lane repeats that moment.
+# scene comes up, and five other first loads of the same save were fine. This lane repeats that moment.
 #
 # THE HOST is RSC-19's: the operator-local fixture `warp-to-real-station` (its spec says how it is staged), on the
 # copy of the owner's modded game. It never leaves his PC.
