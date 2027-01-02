@@ -2,15 +2,16 @@ schema = 1
 id = "HCL-1-heavy-career-loaded-again-and-again"
 # =====================================================================================
 # HCL-1: THE OWNER'S LARGE CAREER COMES UP IN FLIGHT SIX TIMES IN ONE GAME (todo FREEZE-ON-LOAD-ONCE).
-# Not flown yet. RSC-19 `2027-01-01_0347` stood still 27 s after its first load, in the frames in which the flight
+# Flown green 2027-01-02, `_0158`, `_0212` and `_0415`: 18 loads into flight and 15 at the Space Center, no freeze.
+# RSC-19 `2027-01-01_0347` stood still 27 s after its first load, in the frames in which the flight
 # scene comes up, and four later loads of the same save were fine. This lane repeats that moment.
 #
 # THE HOST is RSC-19's: the operator-local fixture `warp-to-real-station` (its spec says how it is staged), on the
 # copy of the owner's modded game. It never leaves his PC.
 #
 # ONE ROUND: load into flight, go on for ten seconds, drop the recording the save resumes, load the same save at the
-# Space Center. The Space Center between two rounds makes the planet mods let go of the ship's surroundings and read
-# them from the disk again, as a first load does: the frozen run stood in the frames in which those textures came in.
+# Space Center. Meant to make each load like a first one; the flights showed it does not (parts, textures and shaders
+# stay in memory), and the frozen load was a first one. HCL-2 starts the game anew for every load.
 #
 # WHAT RED MEANS. A round that stands still runs out its LoadGame wait, and run.py takes the stacks of every thread
 # before it ends the game (`[Hang]` lines; harness/README.md "A game that stands still"). KILLED with a
