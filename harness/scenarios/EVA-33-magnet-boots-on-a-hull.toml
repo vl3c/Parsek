@@ -62,7 +62,7 @@ tier = "operator"
 description = "EVA-33 (todo G3-MAGNET-BOOTS-ON-HULLS): with the mod G3 Magnet Boots Valentina stands, walks, plays golf and jumps off the hull of the slowly rolling Kerbal X in orbit; each is on her recording, and a Mission Rewatch shows her doing each of them on the ship. A flag she plants on the hull is no flag event, and once it is a part of the ship it cannot be taken down, which would delete the ship."
 instanceProfile = "modded-parts"
 tags = ["EVA-33", "eva", "kerbal-motions", "g3-magnet-boots", "mod-support", "rewatch", "far-watch", "watch-mode",
-        "kerbin", "sandbox"]
+        "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"
