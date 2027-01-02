@@ -30,9 +30,9 @@ namespace Parsek
         }
 
         /// <summary><paramref name="source"/> with its answers noted; itself where it reads no stations, or not all that this one passes on.</summary>
-        internal static IBodyInfo Noting(IBodyInfo source)
+        internal static IBodyInfo Noting(IBodyInfo source, Reaim.KeptWindows windows = default)
             => source is IStationGeometrySource && source is IMoonOrbitSource && source is IBodyOrbitLimitsSource && source is Reaim.ITourBodies
-                && source is ILaunchClock ? new StationReadings(source, false, double.NaN) : source;
+                && source is ILaunchClock ? new StationReadings(source, false, double.NaN) { Windows = windows } : source;
 
         /// <summary>The launch a route's chain was counted from in these builds, which goes on to the next one with every run the
         /// route has sent (<see cref="Mission.RouteLadderBase"/>, <see cref="Mission.RouteLadderBaseDeferred"/>).</summary>

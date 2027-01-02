@@ -545,7 +545,7 @@ namespace Parsek.Reaim
         /// the longest wait says nothing of the one window asked for.</summary>
         internal bool IsAsked;
 
-        internal KeptWindows For(in UnitTiming timing) => timing.StartsOver && !IsAsked ? new KeptWindows { Count = Count } : this;
+        internal KeptWindows For(bool startsOver) => startsOver && !IsAsked ? new KeptWindows { Count = Count } : this;
         internal KeptWindows AtWindow(double departureUT) => new KeptWindows { Count = Count, FirstDepartureUT = departureUT, IsAsked = true };
     }
 

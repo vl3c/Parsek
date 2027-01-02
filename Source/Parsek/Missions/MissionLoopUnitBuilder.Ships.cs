@@ -532,34 +532,7 @@ namespace Parsek
             }
             GhostPlaybackLogic.LoopUnit recorded = plan.Clock;
             double window = recorded.ReaimSchedule.Value.SynodicPeriodSeconds;
-            // Launches are numbered from the first one the recorded flight's unit has left.
-            long gone = (long)Math.Round((plan.Recorded.PhaseAnchorUT - recorded.PhaseAnchorUT) / (plan.Windows * window));
-            // Windows from the recorded flight's own first one, always the ship's own place between its launches.
-            // While that flight still finishes a run on an earlier clock the ship may leave before it.
-            long first = (long)ship * plan.Stride;
-            double leaveFromUT = double.IsNaN(plan.LeaveFromUT) ? ShipsLeaveFrom(plan.Mission, recorded, window) : plan.LeaveFromUT;
-            if (finishes != null)
-                leaveFromUT = Math.Max(leaveFromUT, finishes.UntilUT);
-            double late = (leaveFromUT - (recorded.PhaseAnchorUT + first * window))
-                / (plan.Windows * window);
-            long turns = double.IsNaN(late) ? 0 : (long)Math.Ceiling(late);
-            if (turns < 0
-                && (recorded.EarlierRun == null || LaunchSettings.For(plan.Mission).ShipsFollowTheFirst))
-                turns = 0;
-            first += turns * plan.Windows;
-            firstLaunch = ship + (turns - gone) * plan.Ships;
-            if (atWindow.HasValue)
-            {
-                first = atWindow.Value;
-                leaveFromUT = double.NegativeInfinity;
-            }
-            bool countsOn = !plan.IsOf106 && plan.Stride == 1 && plan.Mission.KeptWindows.Count > 0 && WaitsForAMoon(recorded);
-            if (countsOn && finishes == null && !atWindow.HasValue && plan.Mission.IsRouteOwned
-                && StationLaunchCommitment.TryGetFirstWindowOf(plan.Mission.Id, plan.Mission.RouteShipsFromUT, ship, plan.Ships, out long flown))
-            {
-                first = firstLaunch = flown;
-                leaveFromUT = double.NegativeInfinity;
-            }
+            bool later = FirstWindowOf(plan, ship, window, finishes, atWindow, out long first, out firstLaunch, out double leaveFromUT, out bool countsOn);
 
             Mission mission = row == 0 ? plan.Mission : plan.Mission.ForShip(row, trees);
             IReadOnlyList<RecordingTree> shipTrees = row == 0 ? trees : TreesOfShip(plan, row, trees, rows, indexById);
@@ -638,9 +611,7 @@ namespace Parsek
             List<SavedRun> saved = null;
             if (finishesRuns || ofRoute)
             {
-                bodyInfo = StationReadings.Noting(bodyInfo);
-                if (bodyInfo is StationReadings asked)
-                    asked.Windows = mission.KeptWindows;
+                bodyInfo = StationReadings.Noting(bodyInfo, mission.KeptWindows);
                 // Its launches take no search, so it never waits for them.
                 saved = TakeUpSavedRuns(mission, bodyInfo as StationReadings, BuildAsSaved, out _);
             }
@@ -649,7 +620,7 @@ namespace Parsek
             // too, this comes out at the next one like the build below. 1.0.6 left that window out, so a launch in it from before the
             // rules of 1.0.7 was never seen: a loop that ran by then would show a ship in the middle of it.
             string refused = "not asked";
-            if (!plan.IsOf106 && !LaunchSettings.For(plan.Mission).ShipsFollowTheFirst && (turns > 0 || recorded.EarlierRun != null)
+            if (!plan.IsOf106 && !LaunchSettings.For(plan.Mission).ShipsFollowTheFirst && (later || recorded.EarlierRun != null)
                 && leaveFromUT - (recorded.PhaseAnchorUT + (first - plan.Windows) * window) <= Reaim.WindowPaths.MaxShiftWindows * window)
             {
                 long open = first - plan.Windows, openLaunch = firstLaunch - plan.Ships;
@@ -683,9 +654,9 @@ namespace Parsek
             // With more ships than before a new one would start in the middle of a flight that another one is ending: it leaves after it.
             if (IsEndedByAnotherShip(plan, row, unit, BuildClock(mission, bodyInfo), out double endedLaunchUT))
             {
-                long later = TurnsPast(endedLaunchUT, WaitsForAMoon(unit) ? WindowStartUT(unit) : unit.Launches.LaunchUT(0), plan.Windows * window);
-                first += later * plan.Windows;
-                firstLaunch += later * plan.Ships;
+                long past = TurnsPast(endedLaunchUT, CountedFromUT(unit), plan.Windows * window);
+                first += past * plan.Windows;
+                firstLaunch += past * plan.Ships;
                 refused = TryBuildFrom(recorded.PhaseAnchorUT + (first - 0.5) * window, leaveFromUT, null, ref first, ref firstLaunch, out unit);
                 if (refused != null)
                     return refused;
@@ -709,6 +680,45 @@ namespace Parsek
                 StationLaunchCommitment.KeepDockedShips(mission.Id, unit, BuildClock(mission, bodyInfo));
             }
             return refused;
+        }
+
+        // Which window, from the recorded flight's own first one, a further ship leaves at first, which launch of the flight that is and
+        // not before when it may. `countsOn`: the flight's windows are counted as before (StationLaunchCommitment.WindowsOf). True where
+        // it lets launches go before that one.
+        private static bool FirstWindowOf(
+            ShipPlan plan, int ship, double window, GhostPlaybackLogic.EarlierLoopRun finishes, long? atWindow,
+            out long first, out long firstLaunch, out double leaveFromUT, out bool countsOn)
+        {
+            GhostPlaybackLogic.LoopUnit recorded = plan.Clock;
+            // Launches are numbered from the first one the recorded flight's unit has left.
+            long gone = (long)Math.Round((plan.Recorded.PhaseAnchorUT - recorded.PhaseAnchorUT) / (plan.Windows * window));
+            // Windows from the recorded flight's own first one, always the ship's own place between its launches.
+            // While that flight still finishes a run on an earlier clock the ship may leave before it.
+            first = (long)ship * plan.Stride;
+            leaveFromUT = double.IsNaN(plan.LeaveFromUT) ? ShipsLeaveFrom(plan.Mission, recorded, window) : plan.LeaveFromUT;
+            if (finishes != null)
+                leaveFromUT = Math.Max(leaveFromUT, finishes.UntilUT);
+            double late = (leaveFromUT - (recorded.PhaseAnchorUT + first * window))
+                / (plan.Windows * window);
+            long turns = double.IsNaN(late) ? 0 : (long)Math.Ceiling(late);
+            if (turns < 0
+                && (recorded.EarlierRun == null || LaunchSettings.For(plan.Mission).ShipsFollowTheFirst))
+                turns = 0;
+            first += turns * plan.Windows;
+            firstLaunch = ship + (turns - gone) * plan.Ships;
+            countsOn = !plan.IsOf106 && plan.Stride == 1 && plan.Mission.KeptWindows.Count > 0 && WaitsForAMoon(recorded);
+            if (atWindow.HasValue)
+            {
+                first = atWindow.Value;
+                leaveFromUT = double.NegativeInfinity;
+            }
+            else if (countsOn && finishes == null && plan.Mission.IsRouteOwned
+                && StationLaunchCommitment.TryGetFirstWindowOf(plan.Mission.Id, plan.Mission.RouteShipsFromUT, ship, plan.Ships, out long flown))
+            {
+                first = firstLaunch = flown;
+                leaveFromUT = double.NegativeInfinity;
+            }
+            return turns > 0;
         }
 
         /// <summary>How many of its own launches a ship lets go, the first at <paramref name="firstLaunchUT"/> and one every
@@ -744,6 +754,9 @@ namespace Parsek
         // it waits docked for, its first departure.
         private static double WindowStartUT(in GhostPlaybackLogic.LoopUnit unit)
             => WaitsForAMoon(unit) ? unit.ReaimSchedule.Value.FirstDepartureUT : unit.PhaseAnchorUT;
+
+        // The same for a ship that is under way already (WindowOfRunUT).
+        private static double CountedFromUT(in GhostPlaybackLogic.LoopUnit unit) => WaitsForAMoon(unit) ? WindowStartUT(unit) : unit.Launches.LaunchUT(0);
 
         private static Dictionary<string, int> CountingRows(
             Dictionary<string, int> indexById, IReadOnlyList<Recording> rows, IReadOnlyList<RecordingSupersedeRelation> supersedes)
