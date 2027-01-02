@@ -89,7 +89,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Seen on forged flights with a stage let go before the start or after the end: 42 rows left more rarely than on main, for example `docked-tilted-kerbin-station-mun-station-same-station-and-another` every 14.2 days, not 3.4; `kerbin-ground-minmus-station-base` 49.9, not 31.4; `minmus-station-kerbin-station-and-back`, second half, 49.9, not 9.4.
 - Not new: main does the same with these flights when no stage came off. There the stage made moon-station refuse, so each-stop was taken by accident.
 - What is bought with it: the corner at the moon's edge falls from 41 to 82 degrees to 2 to 45 on most of them. Both ways dock exactly.
-- To decide: compare the two, and by what. The comparison must use the stations' recorded orbits, or each dock changes the answer (see the entry above).
+- To decide: compare the two, and by what. The comparison must use the stations' recorded orbits, or each dock changes the answer (see ROUTE-STAGE-OF-THE-CLIMB-HOLDS-THE-LAUNCHES).
 - Seen in the same comparison, and right: a loop of a part on the Mun alone, with such a stage elsewhere in the flight, waits for whole turns of the Mun's ground now (`mun-ground-orbit` every 6.43 days, was 0.27; also `mun-orbit-landing`, `mun-ground-to-ground` and the lander of `kerbin-mun-lander-mother-ship-and-back`). That is the rule (section 1, "Waits for whole turns of the planet") and what such a loop did without the stage.
 
 ## MOON-BIG-BURN-SHORTLY-BEFORE-THE-MOON: a flight with a big burn shortly before it arrives at a moon launches rarely [FILED 2027-01-01; mission loops and supply routes, low; no flight known to need it]
@@ -107,7 +107,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Needs first: the owner's word that the line of a loop or a route may run on to the dock.
 - Then: (1) the run's members from the loop unit's own recordings in flight order, with the ones a re-aimed landing draws on its own clock still left out (`IsDescentTriggerMember`), and only the ship's own line, not its boosters; (2) the predicted end of a recording counted as flown time, because here 36 s lie between two recordings (291911026.92 to 291911062.96) and the walk of 2.6 stops at a hole over 1 s; (3) every later piece turned for the same launch as the one it is on, or its line stands beside the station; (4) the draw stop, the bridges and the arc trims read over the longer run, with a cell for each kind of looped flight.
 
-## EXPERIMENT-IS-NO-FIRST-CHANGE: running or moving an experiment on a ship no saved flight owns does not start its recording [FOUND 2027-01-01 while fixing the entry above; recorder, low, by reading, not reproduced; not fixed]
+## EXPERIMENT-IS-NO-FIRST-CHANGE: running or moving an experiment on a ship no saved flight owns does not start its recording [FOUND 2027-01-01 while fixing EXPERIMENT-OF-A-DROPPED-VISIT-LOST-AT-A-REWIND; recorder, low, by reading, not reproduced; not fixed]
 
 - Should, to be decided: design 5.4 lists what a first change is and names no experiment; section 12.6 counts one as a physical change of the ship.
 - Today: you reach such a ship with `[` / `]`, or a parked one, run an experiment and leave. No recording starts, unless something else changed. With no recording there is no replay to come back from, so what is at risk is only that the science has no flight on the timeline.
@@ -332,8 +332,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 ## LOOP-START-STILL-WAITS-AT-THE-EDGE: a few looped launches from the ground still wait beside their planet, or step at a moon on the way [FILED 2026-12-24 with step 5.1 of `plan-one-launch-planner.md`; most shapes FIXED by 2027-01-02 (1.0.7); mission loops and supply routes, low; OPEN: the rest]
 
 - What the player sees: the ship lifts off up to a day early and stands beside its planet, just inside its edge, until the window. The owner wants no such wait (2026-12-24 11:12 and 11:15). A start straight from the ground no longer does it: it lifts off at the hour that points it the right way (`Reaim/GroundLaunch.cs`, `plan-reaim-moon-launch.md` 19).
-- Fixed, each measured on made-up flights: a stop at the Mun, at Minmus or at both, stations round Kerbin and the moons first (tilted, stretched, several), stretched or tilted stations at the other planet, a stage still falling at the end, a pass by the Mun or Minmus on the way out.
-- Flights owed: LP-10, FFL-10 and V32T, re-pinned 2027-01-02 for the pass by a moon near home (`PastAHomeMoonTests`).
+- Fixed, each measured on made-up flights: a stop at the Mun, at Minmus or at both, stations round Kerbin and the moons first (tilted, stretched, several), stretched or tilted stations at the other planet, a stage still falling at the end, a pass by the Mun or Minmus on the way out (LP-10, FFL-10 and V32T green 2027-01-02).
 - Still keeps whole days, each named in the log (`ground launch ... keeps whole days: reason=`): a flight that meets a station in orbit (`launch-station`) or passes a moon (`launch-moon`) of the launch planet where the flight is not timed for both, one with something recorded there after the ship left (`launch-data-after-exit`), and one that would skip a window for want of the day of room it needs (`no-room`). A launch that still waits for one of these keeps whole days for a falling stage too. A flight from Moho's ground with its big burn round the Sun is not aimed at all (`loop=refused reason=launch-launch-day`). The run an older loop still finishes keeps its old times by rule.
 
 What is left, seen on made-up flights, each as it was before the fixes ("x times" is the size of the step against the size of that body's space):
@@ -348,7 +347,7 @@ What is left, seen on made-up flights, each as it was before the fixes ("x times
   - Mun station, a station of Kerbin tilted by 3 degrees, the ground of Minmus, Duna: launch 7 of 40 steps by the size of the Mun's space at its edge;
   - not timed at all, 760 km or more beside a station: a start at one of the two moons and by way of the other; both moons, the other planet, and a moon or a Kerbin station on the way home;
   - the ground of Minmus out of a low orbit tilted by 20 degrees;
-  - a Mun station that goes round against the turn of the Mun on a tilted orbit, then the ground below it: lands up to 96 km off and jumps there (row `kerbin-mun-backward-station-mun-ground-duna-orbit`); on a level one it leaves the station up to 4.7 km beside it;
+  - a Mun station that goes round against the turn of the Mun on a tilted orbit, then the ground below it: the looped ship lands up to 96 km off and jumps there (row `kerbin-mun-backward-station-mun-ground-duna-orbit`); on a level one it leaves the station up to 4.7 km beside it;
   - a Minmus station on an exactly level orbit and then the ground of Minmus: a push of a few m/s tilts the station, the flight is then not timed at all, and the ship under way is not drawn;
   - the undock from a station round Kerbin tilted by 0.1 degrees steps by 2.4 to 2.6 km on some launches where the ground of the Mun or Minmus comes next, 6 km from a station round the Mun where its ground comes next (the ship leaves on the turned path, the station does not turn; LOOP-LEAVES-A-STRETCHED-STATION-ACROSS).
 - At the other planet:
@@ -357,7 +356,7 @@ What is left, seen on made-up flights, each as it was before the fixes ("x times
   - a station there that is both stretched by more than 2.5% and tilted by more than some 1.5 degrees with a landing after it (the arrival turns with the ground, which carries no tilted orbit: `StationLap.IsFollowed`).
 - Stations on orbits stretched by 0.4 and more, wherever they are.
 - How often: a round trip with a stop near home leaves far more seldom than the same trip without one: Duna up to every 3,616 days against 1,845, Eve 8,135 against 2,730, Dres 20,006 against 8,549. A fix changes when such trips leave.
-- None of these needs a changed timing rule. A start that waits at the edge needs the station or the moon in the choice of the hour, as the starts at two moons have it.
+- From a Minmus station to Jool, the flight by way of a station of Kerbin tilted by 3 degrees, and how often the round trips leave: none of these three needs a changed timing rule. A start that waits at the edge needs the station or the moon in the choice of the hour, as the starts at two moons have it.
 - Tests: `GroundLaunchTests.AStartThatCannotTurnWithItsHour_KeepsWholeDays`, `TourWayThereTests`, `StopsNearHomeThenOnwardTests`, `StretchedStationTests`, `StationsInARowTests`, `PastAHomeMoonTests`, the rows of `ForgedMatrixTests.ByWayOfAMoon.cs`.
 - Full history: `done/todo-and-known-bugs-v15.md`.
 
@@ -789,9 +788,9 @@ Nearly all were found by reading the code or on made-up flights, not by the owne
 - USI-KONSTRUCTION-AND-MKS: Extraplanetary Launchpads' pads and survey sites on the ground.
 - SHIP-STANDING-ON-A-SHIP-MOVED-OFF: a Starship on its tower's arms, and a ship on a floating ship.
 - LOOP-COUNTS-FROM-0-AFTER-A-STATION-LOADS: FFL-42 with its changed log pattern.
-- FAR-WATCH-DRONE-OFF-AT-WARP: no lane has a far watch at 10,000x over a stretch fixed to a turning planet.
+- FAR-WATCH-DRONE-OFF-AT-WARP: no lane has a far watch at 10,000x over a stretch fixed to a turning planet. A tighter bound on the drone's `maxDevM` in FW-45 and FW-14 needs a reading flight.
 - DISCARD-DELETES-OLDER-BUNDLED-EVENTS: a discarded visit to a mission whose older, cut flight holds career events. Unit tests only.
-- Unit tests only, seen in no flight: MAP-STAND-IN-NAMED-AFTER-THE-LAST-FLIGHT, ROUTE-DUNA-DOCK-GOES-BACK-A-LAP, LOOP-TWO-STATIONS-ON-ONE-ORBIT-THEN-A-PLANET, the last two points of WARP-TO-REAL-LEFTOVERS, and a scoop on a ship far away during a jump (SPACEDUST-SCOOPS-NO-ROUTE).
+- Unit tests only, seen in no flight: MAP-STAND-IN-NAMED-AFTER-THE-LAST-FLIGHT, ROUTE-DUNA-DOCK-GOES-BACK-A-LAP, LOOP-TWO-STATIONS-ON-ONE-ORBIT-THEN-A-PLANET, LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME as a loop, the refused texts and the hover of ROUTE-EVERY-COLUMN-REMOVED, a part torn off in the frame of a dock with a background station (SHIPS-LOST-UNPROVEN-SHAPES), two points of WARP-TO-REAL-LEFTOVERS (the last flight of a chain whose place is taken is tried again; the target marker on the hull), and a scoop on a ship far away during a jump (SPACEDUST-SCOOPS-NO-ROUTE).
 
 **Recording, rewind and ships**
 
@@ -819,6 +818,7 @@ Nearly all were found by reading the code or on made-up flights, not by the owne
 
 - WATCH-CUT-AT-A-HELD-LAUNCH: a mission with overlapping copies, and a flight whose next ship leaves before the last one is home, still end the watch at once when the next launch is held.
 - WATCH-LANDED-GHOST-FAR-FROM-SHIP: at 1000x a watched looped ship can go in and out of the physics range each frame, and each change writes a `Watch focus` line (log only).
+- WATCH-REFUSED-WHILE-THE-SHIP-IS-BUILT: a recording past its end that ended on an orbit at another body answers with the body of its last sample. Without effect today: only two dropped stages have that shape, and Watch takes no debris.
 - MAP-BRIDGE-OVER-A-LONG-COAST: the burn after a coast starts one sample late on the map (2.8 s, 8.2 km in the case seen), because the orbit takes the point they share; the curve closes the gap.
 
 **Loops**
