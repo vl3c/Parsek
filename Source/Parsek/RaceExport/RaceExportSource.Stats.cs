@@ -27,7 +27,7 @@ namespace Parsek
         private OwnStats counted;
 
         /// <summary>A body of the running game by its name. Null where no flight is read, as in a test: then the numbers of the flights never come.</summary>
-        internal Func<string, FlightBody?> BodyOf { private get; set; }
+        internal Func<string, FlightBody> BodyOf { private get; set; }
         /// <summary><see cref="FlightRead.DensityOf"/>; a resource does not change while the game runs.</summary>
         internal Func<string, double> DensityOf { private get; set; }
         /// <summary>Whether this save's ground holds its ore where every player's does; null where nobody can say, as in a test.</summary>

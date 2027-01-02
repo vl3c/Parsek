@@ -44,7 +44,6 @@ namespace Parsek.Tests
             { @"Watch camera horizon is the ghost's, not the ship's: rec=#[0-9]+ turnDeg=", "Controllers/WatchModeController.GhostHorizon.cs" },
             { @"Watch camera horizon check: rec=#[0-9]+ level=True leanDeg=[0-9.]+ mode=[A-Za-z]+ farWatch=False", "Controllers/WatchModeController.GhostHorizon.cs" },
             { @"Watch camera horizon check: rec=#[0-9]+ level=True leanDeg=[0-9.]+ mode=[A-Za-z]+ farWatch=True", "Controllers/WatchModeController.GhostHorizon.cs" },
-            { @"ghost low over the ground distToShipKm=[0-9.]+ heightM=", "Controllers/FarWatchController.cs" },
             { "Map orbit reseed forced by a head at the start of its next conic: ", "Ghost/GhostMapPresence.FlightMapLifecycle.cs" },
             { @"Orbit of another launch kept for the leg: cache=\S+ body=Moho [^\r\n]*orbitsOfLeg=2", "Controllers/ParsekFlightGhostPositioner.Orbit.cs" },
             { @"Older launches drawn again: #\S+ [^\r\n]* added=1 oldest=0 newest=1 ", "Ghost/GhostPlaybackEngine.LoopFalls.cs" },
@@ -52,6 +51,7 @@ namespace Parsek.Tests
             { @"Older launches on the map: rec=#\S+ [^\r\n]* newest=1 underWay=1 live=1 created=1 [\s\S]*warptout rate requested=[5-7] ", "Ghost/GhostMapPresence.OlderLaunches.cs" },
             { @"Older launches on the map: rec=#[\s\S]*ParsekTrackingStation initialized[\s\S]*Older launches on the map: rec=#\S+ [^\r\n]* newest=1 underWay=1 live=1 created=1 ", "Ghost/GhostMapPresence.OlderLaunches.cs" },
             { @"coast from the station: rec=[0-9a-f]{32} launch=[0-9.]+ undock=[0-9.]+ stationPid=2710513000 gap=2[0-9]{4}m no coast joins its own path, slides over to it until ut=164[45][0-9]{2}\.[0-9], 4[0-9]\.[0-9]m/s at most, on in its next recordings", "Ghost/BesideStationPaths.Leaves.cs" },
+            { @"circling ends: scene=[f]light rec=8796f12a37d79e1e3413a2040d1a2971[\s\S]*?MISSIONMARK label=ffl196-round-l0 [\s\S]*?MISSIONMARK label=ffl196-before-l1 [\s\S]*?circling ends: scene=flight rec=8796f12a37d79e1e3413a2040d1a2971[\s\S]*?MISSIONMARK label=ffl196-round-l1 ", "Ghost/LoopCircling.cs" },
             { @"circling starts: scene=[\s\S]*?MISSIONMARK label=ffl158-out0 (?:(?!MISSIONMARK label=ffl158-out0b )[\s\S])*?Chain map vessel re-pointed: pid=([0-9]+) #4 [^\r\n]* -> #5 [^\r\n]* mode=conic (?:(?!MISSIONMARK label=ffl158-out0b )[\s\S])*?Orbit line decision: pid=\1 reason=director-stockconic-visible lineActive=True drawIcons=OBJ iconSuppressed=False ", "Ghost/LoopCircling.cs" },
             { @"circling starts: scene=[\s\S]*?MISSIONMARK label=ffl158-out1 (?:(?!MISSIONMARK label=ffl158-out1b )[\s\S])*?Chain map vessel re-pointed: pid=([0-9]+) #4 [^\r\n]* -> #5 [^\r\n]* mode=conic (?:(?!MISSIONMARK label=ffl158-out1b )[\s\S])*?Orbit line decision: pid=\1 reason=director-stockconic-visible lineActive=True drawIcons=OBJ iconSuppressed=False ", "Ghost/LoopCircling.cs" },
         };
@@ -304,8 +304,7 @@ namespace Parsek.Tests
                 // A ship low over the ground is with the camera drone from 40 km on (design-far-watch.md 8.4). The heights
                 // here are over the body's radius, as the recorded ones are.
                 double height = (ship.Pos - m.World.BodyPos(ship.Body, now)).magnitude - m.World.Row(ship.Body).Radius;
-                if (watching && FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, true, away)
-                    && !FarWatchGroundView.Keeps(height, away))
+                if (watching && FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, true, away))
                 {
                     Assert.True(farForGround, "the far watch hands back" + where);
                     (watchingNear, watching, farForGround) = (true, false, false);

@@ -186,6 +186,7 @@ namespace Parsek
                 {
                     ModPoseRow pose = row.poses[i];
                     if (pose.kind == ModPoseKind.ClipSpeed || pose.kind == ModPoseKind.Label || pose.kind == ModPoseKind.Emit
+                        || pose.kind == ModPoseKind.Effect || pose.kind == ModPoseKind.Bubble
                         || pose.kind == ModPoseKind.Dish || !ModPartPoses.HasPose(pose, module) || ModPartPoses.ReadFlag(module, pose.offFlag))
                         continue;
                     // A stopped joint keeps an old target: where it stands counts.

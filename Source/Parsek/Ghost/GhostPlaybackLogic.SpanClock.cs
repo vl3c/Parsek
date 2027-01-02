@@ -87,8 +87,10 @@ namespace Parsek
                 internal MemberWindow(double startUT, double endUT) : this(startUT, endUT, double.NaN, null) { }
 
                 internal MemberWindow(double startUT, double endUT, double recordedEndUT, string nextRecordingId,
-                    double seamFromUT = double.NaN, double seamUntilUT = double.NaN, LoopStationApproachPlan stationTail = null)
+                    double seamFromUT = double.NaN, double seamUntilUT = double.NaN, LoopStationApproachPlan stationTail = null,
+                    int[] takenOverBy = null)
                 {
+                    TakenOverBy = takenOverBy;
                     StationTail = stationTail;
                     StartUT = startUT;
                     EndUT = endUT;
@@ -99,10 +101,16 @@ namespace Parsek
                 }
 
                 internal MemberWindow Held(double seamFromUT, double seamUntilUT)
-                    => new MemberWindow(StartUT, EndUT, RecordedEndUT, NextRecordingId, seamFromUT, seamUntilUT, StationTail);
+                    => new MemberWindow(StartUT, EndUT, RecordedEndUT, NextRecordingId, seamFromUT, seamUntilUT, StationTail, TakenOverBy);
 
                 internal MemberWindow BeginningAt(double startUT)
-                    => new MemberWindow(System.Math.Min(EndUT, System.Math.Max(StartUT, startUT)), EndUT, RecordedEndUT, NextRecordingId, SeamFromUT, SeamUntilUT, StationTail);
+                    => new MemberWindow(System.Math.Min(EndUT, System.Math.Max(StartUT, startUT)), EndUT, RecordedEndUT, NextRecordingId, SeamFromUT, SeamUntilUT, StationTail, TakenOverBy);
+
+                internal MemberWindow TakenOverAtItsEnd(int[] by)
+                    => new MemberWindow(StartUT, EndUT, RecordedEndUT, NextRecordingId, SeamFromUT, SeamUntilUT, StationTail, by);
+
+                internal MemberWindow WithRowsMoved(int by)
+                    => TakenOverBy == null ? this : TakenOverAtItsEnd(Moved(TakenOverBy, by));
 
                 internal double StartUT { get; }
                 internal double EndUT { get; }
@@ -122,6 +130,10 @@ namespace Parsek
                 /// later (<see cref="SeamCarry"/>); NaN for a member that does not end at a seam.</summary>
                 internal double SeamFromUT { get; }
                 internal double SeamUntilUT { get; }
+
+                /// <summary>The members whose windows have begun where this one ends and that its ship goes on in
+                /// (<see cref="LoopUnit.TakenOverAtItsEnd"/>); null for a member nothing takes over.</summary>
+                internal int[] TakenOverBy { get; }
             }
 
             // committed index -> trimmed render window. Null / absent = no trim (the member renders
@@ -342,7 +354,7 @@ namespace Parsek
                 OwnerIndex += rowsMovedBy;
                 flightOwnerIndex += rowsMovedBy;
                 MemberIndices = Moved(from.MemberIndices, rowsMovedBy);
-                memberWindows = Moved(from.memberWindows, rowsMovedBy);
+                memberWindows = Moved(from.memberWindows, rowsMovedBy, w => w.WithRowsMoved(rowsMovedBy));
                 memberHiddenPartPids = Moved(from.memberHiddenPartPids, rowsMovedBy);
                 DescentMemberIndices = Moved(from.DescentMemberIndices, rowsMovedBy);
                 LaunchSideMemberIndices = Moved(from.LaunchSideMemberIndices, rowsMovedBy);
@@ -382,6 +394,16 @@ namespace Parsek
                 this.flightOwnerIndex = flightOwnerIndex;
             }
 
+            private LoopUnit(in LoopUnit from, LaunchTimings launches)
+            {
+                this = from;
+                Launches = launches;
+            }
+
+            /// <summary>This unit with what its launches answer for the run it stands behind
+            /// (<see cref="LaunchTimings.EndedLaunch"/>). Pure.</summary>
+            internal LoopUnit WithLaunches(LaunchTimings launches) => new LoopUnit(this, launches);
+
             /// <summary>This unit's clock for some of its members: a run is finished by all the ships of a flight on the clock
             /// it was started with, and from the next launch on each has a unit of its own (<see cref="Parted"/>). Pure.</summary>
             /// <param name="flightOwnerIndex"><see cref="FlightOwnerIndex"/></param>
@@ -414,13 +436,13 @@ namespace Parsek
 
             private static int[] Moved(int[] rows, int by) => rows == null ? null : System.Array.ConvertAll(rows, i => i + by);
 
-            private static IReadOnlyDictionary<int, T> Moved<T>(IReadOnlyDictionary<int, T> byRow, int by)
+            private static IReadOnlyDictionary<int, T> Moved<T>(IReadOnlyDictionary<int, T> byRow, int by, System.Func<T, T> each = null)
             {
                 if (byRow == null)
                     return null;
                 var moved = new Dictionary<int, T>(byRow.Count);
                 foreach (KeyValuePair<int, T> row in byRow)
-                    moved[row.Key + by] = row.Value;
+                    moved[row.Key + by] = each == null ? row.Value : each(row.Value);
                 return moved;
             }
 
@@ -538,8 +560,8 @@ namespace Parsek
             internal EarlierLoopRun EarlierRun { get; }
 
             /// <summary>The run in the air of a supply route as it is drawn, where a station was moved since it left: the same
-            /// launches by the same numbers, on the path of that time. The launches, the cargo and the holds are this unit's
-            /// all the same, so only what draws asks for it (<see cref="At"/>). So is a loop's ship that was up when the speed limits grew
+            /// launches by the same numbers, on the path of that time. The launches and the holds are this unit's
+            /// all the same: what draws asks for it (<see cref="At"/>), and what pays a dock (<c>RouteLoopClock.DockCycleIndexAt</c>). So is a loop's ship that was up when the speed limits grew
             /// with the home planet and left its launches as they were. Null on every other unit. Runtime-only, never persisted.</summary>
             internal EarlierLoopRun ShipOnItsWay { get; }
 
@@ -565,6 +587,8 @@ namespace Parsek
             /// (<see cref="BeginningLater"/>); null when this unit's own clock runs. Pure.</summary>
             internal EarlierLoopRun EarlierRunAt(double ut)
             {
+                if (Launches?.EndedLaunch >= 0)
+                    return null;
                 EarlierLoopRun flying = null;
                 for (EarlierLoopRun run = EarlierRun; run != null && ut < run.UntilUT; run = run.Unit.EarlierRun)
                     flying = run;
@@ -798,6 +822,14 @@ namespace Parsek
                 heldUT = held ? w.SeamFromUT : double.NaN;
                 return held;
             }
+
+            /// <summary>
+            /// The members that take this one's ship over, when the clock stands at the very end of its window; null anywhere
+            /// else. The end belongs to both windows, so a ship that waits there is in the two of them for as long as it waits.
+            /// </summary>
+            internal int[] TakenOverAtItsEnd(int committedIndex, double loopUT)
+                => memberWindows != null && memberWindows.TryGetValue(committedIndex, out MemberWindow w) && w.TakenOverBy != null
+                    && System.Math.Abs(loopUT - w.EndUT) <= LoopTiming.BoundaryEpsilon ? w.TakenOverBy : null;
 
             /// <summary>True when a member is drawn past the end of its recording (<see cref="LoopTails"/>):
             /// until <paramref name="untilUT"/>, where <paramref name="nextRecordingId"/> takes over.</summary>
@@ -1687,6 +1719,17 @@ namespace Parsek
                         keptOwnerByIndex.Add(kv.Key, kv.Value);
                 }
                 return new LoopUnitSet(kept, keptOwnerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, BesideStations, WaysOut);
+            }
+
+            /// <summary>This set with <paramref name="unit"/> in it again, for the rows that no unit of it has. Pure.</summary>
+            internal LoopUnitSet WithUnitBack(in LoopUnit unit)
+            {
+                var units = new Dictionary<int, LoopUnit>(unitsByOwner) { [unit.OwnerIndex] = unit };
+                var owners = new Dictionary<int, int>(ownerByIndex);
+                foreach (int row in unit.MemberIndices)
+                    if (!owners.ContainsKey(row))
+                        owners.Add(row, unit.OwnerIndex);
+                return new LoopUnitSet(units, owners, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, BesideStations, WaysOut);
             }
 
             /// <summary>

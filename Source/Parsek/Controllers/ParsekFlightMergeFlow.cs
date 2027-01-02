@@ -427,10 +427,12 @@ namespace Parsek
             // supply-route physical mutation that fired inside this discarded active-tree
             // window and persists un-reversed (funds+cargo both kept). Behavior-neutral;
             // rewind/RP-backed sessions are skipped inside the reporter. Read BEFORE
-            // activeTree is nulled below.
+            // activeTree is nulled below. A restore clone holds the committed recordings of
+            // its whole mission; those stay, so their years must not widen the window.
             if (host.activeTree?.Recordings != null && host.activeTree.Recordings.Count > 0)
                 Parsek.Logistics.RouteDiscardObservability.ReportDiscardLeakForRecordings(
-                    host.activeTree.Recordings.Values,
+                    Parsek.Logistics.RouteDiscardObservability.SelectDiscarded(
+                        host.activeTree.Recordings.Values, RecordingStore.IsCommittedRecordingId),
                     Parsek.Logistics.RouteEventLog.Events,
                     ParsekScenario.IsReFlySessionActiveForQuickloadDiscard(),
                     $"AutoDiscardActiveTreeCore: {reason}");

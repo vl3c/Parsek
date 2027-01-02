@@ -503,14 +503,14 @@ namespace Parsek.Reaim
         }
 
         /// <summary>
-        /// The one moon that <paramref name="piece"/> only passes, with nothing else there that says when, where the moon's orbit is
+        /// The one moon that <paramref name="piece"/> only passes, or ends at, with nothing else there that says when, where the moon's orbit is
         /// stretched or tilted (Ike): the piece is turned with it, and the coasts to and from it make up for the rest. Null for
         /// any other piece, and for one in or before an orbit, whose laps keep it where it was flown.
         /// </summary>
         internal string MoonOnlyPassed(int piece, ITourBodies bodies)
         {
             TourPiece at = Pieces[piece];
-            if (at.Ties.Count == 0 || piece == 0 || !at.HasEntry || !at.HasExit || at.Station != null || IsInOrbit(piece - 1)
+            if (at.Ties.Count == 0 || piece == 0 || !at.HasEntry || !at.HasExit && piece < Pieces.Count - 1 || at.Station != null || IsInOrbit(piece - 1)
                 || piece < Pieces.Count - 1 && IsInOrbit(piece)
                 || !at.Ties.TrueForAll(tie => !tie.IsExact && tie.Body == at.Ties[0].Body))
                 return null;
@@ -519,10 +519,10 @@ namespace Parsek.Reaim
         }
 
         /// <summary>
-        /// The one moon that the first piece passes, or goes round, on its way out from the ground of its planet, where the coasts to and
-        /// from it have something to make up for (rules file section 12, "no jump"). With no orbit to wait in (<see cref="LowOrbit"/>) the
-        /// launch site says the day, and the moon is then a few degrees off. With one the moon says when, and stands as far round as it
-        /// has to, but where its orbit is stretched or tilted (Minmus) not as far out or as high. Null for any other piece.
+        /// The one moon that the first piece passes, or goes round, on its way out from the ground, a station or an orbit of its planet, where the
+        /// coasts to and from it have something to make up for (rules file section 12, "no jump"). With no orbit to wait in (<see cref="LowOrbit"/>)
+        /// the launch site says the day, and after a station its laps do: the moon is then a few degrees off. Else the moon says when, and stands as
+        /// far round as it has to, but where its orbit is stretched or tilted (Minmus) not as far out or as high. Null for any other piece.
         /// </summary>
         internal string MoonPastTheLaunchSite(int piece, ITourBodies bodies)
         {
@@ -530,18 +530,20 @@ namespace Parsek.Reaim
             if (piece != 0 || !PassesAMoonAtHome || WayThere != null || at.HasEntry || at.Station != null || Pieces.Count > 1 && IsInOrbit(0))
                 return null;
             string moon = null;
-            bool ground = LowOrbit != null;
+            bool ground = false, station = false;
             foreach (TourTie tie in at.Ties)
             {
-                if (tie.Ground && tie.Body == at.Planet)
+                if (tie.Station != null && tie.Body == at.Planet)
+                    station = true;
+                else if (tie.Ground && tie.Body == at.Planet)
                     ground = true;
                 else if (tie.IsExact || moon != null && moon != tie.Body)
                     return null;
                 else
                     moon = tie.Body;
             }
-            TourBody passed = ground && moon != null ? bodies.Find(moon) : null;
-            return passed != null && passed.Parent == at.Planet && (LowOrbit == null || passed.StraysBy > NoticedShare * passed.SoiRadius) ? moon : null;
+            TourBody passed = moon != null ? bodies.Find(moon) : null;
+            return passed != null && passed.Parent == at.Planet && (station || ground && LowOrbit == null || passed.StraysBy > NoticedShare * passed.SoiRadius) ? moon : null;
         }
 
         /// <summary>True when the flight passes a moon of the planet it starts from, or stops there: only its days suit then.</summary>
@@ -561,6 +563,16 @@ namespace Parsek.Reaim
             return ties.TrueForAll(tie => tie.Body == body.Name && tie.Station == null) && body.StandsAlikeAllRound
                 && (ties.TrueForAll(tie => !tie.Ground) || Math.Abs(body.DaySeconds - body.LapSeconds) < LockedShare * body.LapSeconds);
         }
+
+        /// <summary>True when the last coast is aimed at the moon the flight ends at (Gilly): it then goes to where the moon is.</summary>
+        internal bool AimsAtItsLastMoon => MoonAims[Pieces.Count - 1]?.LimitsTheLaunch == true;
+
+        /// <summary>True when a launch that steps at no moon it is aimed at goes before one that does, and a last moon that is not is come to from
+        /// another side. Off for the launches of 1.0.6.</summary>
+        internal bool KeepsItsMoonsInReach { get; set; }
+
+        /// <summary>True when the ship, or the one it parted from, passed a moon of its home (<see cref="PassesAMoonAtHome"/>).</summary>
+        internal bool LeftPastAMoonOfHome { get; set; }
 
         private const double LockedShare = 1e-3;
         // Tylo's orbit takes it 0.6% of its space off, Ike's 18%.
@@ -783,7 +795,7 @@ namespace Parsek.Reaim
                     // What was flown before a parting is another ship's, so the first piece after one is only where that one is.
                     TourStay stay = !leadsOn || pieces.Count == 0 && (at > 0 || parted) ? null : piece.Station != null ? piece.Station.LongestDocked(alone) : StayIn(plan, piece, run, groundTouches, stations, stands, alone, bodies, partings);
                     IReadOnlyList<KeyValuePair<string, double>> grounds = groundTouches;
-                    bool leavesHome = at == 0 && !parted && piece.HasExit && segments[0].bodyName == planet, passesAMoon = leavesHome && run.Exists(s => s.bodyName != planet);
+                    bool leavesHome = at == 0 && !parted && piece.HasExit && (segments[0].bodyName == planet || atEachStop), passesAMoon = leavesHome && run.Exists(s => s.bodyName != planet);
                     if (passesAMoon || leavesHome && splits == HomeStop.AtHome)
                     {
                         plan.PassesAMoonAtHome = passesAMoon;

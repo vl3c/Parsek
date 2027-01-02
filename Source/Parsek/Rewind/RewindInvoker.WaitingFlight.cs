@@ -12,11 +12,11 @@ namespace Parsek
         /// would record in the wrong mission. It has to be committed before
         /// <see cref="ReconciliationBundle.Capture"/>: the bundle puts the committed lists back to
         /// what they were then. <paramref name="saveInFlight"/> is the save of a deliberate switch
-        /// (<c>ParsekFlight.SaveWaitingFlightForReFly</c>); what it declines (auto-merge off, a live
+        /// (<c>ParsekFlight.SaveWaitingFlightToLeave</c>); what it declines (auto-merge off, a live
         /// session) the slot's own backstop keeps, committed or parked beside the slot.
-        /// Returns true when a flight waited.
+        /// A Rewind settles it the same way, for the same two reasons. Returns true when a flight waited.
         /// </summary>
-        internal static bool SettleWaitingFlight(Func<bool> saveInFlight)
+        internal static bool SettleWaitingFlight(Func<bool> saveInFlight, string trigger)
         {
             RecordingTree waiting = PendingTreeSlot.PendingTree;
             if (waiting == null || PendingTreeSlot.PendingTreeStateValue != PendingTreeState.Finalized)
@@ -26,7 +26,7 @@ namespace Parsek
             if (ReferenceEquals(PendingTreeSlot.PendingTree, waiting))
                 TreeCommitService.KeepFlightWaitingInSlot(null, PendingTreeState.Finalized);
             bool stillWaiting = ReferenceEquals(PendingTreeSlot.PendingTree, waiting);
-            string line = $"Re-Fly start: the finished flight that waited is settled first tree='{waiting.TreeName}' " +
+            string line = $"{trigger}: the finished flight that waited is settled first tree='{waiting.TreeName}' " +
                 $"id={waiting.Id} savedInFlight={saved} " +
                 $"onTimeline={RecordingStore.FindCommittedTreeById(waiting.Id) != null} " +
                 $"parked={ReferenceEquals(PendingTreeSlot.SavedPendingTreeDuringActiveRestore, waiting)} " +

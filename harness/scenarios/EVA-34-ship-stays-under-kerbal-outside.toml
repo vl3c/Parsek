@@ -1,0 +1,132 @@
+# =============================================================================
+# EVA-34: A REPLAYED SHIP STAYS FOR AS LONG AS A KERBAL OF THE FLIGHT IS OUTSIDE BESIDE IT.
+#
+# WHAT IT PROVES (todo QUIET-SHIP-LEAVES-KERBAL). A ship that only coasts has the quiet end of its recording
+# cut 10 s after the last thing it did, so that the real ship is there soon. BEFORE: the cut did not look at
+# who was still beside it, so the ship went from the replay 10 s after the kerbal climbed out, and
+# the kerbal did the rest alone in space. FIXED: the quiet end stays until the kerbal's own.
+#
+# HOST: EVA-30's. Kerbal X (pid 3620499050) in low Kerbin orbit with Valentina and Bob, `Kerbal X Probe`
+# 16 m beside it. No mod: Valentina climbs out, lets go, floats beside the ship for 32 s, fires her jetpack
+# once, and the flight ends in time warp. Three recordings: the ship, the ship without her, and her.
+#
+# WHY TIME WARP. The cut is only made when the recorded orbit of the quiet end is the orbit the ship ends on
+# (`TailMatchesTerminalOrbit`), and a ship has a recorded orbit only from its time on rails: time warp, or a
+# flown kerbal over 350 m away (stock `VesselRanges.orbit.pack`). On a ladder at 1x there is none, and the
+# first flight (`2027-01-02_0110`, PARSEK-FAIL on b7847bc4) read `terminal-mismatch`: the ship was there, but
+# the rule was never asked. A flight that is committed while the warp still runs ends on that very orbit.
+#
+# THE JETPACK BURST is hers alone and comes less than 10 s before the end, so that her own recording is not
+# cut: 30 frames and a step or two at 5x are about 3 to 6 s of game time.
+#
+# THE PROOF is the required line `quiet end of 'Kerbal X' ... kept` or `cut later`, then at her own end: it is
+# only written for a ship that would have been cut sooner without her. Against the fault: a ghost of Kerbal X
+# that ends between the two replay marks, 2 s and 25 s after she climbed out.
+#
+# THE PICTURES are portraits from behind her (`side=`, in her own axes): early and late, live and replayed.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) EVA-30's host; its kerbal boards again, which already keeps the
+# ship, and EVA-33 needs a mod and a hull; (2) explicit-UT waits only; (3) the dwell is the 32 s the cut needs
+# (30 s shortest recording, 10 s kept); (4)(5) no coasts; (6) every verb refuses at once; (7) count
+# exact; (8) operator until a p50 exists; (9) owed. No mouse, no focus.
+#
+# STATUS: FLOWN. `2027-01-02_0213` PASS on c8df2322: the ship is cut at UT 461.3, her own end, instead of 433.9, and is there
+# in every picture. Before it, `2027-01-02_0156` on e8d7b3a5 cut it at the same place, PARSEK-FAIL because this lane
+# asked for an uncut ship.
+# =============================================================================
+# Budget: load 300, warps and EVA 590, commit and exit 240, rewatch 420 + 420, its waits 360.
+schema = 1
+id = "EVA-34-ship-stays-under-kerbal-outside"
+tier = "operator"
+description = "EVA-34 (todo QUIET-SHIP-LEAVES-KERBAL): Valentina climbs out of the orbiting Kerbal X and floats beside it until the flight ends in time warp; in a Mission Rewatch the ship stays on the replay for as long as she does."
+instanceProfile = "stock-minimal"
+tags = ["EVA-34", "flown", "eva", "optimizer", "tail-trim", "rewatch", "far-watch", "watch-mode", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+# Ast. VPA-167, FLIGHTSTATE index 0 (GA-1's recipe).
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },    expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnEva", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "424", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "EvaExit",           args = { kerbal = "Valentina Kerman", release = "true", settleSeconds = "3" }, label = "ex", expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "eva34-live-early", distance = "6", side = "140", above = "20" }, expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+25}", maxRate = "1" },               expect = "OK", budget = 90 },
+  { cmd = "CaptureScreenshot", args = { label = "eva34-live-late", distance = "6", side = "140", above = "20" }, expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+32}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "EvaMove",           args = { mode = "jetpack", dir = "up", seconds = "0.5" },   expect = "OK", budget = 90 },
+  # Still running at the commit: both are on rails when the flight ends.
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+2000}", maxRate = "5", detach = "true" }, expect = "OK", budget = 120 },
+  { cmd = "FrameProbe",        args = { label = "eva34-packed", frames = "30" },           expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active kerbal; drop that.
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "ListHandles",       args = { kind = "committed" }, label = "ca",                expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  # ---- the replay ----
+  { cmd = "Rewatch",           args = { op = "start", tree = "${ca.rec0tree}" },           expect = "OK", budget = 420 },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+2}", maxRate = "1" },                expect = "OK", budget = 60 },
+  { cmd = "MissionMark",       args = { label = "eva34-replay" },                          expect = "OK" },
+  # EVA-27's step: ] moves the watch from the ship to the kerbal.
+  { cmd = "Rewatch",           args = { op = "probe", check = "nextkey" }, label = "w",    expect = "OK", budget = 60 },
+  { cmd = "EnterWatchMode",    args = { index = "${w.watchedAfter}", distance = "6" },     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+5}", maxRate = "1" },                expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "eva34-replay-early", distance = "6", side = "140", above = "20" }, expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+25}", maxRate = "1" },               expect = "OK", budget = 90 },
+  { cmd = "CaptureScreenshot", args = { label = "eva34-replay-late", distance = "6", side = "140", above = "20" }, expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "eva34-replay-late" },                     expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "stop" },                                     expect = "OK", budget = 420 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["eva-branch"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "warptout detached start id=[0-9]+ ",
+  # Kept whole, or cut at the very end of her recording: the ship's runs on to the commit, a moment longer.
+  "quiet end of 'Kerbal X' \\([0-9a-z_]+\\) (?:kept: 'Valentina Kerman' |cut later: 'Valentina Kerman' \\([0-9a-z_]+\\) is recorded beside it until ut=([0-9.]+), its end is ut=\\1 )",
+  "\\[Rewatch\\] Adopted drone=",
+  "capturescreenshot portrait label=eva34-live-late subject=flown ",
+  "capturescreenshot portrait label=eva34-replay-late subject=watched ",
+  "\\[Rewatch\\] Leave reason=Seam",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "MISSIONMARK label=eva34-replay [\\s\\S]*Ghost #[0-9]+ \"Kerbal X\" destroyed[\\s\\S]*MISSIONMARK label=eva34-replay-late",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "enterwatchmode rejected",
+  "warptout refused",
+]
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -94,6 +94,7 @@ namespace Parsek.Reaim
         private int made, tries;
         private TourSearch wayOn;
         private double searchUntilUT;
+        private TourAim lacksLeast;
 
         /// <param name="firstNotBeforeUT">The live time the first run may start at.</param>
         /// <param name="spacingSeconds">The least time from one launch to the next, 0 when only the run itself counts.</param>
@@ -430,21 +431,30 @@ namespace Parsek.Reaim
                 searching = true;
                 tries = 0;
                 best = null;
+                lacksLeast = null;
             }
             if (!search.Step())
                 return false;
-            if (search.Found == null)
-                return Take(best);
-            if (plan.WayThere != null && !TryComeToTheStop(search.Found))
+            TourAim next = search.Found;
+            if (next != null && plan.WayThere != null && (!TryComeToTheStop(next) || next.WayThere.Aim.Lacks > 0.0))
             {
-                double onwardUT = search.Found.AnchorUT[0] + search.OneLaunchSeconds;
-                if (onwardUT >= searchUntilUT)
-                    return Take(null);
-                search.Start(onwardUT, searchUntilUT - onwardUT);
-                return false;
+                if (next.WayThere != null && !(next.WayThere.Aim.Lacks >= lacksLeast?.WayThere.Aim.Lacks))
+                    lacksLeast = next;
+                double onwardUT = next.AnchorUT[0] + search.OneLaunchSeconds;
+                if (onwardUT < searchUntilUT)
+                {
+                    search.Start(onwardUT, searchUntilUT - onwardUT);
+                    return false;
+                }
+                next = null;
             }
+            // Where its stops near home are all in place on none of these launches a loop flies the one that lacks least.
+            next = next ?? lacksLeast;
+            if (next == null)
+                return Take(best);
+            lacksLeast = null;
             var run = new Run(ships.Length);
-            run.Ships[0] = TourLaunch.Build(plan, search.Found, ships[0].Bodies);
+            run.Ships[0] = TourLaunch.Build(plan, next, ships[0].Bodies);
             if (ships.Length == 1)
                 return Take(run);
             making = run;

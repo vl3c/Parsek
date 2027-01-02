@@ -72,8 +72,9 @@ namespace Parsek
                 return NotPlaced;
             bool isOnTheGround = SeamCarry.EndsOnTheGround(flight);
             bool fliesOn = !end.HasValue || end == TerminalState.Docked || end == TerminalState.Boarded;
-            if (!isOnTheGround && (fliesOn || end == TerminalState.Orbiting)
-                && RecordedEndOrbit.TryBuild(flight, out orbit, out _, out _, bodies) && IsFlown(orbit, flight.EndUT, untilUT, fliesOn, bodies, out double coastsUntilUT))
+            if (!isOnTheGround && (fliesOn || end == TerminalState.Orbiting || end == TerminalState.SubOrbital)
+                && RecordedEndOrbit.TryBuild(flight, out orbit, out _, out _, bodies)
+                && (end != TerminalState.SubOrbital || LeavesTheSun(orbit, flight.EndUT, bodies(orbit.bodyName))) && IsFlown(orbit, flight.EndUT, untilUT, fliesOn, bodies, out double coastsUntilUT))
             {
                 drawnUntilUT = coastsUntilUT;
                 return Coasts;
@@ -85,6 +86,17 @@ namespace Parsek
                 return NotPlaced;
             drawnUntilUT = untilUT;
             return Stands;
+        }
+
+        // Such a ship stays on its open orbit, as the own one does (EscapingEnding.HoldEnding, whose rule this is). One
+        // that leaves a planet goes on around the next body, which that orbit does not say.
+        private static bool LeavesTheSun(OrbitSegment orbit, double endUT, UnrecordedCoastBridge.BridgeBody? body)
+        {
+            if (!body.HasValue || !double.IsPositiveInfinity(body.Value.SphereOfInfluence) || !(orbit.eccentricity > 1.0))
+                return false;
+            double a = orbit.semiMajorAxis;
+            return a * (1.0 - orbit.eccentricity) > body.Value.Rotation.Radius + body.Value.AtmosphereTop
+                || orbit.meanAnomalyAtEpoch + Math.Sqrt(body.Value.Rotation.GravParameter / Math.Abs(a * a * a)) * (endUT - orbit.epoch) > 0.0;
         }
 
         // An orbit that comes down is no coast, unless the flight is known to have ended on it.

@@ -302,6 +302,80 @@
         </div>
       </section>
     </div>
+    <div id="vD" hidden>
+      <section class="band sea">
+        <p>
+          <span
+            >Several routes load from one depot. A busy one can take everything, so that a rare and important one never leaves. This tab shows who gets
+            the cargo without priority, and with it, as the game does it from 1.0.7 on.</span
+          >
+        </p>
+        <div class="sf"><label>Example<select id="dex"></select></label></div>
+        <div class="sf" id="dset"></div>
+        <div class="scroll"><table id="drt"></table></div>
+        <p class="lk"><button type="button">Copy a link to this setup</button><span aria-live="polite"></span></p>
+      </section>
+      <section class="band" id="dstage">
+        <h2 id="dttl" aria-live="polite"></h2>
+        <p><span id="dwhy"></span></p>
+        <div class="ctl">
+          <fieldset>
+            <legend>What the pictures show</legend>
+            <div class="seg" id="dspan"></div>
+          </fieldset>
+        </div>
+        <div class="ctl">
+          <div class="btn"><button type="button" id="dprev">Previous launch</button><button type="button" id="dnext">Next launch</button></div>
+          <div style="flex: 1 1 260px">
+            <label class="l" for="dt">Time: <output id="dto"></output></label
+            ><input type="range" id="dt" min="0" max="1000" step="any" value="0" style="width: 100%" />
+          </div>
+        </div>
+        <div class="key sq">
+          <span><i style="background: var(--a); opacity: 0.55"></i>Free for every route</span
+          ><span><i style="background: var(--b); opacity: 0.75"></i>Kept for a more important route</span
+          ><span><i style="background: var(--soft); opacity: 0.45"></i>Promised to ships under way, paid when they dock</span>
+        </div>
+        <h3 class="dh">Without priority: who comes first takes it</h3>
+        <div class="key" id="dl0"></div>
+        <svg id="d0" role="img" aria-label="What is in the depot and which ships leave, without priority"></svg>
+        <p class="say" id="dsay0" aria-live="off"></p>
+        <h3 class="dh">With priority: one load is kept for the more important route</h3>
+        <div class="key" id="dl1"></div>
+        <svg id="d1" role="img" aria-label="What is in the depot and which ships leave, with priority"></svg>
+        <p class="say" id="dsay1" aria-live="off"></p>
+        <p class="note">Under each picture: a tall line is a ship that leaves, a short grey one a launch that is left out. Click a picture to jump to a moment.</p>
+        <h2 style="margin-top: 36px">Every example at once</h2>
+        <p class="l">How many ships of each route leave. Bold: priority changes it. Click one to see it above.</p>
+        <div class="scroll"><table id="dtab"></table></div>
+      </section>
+      <section class="band sea">
+        <div class="two short">
+          <div>
+            <h3>The rule</h3>
+            <p class="note">Decided on 2027-01-01. The game does the same from 1.0.7 on.</p>
+            <ul>
+              <li>Every route starts at 0. A higher number is more important, a lower one less. Equal numbers: who comes first takes it.</li>
+              <li>The depot keeps one full load for each more important route. A less important ship takes only what is above that.</li>
+              <li>A ship that has left keeps its cargo.</li>
+              <li>Nothing is kept for a route that is paused or broken, or from a route that brings the depot more than it takes.</li>
+              <li>When the tanks are too small for everything at once, or the station of the important route is full, the others may use the whole depot in the first half of the wait for its next launch.</li>
+              <li>When the important ship had to stay home for want of cargo, its load is kept until one has left.</li>
+              <li>A load larger than the tanks: what its station has room for is kept, or nothing when that does not fit either.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Good to know</h3>
+            <ul>
+              <li>Over 2,500 made-up depots that a route fills, the important route makes 97% of the flights it would make alone, 34% without priority. The busy one makes 54%, 98% without.</li>
+              <li>When the depot is nearly empty, the busy route waits until one load is saved. Then it runs as before.</li>
+              <li>Each resource is kept on its own. Here there is only one.</li>
+              <li>The Space Center and mining starts have no depot, so nothing is kept there.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </div>
     <div id="vS" hidden>
       <section class="band sea">
         <p>

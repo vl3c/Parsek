@@ -95,7 +95,10 @@ class ForgedPresetFamilyTests(unittest.TestCase):
         probes = _read(os.path.join(_REPO, "Source", "Parsek.Tests", "LoopRules", "ProbesToJool.cs"))
         together = re.search(r"\bAll = \"([a-z0-9-]+)\"", probes).group(1)
         retouched = _read(os.path.join(_REPO, "Source", "Parsek.Tests", "LoopRules", "RetouchedFlights.cs"))
-        stock = self._flights("ForgedFlights") | {together} | set(
+        # A flight a player made, rebuilt.
+        flown = re.search(r"\bName = \"([a-z0-9-]+)\"", _read(
+            os.path.join(_REPO, "Source", "Parsek.Tests", "LoopRules", "HomeFromMinmus.cs"))).group(1)
+        stock = self._flights("ForgedFlights") | {together, flown} | set(
             re.findall(r"internal const string \w+ = \"([a-z0-9-]+)\"", retouched)) | {
             "carrier-probe-" + moon.lower() for moon in re.findall(r"\bMoon = \"(\w+)\"", probes)}
         own = self._flights("RescaledFlights")

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace Parsek
@@ -84,6 +85,10 @@ namespace Parsek
                 case "minScale":
                 case "maxScale":
                 case "minAtmoPressure":
+                // The gas bubble of a Sunk Works supercavitator.
+                case "cavitatorRadius":
+                case "maximumCavityRadius":
+                case "cavityOpacity":
                     return HoldsBadNumber(text, 0, MaxShapeNumber);
                 // The balloon's size is divided by its square.
                 case "maxAtmoPressure":
@@ -124,6 +129,35 @@ namespace Parsek
             }
         }
 
+        /// <summary>Sunk Works Maritime's boat hull (1.4.4).</summary>
+        internal const string HullModuleName = "WBIModuleProceduralHull";
+
+        /// <summary>
+        /// Every number the mod saves of a hull's shape, with the most its editor offers or its own limits allow;
+        /// it has no upper limit of its own for the width and the depth. Stock loads any field of a module that a
+        /// file names, the limits themselves too, so nothing else of it is taken from a shared file.
+        /// </summary>
+        private static readonly Dictionary<string, double> HullNumbers = new Dictionary<string, double>(StringComparer.Ordinal)
+        {
+            { "hullLength", 120 }, { "beam", 24 }, { "hullDepth", 8 }, { "chineRadius", 12 }, { "lowerSideHeight", 8 },
+            { "sideFlare", 90 }, { "bowLength", 60 }, { "bowFullness", 1 }, { "bowRake", 60 }, { "sternTaperLength", 60 },
+            { "sternBeamRatio", 1 }, { "sternFullness", 1 }, { "aftRunLength", 72 }, { "aftRise", 8 },
+            { "longitudinalSections", 64 }, { "chineSegments", 12 }, { "railingHeight", 1 }, { "railingThickness", 1 },
+        };
+
+        private static readonly HashSet<string> HullSwitches = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "roundedBow", "railingsEnabled", "bowRailings", "sternRailings", "transomRailing", "portRailings", "starboardRailings",
+        };
+
+        /// <summary>Whether a saved value of <see cref="HullModuleName"/> may shape a rival's hull.</summary>
+        internal static bool MayShapeHull(string key, string text)
+        {
+            double most;
+            return HullNumbers.TryGetValue(key, out most) ? !string.IsNullOrEmpty(text) && !HoldsBadNumber(text, 0, most)
+                : HullSwitches.Contains(key) && (text == "True" || text == "False");
+        }
+
         private static bool HoldsBadNumber(string text, double min, double max)
         {
             if (string.IsNullOrEmpty(text))
@@ -146,7 +180,7 @@ namespace Parsek
         /// <summary>
         /// Whether a mod builds the part's look from the numbers this module saves: Procedural Parts,
         /// Procedural Fairings, B9 Procedural Wings, Procedural Tiled Heatshield (which stops at 60000
-        /// tiles by itself), Conformal Decals and Decoupler Shroud. The names of <c>ProceduralPartShape</c>,
+        /// tiles by itself), Conformal Decals, Decoupler Shroud and Sunk Works Maritime's boat hull. The names of <c>ProceduralPartShape</c>,
         /// <c>GhostTilePlan</c> and <c>GhostDecalPlan</c>, which the module that shares a craft may not call.
         /// </summary>
         internal static bool IsProceduralShapeModule(string moduleName)
@@ -166,6 +200,7 @@ namespace Parsek
                 case "ModuleConformalText":
                 case "ModuleDecouplerShroud":
                 case "ModuleDecouplerScaler":
+                case HullModuleName:
                     return true;
                 default:
                     return moduleName != null && moduleName.StartsWith("ProceduralShape", StringComparison.Ordinal);

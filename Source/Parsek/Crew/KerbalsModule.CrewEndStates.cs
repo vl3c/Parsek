@@ -94,7 +94,7 @@ namespace Parsek
         /// </summary>
         internal static string ReadSeatedStandIn(ConfigNode snapshot, string ownerName)
         {
-            return TakeStandInOf(ReadSeatRecord(snapshot), ownerName);
+            return StandInSeatRecord.TakeFor(StandInSeatRecord.Read(snapshot), ownerName);
         }
 
         private static void RecordSeatedStandIn(ConfigNode snapshot, string ownerName, string standInName)
@@ -123,7 +123,7 @@ namespace Parsek
         /// </summary>
         internal static int SeatStandInsWhoFlew(ConfigNode snapshot, string contextForLog)
         {
-            List<KeyValuePair<string, string>> seatsToGive = ReadSeatRecord(snapshot);
+            List<KeyValuePair<string, string>> seatsToGive = StandInSeatRecord.Read(snapshot);
             if (seatsToGive.Count == 0)
                 return 0;
             var inventoriesToGive = new List<KeyValuePair<string, string>>(seatsToGive);
@@ -137,7 +137,7 @@ namespace Parsek
                 string[] crew = parts[p].GetValues("crew");
                 for (int i = 0; i < crew.Length; i++)
                 {
-                    string standIn = TakeStandInOf(seatsToGive, crew[i]);
+                    string standIn = StandInSeatRecord.TakeFor(seatsToGive, crew[i]);
                     if (standIn == null) continue;
                     parts[p].SetValue("crew", standIn, i);
                     seated++;
@@ -146,8 +146,8 @@ namespace Parsek
                         $"in PART[{p.ToString(CultureInfo.InvariantCulture)}] and takes it ({contextForLog ?? "no-context"})");
                 }
             }
-            seated += FrozenCrewSnapshot.RenameKerbals(snapshot, name => TakeStandInOf(seatsToGive, name));
-            CrewInventorySnapshot.RenameKerbals(snapshot, name => TakeStandInOf(inventoriesToGive, name));
+            seated += FrozenCrewSnapshot.RenameKerbals(snapshot, name => StandInSeatRecord.TakeFor(seatsToGive, name));
+            CrewInventorySnapshot.RenameKerbals(snapshot, name => StandInSeatRecord.TakeFor(inventoriesToGive, name));
             snapshot.RemoveNodes(SeatedStandInNodeName);
             return seated;
         }
@@ -188,10 +188,7 @@ namespace Parsek
             var owners = new List<string>(rawCrew);
             ReverseMapCrewNames(owners, CrewReservationManager.CrewReplacements, null);
 
-            List<KeyValuePair<string, string>> record = ReadSeatRecord(rec.GhostVisualSnapshot);
-            int atStart = record.Count;
-            foreach (KeyValuePair<string, string> atEnd in ReadSeatRecord(rec.VesselSnapshot))
-                if (record.FindIndex(0, atStart, s => s.Key == atEnd.Key) < 0) record.Add(atEnd);
+            List<KeyValuePair<string, string>> record = StandInSeatRecord.Read(rec.GhostVisualSnapshot, rec.VesselSnapshot);
             var recordedOwners = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < record.Count; i++) recordedOwners.Add(record[i].Key);
 
@@ -201,7 +198,7 @@ namespace Parsek
                 seats.Add(new CrewSeat
                 {
                     Owner = owners[i],
-                    Flier = eva ? rec.EvaCrewName : TakeStandInOf(record, rawCrew[i]) ?? rawCrew[i],
+                    Flier = eva ? rec.EvaCrewName : StandInSeatRecord.TakeFor(record, rawCrew[i]) ?? rawCrew[i],
                     Recorded = eva || recordedOwners.Contains(rawCrew[i])
                 });
             return seats;
@@ -221,22 +218,6 @@ namespace Parsek
                     fliers.Add(seat.Flier);
             if (fliers.Count == 0) fliers.Add(owner);
             return fliers;
-        }
-
-        /// <summary>The seat record of one snapshot, as owner and stand-in pairs in recorded
-        /// order. Empty when there is none.</summary>
-        private static List<KeyValuePair<string, string>> ReadSeatRecord(ConfigNode snapshot)
-        {
-            var seats = new List<KeyValuePair<string, string>>();
-            string[] values = snapshot?.GetNode(SeatedStandInNodeName)?.GetValues(SeatedStandInValueName);
-            for (int i = 0; values != null && i < values.Length; i++)
-            {
-                int bar = values[i] == null ? -1 : values[i].IndexOf('|');
-                if (bar > 0 && bar < values[i].Length - 1)
-                    seats.Add(new KeyValuePair<string, string>(
-                        values[i].Substring(0, bar), values[i].Substring(bar + 1)));
-            }
-            return seats;
         }
 
         /// <summary>
@@ -352,21 +333,6 @@ namespace Parsek
                 names.Add(row.KerbalName);
             }
             return named;
-        }
-
-        /// <summary>Takes the first stand-in recorded for <paramref name="ownerName"/> off the
-        /// list, or returns null when none is left for him.</summary>
-        private static string TakeStandInOf(List<KeyValuePair<string, string>> seats, string ownerName)
-        {
-            for (int i = 0; i < seats.Count; i++)
-            {
-                if (!string.Equals(seats[i].Key, ownerName, System.StringComparison.Ordinal))
-                    continue;
-                string standIn = seats[i].Value;
-                seats.RemoveAt(i);
-                return standIn;
-            }
-            return null;
         }
 
         internal static int ReverseMapCrewNamesInSnapshot(

@@ -280,6 +280,40 @@ namespace Parsek.Tests
             }
         }
 
+        [Theory]
+        [InlineData(null, null, false, null, false, 20f)]
+        [InlineData("40", null, false, null, true, 20f)]
+        [InlineData("-40", "35.5", false, null, true, 35.5f)]
+        [InlineData("40", "-10", false, null, true, -10f)]
+        [InlineData("left", null, false, "side-arg-invalid", true, 20f)]
+        [InlineData("361", null, false, "side-arg-invalid", true, 20f)]
+        [InlineData("40", "90", false, "above-arg-invalid", true, 20f)]
+        [InlineData(null, "20", false, "above-arg-invalid", false, 20f)]
+        [InlineData("40", null, true, "portrait-with-pitch-or-heading", true, 20f)]
+        [InlineData(null, null, true, null, false, 20f)]
+        public void Portrait_ArgsParse(
+            string side, string above, bool pitchOrHeading, string reject, bool portrait, float aboveRead)
+        {
+            Assert.Equal(reject, TestCommandCaptureScreenshot.TryParsePortrait(
+                side, above, pitchOrHeading, out bool isPortrait, out float _, out float readAbove));
+            Assert.Equal(portrait, isPortrait);
+            Assert.Equal(aboveRead, readAbove);
+        }
+
+        [Theory]
+        [InlineData(0f, 0f, 0f, 0f, 1f)]
+        [InlineData(90f, 0f, 1f, 0f, 0f)]
+        [InlineData(-90f, 0f, -1f, 0f, 0f)]
+        [InlineData(0f, 90f, 0f, 1f, 0f)]
+        [InlineData(180f, 0f, 0f, 0f, -1f)]
+        public void Portrait_DirectionIsInTheSubjectsAxes(float side, float above, float x, float y, float z)
+        {
+            TestCommandCaptureScreenshot.PortraitDirection(side, above, out float gx, out float gy, out float gz);
+            Assert.Equal((double)x, gx, 5);
+            Assert.Equal((double)y, gy, 5);
+            Assert.Equal((double)z, gz, 5);
+        }
+
         private static string Value(List<KeyValuePair<string, string>> payload, string key)
             => payload.First(kv => kv.Key == key).Value;
 

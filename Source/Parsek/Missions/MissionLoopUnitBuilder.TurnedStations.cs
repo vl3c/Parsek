@@ -290,7 +290,7 @@ namespace Parsek
                     reason = $"'{committed[m].VesselName}' is on the ground of {body} or in its air";
                     return false;
                 }
-            var stages = new HashSet<Recording>(CollectLoopRiders(committed, request.MemberIndices, request.Tree));
+            var stages = new HashSet<Recording>(CollectLoopRiders(request));
             foreach (int m in request.MemberIndices)
                 stages.Add(committed[m]);
             for (int i = 0; i < committed.Count; i++)

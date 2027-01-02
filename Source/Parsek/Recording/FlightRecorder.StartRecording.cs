@@ -648,6 +648,9 @@ namespace Parsek
             RouteProofCapture.WriteStartDockedPairAtBirth(
                 ActiveTree, startTreeRec, pendingRouteOriginProof, Planetarium.GetUniversalTime());
             CaptureRunCargoManifestAtStart(v, startTreeRec, Planetarium.GetUniversalTime());
+            AdoptStartAmountsAtBirth(
+                startTreeRec, pendingStartResources, pendingStartInventory, pendingStartInventorySlots,
+                Planetarium.GetUniversalTime());
 
             // Launch-unique identity: capture the live Vessel.id Guid (assigned fresh per launch,
             // unlike the craft-baked persistentId). Falls back to the snapshot's `pid` value when
@@ -663,6 +666,42 @@ namespace Parsek
                 ActiveTree, pendingStartControllers, pendingStartCrew, pendingRecordedVesselGuid,
                 StartBodyName, StartBiome, StartSituation, LaunchSiteName,
                 initialGhostVisualSnapshot);
+        }
+
+        /// <summary>
+        /// Writes the start resources and stored parts onto the tree recording at its birth. A
+        /// scene exit and a commit end the recorder without a capture, so nothing else would bring
+        /// them there (todo END-FACTS-NOT-SAVED). A recording with a past keeps what it has: the
+        /// amounts of a resume are not those of its start.
+        /// </summary>
+        internal static bool AdoptStartAmountsAtBirth(
+            Recording treeRec,
+            Dictionary<string, ResourceAmount> startResources,
+            Dictionary<string, InventoryItem> startInventory,
+            int startInventorySlots,
+            double recorderStartUT)
+        {
+            string skip = treeRec == null ? "no-tree-recording"
+                : treeRec.StartResources != null || treeRec.StartInventory != null ? "already-captured"
+                : !RouteProofCapture.IsAtBirth(treeRec, recorderStartUT) ? "not-at-birth"
+                : null;
+            if (skip != null)
+            {
+                ParsekLog.Verbose("Recorder",
+                    $"StartRecording: start amounts not written: {skip} recording={treeRec?.RecordingId ?? "<none>"}");
+                return false;
+            }
+            treeRec.StartResources = RouteProofMetadata.CloneResourceManifest(startResources);
+            treeRec.StartInventory = startInventory != null
+                ? new Dictionary<string, InventoryItem>(startInventory)
+                : null;
+            treeRec.StartInventorySlots = startInventorySlots;
+            treeRec.MarkFilesDirty();
+            ParsekLog.Verbose("Recorder",
+                $"StartRecording: start amounts written to tree recording '{treeRec.RecordingId}' " +
+                $"resources={treeRec.StartResources?.Count ?? 0} inventory={treeRec.StartInventory?.Count ?? 0} " +
+                $"slots={startInventorySlots}");
+            return true;
         }
 
         /// <summary>

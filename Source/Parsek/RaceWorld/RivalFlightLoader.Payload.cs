@@ -608,7 +608,7 @@ namespace Parsek
             "pos", "rot", "h", "r", "rotationAngle", "pitchAngle", "originalSize",
             "forcedOrientation", "maxRotation", "deployedDiameter", "referenceDiameter", "servoTransformPosition",
             "baseDiameter", "height", "minScale", "maxScale", "minAtmoPressure", "maxAtmoPressure",
-            KonstructionServo.DeltasField
+            "cavitatorRadius", "maximumCavityRadius", "cavityOpacity", KonstructionServo.DeltasField
         };
 
         /// <summary>
@@ -639,10 +639,11 @@ namespace Parsek
             // A mod's own code builds a mesh from every value this module holds.
             if (node.name == "MODULE" && RacePayloadLimits.IsProceduralShapeModule(node.GetValue("name")))
             {
+                bool isHull = node.GetValue("name") == RacePayloadLimits.HullModuleName;
                 for (int i = node.values.Count - 1; i >= 0; i--)
                 {
-                    if (node.values[i].name != "name"
-                        && RacePayloadLimits.HoldsBadShapeNumber(node.values[i].name, node.values[i].value))
+                    string key = node.values[i].name, value = node.values[i].value;
+                    if (key != "name" && (isHull ? !RacePayloadLimits.MayShapeHull(key, value) : RacePayloadLimits.HoldsBadShapeNumber(key, value)))
                         node.values.Remove(node.values[i]);
                 }
             }

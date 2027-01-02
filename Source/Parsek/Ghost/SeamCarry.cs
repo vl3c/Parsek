@@ -148,13 +148,13 @@ namespace Parsek
         /// (<see cref="IsShipPiece"/>), never in a chain piece
         /// (one whose predicted crash a later flight flew past does, <see cref="LinkedOldTip"/>).
         /// <paramref name="seamless"/> gets the rows whose next chain piece starts at their very end, as where the
-        /// optimizer cut one flight: there is nothing to carry there, but the ship goes on.
+        /// optimizer cut one flight, each with that piece: there is nothing to carry there, but the ship goes on.
         /// </summary>
         /// <param name="laterMissionSeam">The seam into the later mission of a flight saved as several
         /// (<see cref="JoinedFlight.SeamAfter(Recording)"/>), or null where only the saved links count: a loop's
         /// windows do not move by it.</param>
         internal static List<SeamCarryLink> BuildLinks(
-            IReadOnlyList<Recording> recordings, HashSet<int> seamless = null, Func<Recording, BranchPoint> laterMissionSeam = null)
+            IReadOnlyList<Recording> recordings, Dictionary<int, int> seamless = null, Func<Recording, BranchPoint> laterMissionSeam = null)
         {
             var links = new List<SeamCarryLink>();
             var openedBy = new Dictionary<string, List<int>>(StringComparer.Ordinal);
@@ -182,8 +182,9 @@ namespace Parsek
                     double startUT = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(recordings[next]);
                     double pause = startUT - rec.EndUT;
                     if (pause <= Epsilon && pause >= -MaxGapSeconds)
-                        seamless?.Add(i);
-                    if (pause > Epsilon && (pause <= MaxStandingPauseSeconds || EndsOnTheGround(rec)))
+                        seamless?.Add(i, next);
+                    if ((pause > Epsilon && (pause <= MaxStandingPauseSeconds || EndsOnTheGround(rec)))
+                        || (Math.Abs(pause) <= Epsilon && StandsStillBeforeItsEnd(rec)))
                         links.Add(new SeamCarryLink
                         {
                             From = i, Successors = pause <= MaxGapSeconds ? new[] { next } : null,
@@ -234,6 +235,13 @@ namespace Parsek
                     return new List<int> { i };
             return null;
         }
+
+        // In the air a ghost is held at its last sample to the end of its recording, and a recording cut where the
+        // ship left the air can end a sample interval after it (RecordingOptimizer.MeetAtCut, for the ones cut
+        // before that). In space the recording is drawn on to its end.
+        private static bool StandsStillBeforeItsEnd(Recording rec) =>
+            BaseUT(rec) < rec.EndUT - Epsilon && rec.TrackSections != null && rec.TrackSections.Count > 0
+            && rec.TrackSections[rec.TrackSections.Count - 1].environment == SegmentEnvironment.Atmospheric;
 
         // A ship that ended on the ground is still there when the next piece starts, however long nobody recorded it. One
         // that ended in the air is not where it ended. A section keeps its name for a moment after a touchdown.
@@ -297,7 +305,7 @@ namespace Parsek
         private int count = -1;
         private object ships;
         private List<SeamCarryLink> links = new List<SeamCarryLink>();
-        private readonly HashSet<int> seamless = new HashSet<int>();
+        private readonly Dictionary<int, int> seamless = new Dictionary<int, int>();
 
         private static readonly SeamCarryTable OfRows = new SeamCarryTable();
 
@@ -333,7 +341,7 @@ namespace Parsek
         internal static bool GoesOn(int row)
         {
             OfRows.FindRows();
-            if (OfRows.seamless.Contains(row))
+            if (OfRows.seamless.ContainsKey(row))
                 return true;
             for (int k = 0; k < OfRows.links.Count; k++)
                 if (OfRows.links[k].From == row)

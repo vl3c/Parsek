@@ -526,6 +526,7 @@ namespace Parsek
 
         public void StopRecording()
         {
+            StoppedByCommand = true;
             Vessel recordedVessel = ResolveRecordedVesselForStop("StopRecording");
             FinalizeRecordingState(
                 emitTerminalEvents: true,
@@ -1298,6 +1299,20 @@ namespace Parsek
                 }
             }
             return FinalizationCache;
+        }
+
+        /// <summary>
+        /// Pure: whether the timed backup is taken at all. Only a recording that started as a
+        /// kerbal reads it: one who boards is gone from the world when the capture is built
+        /// (<see cref="HandleVesselSwitchDuringRecording"/>). A ship is either in the world at the
+        /// stop, which copies it then, or destroyed, which takes its own copy in
+        /// <see cref="OnVesselWillDestroy"/>; a dock copies both ships before they join. Every copy
+        /// of a ship of 180 parts stalls the game for 25 ms and more. A recording whose start copy
+        /// failed still tries again here.
+        /// </summary>
+        internal static bool PeriodicBackupIsNeeded(bool startedAsEva, bool hasBackup)
+        {
+            return startedAsEva || !hasBackup;
         }
 
         /// <summary>

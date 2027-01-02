@@ -84,7 +84,7 @@ namespace Parsek
         internal int Count => known.Count;
 
         /// <summary>A small piece of the work a step: null until the last one, which has the meetings.</summary>
-        internal IEnumerator<IReadOnlyList<FlightMeeting>> Steps(IReadOnlyList<ShipFacts> ships, IEnumerable<Recording> flights, Func<string, FlightBody?> bodyOf)
+        internal IEnumerator<IReadOnlyList<FlightMeeting>> Steps(IReadOnlyList<ShipFacts> ships, IEnumerable<Recording> flights, Func<string, FlightBody> bodyOf)
         {
             var recordingOf = new Dictionary<string, Recording>(StringComparer.Ordinal);
             foreach (Recording rec in flights)
@@ -172,7 +172,7 @@ namespace Parsek
         }
 
         /// <summary>One step of the reading of a flight; false when it is read, or cannot be.</summary>
-        private static bool ReadOn(PairFlight flight, Func<string, FlightBody?> bodyOf, ref FlightFactsWalk walk, ref FlightSecondReader reader)
+        private static bool ReadOn(PairFlight flight, Func<string, FlightBody> bodyOf, ref FlightFactsWalk walk, ref FlightSecondReader reader)
         {
             try
             {

@@ -2853,6 +2853,13 @@ namespace Parsek
             RecorderStateLog.RecState("OnPartCouple:entry", host.CaptureRecorderState());
             if (data.to?.vessel == null) return;
             SettlePendingSplitFor("OnPartCouple");
+            if (ConnectionProducerClassifier.IsFlagSetOnShip(data.from, data.to))
+            {
+                ParsekLog.Info("Flight",
+                    $"OnPartCouple: a flag became a part of '{data.to.vessel.vesselName}' " +
+                    $"(flagPid={data.from.vessel.persistentId}, shipPid={data.to.vessel.persistentId}) - no dock");
+                return;
+            }
             host.PostSwitchAutoRecorder.TryStartAtDockOfWatchedVessel(data.from?.vessel, data.to.vessel);
             uint mergedPid = data.to.vessel.persistentId;
 

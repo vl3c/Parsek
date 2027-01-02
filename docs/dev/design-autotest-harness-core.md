@@ -84,7 +84,7 @@ delivers the plan's daily cadence.
   `modded-discovery`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`,
   `stock-nofixes`, `modded-minor-planets`, `modded-sterling`, `modded-raidernick`, `modded-realplume`,
   `modded-terrain`, `modded-strategia`, `modded-starship`, `modded-range`,
-  `modded-ferram`, `modded-lights`, `modded-background`, `modded-wildblue`, `modded-rescale`, `modded-cryo`, `modded-avalanche`, `modded-seamless`, `modded-krash`, `modded-kiu`, `modded-funding`, `modded-paint`, `modded-buffalo`, `modded-pbr`, `modded-scrapyard`, `modded-jnsq`, `modded-wheels`), carrying a
+  `modded-ferram`, `modded-lights`, `modded-background`, `modded-wildblue`, `modded-rescale`, `modded-cryo`, `modded-avalanche`, `modded-seamless`, `modded-krash`, `modded-kiu`, `modded-funding`, `modded-paint`, `modded-buffalo`, `modded-pbr`, `modded-scrapyard`, `modded-jnsq`, `modded-wheels`, `modded-sunkworks`), carrying a
   `provision-manifest.json` the harness admits against.
 - **Admission**: the pre-launch gate that compares the instance's provision
   manifest against the pins the harness expects (reusing the M-A6 pure
@@ -1195,7 +1195,8 @@ two and three copies all ran at full speed, so the limits are RAM, then VRAM:
 own `automation/<profile>`, copy k >= 2 is `automation/<profile>-<k>`, and the
 slot name is the directory's basename. `harness/lib/slots.py` is the one
 contract (names, kRPC ports, lock / launch-stamp / prefs-snapshot paths,
-`same_instance_dir`, `exe_belongs_to_instance`, `launch_wait_seconds`);
+`same_instance_dir`, `exe_belongs_to_instance`, `launch_wait_seconds`,
+`BOOT_FILE_STEP_MARKERS`);
 `harness/lib/slotrun.py` holds run.py's decisions over it. Both are pure.
 
 **Locks.** The machine lock stays the single PC-owner token: a serial `run.py`,
@@ -1231,7 +1232,7 @@ ours stops the selection `INVALID(slot-locked)`.
 
 **kRPC ports, stamped.** Ports are derived, never parsed: profile base
 (stock-minimal 50000, stock-tree 50020, modded-compat 50040, modded-restock
-50060, c1-career 50080, steam-mirror 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180, modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-starship 50540, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-wildblue 50800, modded-realplume 50640, modded-funding 50660, modded-rescale 50680, modded-cryo 50700, modded-avalanche 50720, modded-krash 50760, modded-kiu 50780, modded-seamless 50840, modded-buffalo 50820, modded-paint 50740, modded-pbr 50900, modded-scrapyard 50880, modded-jnsq 50860, modded-wheels 50940) + `2*(k-1)` for RPC, + 1 for the stream. Before EVERY launch, serial or slot, run.py writes the
+50060, c1-career 50080, steam-mirror 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180, modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-starship 50540, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-wildblue 50800, modded-realplume 50640, modded-funding 50660, modded-rescale 50680, modded-cryo 50700, modded-avalanche 50720, modded-krash 50760, modded-kiu 50780, modded-seamless 50840, modded-buffalo 50820, modded-paint 50740, modded-pbr 50900, modded-scrapyard 50880, modded-jnsq 50860, modded-wheels 50940, modded-sunkworks 50920) + `2*(k-1)` for RPC, + 1 for the stream. Before EVERY launch, serial or slot, run.py writes the
 golden kRPC settings with the instance's slot ports (`provlib.stamp_krpc_settings`,
 the bytes provisioning stamps; written only when they differ) and passes the
 same ports to the mission. It then refuses `INVALID(port-busy)` when either
@@ -1572,6 +1573,13 @@ line-flushed. The H69 boot cost 660 s and no retry; the same hang now costs abou
 93 s (its log went silent 3 s after launch) and one retry, and at most 240 s for a boot that keeps
 logging without reaching MAINMENU. A boot crash (exit) outranks it; the run budget
 still applies.
+
+Evidence before the kill (2027-01-01, todo FREEZE-ON-LOAD-ONCE): every kill of a game that outlived a
+budget or stalled its boot first goes through `_evidence_before_kill` -> `Runtime.capture_hang` ->
+`tools/hang_dump.py`. A game whose KSP.log and Player.log were silent for 60 s leaves the stacks of every
+thread, with the mods' functions named, in `<umbrella>/logs/dumps/`; a game that still logs is killed at
+once. Report-only: `driver.hangEvidence` names the folder, no verdict reads it, and a failure of the tool is
+one Warn. Contract: `harness/README.md`, "A game that stands still".
 
 Self-exit precedence (S6): "KSP exited on its own" (a process exit the harness did
 NOT cause by a watchdog kill) classifies by WHERE the run was, and the two cases do

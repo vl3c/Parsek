@@ -3,6 +3,7 @@ id = "FFL-10-kerbin-past-eve-duna-ike"
 # =====================================================================================
 # A LOOPED FLIGHT PAST EVE, THROUGH THE AIR OF DUNA, TO IKE: ALL FIVE EDGES ON TWO LAUNCHES RUNNING.
 # AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_1032` PASS (0d6218323).
+# RE-PINNED 2027-01-02, re-flight owed: Ike is aimed at too (todo LOOP-START-STILL-WAITS-AT-THE-EDGE); the stops are the same.
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 14; docs/dev/plans/plan-slingshot-missions.md): every part near a
 # planet keeps its shape and is only turned; the arcs round the Sun between the parts are aimed anew for each launch.
@@ -129,7 +130,7 @@ required = [
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
   "FastForwardToEventUT: jumping to UT=",
-  "MissionLoopUnit: mission='[^']*' tree=0df796d0ed7e3de1b692cbdfdcfe444f tour=Kerbin\\*2-Eve-Duna\\*1 recordings=5 of 5 ",
+  "MissionLoopUnit: mission='[^']*' tree=0df796d0ed7e3de1b692cbdfdcfe444f tour=Kerbin\\*2-Eve-Duna\\*1 moonOnlyPassed=aimed recordings=5 of 5 ",
   "Launch plan: mission='[^']*' method=tour ",
   "launch worked out: mission=\\S+ launch=0 at=[0-9.]+ plays=[0-9]+ clean=1 way=Kerbin-Eve-Duna ",
   "launch worked out: mission=\\S+ launch=1 at=[0-9.]+ plays=[0-9]+ clean=1 way=Kerbin-Eve-Duna ",

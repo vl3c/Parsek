@@ -20,7 +20,7 @@ namespace Parsek.Tests
         private readonly List<string> log = new List<string>();
         private List<StandingFlag> rivalFlags = new List<StandingFlag>();
         private readonly RaceExportSource source;
-        private Func<string, FlightBody?> bodies = FlightFactsBodies.Of;
+        private Func<string, FlightBody> bodies = FlightFactsBodies.Of;
 
         public OwnStatsWiringTests()
         {

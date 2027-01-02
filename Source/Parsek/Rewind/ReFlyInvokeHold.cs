@@ -134,12 +134,52 @@ namespace Parsek
         {
             public string LaunchGuid;
             public uint RootPartUid;
+            /// <summary>The ship it is the rest of (<see cref="DamagedShips.ShipOfPiece"/>), or null.</summary>
+            public DamagedShip PieceOf;
 
             public RootPartWitness(string launchGuid, uint rootPartUid)
             {
                 LaunchGuid = launchGuid;
                 RootPartUid = rootPartUid;
+                PieceOf = null;
             }
+        }
+
+        /// <summary>
+        /// Pure: for each of <paramref name="lossClaims"/> the same claim on every vessel of the world that
+        /// is a piece of the lost ship. The ship itself left the world before the save was made, no recording
+        /// is of its piece, and the loss is the moment the last piece went (flight recorder design 12.9.6). A piece
+        /// that left the world before that is none of them: it has its own date (<see cref="UnrecordedDepartures"/>).
+        /// </summary>
+        internal static List<ChangeClaim> CollectPieceLossClaims(
+            IReadOnlyList<ChangeClaim> lossClaims, IReadOnlyDictionary<uint, RootPartWitness> worldRootParts)
+        {
+            var result = new List<ChangeClaim>();
+            if (worldRootParts == null || lossClaims.Count == 0)
+                return result;
+            foreach (KeyValuePair<uint, RootPartWitness> vessel in worldRootParts)
+            {
+                DamagedShip ship = vessel.Value.PieceOf;
+                for (int i = 0; ship != null && i < lossClaims.Count; i++)
+                {
+                    ChangeClaim loss = lossClaims[i];
+                    if (!loss.Names(ship.Pid, ship.Guid)
+                        || UnrecordedDepartures.FindPositive(
+                            UnrecordedDepartures.Entries, vessel.Key, vessel.Value.LaunchGuid)?.UT < loss.UT)
+                        continue;
+                    result.Add(new ChangeClaim
+                    {
+                        Pid = vessel.Key, LaunchGuid = vessel.Value.LaunchGuid, UT = loss.UT,
+                        RecordingId = loss.RecordingId, Kind = ClaimKindLoss,
+                    });
+                    ParsekLog.VerboseRateLimited(RewindVesselHold.Tag,
+                        "piece-loss-claim-" + vessel.Key.ToString(CultureInfo.InvariantCulture),
+                        string.Format(CultureInfo.InvariantCulture,
+                            "Piece of a ship that is lost later: piece pid={0} ship pid={1} rec={2} lossUT={3:F1}",
+                            vessel.Key, ship.Pid, loss.RecordingId, loss.UT));
+                }
+            }
+            return result;
         }
 
         /// <summary>
@@ -1034,6 +1074,6 @@ namespace Parsek
         public bool LaterDamage;
 
         internal ChainClaimedVessel ToClaim() =>
-            new ChainClaimedVessel { Pid = Pid, LaunchGuid = LaunchGuid, FirstClaimUT = FirstClaimUT };
+            new ChainClaimedVessel { Pid = Pid, LaunchGuid = LaunchGuid, FirstClaimUT = FirstClaimUT, RecordingId = RecordingId };
     }
 }

@@ -62,7 +62,7 @@ namespace Parsek
                     return null;
                 stops = null;
             }
-            MoonTurn turned = TurnToMoon(trip, pieces, bodyInfo, out refusal, out reason, stops, keepsEarlyBurn: request.Settings.KeepsEarlyBurns, limits: request.Limits);
+            MoonTurn turned = TurnToMoon(trip, pieces, bodyInfo, out refusal, out reason, stops, keepsEarlyBurn: request.Settings.KeepsEarlyBurns, takesRiders: request.Settings.KeepsEarlyBurns, limits: request.Limits);
             if (turned == null && stops?.Count > 0 && !needsStations)
             {
                 stops = null;
@@ -79,7 +79,7 @@ namespace Parsek
             in LaunchPlanRequest request, out MoonTrip trip, out List<MoonTrip.Piece> pieces, out bool several, out string reason)
         {
             pieces = MoonTripPieces.DrawnPieces(
-                request.MemberWindowByIndex, request.Committed, CollectLoopRiders(request.Committed, request.MemberIndices, request.Tree));
+                request.MemberWindowByIndex, request.Committed, CollectLoopRiders(request));
             bool isRead = MoonTrip.TryRead(pieces, GroundOf(pieces, request.Committed), request.Bodies, out trip, out reason);
             several = isRead && trip.VisitsSeveralMoons && GoesRoundABody(trip.PlanetName, request.Bodies);
             return isRead;
@@ -217,13 +217,13 @@ namespace Parsek
         // ships are aimed whatever the moon does: the planet's end asks for more, or the part at the moon is turned into the orbit
         // of its station (`tilt`), or the way home ends at a station on the turned path (`homeStation`). `endsAt`: the last of
         // several moons, where the way to it is flown longer or shorter (MoonTour.EndsAt). `keepsEarlyBurn`: a flight that cannot be
-        // aimed on the short way to a big burn soon after the moon is aimed after that burn, and one that lets a ship go too near the
-        // moon's edge to be aimed after it takes that one along on its new coast.
+        // aimed on the short way to a big burn soon after the moon is aimed after that burn, and with `takesRiders` one that lets a
+        // ship go too near the moon's edge to be aimed after it takes that one along on its new coast.
         private static MoonTurn TurnToMoon(
             in MoonTrip trip, List<MoonTrip.Piece> pieces, IBodyInfo bodyInfo, out string refusal, out string reason,
             IReadOnlyList<MoonTour.StationStop> stops = null, MoonBends.Ways? aimedWays = null,
             Func<double, double, TrajectoryMath.AxisTurn?> tilt = null, Func<MoonTurn, StationOverhead> homeStation = null, string endsAt = null,
-            bool keepsEarlyBurn = false, SpeedLimits limits = default)
+            bool keepsEarlyBurn = false, bool takesRiders = false, SpeedLimits limits = default)
         {
             var orbits = (IMoonOrbitSource)bodyInfo;
             var geometry = (IStationGeometrySource)bodyInfo;
@@ -274,7 +274,7 @@ namespace Parsek
                     moon?.GravParameter ?? double.NaN, moonSpin, moonReach, out string notAimed, aimedWays ?? default,
                     moon ?? default, tilt, homeStation, limits);
                 turned = aimed ?? turned;
-                for (int with = 0; with < 2 && turned == null && keepsEarlyBurn && !aimedWays.HasValue; with++)
+                for (int with = 0; with < (takesRiders ? 2 : 1) && turned == null && keepsEarlyBurn && !aimedWays.HasValue; with++)
                     turned = MoonTurn.TryBuildAimed(
                         trip, pieces, moonOrbit, planet.Value, moon?.GravParameter ?? double.NaN, moonSpin, moonReach, out _,
                         new MoonBends.Ways { KeepsEarlyBurn = true, TakesRiders = with == 1 }, moon ?? default, limits: limits);

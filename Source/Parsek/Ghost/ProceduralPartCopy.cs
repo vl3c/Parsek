@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -113,6 +114,7 @@ namespace Parsek
                     case ProceduralPartKind.Wing: ShapeWing(copy, partNode); break;
                     case ProceduralPartKind.SidedModel: SwapSidedModel(copy); paint = LoadPaint(copy, partNode); break;
                     case ProceduralPartKind.DecouplerShroud: SizeDecoupler(copy, partNode); break;
+                    case ProceduralPartKind.BoatHull: ShapeHull(copy, partNode); break;
                 }
                 bool shroud = ProceduralPartShape.ShowsShroud(partNode)
                     && TryAttachShroud(copy, partNode, partName, persistentId, required: kind == ProceduralPartKind.DecouplerShroud);
@@ -296,6 +298,53 @@ namespace Parsek
             if (copy.GetComponent("KSPTextureSwitch") == null) Call(wing, "UpdateMaterials");
             Call(wing, "UpdateGeometry", false);
         }
+
+        /// <summary>
+        /// WBIModuleProceduralHull.OnStart and RebuildHull without the colliders, the buoyancy and the drag
+        /// cube, which it renders in flight. RebuildHull itself keeps every error to its own log. The
+        /// texture density follows the prefab's pictures, as live: the hull starts before the modules that
+        /// paint it.
+        /// </summary>
+        private static void ShapeHull(Part copy, ConfigNode partNode)
+        {
+            PartModule hull = Required(copy, ProceduralPartShape.HullModuleName);
+            LoadShapeModules(copy, partNode, ProceduralPartKind.BoatHull, skip: null);
+            if (!(Ask(hull, "FindModelObjects") is bool found) || !found) throw new MissingMemberException("the hull's model objects");
+            Call(hull, "CreateRuntimeMeshes");
+            Call(hull, "ConstrainParameters");
+            var stations = Ask(hull, "GenerateStations") as IList;
+            if (stations == null || stations.Count == 0) throw new MissingMemberException("GenerateStations");
+
+            object lower = null;
+            foreach (string[] piece in HullPieces)
+            {
+                var filter = Get(hull, piece[1]) as MeshFilter;
+                var mesh = Get(hull, piece[2]) as Mesh;
+                if (filter == null || mesh == null) throw new MissingMemberException(piece[1]);
+                object buffers = Ask(hull, piece[0], stations, Ask(hull, "GetTextureTiling", filter));
+                Call(hull, "WriteMesh", mesh, filter.transform, buffers);
+                if (piece == HullPieces[1]) lower = buffers;
+            }
+            if (Get(hull, "roundedBow") is bool rounded && rounded)
+                Call(hull, "SmoothRoundedBowStemNormals", ((ICollection)Get(stations[0], "lowerProfile")).Count);
+            Call(hull, "UpdateIntakeTransform", lower);
+
+            // The modelling helpers the mod never draws: the ghost builder does not ask whether a renderer is on.
+            Call(hull, "DisableReferenceColliders");
+            foreach (Renderer r in copy.GetComponentsInChildren<Renderer>(true))
+                if (!r.enabled) UnityEngine.Object.DestroyImmediate(r);
+            // The module destroys the meshes it still holds with its part, and ghosts share them.
+            foreach (string[] piece in HullPieces) Set(hull, piece[2], null);
+        }
+
+        // The method that makes each piece, the object that wears it and the field that holds its mesh.
+        private static readonly string[][] HullPieces =
+        {
+            new[] { "BuildUpperHull", "upperHullFilter", "upperHullMesh" },
+            new[] { "BuildLowerHull", "lowerHullFilter", "lowerHullMesh" },
+            new[] { "BuildDeck", "deckFilter", "deckMesh" },
+            new[] { "BuildRailings", "railingsFilter", "railingsMesh" },
+        };
 
         /// <summary>ModuleDecouplerScaler.Start without its editor callback: every child of the model takes
         /// the player's diameter. Before the shroud, which the mod leaves out of it.</summary>

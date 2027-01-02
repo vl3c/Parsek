@@ -1147,6 +1147,24 @@ namespace Parsek.Tests
             Assert.True(cut > 1500 && refused > 500, "cut=" + cut + " refused=" + refused);
         }
 
+        /// <summary>The mod limits most of a hull by itself, but by numbers that stock would take from the file too,
+        /// and it asks nobody whether a number is one (Sunk Works Maritime 1.4.4).</summary>
+        [Fact]
+        public void ABoatHull_TakesItsSavedSizesAlone()
+        {
+            const string good = "hullLength = 10|beam = 4|hullDepth = 2|sideFlare = 45|longitudinalSections = 24|roundedBow = True|railingHeight = 0.3";
+            const string bad = "beam = 5000|hullDepth = NaN|bowRake = Infinity|longitudinalSections = 100000|maximumHullLength = 1e9"
+                + "|lengthSegments = 12|roundedBow = 7|sternRailings = |adjustedBuoyancy = 0.5|isEnabled = True";
+            var ship = new ConfigNode("VESSEL");
+            ConfigNode module = ship.AddNode("PART").AddNode("MODULE");
+            module.AddValue("name", RacePayloadLimits.HullModuleName);
+            foreach (string line in (good + "|" + bad).Split('|'))
+                module.AddValue(line.Substring(0, line.IndexOf(" = ", StringComparison.Ordinal)), line.Substring(line.IndexOf(" = ", StringComparison.Ordinal) + 3));
+            Assert.True(RivalFlightLoader.DropBadPlaces(ship));
+            Assert.Equal("name = " + RacePayloadLimits.HullModuleName + "|" + good,
+                string.Join("|", module.values.Cast<ConfigNode.Value>().Select(v => v.name + " = " + v.value)));
+        }
+
         [Fact]
         public void EveryCommittedGhost_PassesTheLimitsOfAnUntrustedOne()
         {

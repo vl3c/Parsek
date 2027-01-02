@@ -33,6 +33,9 @@ namespace Parsek
     /// (<c>deltaTime / 2 &lt; fixedDeltaTime</c> with the warped <c>fixedDeltaTime</c>), so a drill
     /// started then would stop again. The restore gives each drill its clock back to where it stopped
     /// (<see cref="NoteStopped"/>), and stock works the time off in long steps, as after a jump.
+    /// A far watch puts the player's own miner away and loads it again beside ground that is still being
+    /// built, so the same check switches its drills off though nobody touched them
+    /// (<see cref="ArmForFarWatch"/>, todo FAR-WATCH-STOPS-THE-DRILLS).
     /// </summary>
     internal static class SpawnedHarvesterRestore
     {
@@ -76,9 +79,15 @@ namespace Parsek
             internal string VesselName;
             internal List<HarvesterKey> Harvesters;
             /// <summary>Per harvester, the UT up to which it had worked when it was seen off; NaN while it is on.</summary>
-            internal double[] StoppedAt;
+            internal List<double> StoppedAt;
             internal double ArmedAt;
             internal double SettledSince = double.NaN;
+            /// <summary>The player's own ship over a far watch, not a spawn: a drill he stops himself stays off.</summary>
+            internal bool FarWatch;
+            /// <summary>The far watch still runs: its drills are followed, and started again only after it.</summary>
+            internal bool Away;
+            /// <summary>The unloaded ship's saved drills were looked at since it was last loaded.</summary>
+            internal bool SavedDrillsMarked;
         }
 
         private static readonly List<Pending> pending = new List<Pending>();
@@ -190,6 +199,28 @@ namespace Parsek
             return loaded && packed && warping ? now : armedAt;
         }
 
+        /// <summary>Pure: whether the 120 s of <see cref="GiveUpSeconds"/> stand still for the player's ship of a
+        /// far watch: while it is away, and until stock has taken it off rails.</summary>
+        internal static bool FarWatchWaits(bool farWatch, bool away, bool loaded, bool packed)
+        {
+            return farWatch && (away || !loaded || packed);
+        }
+
+        /// <summary>
+        /// Pure: is a drill that is off still one to start again after a far watch. Stopped by its own step
+        /// for want of ground contact: yes. Stopped by its own step for anything else (heat, power, no ore):
+        /// no, unless its ore was looked up at another body, where the focus already was
+        /// (<paramref name="focusAtAnotherBody"/>: stock reads the ore of <c>FlightGlobals.currentMainBody</c>,
+        /// the active vessel's). With no note of its own step (a mod's drill that replaces it): while the ship is away nobody
+        /// but the drill can have stopped it, and afterwards only one that was off already; any other was
+        /// stopped by the player.
+        /// </summary>
+        internal static bool StartsAgainAfterFarWatch(bool stoppedItself, bool noGroundContact,
+            bool focusAtAnotherBody, bool away, bool offAlready)
+        {
+            return stoppedItself ? noGroundContact || focusAtAnotherBody : away || offAlready;
+        }
+
         /// <summary>Stock's <c>BaseConverter.lastUpdateTime</c> (protected, decompiled KSP 1.12.5).</summary>
         private static readonly FieldInfo clockField = AccessTools.Field(typeof(BaseConverter), StockClockKey);
 
@@ -200,12 +231,34 @@ namespace Parsek
 
         private static void NoteStoppedDrills(Vessel v, Pending p)
         {
-            for (int h = 0; h < p.Harvesters.Count; h++)
+            for (int h = p.Harvesters.Count - 1; h >= 0; h--)
             {
                 ModuleResourceHarvester harvester = FindHarvester(v, p.Harvesters[h]);
-                if (harvester != null)
-                    p.StoppedAt[h] = NoteStopped(p.StoppedAt[h], harvester.IsActivated, ReadClock(harvester));
+                if (harvester == null)
+                    continue;
+                if (p.FarWatch && !harvester.IsActivated && !StartsAgainAfterFarWatch(
+                        ConverterOwnSwitch.StandsByItself(harvester), HasNoGroundContact(harvester),
+                        p.Away && FlightGlobals.currentMainBody != v.mainBody, p.Away,
+                        !double.IsNaN(p.StoppedAt[h])))
+                {
+                    ParsekLog.Info(Tag,
+                        string.Format(ic,
+                            "Harvester left off after the far watch: vessel={0} pid={1} part={2} by-itself={3} status='{4}'",
+                            p.VesselName, p.VesselPid, p.Harvesters[h].PartPersistentId,
+                            ConverterOwnSwitch.StandsByItself(harvester), harvester.status));
+                    p.Harvesters.RemoveAt(h);
+                    p.StoppedAt.RemoveAt(h);
+                    continue;
+                }
+                p.StoppedAt[h] = NoteStopped(p.StoppedAt[h], harvester.IsActivated, ReadClock(harvester));
             }
+        }
+
+        /// <summary>The drill's own step stopped it for want of ground contact: stock writes this text to its
+        /// status line first (decompiled KSP 1.12.5, <c>PrepareRecipe</c>, <c>cacheAutoLOC_259789</c>).</summary>
+        private static bool HasNoGroundContact(ModuleResourceHarvester harvester)
+        {
+            return ConverterOwnSwitch.StatusWhenSwitched(harvester) == KSP.Localization.Localizer.Format("#autoLOC_259789");
         }
 
         /// <summary>Runtime: arms a just-spawned vessel whose snapshot had harvesters running.</summary>
@@ -227,12 +280,46 @@ namespace Parsek
                     context ?? "?", Recording.ResolveLocalizedName(v.vesselName), v.persistentId, harvesters.Count));
         }
 
-        private static double[] NoneStopped(int count)
+        private static List<double> NoneStopped(int count)
         {
-            var stoppedAt = new double[count];
+            var stoppedAt = new List<double>(count);
             for (int i = 0; i < count; i++)
-                stoppedAt[i] = double.NaN;
+                stoppedAt.Add(double.NaN);
             return stoppedAt;
+        }
+
+        /// <summary>Runtime, from the far watch before it takes the focus: the drills that run on the player's
+        /// landed ship. They are followed from here on, because the ground goes before the ship is unloaded.</summary>
+        internal static void ArmForFarWatch(Vessel v)
+        {
+            if (v == null || !v.loaded || !v.Landed || v.Splashed || v.parts == null) return;
+            var running = new List<HarvesterKey>();
+            for (int pi = 0; pi < v.parts.Count; pi++)
+            {
+                Part part = v.parts[pi];
+                if (part == null || part.Modules == null) continue;
+                int ordinal = 0;
+                for (int m = 0; m < part.Modules.Count; m++)
+                {
+                    var harvester = part.Modules[m] as ModuleResourceHarvester;
+                    if (harvester == null) continue;
+                    if (harvester.IsActivated)
+                        running.Add(new HarvesterKey { PartIndex = pi, PartPersistentId = part.persistentId, HarvesterOrdinal = ordinal });
+                    ordinal++;
+                }
+            }
+            if (running.Count == 0) return;
+            Arm(v, running, "far watch");
+            Pending armed = pending[pending.Count - 1];
+            armed.FarWatch = true;
+            armed.Away = true;
+        }
+
+        /// <summary>Runtime, when a far watch is over, however it ended.</summary>
+        internal static void FarWatchOver()
+        {
+            for (int i = 0; i < pending.Count; i++)
+                pending[i].Away = false;
         }
 
         /// <summary>Runtime, once per frame in FLIGHT.</summary>
@@ -246,8 +333,17 @@ namespace Parsek
                 Vessel v = FindVessel(p.VesselPid);
                 if (v != null && v.loaded)
                     NoteStoppedDrills(v, p);
-                p.ArmedAt = ArmedAtAfterFrame(p.ArmedAt, now, v != null && v.loaded, v != null && v.packed,
-                    TimeWarp.CurrentRate > 1f);
+                if (p.FarWatch)
+                    MarkDrillsOfUnloadedShip(v, p);
+                p.ArmedAt = FarWatchWaits(p.FarWatch, p.Away, v != null && v.loaded, v != null && v.packed)
+                    ? now
+                    : ArmedAtAfterFrame(p.ArmedAt, now, v != null && v.loaded, v != null && v.packed,
+                        TimeWarp.CurrentRate > 1f);
+                if (p.Away && v != null)
+                {
+                    p.SettledSince = double.NaN;
+                    continue;
+                }
                 Step step = Decide(v != null, v != null && v.loaded, v != null && v.packed,
                     v != null && v.Landed, now, p.ArmedAt, ref p.SettledSince);
                 if (step == Step.Wait) continue;
@@ -392,33 +488,63 @@ namespace Parsek
                             context ?? "?", p.VesselName, p.VesselPid));
                     continue;
                 }
-                var partPids = new List<uint>(saved.protoPartSnapshots.Count);
-                var partModules = new List<List<SavedModule>>(saved.protoPartSnapshots.Count);
-                for (int pi = 0; pi < saved.protoPartSnapshots.Count; pi++)
-                {
-                    ProtoPartSnapshot part = saved.protoPartSnapshots[pi];
-                    partPids.Add(part != null ? part.persistentId : 0u);
-                    var modules = new List<SavedModule>();
-                    if (part != null && part.modules != null)
-                    {
-                        for (int m = 0; m < part.modules.Count; m++)
-                        {
-                            ProtoPartModuleSnapshot module = part.modules[m];
-                            if (module == null) continue;
-                            if (module.moduleValues == null) module.moduleValues = new ConfigNode("MODULE");
-                            modules.Add(new SavedModule { Name = module.moduleName, Values = module.moduleValues });
-                        }
-                    }
-                    partModules.Add(modules);
-                }
                 int marked, alreadyOn, missing;
-                MarkSavedHarvestersActive(partPids, partModules, p.Harvesters, IsHarvesterModuleName,
-                    out marked, out alreadyOn, out missing, p.StoppedAt);
+                MarkSavedVessel(saved, p, out marked, out alreadyOn, out missing);
                 ParsekLog.Info(Tag,
                     string.Format(ic,
                         "Spawned harvester restore saved: context={0} vessel={1} pid={2} marked={3} alreadyOn={4} missing={5}",
                         context ?? "?", p.VesselName, p.VesselPid, marked, alreadyOn, missing));
             }
+        }
+
+        private static void MarkSavedVessel(ProtoVessel saved, Pending p, out int marked, out int alreadyOn, out int missing)
+        {
+            var partPids = new List<uint>(saved.protoPartSnapshots.Count);
+            var partModules = new List<List<SavedModule>>(saved.protoPartSnapshots.Count);
+            for (int pi = 0; pi < saved.protoPartSnapshots.Count; pi++)
+            {
+                ProtoPartSnapshot part = saved.protoPartSnapshots[pi];
+                partPids.Add(part != null ? part.persistentId : 0u);
+                var modules = new List<SavedModule>();
+                if (part != null && part.modules != null)
+                {
+                    for (int m = 0; m < part.modules.Count; m++)
+                    {
+                        ProtoPartModuleSnapshot module = part.modules[m];
+                        if (module == null) continue;
+                        if (module.moduleValues == null) module.moduleValues = new ConfigNode("MODULE");
+                        modules.Add(new SavedModule { Name = module.moduleName, Values = module.moduleValues });
+                    }
+                }
+                partModules.Add(modules);
+            }
+            MarkSavedHarvestersActive(partPids, partModules, p.Harvesters, IsHarvesterModuleName,
+                out marked, out alreadyOn, out missing, p.StoppedAt);
+        }
+
+        /// <summary>
+        /// The player's ship of a far watch, once per time it is unloaded: a drill that lost the ground in the
+        /// frames before the unload is saved off, and stock would move its clock over the whole watch without
+        /// working. It is marked running in the unloaded ship with its clock back at where it stopped, so the
+        /// load works the time away off like that of any drill left running.
+        /// </summary>
+        private static void MarkDrillsOfUnloadedShip(Vessel v, Pending p)
+        {
+            if (v == null || v.loaded)
+            {
+                p.SavedDrillsMarked = false;
+                return;
+            }
+            if (p.SavedDrillsMarked || v.protoVessel == null || v.protoVessel.protoPartSnapshots == null) return;
+            p.SavedDrillsMarked = true;
+            int marked, alreadyOn, missing;
+            MarkSavedVessel(v.protoVessel, p, out marked, out alreadyOn, out missing);
+            for (int h = 0; h < p.StoppedAt.Count; h++)
+                p.StoppedAt[h] = double.NaN;
+            ParsekLog.Info(Tag,
+                string.Format(ic,
+                    "Harvesters of the ship put away for the far watch: vessel={0} pid={1} marked={2} alreadyOn={3} missing={4}",
+                    p.VesselName, p.VesselPid, marked, alreadyOn, missing));
         }
 
         internal static void Clear(string reason)
@@ -472,8 +598,9 @@ namespace Parsek
             }
             ParsekLog.Info(Tag,
                 string.Format(ic,
-                    "Spawned harvester restore: vessel={0} pid={1} restored={2} alreadyOn={3} missing={4} when={5} workedOff={6:F1}s",
-                    p.VesselName, p.VesselPid, restored, alreadyOn, missing, when, owedSeconds));
+                    "{7} harvester restore: vessel={0} pid={1} restored={2} alreadyOn={3} missing={4} when={5} workedOff={6:F1}s",
+                    p.VesselName, p.VesselPid, restored, alreadyOn, missing, when, owedSeconds,
+                    p.FarWatch ? "Far watch" : "Spawned"));
         }
 
         private static ModuleResourceHarvester FindHarvester(Vessel v, HarvesterKey key)

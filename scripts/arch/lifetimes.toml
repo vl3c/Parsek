@@ -141,6 +141,11 @@ default = "process"
 reason = "accessors to KerbalEVA's protected fields, looked up once, and the names of those a KSP build lacks, logged once"
 
 [[type]]
+name = "Parsek.GasScoops"
+default = "process"
+reason = "accessors to the switch of each scoop type, looked up once"
+
+[[type]]
 name = "Parsek.KspTethersRead"
 default = "process"
 reason = "the members of KSP Tethers, looked up once"
@@ -521,6 +526,7 @@ clockRate = "process: the game clock's rate, handed in by the scenario before ev
 normalSpeedSinceUT = "save: when the clock went back to normal speed, for the wait on a ship that is due back; RouteStore.LoadRoutesFrom clears it through ResetCatchUpSessionState"
 lastTickWithoutWaitUT = "save: the last route tick in which no run could wait for its ship; RouteStore.LoadRoutesFrom clears it through ResetCatchUpSessionState"
 returnsSeen = "save: how many returned ships each route has seen; RouteStore.LoadRoutesFrom clears it through ResetCatchUpSessionState"
+keptReadings = "scoped: what one check of a run has read of the more important routes; set at its start and cleared in its finally"
 waitingEnds = "process: scratch of the run queue, cleared at the start of every tick"
 waitingRoutes = "process: scratch of the run queue, cleared at the start of every tick"
 
@@ -885,6 +891,8 @@ name = "Parsek.WarpToTimeController"
 reason = "the save Warp to Time makes before it leaves a flight"
 [type.fields]
 SaveBeforeLeaving = "process: dependency-inversion rule installed once by ClaimedVesselJumpHoldInstaller.Install"
+"<RefusedBeforeLeaving>k__BackingField" = "process: dependency-inversion rule installed once by ClaimedVesselJumpHoldInstaller.Install"
+"<SavedFirstText>k__BackingField" = "process: dependency-inversion rule installed once by ClaimedVesselJumpHoldInstaller.Install"
 
 [[type]]
 name = "Parsek.GhostAudioCensus"
@@ -1437,6 +1445,12 @@ copies = "process: the kept copies under that holder, one per FXMonger.explosion
 frameBlasts = "process: the copies spawned in the current frame, for the FXMonger merge; a spawn in a later frame empties it, as FXMonger.LateUpdate empties its queue"
 
 [[type]]
+name = "Parsek.SpawnCollisionDetector"
+reason = "the spawn place checks; the static below is tagged"
+[type.fields]
+prefabCubesByPartName = "process: prefab drag cubes per part name for a ship's shape, read once per name (prefab drag cubes never change after the game loads)"
+
+[[type]]
 name = "Parsek.GhostPlaybackLogic"
 reason = "the ghost playback rules; only the statics below are tagged, the rest stay in the untagged pin set"
 [type.fields]
@@ -1651,6 +1665,11 @@ default = "scoped"
 reason = "the depth one draw of the mod's site window opened at, closed by the patch's Finalizer"
 
 [[type]]
+name = "Parsek.Patches.KaboomWeldPatch"
+default = "process"
+reason = "the installed mod's property lookups, set once when its patch is applied"
+
+[[type]]
 name = "Parsek.Patches.KonstructionWeldPatch"
 default = "process"
 reason = "the installed mod's property lookups, set once when its patch is applied"
@@ -1824,7 +1843,7 @@ reason = "opened around one ModuleGrappleNode.Grapple call by ClawGrabScopePatch
 [[type]]
 name = "Parsek.JointWeld"
 default = "scoped"
-reason = "opened around one call of Dock Rotate's JointWelder (staticizeJoints, destroy) or of Konstruction's PerformWeld by the DockRotateWeld / KonstructionWeld patches' Prefix, closed by their Finalizer"
+reason = "opened around one call of Dock Rotate's JointWelder (staticizeJoints, destroy) or of Konstruction's or Kaboom!'s PerformWeld by the DockRotateWeld / KonstructionWeld / KaboomWeld patches' Prefix, closed by their Finalizer"
 
 [[type]]
 name = "Parsek.EvaConstructionPickupScope"

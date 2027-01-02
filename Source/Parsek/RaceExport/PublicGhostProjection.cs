@@ -380,6 +380,8 @@ namespace Parsek
             PartPaintRow paint = PartPaint.RowOf(moduleName);
             if (paint != null)
                 return new HashSet<string>(paint.Keys, StringComparer.Ordinal);
+            if (moduleName == SupercavityModule.DrawerModuleName)
+                return new HashSet<string>(SupercavityModule.SavedLookFields, StringComparer.Ordinal);
             if (!ModPartModuleTable.Covers(moduleName))
                 return null;
             var fields = new HashSet<string>(StringComparer.Ordinal);
@@ -407,6 +409,8 @@ namespace Parsek
                         Add(KerBalloonModule.StateFields);
                 }
             }
+            if (moduleName == ModPartModuleTable.SupercavitatorModuleName)
+                Add(SupercavityModule.SavedSizeFields);
             return fields;
         }
 

@@ -723,7 +723,7 @@ namespace Parsek.Tests
                     OrbitSegments = new List<OrbitSegment> { new OrbitSegment() }
                 });
 
-                var controller = MakeWatchModeController(300000);
+                var controller = MakeWatchModeController(60000);
 
                 Assert.False(controller.IsGhostWithinVisualRange(0));
             }
@@ -745,7 +745,7 @@ namespace Parsek.Tests
                     OrbitSegments = new List<OrbitSegment> { new OrbitSegment() }
                 });
 
-                var controller = MakeWatchModeController(100000);
+                var controller = MakeWatchModeController(40000);
 
                 Assert.True(controller.IsGhostWithinVisualRange(0));
             }

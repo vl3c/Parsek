@@ -318,8 +318,8 @@ values = ["rewind-to-launch", "rewind-to-launch-repeat", "fast-forward", "rewind
 # (`Escrow_CompetingRouteSeesReservation_Holds`) calls `RouteStore.ReserveCargo` by hand
 # for a synthetic route A, evaluates `env.OriginHasCargo` by hand for a synthetic route B,
 # and adds neither route to the store nor ticks either: it proves the GATE and the M6
-# hold TOKEN. H60 drives the ORCHESTRATOR - both routes stored at `DispatchPriority` 0 and
-# 1 (so `CompareRoutesForTick` fixes the order), the reservation produced by a real
+# hold TOKEN. H60 drives the ORCHESTRATOR - both routes stored at one
+# priority (their docks never tie), the reservation produced by a real
 # `ReserveCycleEscrow` at a real MULTI-STOP dispatch and held across a real
 # dispatch-to-window gap, the block landing on the competitor's OWN crossing - and it
 # measures the reserve/release PRE-IMAGE identity on both sides of the holder's window

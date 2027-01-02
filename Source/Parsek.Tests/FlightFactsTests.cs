@@ -305,7 +305,7 @@ namespace Parsek.Tests
         public void AnOrbitFlownWithTheEngineOnIsReadFromThePlaces()
         {
             // Once round in 31 minutes at 80 km, as the ground sees it.
-            FlightBody kerbin = FlightFactsBodies.Of("Kerbin").Value;
+            FlightBody kerbin = FlightFactsBodies.Of("Kerbin");
             double period = 2 * Math.PI * Math.Sqrt(Math.Pow(680000, 3) / kerbin.GravParameter), east = 360 / period - 360 / kerbin.RotationSeconds;
             Func<double, double?> orbit = share => Value("fastest-to-orbit", FlightMaker.Ship(MovingInSpace(east * share)));
             Assert.NotNull(orbit(1));
@@ -350,14 +350,14 @@ namespace Parsek.Tests
         {
             // 3200 m/s is what a saved velocity could say.
             FlightMaker ship = Up().Orbit(600, 80000, 200000);
-            double mu = FlightFactsBodies.Of("Kerbin").Value.GravParameter;
+            double mu = FlightFactsBodies.Of("Kerbin").GravParameter;
             Near(Math.Sqrt(mu * (2 / 680000.0 - 1 / 740000.0)), Value("fastest-ship", FlightMaker.Ship(ship)), 0.5);
         }
 
         [Fact]
         public void TheDistanceFromTheSunAtItsTurningPoints()
         {
-            FlightBody sun = FlightFactsBodies.Of("Sun").Value;
+            FlightBody sun = FlightFactsBodies.Of("Sun");
             FlightMaker ship = new FlightMaker("a").At("Sun", 0, 0, 1e10).Orbit(1e8, 5e9, 9e9);
             List<ShipFacts> ships = FlightMaker.Ship(ship);
             Near(9e9 + sun.Radius, Value("farthest-from-sun", ships), 1e5);

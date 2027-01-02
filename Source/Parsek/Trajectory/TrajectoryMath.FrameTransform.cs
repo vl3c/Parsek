@@ -118,6 +118,15 @@ namespace Parsek
             }
 
             /// <summary>
+            /// The world attitude of a ship fixed to a body, by its attitude over the body's axes, once the
+            /// real body has turned this far east from <paramref name="bodyRotationNow"/>. Pure.
+            /// </summary>
+            internal static Quaternion AttitudeOnTurnedBody(
+                Quaternion bodyRotationNow, Quaternion srfRel, double turnDegrees)
+                => PureMultiply(bodyRotationNow,
+                    PureMultiply(PureAngleAxis((float)(-turnDegrees % 360.0), Vector3.up), srfRel));
+
+            /// <summary>
             /// Lifts body-fixed <c>(lat, lon, alt)</c> at <paramref name="recordedUT"/>
             /// to inertial-longitude <c>(lat, inertialLon, alt)</c>. Inertial
             /// longitude is wrapped to <c>(-180, 180]</c>. Null body or

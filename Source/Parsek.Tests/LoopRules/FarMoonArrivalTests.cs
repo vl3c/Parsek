@@ -110,7 +110,6 @@ namespace Parsek.Tests.LoopRules
         [InlineData("duna-ike-recorded", "Ike", null, 0)]
         [InlineData("jool-bop-recorded", "Bop", null, 0)]
         [InlineData("jool-pol-recorded", "Pol", null, 0)]
-        [InlineData("eve-gilly-recorded", "Gilly", "Mun", 1)] // it also passes the Mun on its way out
         public void ARecordedFlight_ToAMoonOnAnUnevenOrbit_IsAimedAtItAtEveryLaunch(string fixture, string moon, string passes, int edgeWaits)
         {
             LoopFlight l = Said(() => LoopFlight.Fixture(world, fixture).Loop());

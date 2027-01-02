@@ -32,6 +32,8 @@ namespace Parsek
     internal static class ParachuteProtoModuleRead
     {
         internal const string StockParachuteModuleName = "ModuleParachute";
+        /// <summary>WildBlueCore's steerable chute: a stock parachute by another name, with its saved state.</summary>
+        internal const string ParafoilModuleName = "ModuleParafoil";
         internal const string StockEvaChuteModuleName = "ModuleEvaChute";
         internal const string RealChuteModuleName = RealChuteNode.ModuleName;
         internal const string RealChuteCanopyNodeName = RealChuteNode.CanopyNodeName;
@@ -72,6 +74,7 @@ namespace Parsek
         internal static bool IsChuteModuleName(string moduleName)
         {
             return string.Equals(moduleName, StockParachuteModuleName, StringComparison.Ordinal)
+                || string.Equals(moduleName, ParafoilModuleName, StringComparison.Ordinal)
                 || string.Equals(moduleName, StockEvaChuteModuleName, StringComparison.Ordinal)
                 || IsCanopyModuleName(moduleName);
         }

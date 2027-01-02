@@ -45,9 +45,9 @@ namespace Parsek.Tests
                 Playable = true, TerrainHeightAtEnd = double.NaN, ChainId = chain, ChainIndex = index, ChainBranch = branch,
             };
 
-        private static TrajectoryPoint At(double ut, double altitude) => new TrajectoryPoint
+        private static TrajectoryPoint At(double ut, double altitude, string body = "Kerbin") => new TrajectoryPoint
         {
-            ut = ut, bodyName = "Kerbin", latitude = 1, longitude = 2, altitude = altitude, rotation = new Quaternion(0f, 0f, 0f, 1f),
+            ut = ut, bodyName = body, latitude = 1, longitude = 2, altitude = altitude, rotation = new Quaternion(0f, 0f, 0f, 1f),
             recordedGroundClearance = double.NaN,
         };
 
@@ -65,7 +65,10 @@ namespace Parsek.Tests
             header.GoesOnUT = goesOnUT;
             header.TerminalStateValue = end;
             var flight = new RivalFlight(header);
-            var points = new List<TrajectoryPoint> { At(100, onGround ? 70 : 90000), At(lastSampleUT, onGround ? 70 : 95000) };
+            var points = new List<TrajectoryPoint> 
+            {
+                At(100, onGround ? 70 : 90000, orbit?.bodyName ?? "Kerbin"), At(lastSampleUT, onGround ? 70 : 95000, orbit?.bodyName ?? "Kerbin"),
+            };
             var sections = new List<TrackSection>();
             if (onGround)
                 sections.Add(new TrackSection
@@ -216,6 +219,27 @@ namespace Parsek.Tests
             double edge = RivalLeftover.LeavesBodyUT(open, kerbin.Rotation.GravParameter, kerbin.SphereOfInfluence);
             Assert.InRange(edge, 1000, 1e7);
             Assert.Equal(edge, flight.EndUT, 3);
+        }
+
+        /// <summary>A ship that leaves the Sun stays on its path, as its owner sees it (main's ESCAPE-END-SHIP-NOT-SHOWN-WHILE-IT-WAITS).
+        /// One that leaves a planet, and one whose closed orbit comes down, have no orbit to stay on.</summary>
+        [Theory]
+        [InlineData("Sun", 3.0, 0.2, true)]
+        [InlineData("Sun", 0.5, 0.2, false)]
+        // Inbound, past the Sun's air; then into it.
+        [InlineData("Sun", 3.0, -0.2, true)]
+        [InlineData("Sun", 3.0, -2000.0, false, 1e6)]
+        [InlineData("Kerbin", 3.0, 0.2, false, 1e6)]
+        public void AShipThatLeavesTheSun_StaysOnItsPath(string body, double eccentricity, double meanAnomaly, bool drawn, double periapsis = 2e9)
+        {
+            OrbitSegment orbit = Orbit(0);
+            orbit.bodyName = body;
+            orbit.eccentricity = eccentricity;
+            orbit.semiMajorAxis = periapsis / (1.0 - eccentricity);
+            orbit.meanAnomalyAtEpoch = meanAnomaly;
+            RivalFlight flight = Piece(5e7, orbit, end: TerminalState.SubOrbital);
+            Assert.Equal(drawn ? 5e7 : Ends, flight.EndUT);
+            Assert.Equal(drawn ? RivalMapKind.Orbit : RivalMapKind.None, OnMap(flight, 1e6).PlaceKind);
         }
 
         [Fact]

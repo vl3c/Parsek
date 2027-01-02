@@ -10,4 +10,4 @@
 
 Checked before a flight: every `Race*LaneLogTests` matches its lane's patterns against what the game's own code writes.
 
-Owed: GUI-4 (pictures), RACE-9, RACE-10, RACE-14.
+Flown 2027-01-02 on 4a2bd9eb75, all PASS: GUI-4-census-missions-docked (`2027-01-02_0734`, 37 pictures of the window, looked through against the owner's rulings), RACE-9-sc-batch (`_0738`, 21 of 22 passed, 1 skipped as pinned), RACE-10-flight-batch (`_0740`, 54 passed), RACE-14-scoring-marks (`_0744`). Nothing owed.

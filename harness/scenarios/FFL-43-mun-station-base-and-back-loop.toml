@@ -33,13 +33,14 @@ id = "FFL-43-mun-station-base-and-back-loop"
 # where it was recorded because the ground is. So the dock there is proven by the plan, by the watch that goes with the
 # ship onto it, and by the dock at Station M afterwards, which stands on the same launch time.
 #
-# TWO WATCHES A LAUNCH. Over the landing Station M is 78 to 93 km away: the owner's case of 2027-01-01 (todo
+# TWO WATCHES A LAUNCH. Over the landing Station M is 31 to 93 km away: the owner's case of 2027-01-01 (todo
 # WATCH-LANDED-GHOST-FAR-FROM-SHIP), a ship on the ground watched from a station in orbit. On launch 0 the watch starts near,
-# 21 km up, with its horizon at the ship and not at the station. Under 10 km over the ground the far watch takes over for the
-# ground round the ship, and keeps it over the landing and the dock. On launch 1 it starts 11 km up, which is 6.6 km over the
-# ground there, so the far watch takes over at once. The lane ends it before the undock: there the camera stays with
+# 31 km from the station and 21 km up, with its horizon at the ship and not at the station. The far watch takes over on the
+# way down, for the ground round the ship under 10 km over it or at 50 km, whichever comes first (the owner's range of
+# 2027-01-01), and keeps it over the landing and the dock. On launch 1 the ship is 66 km away, so the far watch starts at once.
+# The lane ends it before the undock: there the camera stays with
 # the base (the ship leaves under a new launch id and the base keeps the docked pair's). A far watch starts on the ship 3 s
-# after its lift-off, 213 to 255 km away. (Until 2027-01-01 the landing was a near watch, which became a far one at 190 km.)
+# after its lift-off, 213 to 255 km away.
 #
 # WHAT IT PROVES:
 #   1. The launch is planned from station to station by the ground, off and back to the one real station, with the base met
@@ -48,7 +49,7 @@ id = "FFL-43-mun-station-base-and-back-loop"
 #      `icon-teleport`, `line-blink` or `loop-seam-teleport` (allowedAnomalies is empty), at launch 1 in the flight view,
 #      within 100 m of the station on `[GhostNearVessel]`.
 #   3. On both launches a watch goes with it over the landing and the dock at the base onto the docked pair, near until the
-#      far watch takes it for the ground, and a far watch with its climb away from there, from recording to recording, with no
+#      far watch takes it on launch 0, and a far watch with its climb away from there, from recording to recording, with no
 #      camera jump. A ship drawn off its place there is such a jump. The picture is level with the ship's horizon in both.
 #   4. On both launches it docks at the same real Station M, under 100 m, and on launch 0 leaves it again.
 # A RED MEANS: at a change of recording by the base, the ship is not drawn through its dock; at `dock reached`, the launch
@@ -145,7 +146,7 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+80}", maxRate = "10" }, expect = "OK", budget = 120 },
   # Launch 1: beside the ship over the landing and the dock at the base, then from its lift-off into the low orbit.
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+1200}", maxRate = "1000" }, expect = "OK", budget = 300 },
-  { cmd = "EnterWatchMode", args = { tree = "003b233ad82b0aa129eed3b76f57e130" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "start", tree = "003b233ad82b0aa129eed3b76f57e130", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+1485}", maxRate = "10" }, expect = "OK", budget = 300 },
   { cmd = "MissionMark", args = { label = "ffl43-at-base1" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+2000}", maxRate = "100" }, expect = "OK", budget = 300 },
@@ -197,9 +198,7 @@ required = [
   "Watch camera horizon is the ghost's, not the ship's: rec=#[0-9]+ turnDeg=",
   "Watch camera horizon check: rec=#[0-9]+ level=True leanDeg=[0-9.]+ mode=[A-Za-z]+ farWatch=False",
   "Watch camera horizon check: rec=#[0-9]+ level=True leanDeg=[0-9.]+ mode=[A-Za-z]+ farWatch=True",
-  "ghost low over the ground distToShipKm=[0-9.]+ heightM=",
-  "(?s)MISSIONMARK label=ffl43-off0 (?:(?!MISSIONMARK label=ffl43-at-base0 ).)*?\\[FarWatch\\] takeover requested rec=#3 id=[0-9a-f]+ distToShipKm=[0-9.]+ for=ground",
-  "(?s)MISSIONMARK label=ffl43-off1 (?:(?!MISSIONMARK label=ffl43-at-base1 ).)*?\\[FarWatch\\] takeover requested rec=#3 id=[0-9a-f]+ distToShipKm=[0-9.]+ for=ground",
+  "(?s)MISSIONMARK label=ffl43-off0 (?:(?!MISSIONMARK label=ffl43-at-base0 ).)*?\\[FarWatch\\] takeover requested rec=#3 id=[0-9a-f]+ distToShipKm=(?:4[0-9]|5[01])\\.[0-9]",
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
   "Map orbit reseed forced by a head at the start of its next conic: ",
   # LAUNCH 0: off the station, the landing and the dock at the base on the watched ship, the climb from there, the dock at

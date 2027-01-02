@@ -61,6 +61,45 @@ namespace Parsek.Tests
             Assert.Equal(EvaMotion.Run, Resolve("Run (FPS)", new EvaMotionReading { inputForward = 1f }));
         }
 
+        // The states G3 Magnet Boots adds: a kerbal on a ship's hull.
+        [Fact]
+        public void OnAHullHeStandsWalksAndJumpsAsOnTheGround()
+        {
+            // In orbit the ship's surface speed is no walk of his.
+            var orbit = new EvaMotionReading { horizontalSpeed = 2200.0 };
+            Assert.Equal(EvaMotion.Idle, Resolve("Idle (On Hull)", orbit));
+            Assert.Equal(EvaMotion.JumpStill, Resolve("Jumping (On Hull)", orbit));
+            orbit.walkSpeed = 0.8f;
+            Assert.Equal(EvaMotion.JumpForward, Resolve("Jumping (On Hull)", orbit));
+
+            Assert.True(EvaMotionRules.FollowsInput("Walk (On Hull)"));
+            Assert.Equal(EvaMotion.WalkForward, Resolve("Walk (On Hull)", new EvaMotionReading { inputForward = 1f }));
+            Assert.Equal(EvaMotion.WalkBack, Resolve("Walk (On Hull)", new EvaMotionReading { inputForward = -1f }));
+            Assert.Equal(EvaMotion.StrafeLeft, Resolve("Walk (On Hull)", new EvaMotionReading { inputRight = -1f }));
+        }
+
+        [Theory]
+        [InlineData(false, (int)EvaMotion.Float, (int)EvaMotion.WeldSuspended)]
+        [InlineData(true, (int)EvaMotion.TurnRight, (int)EvaMotion.Weld)]
+        public void WeldingInOrbitStandsOnAHullAndFloatsElsewhere(bool hull, int turn, int weld)
+        {
+            bool on = false;
+            EvaMotion At(string state)
+            {
+                on = EvaMotionRules.IsOnHull(state, on);
+                return Resolve(state, new EvaMotionReading { onHull = on, headingDelta = 1f });
+            }
+
+            At(hull ? "Idle (On Hull)" : "Idle (Floating)");
+            At("Entering construction mode");
+            At(hull ? "Walk (On Hull)" : "Idle (Floating)");
+            Assert.Equal((EvaMotion)turn, At("Weld Turn to face Part"));
+            Assert.Equal((EvaMotion)weld, At("Welding part"));
+            // Letting go ends it.
+            At("Idle (Floating)");
+            Assert.Equal(EvaMotion.WeldSuspended, At("Welding part"));
+        }
+
         [Fact]
         public void GettingUpHangsOnTheGroundAndOnTheSideHeLiesOn()
         {

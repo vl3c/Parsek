@@ -367,10 +367,18 @@ namespace Parsek
             // Create a new recorder and start recording with isPromotion
             recorder = new FlightRecorder();
             recorder.ActiveTree = activeTree;
+            FarWatchRunCarry carry = farWatchRunCarry;
+            farWatchRunCarry = null;
+            bool runProofBack = carry != null && carry.Restore(promotedRec, newVessel.persistentId,
+                FlightRecorder.ReadPartPersistentIds(newVessel), out recorder.HarvestWindowToGoOnWith);
+            if (runProofBack)
+                recorder.HarvestStartAfterFarWatch = carry;
             recorder.StartRecording(isPromotion: true);
 
             if (!recorder.IsRecording)
             {
+                if (runProofBack && carry.GivesTheProofBack)
+                    RouteProofCapture.VoidRunManifestForBackgroundTransition(activeTree, backgroundRecordingId);
                 ParsekLog.Warn("Flight", $"PromoteRecordingFromBackground: StartRecording failed for pid={newVessel.persistentId}");
                 recorder = null;
                 activeTree.ActiveRecordingId = null;

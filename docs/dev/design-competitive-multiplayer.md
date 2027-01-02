@@ -2662,7 +2662,8 @@ Rival ghosts play at the game dates they were recorded, against the local player
     ground where it stands, one that waits in space at that place, and nothing in a gap. All of it, samples, orbits, events and the map, goes through one turn. Each looped ship keeps its one map vessel from launch to launch; at most 300 of a player are drawn.
 - **From one recording to the next** a rival's ship is drawn without a gap, as the player's own ghosts are
   (`RivalSeams`): where a flight was cut the next piece takes over the ghost, and at a dock, an undock or an EVA the ending
-  ghost is drawn on until the next ones are built. Left: a pause of more than half a second that nobody recorded.
+  ghost is drawn on until the next ones are built. Through a longer time that nobody recorded it stays on its orbit, or
+  where it stands on the ground (`RivalPauses`). A ship that leaves the Sun stays on its open path too, as the own one does.
 - **As the player's own ghosts are drawn,** a rival's ship that breaks up piece by piece loses only the parts it really lost at
   each step (`RivalBreakups`), goes on without a jump where its samples end and its orbit begins (`IOrbitsJoinPoints`), and
   lands on the ground of this PC, also with another terrain detail (`RivalGroundLift`).

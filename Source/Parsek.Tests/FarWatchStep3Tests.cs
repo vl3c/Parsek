@@ -423,10 +423,10 @@ namespace Parsek.Tests
     public class FarWatchDecisionsTests
     {
         [Fact]
-        public void Takeover_At190Km_AnyBodyWhileIdle()
+        public void Takeover_At50Km_AnyBodyWhileIdle()
         {
-            Assert.True(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Idle, 190000.0));
-            Assert.False(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Idle, 189999.0));
+            Assert.True(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Idle, 50000.0));
+            Assert.False(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Idle, 49999.0));
             Assert.False(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Following, 400000.0));
             Assert.False(FarWatchDecisions.ShouldTakeOver(false, FarWatchState.Idle, 400000.0));
             Assert.False(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Idle, double.NaN));
@@ -439,10 +439,10 @@ namespace Parsek.Tests
         {
             Assert.False(FarWatchDecisions.AsksForTakeover(double.MaxValue, true));
             Assert.True(FarWatchDecisions.AsksForTakeover(double.MaxValue, false));
-            Assert.True(FarWatchDecisions.AsksForTakeover(190000.0, false));
+            Assert.True(FarWatchDecisions.AsksForTakeover(50000.0, false));
             // The render distance alone can be unread while the ship's is a real, far one.
             Assert.True(FarWatchDecisions.AsksForTakeover(12e6, true));
-            Assert.False(FarWatchDecisions.AsksForTakeover(189999.0, false));
+            Assert.False(FarWatchDecisions.AsksForTakeover(49999.0, false));
             Assert.False(FarWatchDecisions.AsksForTakeover(double.NaN, false));
         }
 
@@ -467,15 +467,15 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void HandBack_Under150Km_NeverForAnotherBody()
+        public void HandBack_Under30Km_NeverForAnotherBody()
         {
-            Assert.True(FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, true, 149999.0));
-            Assert.False(FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, true, 150000.0));
+            Assert.True(FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, true, 29999.0));
+            Assert.False(FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, true, 30000.0));
             Assert.False(FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, false, 1000.0));
             Assert.False(FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Spawning, true, 1000.0));
-            // The 40 km slack between takeover and hand-back: no flip-flop inside it.
-            Assert.False(FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, true, 170000.0));
-            Assert.False(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Idle, 170000.0));
+            // The 20 km slack between takeover and hand-back: no flip-flop inside it.
+            Assert.False(FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, true, 40000.0));
+            Assert.False(FarWatchDecisions.ShouldTakeOver(true, FarWatchState.Idle, 40000.0));
         }
 
         [Fact]
@@ -495,7 +495,7 @@ namespace Parsek.Tests
         [Fact]
         public void WatchRequest_Table()
         {
-            Assert.Equal(FarWatchWatchRequest.NearWatch, W(FarWatchState.Idle, 100000.0, startAllowed: false));
+            Assert.Equal(FarWatchWatchRequest.NearWatch, W(FarWatchState.Idle, 49999.0, startAllowed: false));
             Assert.Equal(FarWatchWatchRequest.FarWatchDirect, W(FarWatchState.Idle, 500000.0));
             Assert.Equal(FarWatchWatchRequest.RefusedUnsafe, W(FarWatchState.Idle, 500000.0, startAllowed: false));
             // Step 4: a ghost at another body is a far start at any distance, near or far.
@@ -506,11 +506,13 @@ namespace Parsek.Tests
             Assert.Equal(FarWatchWatchRequest.NearWatch, W(FarWatchState.Idle, 500000.0, resolvable: false));
             Assert.Equal(FarWatchWatchRequest.NearWatch, W(FarWatchState.Idle, double.NaN));
             Assert.Equal(FarWatchWatchRequest.NearWatch, W(FarWatchState.Idle, double.NaN, sameBody: false));
-            Assert.Equal(FarWatchWatchRequest.HandBackThenNearWatch, W(FarWatchState.Following, 100000.0, startAllowed: false));
+            Assert.Equal(FarWatchWatchRequest.HandBackThenNearWatch, W(FarWatchState.Following, 29999.0, startAllowed: false));
+            // Between the two distances the far watch goes on, as it would for the ghost it follows.
+            Assert.Equal(FarWatchWatchRequest.FollowInFarWatch, W(FarWatchState.Following, 30000.0));
             Assert.Equal(FarWatchWatchRequest.FollowInFarWatch, W(FarWatchState.Following, 900000.0, startAllowed: false));
             // During a far watch a ghost at another body is a follow switch, never a hand-back.
             Assert.Equal(FarWatchWatchRequest.FollowInFarWatch, W(FarWatchState.Following, 900000.0, sameBody: false));
-            Assert.Equal(FarWatchWatchRequest.FollowInFarWatch, W(FarWatchState.Following, 100000.0, sameBody: false));
+            Assert.Equal(FarWatchWatchRequest.FollowInFarWatch, W(FarWatchState.Following, 10000.0, sameBody: false));
             Assert.Equal(FarWatchWatchRequest.RefusedNoReading, W(FarWatchState.Following, 900000.0, resolvable: false));
             Assert.Equal(FarWatchWatchRequest.RefusedNoReading, W(FarWatchState.Following, double.NaN));
             // W on the watched ghost is today's toggle off, in every state.
@@ -520,7 +522,7 @@ namespace Parsek.Tests
 
         // catches: a W during the far watch's transitions (Spawning, HandoverOut, HandoverBack,
         // Teardown, Aborted) or in a hold watch reaching the follow switch, which enters watch
-        // mode with the 300 km guard skipped and parks the camera on a far ghost while the drone
+        // mode with the distance guard skipped and parks the camera on a far ghost while the drone
         // is not following it.
         [Theory]
         [InlineData((int)FarWatchState.Spawning)]
@@ -543,7 +545,7 @@ namespace Parsek.Tests
         public void WatchRequest_HoldWatch_RefusesTheFollowSwitch_KeepsTheHandBack()
         {
             Assert.Equal(FarWatchWatchRequest.RefusedHoldWatch, W(FarWatchState.Following, 900000.0, followingGhost: false));
-            Assert.Equal(FarWatchWatchRequest.HandBackThenNearWatch, W(FarWatchState.Following, 100000.0, followingGhost: false));
+            Assert.Equal(FarWatchWatchRequest.HandBackThenNearWatch, W(FarWatchState.Following, 49999.0, followingGhost: false));
             Assert.Equal(FarWatchShipSafety.StopWatchingFirstHoverText,
                 FarWatchDecisions.WatchRequestHover(FarWatchWatchRequest.RefusedHoldWatch, null));
         }
@@ -603,11 +605,11 @@ namespace Parsek.Tests
                 FarWatchDecisions.ForcedReturnMessage(FarWatchReturnCause.ManeuverNode, "Ship"));
             Assert.Equal("Back to your ship: an alarm for it is coming up",
                 FarWatchDecisions.ForcedReturnMessage(FarWatchReturnCause.Alarm, null));
-            Assert.Equal("Watch ended at 200 km: Not in atmosphere",
+            Assert.Equal("Watch ended at 50 km: Not in atmosphere",
                 FarWatchDecisions.SnapBackMessage("Not in atmosphere"));
             // No reason (a refusal with no player-facing sentence): the event alone, never the
             // ship-orbit sentence.
-            Assert.Equal("Watch ended at 200 km", FarWatchDecisions.SnapBackMessage(null));
+            Assert.Equal("Watch ended at 50 km", FarWatchDecisions.SnapBackMessage(null));
         }
 
         [Fact]

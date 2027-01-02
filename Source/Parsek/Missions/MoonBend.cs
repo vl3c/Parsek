@@ -136,6 +136,9 @@ namespace Parsek
             out Aim aim, MoonLaunch.Way way = default, TrajectoryMath.AxisTurn? tilt = null, TrajectoryMath.AxisTurn? planetTilt = null, Aim? carrier = null)
         {
             aim = default;
+            // One that could not be drawn is no launch.
+            if (way.ExtraSeconds != 0.0 && !(HoldUT > AimedFromUT && ChangesAtUT(way.ExtraSeconds) < EndUT))
+                return false;
             Vector3d edgePosition = tilt?.Rotate(this.edgePosition) ?? this.edgePosition;
             Vector3d edgeVelocity = tilt?.Rotate(this.edgeVelocity) ?? this.edgeVelocity;
             Vector3d jointPosition = Turn(planetTilt?.Rotate(this.jointPosition) ?? this.jointPosition, way.PlanetSideTurn);

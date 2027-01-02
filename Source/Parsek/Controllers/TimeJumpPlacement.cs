@@ -106,6 +106,9 @@ namespace Parsek
         public Vector3d Offset;
         public double HalfExtent;
         public string Name;
+        /// <summary>Its parts as they will stand, about the spawning ship and in world axes
+        /// (<see cref="SpawnRoomCheck"/>); null when not known.</summary>
+        public List<ShapeBox> Boxes;
     }
 
     /// <summary>Outcome of <see cref="TimeJumpPlacement.ComputeSpawnRoomSlide"/>.</summary>
@@ -412,12 +415,12 @@ namespace Parsek
         /// <summary>
         /// Spawn room (design 4.4, used by Step 2): the smallest along-track shift that
         /// clears every overlap <paramref name="overlapsAtShift"/> reports, in 1 m steps up to
-        /// <see cref="SlideCapMeters"/>, then <see cref="SlideMarginMeters"/> more. The shift
+        /// <see cref="SlideCapMeters"/>, then <paramref name="marginMeters"/> more. The shift
         /// runs away from the reference along the group's along-track offset, or behind the
         /// reference when that offset is zero. No overlap at zero shift returns 0.
         /// </summary>
         internal static SlideResult ComputeSpawnRoomSlide(
-            double alongTrackOffset, Func<double, bool> overlapsAtShift)
+            double alongTrackOffset, Func<double, bool> overlapsAtShift, double marginMeters = SlideMarginMeters)
         {
             if (overlapsAtShift == null)
                 return new SlideResult { Cleared = true, ShiftMeters = 0.0, StepsTried = 0 };
@@ -430,7 +433,7 @@ namespace Parsek
                     continue;
                 if (k == 0)
                     return new SlideResult { Cleared = true, ShiftMeters = 0.0, StepsTried = 1 };
-                double withMargin = direction * (k * SlideStepMeters + SlideMarginMeters);
+                double withMargin = direction * (k * SlideStepMeters + marginMeters);
                 // The margin must not land in a second overlap; fall back to the bare clear.
                 double chosen = overlapsAtShift(withMargin) ? shift : withMargin;
                 return new SlideResult { Cleared = true, ShiftMeters = chosen, StepsTried = k + 1 };
@@ -455,7 +458,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Spawn-room predicate (design 4.4): whether any group member, slid
+        /// Spawn-room predicate (design 4.4) where the parts of a ship are not known: whether any group member, slid
         /// <paramref name="alongTrackShift"/> metres along track, overlaps the reference's
         /// spawn box at the local origin. The test is the spawn collision guard's own
         /// <see cref="SpawnCollisionDetector.BoundsOverlap"/> with the guard's padding, on
@@ -481,21 +484,6 @@ namespace Parsek
                 }
             }
             return false;
-        }
-
-        /// <summary>
-        /// Spawn room for a Ready move (design 4.4): the smallest along-track slide of the
-        /// whole group, away from the reference along <paramref name="alongTrackOffset"/>
-        /// (the player's own along-track offset; behind the reference when it is zero), that
-        /// clears every member from the spawn box, plus the margin. Not cleared within
-        /// <see cref="SlideCapMeters"/> means the spot is taken.
-        /// </summary>
-        internal static SlideResult ComputeReadySpawnRoomSlide(
-            double spawnHalfExtent, IList<SpawnRoomMember> members, double alongTrackOffset,
-            float padding)
-        {
-            return ComputeSpawnRoomSlide(alongTrackOffset,
-                shift => OverlapsSpawnAtShift(spawnHalfExtent, members, shift, padding, out _));
         }
 
         /// <summary>The same relative state slid <paramref name="alongTrackShift"/> metres
@@ -646,7 +634,7 @@ namespace Parsek
         /// <summary>The spawn-room line, logged once at the click (design 4.4).</summary>
         internal static string FormatSpawnRoomLine(
             string recordingId, SlideResult slide, int members, double spawnHalfExtent,
-            float padding, string firstOverlap)
+            float padding, string firstOverlap, int stationParts = 0)
         {
             return "Placement spawn room: ref=" + (recordingId ?? "(null)")
                 + " slide=" + slide.ShiftMeters.ToString("F1", IC) + "m"
@@ -655,7 +643,8 @@ namespace Parsek
                 + " members=" + members.ToString(IC)
                 + " spawnHalfExtent=" + FormatMeters(spawnHalfExtent) + "m"
                 + " padding=" + padding.ToString("F1", IC) + "m"
-                + " firstOverlap=" + (firstOverlap ?? "none");
+                + " firstOverlap=" + (firstOverlap ?? "none")
+                + (stationParts > 0 ? " by=parts stationParts=" + stationParts.ToString(IC) : " by=cube");
         }
 
         /// <summary>

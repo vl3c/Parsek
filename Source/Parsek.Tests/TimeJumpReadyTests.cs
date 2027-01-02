@@ -335,7 +335,7 @@ namespace Parsek.Tests
             List<SpawnRoomMember> g = Group(-140.0, -124.0);
             Assert.False(TimeJumpPlacement.OverlapsSpawnAtShift(1.5, g, 0.0, 5f, out string first));
             Assert.Null(first);
-            SlideResult s = TimeJumpPlacement.ComputeReadySpawnRoomSlide(1.5, g, -140.0, 5f);
+            SlideResult s = SpawnRoomByPartsTests.CubeSlide(1.5, g, -140.0, 5f);
             Assert.True(s.Cleared);
             Assert.Equal(0.0, s.ShiftMeters);
             Assert.Equal(1, s.StepsTried);
@@ -352,7 +352,7 @@ namespace Parsek.Tests
             List<SpawnRoomMember> alone = Group(-6.0);
             Assert.True(TimeJumpPlacement.OverlapsSpawnAtShift(1.5, alone, 0.0, 5f, out string first));
             Assert.Equal("M0", first);
-            SlideResult s = TimeJumpPlacement.ComputeReadySpawnRoomSlide(1.5, alone, -6.0, 5f);
+            SlideResult s = SpawnRoomByPartsTests.CubeSlide(1.5, alone, -6.0, 5f);
             Assert.True(s.Cleared);
             Assert.Equal(-(14.0 + TimeJumpPlacement.SlideMarginMeters), s.ShiftMeters);
             Assert.False(TimeJumpPlacement.OverlapsSpawnAtShift(1.5, alone, s.ShiftMeters, 5f, out _));
@@ -360,7 +360,7 @@ namespace Parsek.Tests
             // A second member 16 m ahead of the player (inside the box on the far side) holds
             // the slide until it is clear too; the group moves together.
             List<SpawnRoomMember> pair = Group(-6.0, 10.0);
-            SlideResult both = TimeJumpPlacement.ComputeReadySpawnRoomSlide(1.5, pair, -6.0, 5f);
+            SlideResult both = SpawnRoomByPartsTests.CubeSlide(1.5, pair, -6.0, 5f);
             Assert.True(both.Cleared);
             Assert.Equal(-(30.0 + TimeJumpPlacement.SlideMarginMeters), both.ShiftMeters);
             Assert.False(TimeJumpPlacement.OverlapsSpawnAtShift(1.5, pair, both.ShiftMeters, 5f, out _));
@@ -369,7 +369,7 @@ namespace Parsek.Tests
         [Fact]
         public void SpawnRoom_AheadOfTheSpawn_SlidesForward_AndARadialOffsetSlidesBehind()
         {
-            SlideResult ahead = TimeJumpPlacement.ComputeReadySpawnRoomSlide(1.5, Group(6.0), 6.0, 5f);
+            SlideResult ahead = SpawnRoomByPartsTests.CubeSlide(1.5, Group(6.0), 6.0, 5f);
             Assert.True(ahead.Cleared);
             Assert.True(ahead.ShiftMeters > 0.0);
 
@@ -377,7 +377,7 @@ namespace Parsek.Tests
             {
                 new SpawnRoomMember { Offset = new Vector3d(4.0, 0.0, 0.0), HalfExtent = 2.0, Name = "R" },
             };
-            SlideResult behind = TimeJumpPlacement.ComputeReadySpawnRoomSlide(1.5, radial, 0.0, 5f);
+            SlideResult behind = SpawnRoomByPartsTests.CubeSlide(1.5, radial, 0.0, 5f);
             Assert.True(behind.Cleared);
             Assert.True(behind.ShiftMeters < 0.0);
         }
@@ -387,7 +387,7 @@ namespace Parsek.Tests
         [Fact]
         public void SpawnRoom_CannotClearWithinTheCap_IsNotCleared()
         {
-            SlideResult s = TimeJumpPlacement.ComputeReadySpawnRoomSlide(400.0, Group(-6.0), -6.0, 5f);
+            SlideResult s = SpawnRoomByPartsTests.CubeSlide(400.0, Group(-6.0), -6.0, 5f);
             Assert.False(s.Cleared);
             Assert.Equal(0.0, s.ShiftMeters);
         }
@@ -417,7 +417,7 @@ namespace Parsek.Tests
                     System.Globalization.CultureInfo.GetCultureInfo("de-DE");
                 Assert.Equal(
                     "Placement spawn room: ref=rsr-target-rec slide=-19.0m cleared=true steps=15 members=2"
-                    + " spawnHalfExtent=1.5m padding=5.0m firstOverlap=Kerbal X",
+                    + " spawnHalfExtent=1.5m padding=5.0m firstOverlap=Kerbal X by=cube",
                     TimeJumpPlacement.FormatSpawnRoomLine("rsr-target-rec",
                         new SlideResult { Cleared = true, ShiftMeters = -19.0, StepsTried = 15 },
                         2, 1.5, 5f, "Kerbal X"));

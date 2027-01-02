@@ -1923,6 +1923,75 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The recorder opens a section with the last sample of the one before it, so the second half's
+        /// first section can begin with a sample from before the cut. The flat lists are rebuilt from the
+        /// sections: without this the second half would start before the cut, in a moment none of its
+        /// sections covers, and the first half would end at its last sample, short of the cut (todo
+        /// SECOND-PIECE-STARTS-BEFORE-ITS-SECTION). The borrowed samples give way to one on the cut,
+        /// and the first half ends with the same one. A section with no sample past the cut keeps what it has.
+        /// </summary>
+        private static void MeetAtCut(Recording original, Recording second, double cutUT)
+        {
+            if (original.TrackSections.Count == 0 || second.TrackSections.Count == 0)
+                return;
+            TrackSection head = original.TrackSections[original.TrackSections.Count - 1];
+            TrackSection tail = second.TrackSections[0];
+            bool headRelative = head.referenceFrame == ReferenceFrame.Relative;
+            bool tailRelative = tail.referenceFrame == ReferenceFrame.Relative;
+            if ((!tailRelative && tail.referenceFrame != ReferenceFrame.Absolute)
+                || tail.frames == null || tail.frames.Count == 0 || !(tail.frames[0].ut < cutUT))
+                return;
+
+            bool onBodyOpened = StartAtCut(tailRelative ? tail.bodyFixedFrames : tail.frames, cutUT,
+                relativeOffsets: false, out TrajectoryPoint onBody);
+            TrajectoryPoint offset = default(TrajectoryPoint);
+            bool offsetOpened = tailRelative && StartAtCut(tail.frames, cutUT, relativeOffsets: true, out offset);
+
+            bool headClosed = false;
+            if (Math.Abs(head.endUT - cutUT) <= EffectiveState.PidPeerStartUtEpsilonSeconds)
+            {
+                bool sameAnchor = headRelative && tailRelative
+                    && head.anchorVesselId == tail.anchorVesselId
+                    && string.Equals(head.anchorRecordingId, tail.anchorRecordingId, StringComparison.Ordinal);
+                if (onBodyOpened && head.referenceFrame != ReferenceFrame.OrbitalCheckpoint)
+                    headClosed = EndAtCut(headRelative ? head.bodyFixedFrames : head.frames, onBody);
+                if (offsetOpened && sameAnchor)
+                    headClosed |= EndAtCut(head.frames, offset);
+            }
+            ParsekLog.Verbose("Optimizer",
+                $"SplitAtSection: both halves of {original.RecordingId} meet at the cut UT=" +
+                $"{cutUT.ToString("F2", CultureInfo.InvariantCulture)} (tailOpened={(onBodyOpened || offsetOpened ? "true" : "false")}, " +
+                $"headClosed={(headClosed ? "true" : "false")})");
+        }
+
+        private static bool StartAtCut(
+            List<TrajectoryPoint> samples, double cutUT, bool relativeOffsets, out TrajectoryPoint atCut)
+        {
+            atCut = default(TrajectoryPoint);
+            int next = samples == null ? -1 : samples.FindIndex(p => p.ut >= cutUT);
+            if (next <= 0)
+                return false;
+            TrajectoryPoint before = samples[next - 1];
+            TrajectoryPoint after = samples[next];
+            if (!string.Equals(before.bodyName, after.bodyName, StringComparison.Ordinal))
+                return false;
+            samples.RemoveRange(0, next);
+            if (after.ut > cutUT)
+                samples.Insert(0, BlendSamplesAtCut(before, after, cutUT, relativeOffsets));
+            atCut = samples[0];
+            return true;
+        }
+
+        private static bool EndAtCut(List<TrajectoryPoint> samples, TrajectoryPoint atCut)
+        {
+            if (samples == null || samples.Count == 0 || !(samples[samples.Count - 1].ut < atCut.ut)
+                || !string.Equals(samples[samples.Count - 1].bodyName, atCut.bodyName, StringComparison.Ordinal))
+                return false;
+            samples.Add(atCut);
+            return true;
+        }
+
+        /// <summary>
         /// Splits a recording at the given TrackSection boundary index.
         /// Returns the new Recording (second half). The original is mutated to keep the first half.
         /// Caller must assign chain linkage, save files, and add to store.
@@ -2064,6 +2133,7 @@ namespace Parsek
                 original.TrackSections.GetRange(sectionIndex, original.TrackSections.Count - sectionIndex));
             original.TrackSections.RemoveRange(sectionIndex, original.TrackSections.Count - sectionIndex);
             TrimFirstHalfTrackSectionsAtSplit(original.TrackSections, splitUT);
+            MeetAtCut(original, second, splitUT);
 
             // 7. Partition OrbitSegments by UT.
             //    Whole post-split segments (startUT >= splitUT) move to TIP.

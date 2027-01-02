@@ -20,13 +20,15 @@ data: every sidecar stays byte for byte. The recording is loopable
 `refly-a-recorded`'s pod tip loses it; FW-30's first flight, `2026-12-01_2108`, INVALID
 `ghost-not-resolvable`, was on that host).
 
-THE SECOND EDIT is the player's ship: `FLIGHTSTATE activeVessel = 1` -> `2`, the Kerbal X debris
-LANDED on the pad (pid 1013365558) instead of the recorded Kerbal X itself, splashed down about
-1,200 km downrange (FW-30 `2026-12-01_2341` read every coast copy over 1,100 km from that ship,
-so no copy could fly near it). That vessel's `type = Debris` becomes `type = Ship`: stock removes a
-Debris-type vessel parked at KSC as soon as it is not the active vessel (FW-30 `2026-12-01_2351`:
-`Vessel Kerbal X Debris was removed from the game: it was debris cluttering up KSC` the moment
-the drone took the focus, todo FAR-WATCH-SHIP-REMOVED-AS-KSC-DEBRIS).
+THE SECOND EDIT is the player's ship, the source's active vessel: the recorded Kerbal X's capsule
+(pid 2708531065), landed about 1,200 km downrange. It is lifted onto a round orbit 82 km up,
+turned and timed so that it flies 15 km behind coast copy 5 when FW-30 presses W on that copy
+(SHIP_AT_UT = 1800). A newer copy is handed back to the near watch only within 30 km of the ship
+(FarWatchDecisions.HandbackDistanceMeters, V 2027-01-01), and the coast flies 70 to 84 km up, so no
+ship on the ground can have one: until then the ship was the debris on the pad, 80 km under copy 5.
+The coast is nearly an orbit itself, so the two stay together until the lane ends. The orbit keeps
+the capsule's own INC and LAN; lat, lon and alt are the conic's at the save's clock. It is above
+FarWatchShipSafety's safe altitude (71 km), so the far watch may leave it.
 
 WHAT THE LOOP DOES (read from FW-30's flights, 2026-12-01): the cold load's optimizer pass splits
 the recording into three rows that each keep the loop values (`Split candidate
@@ -37,11 +39,9 @@ coast's copy k launches at 212.2 + 300 k and lives 641.5 s: `GhostPlaybackLogic.
 routes it to the overlap path (the slot holds the newest copy, `overlapGhosts` the older ones),
 and two or three copies fly at once. The ascent (177.7 s) is shorter than the period and does
 not overlap. A looping recording renders without the replay-scope latch. The save carries no MISSION node, so the tree's mission is created
-unlooped at load and no loop unit exists. The player's ship is the active vessel, the Kerbal
-X debris LANDED on the pad (pid 1013365558, the second edit). The flight is recorded
-body-fixed, and since PR 3098 a loop turns those points back with Kerbin's rotation, 5 deg more
-for every copy: a copy starts further west than the one before and flies over the pad, so its
-distance from the pad depends on its number as well as its age (the table in FW-30's header).
+unlooped at load and no loop unit exists. The coast neither lands nor
+flies through air, so its body-fixed points are turned back with Kerbin's rotation (PR 3098): every copy
+flies the one recorded arc in space, 300 s (about 670 km) behind the copy before it.
 
 WHAT IS COPIED. Every other file of the source byte for byte: the recording sidecars under
 `Parsek/`, `AddOns/`, `persistent.loadmeta`, and every other line of `persistent.sfs`.
@@ -55,6 +55,7 @@ Stdlib only; ASCII only; no em dashes.
 from __future__ import annotations
 
 import argparse
+import math
 import os
 import re
 import shutil
@@ -62,6 +63,10 @@ import sys
 
 HARNESS_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAVES = os.path.join(HARNESS_ROOT, "fixtures", "saves")
+sys.path.insert(0, os.path.join(HARNESS_ROOT, "tools"))
+
+import build_far_watch_pod_fixtures as pod  # noqa: E402  (the same capsule, its conic helpers)
+
 SOURCE = "kerbin-splashdown-recorded"
 SOURCE_DIR = os.path.join(SAVES, SOURCE)
 TARGET = "kerbin-splashdown-overlap-loop"
@@ -74,15 +79,14 @@ SOURCE_LOOP_LINE = "loopPlayback = False"
 TARGET_LOOP_LINE = "loopPlayback = True"
 SOURCE_PERIOD_LINE = "loopIntervalSeconds = 10"
 TARGET_PERIOD_LINE = "loopIntervalSeconds = %d" % LOOP_PERIOD_SECONDS
-# The player's ship: the pad debris, not the source's active vessel (the recorded Kerbal X,
-# splashed down about 1,200 km downrange, too far for any coast copy to fly near it).
-SHIP_PID = "1013365558"
-SOURCE_ACTIVE_LINE = "activeVessel = 1"
-TARGET_ACTIVE_LINE = "activeVessel = 2"
-# Stock removes a Debris-type vessel parked at KSC once it is not the active vessel ("it was
-# debris cluttering up KSC"), which the far watch's drone makes it: the ship is typed a Ship.
-SOURCE_SHIP_TYPE_LINE = "type = Debris"
-TARGET_SHIP_TYPE_LINE = "type = Ship"
+# The player's ship: the source's own active vessel, the capsule, on an orbit beside coast copy 5.
+SHIP_PID = "2708531065"
+SHIP_ALTITUDE = 82000.0
+SHIP_ECC = 0.001
+SHIP_AT_UT = 1800.0
+# Copy 5 stands at 45.29 deg (inertial) then, 80.3 km up; the ship 1.26 deg, 15 km, behind it.
+SHIP_INERTIAL_LONGITUDE_AT_UT = 44.03
+SHIP_PERIAPSIS_INERTIAL_LONGITUDE = 44.03
 
 
 def _read(path: str) -> bytes:
@@ -117,22 +121,41 @@ def flight_vessels(text: str) -> list:
     return _VESSEL_RE.findall(text)
 
 
-def _set_active_vessel(text: str) -> str:
-    index = int(TARGET_ACTIVE_LINE.rsplit(" ", 1)[1])
-    spans = [m.span(1) for m in _VESSEL_RE.finditer(text)]
-    if index >= len(spans):
-        raise SystemExit("%s has %d vessels, no vessel %d" % (SOURCE, len(spans), index))
+def ship_elements():
+    """(SMA, ECC, mean anomaly at SHIP_AT_UT) of the ship's orbit."""
+    nu = math.radians(SHIP_INERTIAL_LONGITUDE_AT_UT - SHIP_PERIAPSIS_INERTIAL_LONGITUDE)
+    e_anom = 2.0 * math.atan2(math.sqrt(1.0 - SHIP_ECC) * math.sin(nu / 2.0),
+                              math.sqrt(1.0 + SHIP_ECC) * math.cos(nu / 2.0))
+    return pod.KERBIN_RADIUS + SHIP_ALTITUDE, SHIP_ECC, e_anom - SHIP_ECC * math.sin(e_anom)
+
+
+def _put_ship_in_orbit(text: str) -> str:
+    """The active vessel's node (the capsule) from the ground to the orbit of ship_elements."""
+    index = int(re.search(r"\n\t\tactiveVessel = ([0-9]+)\n", text).group(1))
+    spans = [m.span() for m in _VESSEL_RE.finditer(text)]
     start, end = spans[index]
-    body = text[start:end]
-    pid = re.search(r"(?:^|\n)\t\t\tpersistentId = ([^\n]*)", body)
-    if pid is None or pid.group(1) != SHIP_PID:
-        raise SystemExit("vessel %d of %s is not the pad debris %s" % (index, SOURCE, SHIP_PID))
-    body = _replace_value_line(body, SOURCE_SHIP_TYPE_LINE, TARGET_SHIP_TYPE_LINE)
-    text = text[:start] + body + text[end:]
-    old = "\n\t\t" + SOURCE_ACTIVE_LINE + "\n"
-    if text.count(old) != 1:
-        raise SystemExit("%s carries %d '%s' line(s), expected one" % (SOURCE, text.count(old), SOURCE_ACTIVE_LINE))
-    return text.replace(old, "\n\t\t" + TARGET_ACTIVE_LINE + "\n", 1)
+    vessel = text[start:end] + "\n"
+    if pod._value(vessel, "persistentId", 3) != SHIP_PID:
+        raise SystemExit("the active vessel of %s is not the capsule %s" % (SOURCE, SHIP_PID))
+    save_ut = pod.source_save_ut(text)
+    sma, ecc, mna_then = ship_elements()
+    mna = (mna_then + pod.mean_motion(sma) * (save_ut - SHIP_AT_UT)) % (2.0 * math.pi)
+    nu = pod.true_anomaly(mna, ecc)
+    radius = sma * (1.0 - ecc * ecc) / (1.0 + ecc * math.cos(nu))
+    lan = float(pod._value(vessel, "LAN", 4))
+    lpe = (SHIP_PERIAPSIS_INERTIAL_LONGITUDE - lan) % 360.0
+    lat = math.degrees(math.asin(math.sin(math.radians(float(pod._value(vessel, "INC", 4))))
+                                 * math.sin(math.radians(lpe) + nu)))
+    lon = (SHIP_PERIAPSIS_INERTIAL_LONGITUDE + math.degrees(nu) - pod.rotation_angle(save_ut)) % 360.0
+    if lon > 180.0:
+        lon -= 360.0
+    for key, value, depth in (
+            ("sit", "ORBITING", 3), ("landed", "False", 3), ("splashed", "False", 3), ("hgt", "-1", 3),
+            ("lat", pod._fmt(lat), 3), ("lon", pod._fmt(lon), 3), ("alt", pod._fmt(radius - pod.KERBIN_RADIUS), 3),
+            ("SMA", pod._fmt(sma), 4), ("ECC", pod._fmt(ecc), 4), ("LPE", pod._fmt(lpe), 4),
+            ("MNA", pod._fmt(mna), 4)):
+        vessel = pod._set(vessel, key, value, depth)
+    return text[:start] + vessel[:-1] + text[end:]
 
 
 def derive_sfs(source_bytes: bytes) -> bytes:
@@ -143,7 +166,7 @@ def derive_sfs(source_bytes: bytes) -> bytes:
         raise SystemExit("the looped node carries a loopTimeUnit; the period would not read as seconds")
     body = _replace_value_line(body, SOURCE_LOOP_LINE, TARGET_LOOP_LINE)
     body = _replace_value_line(body, SOURCE_PERIOD_LINE, TARGET_PERIOD_LINE)
-    return _set_active_vessel(text[:start] + body + text[end:]).encode("utf-8")
+    return _put_ship_in_orbit(text[:start] + body + text[end:]).encode("utf-8")
 
 
 def build_files() -> dict:

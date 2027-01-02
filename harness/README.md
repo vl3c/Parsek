@@ -276,6 +276,37 @@ Thresholds come from 115 archived boots: MAINMENU at 23.6-42.1 s (median 23.8 s)
 longest pause between two boot log lines 5.6 s. Contract:
 `docs/dev/design-autotest-harness-core.md`, "Driving the seam".
 
+### A game that stands still (`tools/hang_dump.py`)
+
+A KSP that freezes ends as `KILLED` (or `INVALID(boot-hang)`), and the kill takes every trace of the
+cause with it. So right before each such kill `run.py` looks at the instance's KSP.log and Player.log
+(`Runtime.capture_hang`): when neither was written for 60 s (`hangdump.SILENT_SECONDS`) it takes the
+evidence first, up to about 7 minutes, normally under one. A game that still logs is killed at once, as before.
+
+What it takes, into `<umbrella>/logs/dumps/<YYYY-MM-DD>/<runId>/`:
+
+- `report.txt`: read this. Whether the main thread runs (a loop) or waits, which threads used CPU or moved
+  between three listings, and every thread's stack with the functions of the mods and of KSP named.
+- `stacks-1..3.txt`: what the debugger printed (`cdb -pv`, attached without stopping the game for good). For
+  a `UnityPlayer` function the report adds the plain offset, to be looked up with Unity's symbols later.
+- `small.dmp`: threads, handles and the memory the stacks point at. `PARSEK_HARNESS_HANG_FULL_DUMP=1` asks for
+  everything instead (17 GB on the modded copy), written only when 20 GB stay free after it.
+
+The debugger knows no Mono, so a mod's function is a bare address to it. The tool reads Mono's own table of
+compiled methods out of the game's memory (read only, nothing runs inside the game) and takes the place of
+each field from the accessor functions of the `mono-2.0-bdwgc.dll` the game runs; a DLL of another shape gives
+a report without names, with the reason in its `compiled methods:` line. Below a thread's frames come the
+return addresses found in its raw stack: the debugger often loses its way at the first mod function, this does
+not, but one left behind by an earlier call can be among them.
+
+The harness log has `[Hang]` lines, the result JSON `driver.hangEvidence`. It never changes a verdict and never
+fails a run. It needs cdb (Windows SDK, "Debugging Tools for Windows"); `PARSEK_HARNESS_NO_HANG_DUMP=1`
+switches it off. A dump holds the owner's save: it stays on the PC and never goes to GitHub.
+
+By hand, on a game that runs (each listing stops it for a second or two):
+`python tools/hang_dump.py --instance <install dir> --pid <pid> --label <name> --no-dump`.
+Decisions and decoding: `lib/hangdump.py`.
+
 ### The chute-unobservable terminal (a pad hop watching the wrong parts)
 
 B1, SBR (through B1) and EVA-4 build their runner with `read_chute=True`, and the
@@ -1541,7 +1572,7 @@ flown for in a 1x stretch, every end watched at 1x just before and just after it
 from a flight has no such save: `--no-rewatch`. A flight a supply route was made from cannot be looped by hand, so stage a career with
 `stage_local_fixture.py --drop-routes` and give that staged copy as `--save-dir`. `--resumes` is for a ship in focus whose recording goes on after a load. Lanes go to
 `scenarios/local/`, which git ignores: a lane of a private save is not committed. `--focus-pid` names the ship the loop is
-seen from: far from the path (a watch ends by itself within 150 km of it, `GhostNearShip`, which the lane forbids), not on the ground (it is
+seen from: far from the path (a watch ends by itself within 30 km of it, `GhostNearShip`, which the lane forbids), not on the ground (it is
 put down anew after every watch; the tool refuses such a ship), and with no docking port beside another one's, or the watch is refused
 (`unsafe:DockingCapture`). Where the save has no such ship, `--focus-away` puts the one in focus on an orbit round the Sun first
 (`CheatTeleport op=orbit-direct`), with `--resumes` when its recording goes on after the load.
@@ -2255,7 +2286,7 @@ profile whose lanes are done; a test session never uses it. Contract:
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180,
 modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300,
-modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-starship 50540, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-wildblue 50800, modded-realplume 50640, modded-funding 50660, modded-rescale 50680, modded-cryo 50700, modded-avalanche 50720, modded-krash 50760, modded-kiu 50780, modded-seamless 50840, modded-buffalo 50820, modded-paint 50740, modded-pbr 50900, modded-scrapyard 50880, modded-jnsq 50860, modded-wheels 50940; copy k uses
+modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-starship 50540, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-wildblue 50800, modded-realplume 50640, modded-funding 50660, modded-rescale 50680, modded-cryo 50700, modded-avalanche 50720, modded-krash 50760, modded-kiu 50780, modded-seamless 50840, modded-buffalo 50820, modded-paint 50740, modded-pbr 50900, modded-scrapyard 50880, modded-jnsq 50860, modded-wheels 50940, modded-sunkworks 50920; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -2301,7 +2332,15 @@ python run.py --slot stock-minimal-2 --ids <lane> --tests-prebuilt --no-coverage
 - Launch spacing: a slot child starts KSP at least 15 s after the previous KSP
   start on the machine (`automation/.ksp-launch-stamp`, guarded by an O_EXCL
   mini-lock; retries pass through it too), so the boot focus grabs and the
-  boot contention do not pile up.
+  boot contention do not pile up. It also waits until every game started
+  shortly before is at the loading step which opens
+  `Squad/KSPedia/squadcorefx.ksp` for itself alone (its KSP.log or Player.log
+  says `AssetLoader: Loading bundle definitions`), because the copies share
+  that file (a junction to the dev install) and two games there at once leave
+  one standing still for good. Usually the 15 s cover it; beside other games
+  the step comes after 24 to 35 s. No wait for a copy with a `Squad` folder of
+  its own, none once that game is gone, and never past 90 s after its start.
+  The starts of the last 90 s are listed in `automation/.ksp-launch-recent.json`.
 
 **The six parallel-run INVALID subkinds** (`hlib.PARALLEL_RUN_INVALID_SUBKINDS`)
 are pre-boot refusals about the MACHINE, never the scenario: `port-busy`,
@@ -2605,10 +2644,10 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   `modded-discovery` (stock-minimal plus ResearchBodies, operator lane RBD-1 only), then
   `modded-procedural` (modded-restock plus the procedural part mods, operator lanes PP-49 /
   PP-50 / PP-93 / PP-94 / PP-139 only), then `modded-nertea` (modded-compat plus Nertea's engine and tank packs, operator
-  lanes PP-53 to PP-56 only), then `modded-b9aero` (B9 Aerospace, SXT Continued and Ven's Stock Revamp,
+  lanes PP-53 to PP-56 and MINE-25 only), then `modded-b9aero` (B9 Aerospace, SXT Continued and Ven's Stock Revamp,
   operator lanes PP-58 to PP-61 only), then `modded-stations` (modded-restock plus the station, shuttle and surface part
   packs, operator lanes PP-62 to PP-65 only), then `modded-usi` (modded-restock plus the USI packs and
-  Kerbal Foundries, operator lanes PP-66 to PP-69, PP-77 and PP-140 only), then `stock-nofixes` (stock-minimal without
+  Kerbal Foundries, operator lanes PP-66 to PP-69, PP-77, PP-140, PP-147 to PP-150 and PP-195 only), then `stock-nofixes` (stock-minimal without
   KSPCommunityFixes, operator lanes NCF-1 to NCF-4 only), then `modded-minor-planets` (modded-planets plus
   Minor Planets Expansion, operator lanes OPM-10 to OPM-13 only), then `modded-sterling` (modded-compat plus
   Sterling Systems, Modular Launch Pads and smaller packs, operator lanes PP-78 to PP-81, PP-95 to PP-97 and
@@ -2637,7 +2676,8 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   operator lanes PP-113 / PP-114 only), then `modded-scrapyard`
   (stock-tree plus ScrapYard, operator lane PP-170 only), then `modded-jnsq` (stock-minimal with JNSQ's planets,
   operator lanes PP-165 to PP-168 only), then `modded-wheels` (modded-restock plus REKT, Recycled Parts, Retro Future,
-  PLANA and Critter Crawler, operator lanes PP-181 to PP-184 only); inside that, spec file order. A test pins that every
+  PLANA, Critter Crawler and Stockalike Mining Extension, operator lanes PP-181 to PP-184, PP-188 and MINE-24 only), then `modded-sunkworks` (stock-minimal plus
+  Sunk Works Maritime, operator lanes PP-190 to PP-193 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local
@@ -4603,7 +4643,7 @@ an entry to `fixtures/saves/README.md` in the same commit.
 A preset of this family writes a computed flight into the host save, so a shape no save holds can be looped, run as a
 route and looked at. `forged-NAME` is the flight NAME of `Source/Parsek.Tests/LoopRules/ForgedFlights.cs` (stock
 bodies), or one of `RetouchedFlights.cs`, whose record holds one thing more than the forge writes (a flight for a lane alone,
-in no matrix); `forged-opm-NAME` one of `OuterPlanetsFlights.cs`, for `instanceProfile = "modded-planets"` only;
+in no matrix), or `HomeFromMinmus.cs` (a player's flight rebuilt from its orbits); `forged-opm-NAME` one of `OuterPlanetsFlights.cs`, for `instanceProfile = "modded-planets"` only;
 `forged-mpe-NAME` one of `MinorPlanetsFlights.cs`, for `instanceProfile = "modded-minor-planets"` only;
 `forged-x25-NAME` one of `ForgedFlights.cs` again, computed with the stock planets 2.5 times larger
 (`RescaledFlights.cs`), for `instanceProfile = "modded-rescale"` only; `forged-jnsq-NAME` one of the same or one

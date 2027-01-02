@@ -354,6 +354,8 @@ _MODULE = _allowed(
     # Konstruction and Wild Blue.
     "transformDeltas variantApplied variantIndex isVisible decalURL isReversed nameTagURL "
     "currentOptionIndex showBracing showClosedMesh red green blue level "
+    # Sunk Works Maritime.
+    "CavityScale ventState isReverseThrust maximumCavityRadius showFoamAnimation cavityOpacity "
     # KIU Pack.
     "segments heightSegments railPositions hookRopePairs animatedExtraHookIds "
     # The mod modules' own (ModPartModuleTable, KerBalloonModule).

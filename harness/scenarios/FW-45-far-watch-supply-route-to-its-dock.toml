@@ -9,24 +9,25 @@ tier = "operator"
 # the camera and the drone stayed in the empty sky while the station flew on, for 0.03 to 0.35 s of real time under warp.
 #
 # AUTHORED 2026-12-30; flown green 2026-12-30_1919 (435 s) after two reds that each found a fault of the mod.
+# Re-timed 2027-01-01 for the takeover at 50 km (flown green 2027-01-02).
 #
 # THE FLIGHT IS MADE UP: `kerbin-ground-orbit-stretched-station` of `ForgedFlights` (pad, a 100 km orbit, a station on a
 # stretched orbit, docked, undocked). As a route it ends at its dock, as the owner's did. The player sits on the runway.
 #
 # THE NUMBERS come from the same flight computed with no game (`FarWatchRouteLaneTests`, which reads the stops below):
-#   run 0: launch 104649.90; 190 km away at 104881; within 150 km of the ship again from 106892 to 107010 (closest 101 km)
-#          and from 109098 to 109157 (closest 141 km); dock 109425.94.
-#   run 1: launch 111453.65; the pass 113695 to 113814; dock 115611.6.
+#   run 0: launch 104649.90; 50 km away at 104783; over the launch site again at 106950 (closest 101 km)
+#          and at 109130 (closest 141 km); dock 109425.94.
+#   run 1: launch 111453.65; over the launch site at 113755; dock 115611.6.
 #   The launches do not hang on the instant the route is made (60 or 180 s after the save's clock: the same).
 #
 # WHAT IT PROVES:
-#   1. Near watch from the launch, the far watch takes over at 190 km and keeps the ship over all three passes: one `ghost only
-#      passes the ship` line each, and never a hand-back for distance.
+#   1. Near watch from the launch, the far watch takes over at 50 km and keeps the ship each time it comes over the launch site: never a
+#      hand-back for distance (30 km since 2027-01-01; 150 km before, where these were passes of `FarWatchPass`).
 #   2. At both docks the camera and the drone stay with the live station: `station hold: ...` with the ship's place beside it, no
 #      hold of the drone over the ground, no jump of the drone before the view goes back.
 #   3. The player sees that hold for 5 real seconds at 10x and at 50x (`line end hold over: ... shownS=`), while "Watch ending"
 #      counts down (3 seconds and no count when it flew; todo ROUTE-WATCH-PASS-AND-DOCK-CAMERA, 2026-12-31, not flown yet).
-# A RED MEANS: at 1, `FarWatchPass`; at 2, `WatchModeController.StationHold.cs` or the HoldLast case of
+# A RED MEANS: at 1, `FarWatchDecisions`; at 2, `WatchModeController.StationHold.cs` or the HoldLast case of
 # `FarWatchController.Gaps.cs`; at 3, `KeepsLineEndHold`.
 #
 # FIRST-FLIGHT WATCH ITEMS: whether `EnterWatchMode tree=` picks the route's ship 6 s after its launch; whether 50x is given
@@ -63,8 +64,8 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "104656", maxRate = "1" }, expect = "OK", budget = 90 },
   { cmd = "EnterWatchMode", args = { tree = "ca64cb06b1f48f2564731a50abacc239" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "fw45-watch0" }, expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "104865", maxRate = "10" }, expect = "OK", budget = 180 },
-  { cmd = "WarpToUT", args = { ut = "104900", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "104768", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "104800", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "fw45-far0" }, expect = "OK" },
   # Run 0: its two passes over the launch site.
@@ -117,8 +118,8 @@ required = [
   "enterwatchmode initiated: ",
   # Run 0: near to far on the way up, and it stays far over both passes.
   "(?s)MISSIONMARK label=fw45-watch0 (?:(?!MISSIONMARK label=fw45-far0 ).)*?\\[FarWatch\\] takeover requested rec=#[0-9]+ (?:(?!MISSIONMARK label=fw45-far0 ).)*?farwatch status state=Following ",
-  "(?s)MISSIONMARK label=fw45-far0 (?:(?!MISSIONMARK label=fw45-pass1 ).)*?\\[FarWatch\\] ghost only passes the ship distToShipKm=1(?:[34][0-9]\\.[0-9]|50\\.0) closestKm=(?:9[5-9]|10[0-9])\\.[0-9] awayInS=[0-9]+ rec=#[0-9]+; the far watch goes on(?:(?!MISSIONMARK label=fw45-pass1 ).)*?farwatch status state=Following ",
-  "(?s)MISSIONMARK label=fw45-pass1 (?:(?!MISSIONMARK label=fw45-pass2 ).)*?\\[FarWatch\\] ghost only passes the ship distToShipKm=1(?:[34][0-9]\\.[0-9]|50\\.0) closestKm=1[34][0-9]\\.[0-9] awayInS=[0-9]+ rec=#[0-9]+; the far watch goes on(?:(?!MISSIONMARK label=fw45-pass2 ).)*?farwatch status state=Following ",
+  "(?s)MISSIONMARK label=fw45-far0 (?:(?!MISSIONMARK label=fw45-pass1 ).)*?\\[TestCommands\\] farwatch status state=Following ",
+  "(?s)MISSIONMARK label=fw45-pass1 (?:(?!MISSIONMARK label=fw45-pass2 ).)*?\\[TestCommands\\] farwatch status state=Following ",
   # Run 0: the dock at 10x. The camera stays with the station, for 3 real seconds, then the view goes back to the ship.
   "(?s)MISSIONMARK label=fw45-pass2 (?:(?!MISSIONMARK label=fw45-docked0 ).)*?unit watch: the watched line ended, holding at its end owner=[0-9]+ member #[0-9]+ id=048a1963199a972b5241b6a11487f610 [^\\r\\n]* end=station-dock(?:(?!MISSIONMARK label=fw45-docked0 ).)*?line end hold over: #[0-9]+ shownS=[3-9]\\.[0-9] pastDueS=[0-9.]+ station=2710512000(?:(?!MISSIONMARK label=fw45-docked0 ).)*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit (?:(?!MISSIONMARK label=fw45-docked0 ).)*?farwatch status state=Idle ",
   "(?s)MISSIONMARK label=fw45-pass2 (?:(?!MISSIONMARK label=fw45-docked0 ).)*?station hold: the camera stays with the live station pid=2710512000 after the dock of #[0-9]+ offsetM=[0-9]{1,3}\\.[0-9] from=(?:last-drawn|dock-place)",
@@ -126,13 +127,14 @@ required = [
   "(?s)MISSIONMARK label=fw45-pass2 (?:(?!MISSIONMARK label=fw45-docked0 ).)*?\\[WatchEnd\\] watch end countdown: start reason=loop-ended rec=#([0-9]+) id=048a1963199a972b5241b6a11487f610 ship='[^'\\r\\n]+' seconds=5 spawnedPid=0(?:(?!MISSIONMARK label=fw45-docked0 ).)*?watch end countdown: tick 1 reason=loop-ended rec=#\\1(?:(?!MISSIONMARK label=fw45-docked0 ).)*?watch end countdown: end reason=loop-ended rec=#\\1 elapsed=[4-6]\\.[0-9]s",
   "LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle ",
   # Run 1: the pass and the dock at 50x.
-  "(?s)MISSIONMARK label=fw45-far1 (?:(?!MISSIONMARK label=fw45-pass3 ).)*?\\[FarWatch\\] ghost only passes the ship distToShipKm=1(?:[34][0-9]\\.[0-9]|50\\.0) closestKm=(?:9[5-9]|10[0-9])\\.[0-9] awayInS=[0-9]+ rec=#[0-9]+; the far watch goes on(?:(?!MISSIONMARK label=fw45-pass3 ).)*?farwatch status state=Following ",
+  "(?s)MISSIONMARK label=fw45-far1 (?:(?!MISSIONMARK label=fw45-pass3 ).)*?\\[TestCommands\\] farwatch status state=Following ",
   "(?s)MISSIONMARK label=fw45-pass3 (?:(?!MISSIONMARK label=fw45-docked1 ).)*?station hold: the camera stays with the live station pid=2710512000 after the dock of #[0-9]+ offsetM=[0-9]{1,3}\\.[0-9] from=(?:last-drawn|dock-place)(?:(?!MISSIONMARK label=fw45-docked1 ).)*?line end hold over: #[0-9]+ shownS=[3-9]\\.[0-9] pastDueS=[0-9.]+ station=2710512000(?:(?!MISSIONMARK label=fw45-docked1 ).)*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=WatchExit ",
   "(?s)MISSIONMARK label=fw45-pass3 (?:(?!MISSIONMARK label=fw45-docked1 ).)*?\\[WatchEnd\\] watch end countdown: start reason=loop-ended rec=#([0-9]+) id=048a1963199a972b5241b6a11487f610 ship='[^'\\r\\n]+' seconds=5 spawnedPid=0(?:(?!MISSIONMARK label=fw45-docked1 ).)*?watch end countdown: tick 1 reason=loop-ended rec=#\\1(?:(?!MISSIONMARK label=fw45-docked1 ).)*?watch end countdown: end reason=loop-ended rec=#\\1 elapsed=[4-6]\\.[0-9]s",
   # The stop at 115700 asks for warp while the ship is put back: it waits, and the parked ship stands where it stood.
   "(?s)MISSIONMARK label=fw45-pass3 (?:(?!MISSIONMARK label=fw45-docked1 ).)*?\\[FarWatchWarp\\] warp stays as it is while the ship comes back: requested=[1-9] current=0 (?:(?!MISSIONMARK label=fw45-docked1 ).)*?ship after the far watch verdict=Settled shipPid=95298807 ",
   "LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle ",
-  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  # And it read no jump of the ship it follows (todo FAR-WATCH-DRONE-OFF-AT-WARP; not flown with this yet).
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ghostRec=[0-9a-f]{32} followJumps=0 jumpSkips=0",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

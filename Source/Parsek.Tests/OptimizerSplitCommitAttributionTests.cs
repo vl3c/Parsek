@@ -440,6 +440,41 @@ namespace Parsek.Tests
                 GameStateStore.Events.OrderBy(e => e.ut).Select(e => e.recordingId));
         }
 
+        private static Milestone AddBundle(params (string key, double ut, string rec)[] events)
+        {
+            var m = new Milestone
+            {
+                MilestoneId = "m-bundle", EndUT = 99999.0, Committed = true,
+                LastReplayedEventIndex = 1,
+                Events = events.Select(x => new GameStateEvent
+                {
+                    ut = x.ut, eventType = GameStateEventType.ContractCompleted, key = x.key,
+                    detail = "", recordingId = x.rec,
+                }).ToList(),
+            };
+            MilestoneStore.AddMilestoneForTesting(m);
+            return m;
+        }
+
+        // catches: a save during the flight bundled its events, the cut moved the live ones only,
+        // and the bundled ones stayed on a piece that ends before them.
+        [Fact]
+        public void OptimizerSplit_PartitionsTheBundledEventsToo()
+        {
+            InstallInTree(BuildSplittableCrashedFlight("rec_b"));
+            Milestone m = AddBundle(("before", 12.0, "rec_b"), ("at", CutUT, "rec_b"),
+                ("after", 40.0, "rec_b"), ("other", 40.0, "rec_other"), ("untagged", 40.0, ""));
+
+            CommittedListOptimizer.RunOptimizationPass();
+
+            string seg2 = RecordingStore.CommittedRecordings[1].RecordingId;
+            Assert.Equal(new[] { "rec_b", seg2, seg2, "rec_other", "" }, m.Events.Select(e => e.recordingId));
+            Assert.Equal(new[] { "before", "at", "after", "other", "untagged" }, m.Events.Select(e => e.key));
+            Assert.Equal(1, m.LastReplayedEventIndex);
+            Assert.Contains(logLines, l => l.Contains("[MilestoneStore]")
+                && l.Contains("RetagBundledEvents") && l.Contains("retagged=2"));
+        }
+
         // Guard: a split with nothing captured past the cut moves nothing and says so.
         [Fact]
         public void OptimizerSplit_NothingPastTheCut_RetagsNothing()
@@ -525,6 +560,7 @@ namespace Parsek.Tests
             AddMilestone("OtherFlight", 17045, "rec_other");
             AddPendingScience("crewReport@MunInSpaceHigh", 17050, "seg-b");
             AddPendingScience("other@Kerbin", 17050, "rec_other");
+            Milestone bundle = AddBundle(("MunScience", 17045, "seg-b"), ("Other", 17045, "rec_other"));
             var science = new GameAction
             {
                 ActionId = "sci-b", UT = 17050, Type = GameActionType.ScienceEarning,
@@ -544,6 +580,7 @@ namespace Parsek.Tests
             Assert.Equal("rec_other", PendingTagOf("other@Kerbin"));
             Assert.Equal("seg-a", science.RecordingId);
             Assert.DoesNotContain(GameStateStore.Events, e => e.recordingId == "seg-b");
+            Assert.Equal(new[] { "seg-a", "rec_other" }, bundle.Events.Select(e => e.recordingId));
 
             Assert.Contains(logLines, l => l.Contains("[RecordingStore]")
                 && l.Contains("Optimization merge: retagged 1 event(s) and 1 pending science subject(s)")

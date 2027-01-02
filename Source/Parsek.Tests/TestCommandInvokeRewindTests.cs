@@ -30,6 +30,17 @@ namespace Parsek.Tests
             Assert.Equal(shipMissing, parsed);
         }
 
+        [Theory]
+        [InlineData(null, true, false)]
+        [InlineData("save", true, true)]
+        [InlineData("Save", false, false)]
+        [InlineData("", false, false)]
+        public void LiveFlight_AcceptsOneValueOnly(string raw, bool accepted, bool save)
+        {
+            Assert.Equal(accepted, TestCommandInvokeRewind.TryParseLiveFlight(raw, out bool parsed));
+            Assert.Equal(save, parsed);
+        }
+
         [Fact]
         public void ContextPending_WithinBudget_NoMarker_StillWaiting()
         {

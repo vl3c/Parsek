@@ -20,13 +20,15 @@ namespace Parsek.Reaim
         private TourTie? exact;
         // How often the second of two stations is in place while the turn follows the first; NaN for anything else.
         private double meetSeconds = double.NaN;
+        // The second of two stations that go round in nearly the same time: the first one says when, and nothing is turned.
+        private TourTie? partner;
         // The station or the ground at the moon this side leads to or from, where a station round the planet is at its other end: a pass of
         // that one has it in place too now and then.
         private TourTie? atTheMoon;
         // Where the two go round different axes, a turn has both in place only as long as it is this small, degrees.
         private double mostTurnDeg = double.PositiveInfinity;
         /// <summary>True when it has more in place than a flight whose stops before the last one are no waits.</summary>
-        internal bool FitsTwoStops => !double.IsNaN(meetSeconds) || atTheMoon.HasValue || !double.IsInfinity(mostTurnDeg) && !(turner.Value.Ground && turner.Value.Body == exact.Value.Body);
+        internal bool FitsTwoStops => !double.IsNaN(meetSeconds) || partner.HasValue || atTheMoon.HasValue || !double.IsInfinity(mostTurnDeg) && !(turner.Value.Ground && turner.Value.Body == exact.Value.Body);
 
         // What says when comes round in at most this share of the time the other one takes: each pass of TryAim then halves what is left.
         private const double MostPaceShare = 0.5;
@@ -36,6 +38,10 @@ namespace Parsek.Reaim
         private const double AnyTimeStepSeconds = 3600.0;
         // Two stations on nearly the same orbit are in place once in years. A hundred of Kerbin's days.
         private const double MostMeetSeconds = 100.0 * 21600.0;
+        // Before a flight to another planet, which leaves once a window, the ship has the time from one launch to the next. A thousand of Kerbin's days.
+        private const double MostWaitBeforeAWindowSeconds = 1000.0 * 21600.0;
+        // A ship slides over to the second station while that is no farther than this from its place (the 50 km of a pushed station, route-and-loop-rules.md section 2).
+        private const double MostSlideMeters = 50e3;
         // What is flown at a moon is turned by at most this much more or less than the way there, degrees, which the station or the ground there
         // then lacks on one pass in some 450 of a station round the planet. At the edge of the moon's space it is up to some 15 km.
         private const double MostTurnedApartDeg = 0.4;
@@ -119,6 +125,13 @@ namespace Parsek.Reaim
         // The turn follows the slower one, and the time is when the faster one has caught up with it.
         private bool TryTakeTwoStations(TourTie one, TourTie other, ITourBodies bodies)
         {
+            // On one orbit the two keep their distance: a launch that leaves the one where it was has the other in place too.
+            if (Math.Abs(1.0 / one.Station.LapSeconds - 1.0 / other.Station.LapSeconds) * MostMeetSeconds <= 1.0)
+            {
+                exact = one;
+                partner = other;
+                return true;
+            }
             bool isSlower = one.Station.LapSeconds >= other.Station.LapSeconds;
             turner = isSlower ? one : other;
             exact = isSlower ? other : one;
@@ -127,7 +140,7 @@ namespace Parsek.Reaim
             if (!TryTurnALittle(one, other, bodies))
                 return false;
             meetSeconds = 1.0 / (1.0 / exact.Value.Station.LapSeconds - 1.0 / turner.Value.Station.LapSeconds);
-            return meetSeconds < MostMeetSeconds;
+            return true;
         }
 
         // By how much the path may be turned about the axis of `one` (null: the pole, with the ground) while it still leads to the station `other`.
@@ -152,7 +165,7 @@ namespace Parsek.Reaim
         internal bool AnyTimeWillDo => !exact.HasValue;
 
         /// <summary>True when nothing has to be in place in it.</summary>
-        internal bool TurnsWithNothing => !turner.HasValue;
+        internal bool TurnsWithNothing => !turner.HasValue && !exact.HasValue;
 
         /// <summary>The next time all is in place again, or some step where any time will do.</summary>
         internal double StepSeconds(ITourBodies bodies)
@@ -189,27 +202,41 @@ namespace Parsek.Reaim
         /// <summary>
         /// The last flight of this side that comes to the stop no later than <paramref name="latestUT"/> and launches no sooner than
         /// <paramref name="notBeforeUT"/>; null when there is none. Where the moon can hardly be reached then an earlier time is looked
-        /// at; with <paramref name="orNearest"/>, where none of them reaches the other one of two moons, the one that asks least as in <see cref="First"/>. Pure.
+        /// at; with <paramref name="orNearest"/>, where none of them has all in place or reaches the other one of two moons, the one that asks least as in <see cref="First"/>. Pure.
         /// </summary>
-        internal TourAim Last(TourAimer aimer, double latestUT, double notBeforeUT, bool orNearest)
+        internal TourAim Last(TourAimer aimer, double latestUT, double notBeforeUT, bool orNearest, bool waitsForThePartner = true)
         {
+            if (partner.HasValue)
+                return WithThePartner(aimer, latestUT - Piece.PlayedSinceAnchor(stopsAtUT), false, waitsForThePartner ? MostWaitBeforeAWindowSeconds : 0.0,
+                    aim => StopUT(aim) <= latestUT + TourAimer.StayRoundsSeconds, aim => LaunchUT(aim) >= notBeforeUT);
             if (MeetsByFitsAndStarts)
                 return LastOfBoth(aimer, latestUT, notBeforeUT);
-            TourAim last = null;
-            double at = latestUT - Piece.PlayedSinceAnchor(stopsAtUT), step = StepSeconds(aimer.Bodies), fromUT = at, least = double.PositiveInfinity;
+            TourAim last = null, nearest = null;
+            double at = latestUT - Piece.PlayedSinceAnchor(stopsAtUT), step = StepSeconds(aimer.Bodies), fromUT = at, least = double.PositiveInfinity, lacks = double.PositiveInfinity;
             for (int tried = 0, tries = Tries(aimer, step, MostTries); tried < tries; tried++, at -= step)
             {
                 if (!TryAim(aimer, at, out TourAim aim))
-                    return last;
+                    break;
                 for (int late = 0; StopUT(aim) > latestUT + TourAimer.StayRoundsSeconds; late++)
                     if (late == MostTries || !TryAim(aimer, at -= step, out aim))
-                        return last;
+                        return last ?? nearest;
                 if (!aimer.TryWaitInLowOrbit(aim))
                     continue;
                 if (LaunchUT(aim) < notBeforeUT)
-                    return last;
-                if (!IsInPlace(aimer, aim))
+                    break;
+                double docks = ShareOfTheRoom(aimer, aim, out double edge);
+                if (!(docks <= 1.0 && edge <= 1.0))
+                {
+                    // Some pairs keep step and are in place at none of these times: then it is the one that lacks least. To a station as near as this the
+                    // ship slides over, for more another launch is looked for (Lacks).
+                    double share = Math.Max(docks * MostApartMeters / MostSlideMeters, edge <= 1.0 ? 0.0 : edge);
+                    if (orNearest && share < lacks && aimer.ReachesItsMoons(aim))
+                    {
+                        (nearest, lacks) = (aim, share);
+                        aim.Lacks = share <= 1.0 ? 0.0 : share;
+                    }
                     continue;
+                }
                 if (aimer.ReachesItsMoons(aim))
                     return aim;
                 if (orNearest && Plan.MoonToMoon != null)
@@ -227,7 +254,7 @@ namespace Parsek.Reaim
                 aim.CornerDeg = TourSearch.OutOfReachDeg;
                 last = last ?? aim;
             }
-            return last;
+            return last ?? nearest;
         }
 
         /// <summary>The first flight of this side that launches, or with <paramref name="fromTheStop"/> leaves the stop, no sooner than
@@ -235,6 +262,9 @@ namespace Parsek.Reaim
         /// the one that brings them nearest where none has both in place until <paramref name="untilUT"/>. Pure.</summary>
         internal TourAim First(TourAimer aimer, double notBeforeUT, double untilUT, bool fromTheStop)
         {
+            if (partner.HasValue)
+                return WithThePartner(aimer, notBeforeUT - Piece.PlayedSinceAnchor(fromTheStop ? stopsAtUT : Plan.StartUT), true, MostMeetSeconds,
+                    aim => (fromTheStop ? StopUT(aim) : LaunchUT(aim)) >= notBeforeUT - TourAimer.StayRoundsSeconds, aim => true);
             if (MeetsByFitsAndStarts)
                 return FirstOfBoth(aimer, notBeforeUT, untilUT, fromTheStop);
             TourAim first = null, leastStep = null, nearest = null;
@@ -284,6 +314,40 @@ namespace Parsek.Reaim
                     return leastStep;
             }
             return (Plan.MoonToMoon == null ? first ?? leastStep : leastStep ?? first) ?? nearest;
+        }
+
+        /// <summary>True where two stations on nearly one orbit have to be in place, which may be long ago or long after (<see cref="Last"/>).</summary>
+        internal bool WaitsForAPartner => partner.HasValue;
+
+        // Two stations on nearly one orbit drift apart by a few metres to some km a lap. On the laps of the first, from `fromUT` on or back for as long as
+        // `mostSeconds`, it is the nearest at which the second is in place too, else the one at which it lacks least. Farther off than a ship slides,
+        // the first says when alone.
+        private TourAim WithThePartner(TourAimer aimer, double fromUT, bool onward, double mostSeconds, Func<TourAim, bool> begins, Func<TourAim, bool> goesOn)
+        {
+            double step = (onward ? 1.0 : -1.0) * StepSeconds(aimer.Bodies), nearestMeters = double.PositiveInfinity, lastDeg = double.NaN;
+            double metersPerDegree = Math.Pow(aimer.Bodies.Find(partner.Value.Body).Mu * Math.Pow(partner.Value.Station.LapSeconds / (2.0 * Math.PI), 2.0), 1.0 / 3.0) * Math.PI / 180.0;
+            TourAim alone = null, nearest = null;
+            double laps = 1.0;
+            for (double at = fromUT; alone == null || Math.Abs(at - fromUT) <= mostSeconds; at += laps * step)
+            {
+                if (!TryAim(aimer, at, out TourAim aim))
+                    break;
+                if (!begins(aim) || !aimer.TryWaitInLowOrbit(aim))
+                    continue;
+                if (!goesOn(aim))
+                    break;
+                alone = alone ?? aim;
+                double lagDeg = aimer.ExactLagDeg(0, partner.Value, aim.AnchorUT[0], 0.0), beside = Math.Abs(lagDeg) * metersPerDegree;
+                if (beside < nearestMeters)
+                    (nearest, nearestMeters) = (aim, beside);
+                if (beside <= MostApartMeters)
+                    break;
+                // Half the laps it would take at the pace of the last ones, for a stretched orbit has no even pace.
+                double paceDeg = Math.Abs(TourAimer.Wrap180(lagDeg - lastDeg)) / laps;
+                laps = paceDeg > 0.0 ? Math.Max(1.0, Math.Floor(0.5 * Math.Abs(lagDeg) / paceDeg)) : 1.0;
+                lastDeg = lagDeg;
+            }
+            return nearestMeters <= MostSlideMeters ? nearest : alone;
         }
 
         // Of two stations on other tilts, one recorded on a stretched orbit, each is the faster one for a part of every lap. The times both are in place
@@ -436,8 +500,6 @@ namespace Parsek.Reaim
                 return lastUT + nearest * passSeconds;
             }
         }
-
-        private bool IsInPlace(TourAimer aimer, TourAim aim) => ShareOfTheRoom(aimer, aim, out double edge) <= 1.0 && edge <= 1.0;
 
         // How far it is from docking with both stations, as a share of what may be missing. The same for what is flown at the moon, which steps at
         // the edge of that moon's space instead (`edge`): the ship docks with both either way.

@@ -1987,6 +1987,26 @@ namespace Parsek
                 return built;
             }
 
+            // The ship is on its open orbit for good. The endpoint seed's walk reads closed orbits only and
+            // would give an ellipse it flew before (a planet's pull threw it out of the Sun's reach).
+            if (EscapingEnding.StaysOnItsPath(traj as Recording)
+                && TryResolveTerminalOrbitGhostSeed(traj, out inclination, out eccentricity, out semiMajorAxis,
+                    out lan, out argumentOfPeriapsis, out meanAnomalyAtEpoch, out epoch, out bodyName))
+            {
+                diagnostics = new GhostProtoOrbitSeedDiagnostics
+                {
+                    Source = "terminal-orbit",
+                    EndpointBodyName = bodyName,
+                    TailUT = double.NaN,
+                    TailSma = double.NaN,
+                    TailEcc = double.NaN,
+                    LatestSegmentEndUT = double.NaN,
+                    RotationDriftSeconds = double.NaN
+                };
+                PopulateTailSeedDiagnostics(traj, double.NaN, ref diagnostics);
+                return true;
+            }
+
             // PREDICTED-TAIL defect B: the endpoint seed walks the recording's OWN segments, and a
             // chain HEAD has none - the scene-exit predicted tail lives on the TIP. Hand it the
             // effective tip's list so `endpoint-segment` can seed the ghost instead of the resolver
@@ -2151,7 +2171,7 @@ namespace Parsek
 
             if (traj == null
                 || string.IsNullOrEmpty(traj.TerminalOrbitBody)
-                || traj.TerminalOrbitSemiMajorAxis <= 0.0)
+                || (traj.TerminalOrbitSemiMajorAxis <= 0.0 && !EscapingEnding.StaysOnItsPath(traj as Recording)))
             {
                 return false;
             }

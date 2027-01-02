@@ -945,8 +945,9 @@ namespace Parsek.TestCommands
             if (state.BatchRunning)
                 return DispatchResult.Defer(BatchRunningDeferReason);
             // While a far watch runs only FarWatch, the non-mutating verbs and a residual-name
-            // SaveGame pass (H7): a refusal, not a defer, so a wrong lane fails fast. A Mission
-            // Rewatch's far watch also lets RunTests, EnterWatchMode and MenusKey through.
+            // SaveGame pass (H7), with EnterWatchMode's framing of the watched ghost: a refusal, not a
+            // defer, so a wrong lane fails fast. A Mission Rewatch's far watch also lets RunTests and
+            // MenusKey through.
             if (state.FarWatchActive
                 && !TestCommandFarWatch.IsAllowedDuringFarWatch(parsed.Verb, Arg(parsed, "name"))
                 && !(state.RewatchRunning && TestCommandFarWatch.IsAllowedDuringRewatch(parsed.Verb)))
@@ -1058,6 +1059,11 @@ namespace Parsek.TestCommands
                 // InitiateRewind's own refusal), it must not overlap a LoadGame, and its
                 // reload would silently discard a live recorder.
                 case "InvokeRewindToLaunch":
+                    // liveFlight=save: the player's click in mid-flight, which saves the flight first.
+                    // It lifts recording-active and nothing else.
+                    if (!TestCommandInvokeRewind.TryParseLiveFlight(
+                            Arg(parsed, TestCommandInvokeRewind.LiveFlightKey), out bool saveLiveFlight))
+                        return DispatchResult.Reject(TestCommandInvokeRewind.LiveFlightArgInvalidReason);
                     // A re-fly reloads the scene and mutates the save. Refuse when a re-fly
                     // merge journal is mid-finalize (racing the crash-recovery finisher), when
                     // a LoadGame is already mid-flight, or when a recorder is live (the reload
@@ -1066,7 +1072,7 @@ namespace Parsek.TestCommands
                         return DispatchResult.Reject("merge-journal-in-flight");
                     if (state.LoadInFlight)
                         return DispatchResult.Reject("load-in-flight");
-                    if (state.Recording)
+                    if (state.Recording && !saveLiveFlight)
                         return DispatchResult.Reject("recording-active");
                     break;
 

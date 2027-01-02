@@ -19,6 +19,8 @@ instanceDir = "automation/modded-parts"   # created by CLONE
 # and IR-Canadarm with IR-Kinematics (2026-12-28, todo INFERNAL-ROBOTICS-CONNECTION-PACKS),
 # Easy Vessel Switch (2026-12-28, todo EASY-VESSEL-SWITCH-SKIPS-GATES; no parts, idle until a key is held),
 # Kerbal Alarm Clock (2026-12-28, todo KAC-JUMP-TO-SHIP-SKIPS-GATES; no parts, IMGUI windows),
+# G3 Magnet Boots (2027-01-01, todo G3-MAGNET-BOOTS-ON-HULLS; one cargo part; it adds states to every kerbal,
+# which do nothing without the boots in his inventory),
 # Impact! (2026-12-28, todo IMPACT-GUN-SHOTS; a gun, its shots and a large spectrometer),
 # Flexible Docking (2026-12-28, todo FLEXIBLE-DOCKING-TUBE),
 # Dock Rotate (2026-12-28, todo DOCK-ROTATE-TURNS; it adds its module to every docking port, which
@@ -29,9 +31,11 @@ instanceDir = "automation/modded-parts"   # created by CLONE
 # Feline Utility Rovers (2026-12-28, todo FELINE-ROVER-PARTS),
 # Orbital Material Science (2026-12-29, todo NEOS-PLATFORM-NOT-ON-REPLAYS; its station labs, no KEES, no Kemini),
 # and Haystack Continued and Tracking Station Evolved (2026-12-28, todo HAYSTACK-LIST-SKIPS-THE-RULES;
-# no parts; the first is idle until its window is opened, the second acts in the Tracking Station only).
-# The part ghost parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-116 and PP-124 to PP-126
-# photograph their parts beside their ghosts; SCN-1 flies a SCANsat map across a rewind.
+# no parts; the first is idle until its window is opened, the second acts in the Tracking Station only),
+# and CommNet Antennas Extension with the RemoteTech Redev Antennas it needs (2027-01-01, todo
+# COMMNET-ANTENNAS-EXTENSION; six antennas, no plugin).
+# The part ghost parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-116, PP-124 to PP-126
+# and PP-187 photograph their parts beside their ghosts; SCN-1 flies a SCANsat map across a rewind.
 #
 # DMAGIC AND KSPCOMMUNITYFIXES. The dev install supplies KSPCommunityFixes 1.41.1, and the
 # mod's soil moisture sensor (dmSoilMoisture) is reported to crash the VAB with 1.41.x: its
@@ -380,6 +384,24 @@ name = "KerbalAlarmClock"
 required = true
 pin = "kerbalalarmclock"
 reason = "Todo KAC-JUMP-TO-SHIP-SKIPS-GATES 2026-12-28: Kerbal Alarm Clock 3.14.2.7, its Jump to Ship button (lane KAC-1) and its alarms (lane KAC-2)."
+
+[[optionalMods]]
+name = "G3MagnetBoots"
+required = true
+pin = "g3magnetboots"
+reason = "Owner request 2027-01-01: G3 Magnet Boots 0.8.2, kerbals who stand and walk on a ship's hull; lane EVA-33."
+
+[[optionalMods]]
+name = "CommNetAntennasExtension"
+required = true
+pin = "commnetantennasextension"
+reason = "Owner request 2027-01-01: CommNet Antennas Extension 2.1.9, its antennas and their range on replays; lane PP-187."
+
+[[optionalMods]]
+name = "RemoteTechRedev"
+required = true
+pin = "remotetechredevantennas"
+reason = "RemoteTech Redev Antennas 0.1.1, the parts CommNet Antennas Extension builds on."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]

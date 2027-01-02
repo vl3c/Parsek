@@ -284,6 +284,7 @@ Measured 2027-01-02 on the committed fixtures (mono, a cloud machine, so the PC 
 | | |
 |---|---|
 | Reading | 2 us a sample, 0.3 to 0.5 ms a flight: 1,000 flights about half a second of work |
+| What the reading leaves to tidy | 56 bytes a flight at each snapshot, 7 KB to open a flight (what is kept of it included), 37 bytes a sample; before it was 4.3 KB, 16 KB and 110 bytes, and in the owner's career (814 flights, 320,000 samples, read in 0.4 s of work) the tidying was the only step over 3 ms, about 40 |
 | Links | 137 steps and 14 ms for 67 missions with 359 flights; the longest step, telling the ships apart (`VesselIdentity.Resolve`), 4 ms, so about 10 ms at 1,000 flights. That is over the 2 ms, once after each change |
 | The join and all rules | 50 ms for a third of the fixtures (4,400 steps, the links with them); in the save with 110 flights under 1 ms |
 | Is anything new | 2.5 us a flight at each snapshot |
@@ -303,8 +304,8 @@ says how long the processor worked and how often memory was tidied.
 2. **R9-02** the table, the block `STATS`, the comparison, with the entries that need no new reading (S); the walk, the join and the simple entries (F). Measure.
 3. **R9-03** the watch and its notes, with their entries (N), and the ore seed of new games. Built.
 4. **R9-04** trips, rounds of a world, formation (T and the pairs). Built.
-5. **R9-05** the two tabs, the changed header and Ranking, KSC heights, the gallery's states. Built; the pictures come with the next flight of GUI-4.
-6. **R9-06** lanes. Built; RACE-54 green, RACE-66 flies again. In RACE-54: the watch in the game against what stock reads (`RaceStats`), its notes, its cost, and the flight
+5. **R9-05** the two tabs, the changed header and Ranking, KSC heights, the gallery's states. Built; the pictures of the game are looked through (GUI-4, 2027-01-02).
+6. **R9-06** lanes. Built; RACE-54 and RACE-66 green. In RACE-54: the watch in the game against what stock reads (`RaceStats`), its notes, its cost, and the flight
    counted. **RACE-66a/b**: two players with flown careers (Ana's has landings, a splashdown after a fly-by of the Mun and dropped stages, Bob's a dock with fuel handed over),
    each in a KSP of its own, and one short hop flown live for the notes. The harness works 15 entries out again from the shared samples and ends, by rules of its own
    (`harness/lib/racestats.py`, over `racefolder.py`), and compares them for both players: `PARSEK-FAIL(race-stats)` on a wrong number, a missing row or another holder than the board names.

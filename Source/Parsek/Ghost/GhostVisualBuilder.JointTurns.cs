@@ -30,12 +30,12 @@ namespace Parsek
             Dictionary<ulong, float> turns = JointTurn.FirstValues(rec?.PartEvents);
             if (turns == null && build.turningPortIndices.Count == 0 && build.hitchIndices.Count == 0) return;
             AttachHitches(build, turns);
-            AttachJointTurnsCore(build, turns, rec?.VesselName ?? build.rootName);
+            AttachJointTurnsCore(build, turns, rec?.PartEvents, rec?.VesselName ?? build.rootName);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void AttachJointTurnsCore(
-            PendingGhostVisualBuild build, Dictionary<ulong, float> turns, string vesselName)
+            PendingGhostVisualBuild build, Dictionary<ulong, float> turns, List<PartEvent> events, string vesselName)
         {
             int joints = 0, rings = 0;
             List<string> left = null;
@@ -52,7 +52,7 @@ namespace Parsek
                         info = JointTurn.IsPortRing(moduleIndex)
                             ? TryBuildPortRing(build, partIndex, pid, moduleIndex, turn.Value, out reason)
                             : JointTurn.IsWeldSlide(moduleIndex)
-                            ? TryBuildWeldSlide(build, partIndex, pid, moduleIndex, turn.Value, out reason)
+                            ? TryBuildWeldSlide(build, partIndex, pid, moduleIndex, turn.Value, events, out reason)
                             : TryBuildTurnJoint(build, partIndex, pid, moduleIndex, turn.Value, out reason);
                     if (info == null)
                     {
@@ -147,22 +147,18 @@ namespace Parsek
 
         /// <summary>
         /// The frame the welded half of a ship moves up in (<see cref="JointTurn.WeldSlideIndex"/>): along
-        /// the line from the port it hung on to the port that was docked to, as the mod moves it.
+        /// the line from the port it hung on to the port that was docked to, or through the one part that
+        /// was taken out, as the mods move it.
         /// </summary>
         private static RoboticGhostInfo TryBuildWeldSlide(PendingGhostVisualBuild build, int moved,
-            uint pid, int moduleIndex, float firstMetres, out string reason)
+            uint pid, int moduleIndex, float firstMetres, List<PartEvent> events, out string reason)
         {
-            if (!JointTurn.TryFindWeldPorts(build.partNodes, moved, index => IsDockingPort(build.partNodes[index]),
-                    out int port, out int farPort))
-            { reason = "no docked ports before it in the snapshot"; return null; }
+            if (!TryFindWeldWay(build.partNodes, moved, events, out Vector3 way, out reason)) return null;
             if (build.servoAttachConfigsByPartIndex.ContainsKey(moved))
             { reason = "the part already moves on another joint"; return null; }
             Transform movedPart = FindGhostPartTransform(build.root, pid);
             if (movedPart == null) { reason = "part not drawn"; return null; }
-            if (!TryParseVector3(GetPartPositionRaw(build.partNodes[moved]), out Vector3 position)
-                || !TryParseVector3(GetPartPositionRaw(build.partNodes[port]), out Vector3 portPosition)
-                || !TryParseVector3(GetPartPositionRaw(build.partNodes[farPort]), out Vector3 farPosition)
-                || (farPosition - portPosition).sqrMagnitude < 0.000001f)
+            if (!TryParseVector3(GetPartPositionRaw(build.partNodes[moved]), out Vector3 position))
             { reason = "no part pose in the snapshot"; return null; }
 
             var info = new RoboticGhostInfo
@@ -170,7 +166,7 @@ namespace Parsek
                 partPersistentId = pid,
                 moduleIndex = moduleIndex,
                 moduleName = JointTurnModuleName,
-                axisLocal = (farPosition - portPosition).normalized,
+                axisLocal = way.normalized,
                 stowedRot = Quaternion.identity,
                 visualMode = RoboticVisualMode.Linear,
                 servoAttachConfig = ServoAttachConfig.ForWholePart(),
@@ -186,6 +182,31 @@ namespace Parsek
             build.servoAttachConfigsByPartIndex[moved] = info.servoAttachConfig;
             reason = null;
             return info;
+        }
+
+        /// <summary>Which way the moved part goes, in the ship's frame.</summary>
+        private static bool TryFindWeldWay(ConfigNode[] parts, int moved, List<PartEvent> events,
+            out Vector3 way, out string reason)
+        {
+            way = Vector3.zero;
+            reason = "no part pose in the snapshot";
+            if (JointTurn.TryFindWeldPorts(parts, moved, index => IsDockingPort(parts[index]),
+                    out int port, out int farPort))
+            {
+                if (!TryParseVector3(GetPartPositionRaw(parts[port]), out Vector3 portPosition)
+                    || !TryParseVector3(GetPartPositionRaw(parts[farPort]), out Vector3 farPosition)) return false;
+                way = farPosition - portPosition;
+                return way.sqrMagnitude >= 0.000001f;
+            }
+            if (!JointTurn.TryFindGluedPart(parts, moved, events, out int gone, out string movedNode, out string stayingNode))
+            { reason = "nothing before it in the snapshot went with the weld"; return false; }
+            Part prefab = ResolveAvailablePart(TryExtractPartName(parts[gone].GetValue("name")))?.partPrefab;
+            AttachNode from = prefab == null ? null : JointTurnPoll.FindNode(prefab, movedNode);
+            AttachNode to = prefab == null ? null : JointTurnPoll.FindNode(prefab, stayingNode);
+            if (from == null || to == null) { reason = "the part that went has no such nodes"; return false; }
+            if (!TryParseQuaternion(GetPartRotationRaw(parts[gone]), out Quaternion rotation)) return false;
+            way = rotation * (to.position - from.position);
+            return way.sqrMagnitude >= 0.000001f;
         }
 
         private static bool IsDockingPort(ConfigNode partNode)

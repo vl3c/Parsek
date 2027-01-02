@@ -144,6 +144,7 @@ namespace Parsek.Tests
         [InlineData("orbit", "Kerbin", "900000", "2", TestCommandCheatTeleport.ConfirmArgInvalidReason)]
         // op=orbit-direct has no dialog to press.
         [InlineData("orbit-direct", "Mun", "300000", "1", TestCommandCheatTeleport.ConfirmArgInvalidReason)]
+        [InlineData("escape-direct", "Sun", "12500000000", "1", TestCommandCheatTeleport.ConfirmArgInvalidReason)]
         [InlineData("Orbit-Direct", "Mun", "300000", null, TestCommandCheatTeleport.OpArgInvalidReason)]
         [InlineData("orbit-direct", null, "300000", null, TestCommandCheatTeleport.BodyArgMissingReason)]
         public void ParseArgs_RefusesWithItsReason(string op, string body, string sma, string confirm, string reason)
@@ -177,6 +178,7 @@ namespace Parsek.Tests
             Assert.Equal(300000.0, sma);
             Assert.False(parsed);
             Assert.True(TestCommandCheatTeleport.IsDirect("orbit-direct"));
+            Assert.True(TestCommandCheatTeleport.IsDirect("escape-direct"));
             Assert.False(TestCommandCheatTeleport.IsDirect("orbit"));
             Assert.False(TestCommandCheatTeleport.IsDirect(null));
         }
@@ -333,7 +335,7 @@ namespace Parsek.Tests
         [Fact]
         public void DirectOkPayload_NamesBothBodiesVesselAndUt()
         {
-            var p = TestCommandCheatTeleport.BuildDirectOkPayload("Mun", 300000.0, "Kerbal X", "Kerbin", "Mun", 425.04);
+            var p = TestCommandCheatTeleport.BuildDirectOkPayload("orbit-direct", "Mun", 300000.0, "Kerbal X", "Kerbin", "Mun", 425.04);
             Assert.Equal(new[] { "op", "body", "sma", "vessel", "from", "to", "ut" }, p.Select(kv => kv.Key).ToArray());
             Assert.Equal("orbit-direct", Value(p, "op"));
             Assert.Equal("300000", Value(p, "sma"));
@@ -360,6 +362,18 @@ namespace Parsek.Tests
             {
                 System.Threading.Thread.CurrentThread.CurrentCulture = prior;
             }
+        }
+
+        [Fact]
+        public void EscapeDirect_HandsStockAnOpenOrbit()
+        {
+            Assert.Null(TestCommandCheatTeleport.ParseArgs("escape-direct", "Sun", "12500000000", null,
+                out string body, out double sma, out _));
+            Assert.Equal("Sun", body);
+            Assert.True(TestCommandCheatTeleport.DirectEccentricity("escape-direct") > 1.0);
+            Assert.Equal(-sma, TestCommandCheatTeleport.DirectSma("escape-direct", sma));
+            Assert.Equal(0.0, TestCommandCheatTeleport.DirectEccentricity("orbit-direct"));
+            Assert.Equal(sma, TestCommandCheatTeleport.DirectSma("orbit-direct", sma));
         }
 
         [Fact]
