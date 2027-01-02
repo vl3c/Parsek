@@ -76,7 +76,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The race is over, and a standing of this player from before the end is still to go out: the final board
+        /// The race is over, and a standing of this player from before the end is still to go out: the final score
         /// will be another one in a moment. Not while something stops it from going out, which can be for good.
         /// </summary>
         private static bool IsOwnEndOnItsWay(SyncInputs inputs, SyncResult result)

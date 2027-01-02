@@ -121,7 +121,7 @@ gating = true
 [expectations.logContracts]
 required = [
   # ---- stage 1: Bob wins, a message says so while the welcome window is open, and her dates are after the end ----
-  "\\[RaceBoard\\] Final board: winners=p_2{32} cutoffs=p_2{32}:1 held Kerbin/Orbit=p_2{32}@1200\\s[\\s\\S]*?\\[RaceSync\\] Message posted: The game has ended: Bob wins\\s[\\s\\S]*?MISSIONMARK label=race57-stage1 ut=",
+  "\\[RaceBoard\\] Final score: winners=p_2{32} cutoffs=p_2{32}:1 held Kerbin/Orbit=p_2{32}@1200\\s[\\s\\S]*?\\[RaceSync\\] Message posted: The game has ended: Bob wins\\s[\\s\\S]*?MISSIONMARK label=race57-stage1 ut=",
   "listhandles board row index=\\d id=ReachedSpace holders=p_1{32} names='Ana' [^\\n]* marks='p_1{32}@[0-9.]+:after-the-end' [\\s\\S]*?MISSIONMARK label=race57-stage1 ut=",
   "\\[Race\\] The end of a stage: the question waits: reason=\\S+\\s[\\s\\S]*?racecommand press: dialog=ScenarioNewGameIntro button=Thanks, I've got it\\s[\\s\\S]*?\\[Race\\] The end of a stage: the player is asked what next[\\s\\S]*?racecommand press: dialog=ParsekRaceSetupStageEnd button=Play another stage\\s[\\s\\S]*?racecommand press: dialog=ParsekRaceSetupNewStage button=Choose\\s",
 
@@ -130,13 +130,13 @@ required = [
   "MISSIONMARK label=race57-stage1 ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit from=p_2{32} to=p_1{32} [\\s\\S]*?listhandles board row index=\\d id=ReachedSpace holders=p_1{32} names='Ana' [^\\n]* marks='' [\\s\\S]*?MISSIONMARK label=race57-running ut=",
 
   # ---- stage 2: she gained all her points in it ----
-  "racecommand clock: ahead=2592000 [\\s\\S]*?\\[RaceBoard\\] Final board: stage=2 winners=p_1{32} cutoffs=p_1{32}:[1-9]\\d*,p_2{32}:2 gained=64\\.00,0\\.00 leaders=p_1{32} held [^\\n]*Kerbin/Orbit=p_1{32}@[\\s\\S]*?\\[RaceSync\\] Message left to the dialog: Stage 2 has ended: so far you lead\\s[\\s\\S]*?MISSIONMARK label=race57-stage2 ut=",
+  "racecommand clock: ahead=2592000 [\\s\\S]*?\\[RaceBoard\\] Final score: stage=2 winners=p_1{32} cutoffs=p_1{32}:[1-9]\\d*,p_2{32}:2 gained=64\\.00,0\\.00 leaders=p_1{32} held [^\\n]*Kerbin/Orbit=p_1{32}@[\\s\\S]*?\\[RaceSync\\] Message left to the dialog: Stage 2 has ended: so far you lead\\s[\\s\\S]*?MISSIONMARK label=race57-stage2 ut=",
 
   # ---- she stops: synced, saved, at the main menu ----
   "racecommand press: dialog=ParsekRaceSetupStageEnd button=Stop here\\s[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) [^\\n]* stopped=true\\s[\\s\\S]*?\\[RaceSync\\] copied out seq=\\1 [\\s\\S]*?The player stopped: to the main menu[\\s\\S]*?MISSIONMARK label=race57-menu ut=",
 
   # ---- and comes back: her share no longer says that she stopped, and both results stand ----
-  "MISSIONMARK label=race57-menu ut=[\\s\\S]*?\\[RaceSync\\] exported seq=\\d+ (?:(?!stopped=true)[^\\n])*\\n[\\s\\S]*?\\[RaceBoard\\] Final board: winners=p_2{32} [^\\n]*\\n[\\s\\S]*?\\[RaceBoard\\] Final board: stage=2 winners=p_1{32} [\\s\\S]*?MISSIONMARK label=race57-end ut=",
+  "MISSIONMARK label=race57-menu ut=[\\s\\S]*?\\[RaceSync\\] exported seq=\\d+ (?:(?!stopped=true)[^\\n])*\\n[\\s\\S]*?\\[RaceBoard\\] Final score: winners=p_2{32} [^\\n]*\\n[\\s\\S]*?\\[RaceBoard\\] Final score: stage=2 winners=p_1{32} [\\s\\S]*?MISSIONMARK label=race57-end ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

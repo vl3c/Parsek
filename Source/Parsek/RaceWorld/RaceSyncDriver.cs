@@ -838,7 +838,7 @@ namespace Parsek
             LogPartsAndSaveMarks(isNew);
             foreach (RaceFinal final in result.Finals)
             {
-                line = "Final board: " + final.Describe() + " held " + final.Board.HoldersText();
+                line = "Final score: " + final.Describe() + " held " + final.Board.HoldersText();
                 if (IsNews("final " + final.Stage.ToString(CultureInfo.InvariantCulture), line))
                     ParsekLog.Info(BoardTag, line);
             }

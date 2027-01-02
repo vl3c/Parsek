@@ -865,7 +865,7 @@ namespace Parsek.Tests
 
         /// <summary>
         /// The save's race file is damaged, and the shared one takes its place or is out of reach. What is not
-        /// known then deletes nothing, and the final board is the right one as soon as there is one.
+        /// known then deletes nothing, and the final score is the right one as soon as there is one.
         /// </summary>
         [Theory]
         [InlineData("cached", 1)]
@@ -906,7 +906,7 @@ namespace Parsek.Tests
             Assert.Contains(Cached(AnaCache), p => p.StartsWith("payload/a2."));
             Assert.Single(messages, m => m.StartsWith("The game has ended"));
             Assert.Contains(messages, m => m.Contains("so far Ana leads"));
-            Assert.DoesNotContain(messages, m => m.Contains("changed the final board"));
+            Assert.DoesNotContain(messages, m => m.Contains("changed the final score"));
         }
 
         // ------------------------------------------------------------------ the older ones that "no retakes" asks

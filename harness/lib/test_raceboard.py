@@ -296,7 +296,7 @@ CORA = "p_" + "3" * 32
 
 def final_line(winners, held, players=(ANA, BOB)):
     """As RaceSyncDriver.LogBoard writes it; ``held``: row -> (holder, whole seconds)."""
-    return "[LOG 12:00:02.000] [Parsek][INFO][RaceBoard] Final board: winners=%s cutoffs=%s held %s" % (
+    return "[LOG 12:00:02.000] [Parsek][INFO][RaceBoard] Final score: winners=%s cutoffs=%s held %s" % (
         ",".join(winners) or "none", ",".join("%s:2" % p for p in players),
         "".join("%s=%s@%d " % (row, who, ut) for row, (who, ut) in held.items()))
 
@@ -330,7 +330,7 @@ class FinalBoardTests(unittest.TestCase):
 
         short = {k: v for k, v in self.HELD.items() if k != "Mun/Flyby"}
         for what, line, says in (
-                ("no final board", "", "was not written"),
+                ("no final score", "", "was not written"),
                 ("another winner", final_line([BOB], self.HELD), "says that %s won" % BOB),
                 ("a tie", final_line([ANA, BOB], self.HELD), "says that %s and %s won" % (ANA, BOB)),
                 ("nobody wins", final_line([], self.HELD), "says that none won"),
@@ -352,7 +352,7 @@ class FinalBoardTests(unittest.TestCase):
         near = self.HANDED + [{"player": CORA, "milestone": "Mun/Flyby", "ut": 4 * DAY + 10.2}]
         self.assertEqual(rb.STATUS_ERROR, self.judge(final_line([ANA], self.HELD), near).status)
         self.assertEqual(rb.STATUS_ERROR, self.judge(
-            "[RaceBoard] Final board: something else").status)
+            "[RaceBoard] Final score: something else").status)
 
     def test_a_lane_that_does_not_ask_is_not_held_to_it(self):
         rows = {row: (by, rb._ROW_OF[row].points) for row, (by, _) in self.HELD.items()}
@@ -573,7 +573,7 @@ class SourceSyncTests(unittest.TestCase):
                 (("Controllers", "ParsekRaceBoot.cs"), '"Gate: not a race save reason="'),
                 (("Controllers", "ParsekRaceBoot.cs"), '"Gate: cleared at main menu"'),
                 (("RaceWorld", "RaceSyncDriver.cs"),
-                 '"Final board: " + final.Describe() + " held " + final.Board.HoldersText()'),
+                 '"Final score: " + final.Describe() + " held " + final.Board.HoldersText()'),
                 (("RaceCore", "RaceFinal.cs"), 'string text = "winners=" + '),
                 (("RaceCore", "RaceFinal.cs"), '+ " cutoffs=" + string.Join(",", counting)'),
                 (("RaceCore", "RaceBoard.cs"), ".Append(Math.Floor(row.HeldUT).ToString("),

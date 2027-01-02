@@ -62,6 +62,13 @@ namespace Parsek
         /// <summary>A stock milestone that is the find of an anomaly, as the rows of the ladder count them.</summary>
         internal static bool IsAnomaly(string stockId) => AnomalyIds.Contains(stockId);
 
+        /// <summary>How many anomalies the ladder knows on a world.</summary>
+        internal static int AnomaliesOn(string world)
+        {
+            LadderMilestone row;
+            return Anomalies.TryGetValue(world, out row) ? row.StockIds.Count() : 0;
+        }
+
         /// <summary>The rows listed under a world, behind its steps.</summary>
         internal static IEnumerable<LadderMilestone> Of(string world)
         {

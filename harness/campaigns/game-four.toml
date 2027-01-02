@@ -5,7 +5,7 @@
 
 schema = 1
 name = "game-four"
-description = "Four players at the four space centers play a game up to its end date and see one final board."
+description = "Four players at the four space centers play a game up to its end date and see one final score."
 
 [harvest]
 keepParsek = true

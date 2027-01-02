@@ -6,7 +6,7 @@ using static Parsek.Tests.Race.BoardFixture;
 
 namespace Parsek.Tests.Race
 {
-    /// <summary>The end date and the final board (multiplayer R6-03, design 7.10).</summary>
+    /// <summary>The end date and the final score (multiplayer R6-03, design 7.10).</summary>
     public class RaceFinalTests
     {
         private const string Landing = "Mun/Landing", Flyby = "Minmus/Flyby", Orbit = "Kerbin/Orbit";
@@ -106,7 +106,7 @@ namespace Parsek.Tests.Race
         {
             RaceBoard final = Final().Board;
             ClaimStatus marks = Cell(final, milestone, player).Entries.Single().Marks;
-            // The board of now says the same of a date that counts.
+            // The current one says the same of a date that counts.
             Assert.Equal(marks, Cell(Present(), milestone, player).Entries.Single().Marks);
             return marks;
         }

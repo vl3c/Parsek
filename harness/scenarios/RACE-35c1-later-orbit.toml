@@ -196,7 +196,7 @@ forbidden = [
   "\\[RaceSync\\] Message posted: [^\\n]*left the game",
   "listhandles kind=rivals [^\\n]*lane=(?:no-race|stopped)",
   "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
-  "\\[RaceBoard\\] Final board: ",
+  "\\[RaceBoard\\] Final score: ",
 ]
 
 [runtime]

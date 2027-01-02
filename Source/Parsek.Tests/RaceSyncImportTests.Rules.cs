@@ -54,7 +54,7 @@ namespace Parsek.Tests
             Assert.Contains("Kerbin/Orbit: " + BelaHolds, BoardFixture.Held(board));
             Assert.Equal(ClaimStatus.AfterTheEnd, MarksOfBelasOrbit());
             // The first one is of the board before all files were in.
-            string final = logLines.Last(l => l.Contains(BoardLine + "Final board: "));
+            string final = logLines.Last(l => l.Contains(BoardLine + "Final score: "));
             Assert.Contains("cutoffs=" + Ana + ":1," + Bo + ":1", final);
             Assert.Contains("Kerbin/Orbit=" + Ana + "@3200", final);
         }

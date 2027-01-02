@@ -44,13 +44,20 @@ namespace Parsek
             return (rank > 0 ? rank.ToString(Ic) + ". " : "") + Name(player);
         }
 
+        /// <summary>What stands beside a name on every tab: <c>you</c>, <c>not scoring</c>, <c>you, not scoring</c>; empty for a rival like the others.</summary>
+        internal static string BesideName(RacePlayerBlock player)
+        {
+            return Joined(player.IsLocal ? You : "", PlayerWord(player));
+        }
+
         /// <summary><c>flown to day 64</c>, and of the local player <c>you are on day 61</c>; behind it the word of <see cref="PlayerWord"/>.</summary>
         /// <param name="fits">As of <see cref="Cell"/>.</param>
-        internal static string FlownTo(RacePlayerBlock player, long today, Func<string, bool> fits = null)
+        /// <param name="hasWord">False where the word stands beside the name.</param>
+        internal static string FlownTo(RacePlayerBlock player, long today, Func<string, bool> fits = null, bool hasWord = true)
         {
             string text = player.IsLocal ? "you are on day " + today.ToString(Ic)
                 : player.HasFlown && player.Frontier.IsKnown ? "flown to " + RaceText.Day(player.Frontier) : player.SharedAt != null ? "nothing flown yet" : "";
-            string word = PlayerWord(player);
+            string word = hasWord ? PlayerWord(player) : "";
             return word.Length == 0 ? text : FirstThatFits(fits, Joined(text, word), word);
         }
 

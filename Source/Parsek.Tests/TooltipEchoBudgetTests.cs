@@ -266,6 +266,14 @@ namespace Parsek.Tests
                     new DateTime(2029, 1, 1)),
             };
             Assert.Equal(budget, SpaceRaceText.HoverMost);
+            texts.AddRange(new[]
+            {
+                SpaceRaceText.StatisticsHover, SpaceRaceText.RecordsHover, SpaceRaceText.RecordsHeldHover, SpaceRaceText.FoldHover, SpaceRaceText.CountsHover,
+                SpaceRaceText.FinalScoreHover, SpaceRaceText.CurrentScoreHover,
+            });
+            // Those of the rows are in SpaceRaceTableTests.EveryHover_FitsTheBottomLine.
+            foreach (SpaceRaceTab tab in Enum.GetValues(typeof(SpaceRaceTab)))
+                texts.Add(SpaceRaceText.TabSaysHover(tab, view));
             RaceDate late = RaceDate.Of(123456789, view.Calendar);
             LadderMilestone longest = LadderStandard1.Rows.OrderByDescending(r => MilestoneWords.WithWorld(r.Id).Length).First();
             var other = new RaceDateView { Player = 0, When = late };

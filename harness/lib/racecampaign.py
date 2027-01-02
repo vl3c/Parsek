@@ -19,7 +19,7 @@ What a lane adds to its CS stage:
 - the launch day: a warp in the Space Center to an exact time, before the first editor visit;
 - the holders those boards must show, which follow from the days: the earliest has the row;
 - in a schedule with an end date (``ends``), that date: far off for the lanes that fly, and
-  reached for the ones after them that look, which must show the final board.
+  reached for the ones after them that look, which must show the final score.
 
 Stdlib only. Nothing here reads a file, a clock or an environment variable.
 """
@@ -318,10 +318,10 @@ def parse_schedule(obj: Any, specs_by_id: Mapping[str, Dict]) -> Schedule:
                             % (where, own[-1].lane_id, lane.player.name))
         if obj.get("ends") is True:
             if flies and not all(l.flies for l in had):
-                problems.append("%s: flies after a lane that looks at the final board" % where)
+                problems.append("%s: flies after a lane that looks at the final score" % where)
             left = [l.lane_id for l in lanes if l.flies and l not in had]
             if not flies and left:
-                problems.append("%s: looks at the final board without %s" % (where, ", ".join(left)))
+                problems.append("%s: looks at the final score without %s" % (where, ", ".join(left)))
         for other in lanes:
             shared = sorted(set(other.takes) & set(lane.takes))
             if other.player == lane.player and shared:
@@ -580,7 +580,7 @@ def race_patterns(schedule: Schedule, lane: Lane, view: BoardView) -> Dict[str, 
     at_load += board(view.synced, "", synced) + changed(view.synced_changes, "", synced)
     if schedule.ends and not lane.flies:
         winners = final_winners(view)
-        at_load.append("\\[RaceBoard\\] Final board: winners=%s cutoffs=" % ",".join(
+        at_load.append("\\[RaceBoard\\] Final score: winners=%s cutoffs=" % ",".join(
             sorted((p.player_id for p in winners))) + ANY + synced)
         at_load.append("\\[RaceSync\\] Message (?:posted|left to the dialog): The game has ended: %s\\s"
                        % end_text(winners, lane.player))
@@ -672,7 +672,7 @@ def build_lane(schedule: Schedule, lane: Lane, view: BoardView,
     forbidden = [p.replace(SPLASHDOWN_FORBIDDEN, "") for p in spec_patterns(flight, "forbidden")]
     forbidden += RACE_FORBIDDEN
     if schedule.ends and lane.flies:
-        forbidden.append("\\[RaceBoard\\] Final board: ")
+        forbidden.append("\\[RaceBoard\\] Final score: ")
     changes = view.synced_changes + view.shared_changes
     for row in sorted({c[0] for c in changes}):
         times = max(sum(1 for c in part if c[0] == row)
@@ -856,7 +856,7 @@ def _header(schedule: Schedule, lane: Lane, view: BoardView) -> List[str]:
         out.append("# The race patterns stop at the first board (`gate` in the schedule).")
     if schedule.ends:
         out.append("# The game's end date is %s." % (
-            "far off" if lane.flies else "reached: this is the final board"))
+            "far off" if lane.flies else "reached: this is the final score"))
     if lane.folders:
         out.append("# Flies only through tools/campaign_runner.py --ladder %s, which has that folder."
                    % schedule.name)

@@ -72,7 +72,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 412
+bound = 406
 keys = [
     "Parsek.AlarmShipLinks::get_Rows()",
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
@@ -343,7 +343,6 @@ keys = [
     "Parsek.Patches.ContractAcceptPatch::ShouldAllowAccept(string,string)",
     "Parsek.PostFlightDialogLog::get_IsFlightResultsShown()",
     "Parsek.QuickloadResumeMatchGuard::EvaluateCandidate(string,uint32,string,uint32)",
-    "Parsek.RaceSyncDriver::get_Stats()",
     "Parsek.ReFlyAnchorSelection::IsActiveRecordingReFlyProvisional(Parsek.RecordingTree)",
     "Parsek.ReFlyAutoSealPreviewResult::FormatHumanReadable()",
     "Parsek.ReFlyInvokeHold::Classify(System.Collections.Generic.IReadOnlyList`1<System.ValueTuple`2<uint32,string>>,System.Collections.Generic.ICollection`1<uint32>,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.IReadOnlyList`1<Parsek.GameAction>,float64,int32&)",
@@ -419,11 +418,6 @@ keys = [
     "Parsek.SplitRuleV4/MeasuredCopy::TryPeriodBounds(float64,float64,float64&,float64&)",
     "Parsek.SplitRuleV4/MeasuredCopy::TryRelativeChangeBounds(float64,bool,float64,bool,float64&,float64&)",
     "Parsek.StartupNotices::TakePending()",
-    "Parsek.StatLine::get_Title()",
-    "Parsek.StatLine::get_World()",
-    "Parsek.StatUnits::Show(Parsek.StatUnit,float64,Parsek.GameCalendar)",
-    "Parsek.StatUnits::ShowDate(float64,Parsek.GameCalendar)",
-    "Parsek.StatUnits::ShowTime(float64,Parsek.GameCalendar)",
     "Parsek.StationApproachPlanBuilder::FindApproachSection(Parsek.Recording,Parsek.GhostPlaybackLogic/LoopUnit/MemberWindow,uint32,string,float64)",
     "Parsek.StationMeetingPointMath::TryFromDockBranchPoint(Parsek.Recording,float64,System.Func`2<string,System.Nullable`1<Parsek.TrajectoryMath/BoundaryFrame/BodyRotation>>,Parsek.StationMeetingPoint&)",
     "Parsek.StockShadowStart::get_AppliedCount()",

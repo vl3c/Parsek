@@ -424,7 +424,7 @@ class GameTests(unittest.TestCase):
                 self.assertEqual(schedule.ends and not lane.flies,
                                  spec["expectations"]["race"]["board"].get("final", False))
                 self.assertEqual(schedule.ends and lane.flies, any(
-                    "Final board" in p for p in _patterns(spec, "forbidden")))
+                    "Final score" in p for p in _patterns(spec, "forbidden")))
 
     # -------------------------------------------------------------- a flown game, as its logs
 
@@ -447,7 +447,7 @@ class GameTests(unittest.TestCase):
             lines += self._changes(view.synced_changes)
             if schedule.ends and not lane.flies:
                 sums = rc.final_winners(view)
-                lines.append("[RaceBoard] Final board: winners=%s cutoffs=%s held %s" % (
+                lines.append("[RaceBoard] Final score: winners=%s cutoffs=%s held %s" % (
                     ",".join(p.player_id for p in sums), ",".join(p.player_id + ":2" for p in who),
                     "".join("%s=%s@%d " % (row, p.player_id, min(
                         a["ut"] for a in handed if a["milestone"] == row))
@@ -525,7 +525,7 @@ class GameTests(unittest.TestCase):
         for lane_id, old, new in (
                 ("RACE-35c3-final-board", "winners=" + dan, "winners=" + ana),
                 ("RACE-35a2-final-board", "held ReachedSpace=" + dan, "held ReachedSpace=" + ana),
-                ("RACE-35d2-final-board", "Final board: ", "Board computed: "),
+                ("RACE-35d2-final-board", "Final score: ", "Board computed: "),
                 ("RACE-35b2-final-board", ana + ":2,", "")):
             with self.subTest(lane=lane_id):
                 self.assertEqual(1, good[lane_id].count(old))
@@ -699,9 +699,9 @@ class ScheduleRefusalTests(unittest.TestCase):
                 ("prefix is RACE-<number>", lambda t: t.update(prefix="RC")),
                 ("begins RACE-40a<turn>-", lambda t: t.update(prefix="RACE-40")),
                 ("ends is true or false", lambda t: t.update(ends=1)),
-                ("looks at the final board without " + LANDING,
+                ("looks at the final score without " + LANDING,
                  lambda t: (t.update(ends=True), t["lane"][9].update(folder="RCB-4-mun-science"))),
-                ("flies after a lane that looks at the final board",
+                ("flies after a lane that looks at the final score",
                  lambda t: (t.update(ends=True), t["lane"].append(dict(
                      t["lane"][8], id="RCA-6-too-late", day=25, takes=[], folder=LAST)))),
                 ("rows of the ladder", lane(0, takes=["Mun/ReturnFromFlyBy"])),

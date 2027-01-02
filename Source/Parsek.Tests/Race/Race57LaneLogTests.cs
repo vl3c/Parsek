@@ -54,7 +54,7 @@ namespace Parsek.Tests.Race
 
         /// <summary>What each kind of defect would write instead; every one turns the lane red.</summary>
         [Theory]
-        [InlineData("her late flights win the first stage", "Final board: winners=p_2{32}", "Final board: winners=p_1")]
+        [InlineData("her late flights win the first stage", "Final score: winners=p_2{32}", "Final score: winners=p_1")]
         [InlineData("a message says the result again", ".*the player is asked what next", "Message posted: The game has ended: Bob wins\n$0")]
         [InlineData("the result is left to a dialog that cannot come yet", "posted: The game", "left to the dialog: The game")]
         [InlineData("the dialog comes over the welcome window", "question waits: reason=\\S+", "player is asked what next")]
@@ -67,14 +67,14 @@ namespace Parsek.Tests.Race
         [InlineData("he is not waited for at the second end", "Stage 2 has ended: so far you lead", "Stage 2 has ended: you win")]
         [InlineData("her orbit does not take the first", ".*Holder changed: milestone=Kerbin/Orbit [^\n]*\n", "")]
         [InlineData("what she reached before the new end does not count", "marks='' ", "marks='p_1@533:after-the-end' ")]
-        [InlineData("the second end passes unnoticed", ".*Final board: stage=2 [^\n]*\n", "")]
+        [InlineData("the second end passes unnoticed", ".*Final score: stage=2 [^\n]*\n", "")]
         [InlineData("he keeps the points of the first stage", "gained=64\\.00,0\\.00", "gained=64.00,18.00")]
         [InlineData("the second result is not said", ".*Stage 2 has ended: [^\n]*\n", "")]
         [InlineData("her stop is not synced", " stopped=true", "")]
         [InlineData("her stop stays in her next share", "(label=race57-menu[\\s\\S]*?exported seq=[^\n]*)", "$1 stopped=true")]
         [InlineData("she does not leave", ".*The player stopped: to the main menu[^\n]*\n", "")]
         [InlineData("she is asked again", "(.*label=race57-end)", "[Parsek][INFO][Race] The end of a stage: the player is asked what next\n$1")]
-        [InlineData("the first result changes", "(label=race57-menu[\\s\\S]*?Final board: winners=)p_2{32}", "$1p_1")]
+        [InlineData("the first result changes", "(label=race57-menu[\\s\\S]*?Final score: winners=)p_2{32}", "$1p_1")]
         [InlineData("she is told again", "(.*label=race57-end)", "[Parsek][INFO][RaceSync] Message left to the dialog: Stage 2 has ended: so far you lead\n$1")]
         public void ADefect_TurnsTheLaneRed(string defect, string from, string to)
         {

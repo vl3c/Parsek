@@ -141,7 +141,7 @@ namespace Parsek.Tests.Race
                 " wrong=", "0", " absentBodies=", "0", " paid=", LadderStandard1.Rows.Sum(r => r.StockIds.Count).ToString(),
                 " otherPay=", "0", " stockPay=", "true", " added=", "0", " changedBodies=", "0");
             Line("SpaceRaceInGameTests.cs", "SpaceRaceInGame", "WindowDraws: scene=", "SPACECENTER",
-                " tabs=", "3", " boards=", GuiMockCatalogue.ForWindow(GuiMockSession.SpaceRaceWindow).Count.ToString(), " dates=", "40", " closed=true");
+                " tabs=", "5", " boards=", GuiMockCatalogue.ForWindow(GuiMockSession.SpaceRaceWindow).Count.ToString(), " dates=", "40", " closed=true");
         }
 
         /// <summary>The whole lane, in the order of its steps.</summary>
@@ -226,8 +226,8 @@ namespace Parsek.Tests.Race
         [InlineData("a misspelt milestone", "wrong=0", "wrong=1")]
         [InlineData("a missing body", "absentBodies=0", "absentBodies=1")]
         [InlineData("skipped: the window", ".*WindowDraws.*", "")]
-        [InlineData("a sample board not drawn", "boards=24", "boards=20")]
-        [InlineData("a tab not opened", "tabs=3", "tabs=2")]
+        [InlineData("a sample board not drawn", "boards=37", "boards=24")]
+        [InlineData("a tab not opened", "tabs=5", "tabs=4")]
         [InlineData("the save is not put back", ".*Disk-only batch isolation torn down.*", "")]
         public void ADefect_TurnsTheLaneRed(string defect, string line, string instead)
         {

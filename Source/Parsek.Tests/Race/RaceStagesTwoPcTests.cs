@@ -315,7 +315,7 @@ namespace Parsek.Tests.Race
             Assert.Empty(WaitsFor(Bogdan));
         }
 
-        /// <summary>Nothing went on yet: then a late share changes the final board, and the winner is final with the last one.</summary>
+        /// <summary>Nothing went on yet: then a late share changes the final score, and the winner is final with the last one.</summary>
         [Fact]
         public void TheWinner_IsFinal_OnceEverybodyHasSynced()
         {

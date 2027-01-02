@@ -150,7 +150,7 @@ report; headline values only here.
   and without the other launch sites. RACE-7 (T-32) claims `holder-change`: a rival's
   newer share takes a first this player held, while the Space Center is open.
   RACE-14 (T-40) claims `scoring-marks`: test tools, uncounted parts, another tech tree, a debug
-  button, a retake, an unshared flight and a share after the end, on the final board of a normal race.
+  button, a retake, an unshared flight and a share after the end, on the final score of a normal race.
   RACE-13a and RACE-13b (T-34, a pair) claim `paired-copies`: two games run at once, fly and share into
   one folder in the same seconds, and each ends with the other's flight.
   RACE-66a and RACE-66b (R9-06, a pair) claim `statistics`: two flown careers in one game, whose numbers the

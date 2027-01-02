@@ -84,6 +84,23 @@ namespace Parsek.Tests.Race
             Assert.Equal(StatTable.Entries.Where(e => !e.HasMany).Select(e => e.Id), Race().Stats().Lines.Where(l => l.Name == null).Select(l => l.Entry.Id));
         }
 
+        /// <summary>"5 of 16": the game's own planet list says how many there are.</summary>
+        [Fact]
+        public void WhatHasAnEnd_SaysItsNumber()
+        {
+            Assert.Equal(new[] { "worlds-visited 16", "worlds-landed 14", "anomalies 42" },
+                Race().Stats().Lines.Where(l => l.OutOf > 0).Select(l => l.RowId + " " + l.OutOf));
+        }
+
+        /// <summary>Of a player without a counted flight nobody can say that they never did a thing.</summary>
+        [Fact]
+        public void WhoseFlightsAreCounted_IsKnown()
+        {
+            BoardFixture race = Race().Has(Ana, "landings", 0).Has(Bogdan, "launches", 3);
+            StatBoard board = Holds(race, Bogdan, "peak/Duna", 9).Stats();
+            Assert.Equal(new[] { true, false, false }, board.FlightsCounted);
+        }
+
         // ------------------------------------------------------------------ what counts
 
         /// <summary>Ana's 9 is the best number and does not count, so Bogdan holds it with his 5.</summary>

@@ -9,6 +9,16 @@ namespace Parsek.Tests.Race
     {
         private static readonly GameCalendar Kerbin = GameCalendar.StockKerbin;
 
+        /// <summary>What the row's name says already is left out in a narrow column; a length or a weight never loses its unit.</summary>
+        [Fact]
+        public void TheShortForm_LeavesOutTheLongWordsOnly()
+        {
+            Assert.Equal("123,457", StatUnits.Show(StatUnit.Funds, 123456.5, Kerbin, isShort: true));
+            Assert.Equal("24.0", StatUnits.Show(StatUnit.Science, 24, Kerbin, isShort: true));
+            foreach (StatUnit unit in Enum.GetValues(typeof(StatUnit)).Cast<StatUnit>().Except(new[] { StatUnit.Funds, StatUnit.Science }))
+                Assert.Equal(StatUnits.Show(unit, 50, Kerbin), StatUnits.Show(unit, 50, Kerbin, isShort: true));
+        }
+
         [Theory]
         [InlineData("Count", 0, "0")]
         [InlineData("Count", 1234, "1,234")]

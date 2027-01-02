@@ -261,7 +261,7 @@ namespace Parsek
                 return (final.Stage > 1 ? "Stage " + final.Stage.ToString(Ic) : "The game") + " has ended: " + all;
             if (isSettled && !before.IsSettled)
                 return "Everybody has synced: " + all;
-            return "A late share changed the final board" + (before.Winners.SequenceEqual(winners) ? "" : ": " + all + (isSettled && names.Count > 0 ? " now" : ""));
+            return "A late share changed the final score" + (before.Winners.SequenceEqual(winners) ? "" : ": " + all + (isSettled && names.Count > 0 ? " now" : ""));
         }
 
         /// <summary>The winners, this player first and as "you".</summary>

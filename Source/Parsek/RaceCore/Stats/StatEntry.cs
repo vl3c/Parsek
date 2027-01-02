@@ -24,14 +24,18 @@ namespace Parsek
         Least,
     }
 
-    /// <summary>The headings of the Records tab for the entries that name no world.</summary>
+    /// <summary>The headings of the Statistics tab, and of the Records tab for the entries that name no world.</summary>
     internal static class StatGroups
     {
+        internal const string Flights = "Flights";
+        internal const string Fleet = "Fleet";
+        internal const string Supply = "Supply";
+
         internal const string Speed = "Speed";
         internal const string Distance = "Distance";
         internal const string Ships = "Ships";
         internal const string Explored = "Explored";
-        internal const string Supply = "Supply, most in one flight";
+        internal const string SupplyInOneFlight = "Supply: most in one flight";
         internal const string Landings = "Landings";
         internal const string Instruments = "Instruments";
         /// <summary>What nobody wants to hold: it is not in "records held".</summary>
@@ -72,14 +76,19 @@ namespace Parsek
         /// <summary>It is a line only where the game's own planet list has all of these; null for any game.</summary>
         internal readonly IReadOnlyList<string> NeedsWorlds;
 
+        /// <summary>How many the game has of it in all, for "5 of 16"; null where it has no end.</summary>
+        internal readonly Func<IReadOnlyList<StatWorld>, int> OutOf;
+
         private readonly Func<OwnFacts, string, StatValue?> rule;
 
         /// <param name="answer">Pure: what the facts say, or null for nothing.</param>
         internal StatEntry(string id, StatTab tab, string group, string label, StatUnit unit, StatBest best, int rule, string hover,
-            Func<OwnFacts, StatValue?> answer, bool addsUp = false, bool changesWithRivals = false, bool readsShips = false, IReadOnlyList<string> needsWorlds = null)
+            Func<OwnFacts, StatValue?> answer, bool addsUp = false, bool changesWithRivals = false, bool readsShips = false, IReadOnlyList<string> needsWorlds = null,
+            Func<IReadOnlyList<StatWorld>, int> outOf = null)
             : this(id, tab, null, null, group, label, unit, best, rule, hover, (facts, name) => answer(facts), addsUp, changesWithRivals, readsShips, false)
         {
             NeedsWorlds = needsWorlds;
+            OutOf = outOf;
         }
 
         /// <summary>An entry with a row for each world that <paramref name="forWorld"/> takes.</summary>

@@ -42,7 +42,7 @@ namespace Parsek.Tests.Race
         private static void Window()
         {
             Race9LaneLogTests.Line("SpaceRaceInGameTests.cs", "SpaceRaceInGame", "WindowDraws: scene=", "FLIGHT",
-                " tabs=", "3", " boards=", GuiMockCatalogue.ForWindow(GuiMockSession.SpaceRaceWindow).Count.ToString(), " dates=", "40",
+                " tabs=", "5", " boards=", GuiMockCatalogue.ForWindow(GuiMockSession.SpaceRaceWindow).Count.ToString(), " dates=", "40",
                 " closed=true");
         }
 
@@ -161,8 +161,8 @@ namespace Parsek.Tests.Race
         [InlineData("a category that runs nothing", "total=1 passed=1 failed=0 skipped=0", "total=1 passed=0 failed=0 skipped=1")]
         [InlineData("the wrong scene", "scene=TRACKSTATION", "scene=SPACECENTER")]
         [InlineData("skipped: the window", ".*WindowDraws.*", "")]
-        [InlineData("a sample board not drawn", "boards=24", "boards=20")]
-        [InlineData("a tab not opened", "tabs=3", "tabs=2")]
+        [InlineData("a sample board not drawn", "boards=37", "boards=24")]
+        [InlineData("a tab not opened", "tabs=5", "tabs=4")]
         [InlineData("the race's facts are off", "(RaceFactsInGame: )armed=1", "${1}armed=0")]
         [InlineData("no mark for the test tools", "TestTooling/-@61,", "")]
         [InlineData("no mark for the teleport", "CheatTeleport/-@61.5", "")]

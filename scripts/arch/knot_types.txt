@@ -423,6 +423,7 @@ PublicState                             with FlightRules
 PublicStateResult                       with FlightRules
 PurchaseOwnershipBook                   core
 PurchaseStateRule                       core
+RaceBoardPresentation                   with FlightRules
 RaceColumn                              with FlightRules
 RaceContentTable                        with LadderWorlds
 RaceContentTables                       with LadderWorlds
@@ -669,6 +670,7 @@ SidecarVersionResolution                core
 SlotInteractionSeal                     core
 SmoothingPipeline                       core
 SnapshotSidecarCodec                    core
+SpaceRaceTable                          core
 SpaceRaceView                           with FlightRules
 SpaceRaceWindowUI                       core
 SpawnCollisionDetector                  core

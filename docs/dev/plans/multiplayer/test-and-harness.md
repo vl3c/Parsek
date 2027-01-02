@@ -1186,7 +1186,7 @@ after the end date are T-37 (wave 12).
   200 races in ten cases of about 5 s. It has the inputs of R4-05, R6-01, R6-02 and R6-03 from the start.
   - The files come from T-16's builder and are given to T-18's machines share by share. A PC whose
     save holds none of its flights shares nothing new itself, as a look at an older save does.
-  - Every PC's present and final board are compared with the board worked out from the builder's
+  - Every PC's present and final score are compared with the board worked out from the builder's
     standings, so they cannot all be wrong together. `CannotWatchHere` is left out: it is about this PC.
   - The shared folder is cleared by `KeepRule` before the end, and in half the races one PC looks only then.
   - Found by it: a PC that never had a rival's older standing marked his dates "history incomplete"
@@ -1351,7 +1351,7 @@ so it is flown last, and only in such a window (2026-12-22).
     so a player who reaches something in each keeps them all. The last share before the end reaches nothing and its flight goes on
     afterwards: otherwise other clauses of `KeepRule` keep it and its files too, and nothing is proven.
   - **Found, not fixed:** without anybody's receipt, a game whose first look finds an edited last standing before the end
-    keeps another final board than the others (todo MP-WITNESS, known limits).
+    keeps another final score than the others (todo MP-WITNESS, known limits).
 
 ### T-38 `raceParse` verifier row with the gated leak scan (early half of T-21)
 
@@ -2012,7 +2012,7 @@ In MS-3, not MS-1d (2026-12-22): the variants say more once rivals live in the w
 - **Change:** the full generated ladders (T-50) flown by T-49's runner on two slots, in
   turn and pipelined (A to CS-7, B to CS-6c; section 4b): every stage syncs, every B stage
   runs T-51's board oracle (armed after two reading runs). From R6-03 on (soft), the race is
-  set with an end date just after B's last stage and the last lane checks the final board. In turn
+  set with an end date just after B's last stage and the last lane checks the final score. In turn
   it flies under a lease (T-60); the two-slot run needs the whole machine.
 - **Proof:** the campaign run; the oracle armed.
 - **Registers:** status; `harness/README.md` campaign chains.
@@ -2028,7 +2028,7 @@ In MS-3, not MS-1d (2026-12-22): the variants say more once rivals live in the w
     own hosts, since the day and the site may change how many pieces a flight gives.
   - The board oracle is armed in all of them from the start: it read the first three right, and a wrong
     board would go on into every later turn.
-  - No end date: RACE-14 (T-40) has a game that ended and its final board. A campaign game that
+  - No end date: RACE-14 (T-40) has a game that ended and its final score. A campaign game that
     ends would need an overlay of its own, and no lane after that date.
   - It flew in turn under a lease, 3.2 hours. The last board has Ana with six rows and 13 points and Bob
     with two rows and 2. The two-slot run was not needed; it needs the whole machine.
@@ -2405,7 +2405,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-31a/b-same-first-retaken | r7 section 5 | operator (two slots) | no (kRPC) | 30 min, green 2026-12-27 | Both take the same firsts, one rewinds and retakes them, the other is told; a synced folder each |
 | RACE-32a/b-two-synced-folders | r7 section 5 | operator (two slots) | no (launch) | 3.6 min, green 2026-12-27 | A flight that arrives without files, half written and whole; four turns over two synced folders |
 | RACE-34a1 to c2 (`game-three`, 6 lanes) | r7 section 5 | operator (one leased stock-tree copy; up to three) | no (kRPC) | 6 stages green 2026-12-27 | Three players fly the first orbit without each other's files, one joins; then the folders are put together |
-| RACE-35a1 to d2 (`game-four`, 9 lanes) | r7 section 5 | operator (one leased stock-tree copy; up to two) | no (kRPC) | 9 stages green 2026-12-27 | Four players, four sites and colours, an end date; every save finds one final board |
+| RACE-35a1 to d2 (`game-four`, 9 lanes) | r7 section 5 | operator (one leased stock-tree copy; up to two) | no (kRPC) | 9 stages green 2026-12-27 | Four players, four sites and colours, an end date; every save finds one final score |
 | RACE-52a1 to b2 (`science-two`, 4 lanes) | r7 section 6, gap 8 | operator (one leased stock-tree copy) | no (kRPC) | 254 to 283 s each, green 2026-12-28 | Two players fly the same experiments in a science game, and each earns their own science |
 | RACE-14-scoring-marks | T-40 | operator | yes | 49 s | Every board mark and the header marks |
 | RACE-15-content-check-launch-warning | T-41 | operator (stock-tree) | no (launch) | about 60 s | The launch warning |

@@ -4644,7 +4644,7 @@ UIACTION_WINDOW_TABS: Dict[str, Tuple[str, ...]] = {
     "timeline": ("overview", "details", "rewindff", "refly",
                  "contracts", "strategies", "facilities", "milestones", "tech"),
     "kerbals": ("roster", "outcomes"),
-    "spacerace": ("ranking", "timeline", "milestones"),
+    "spacerace": ("ranking", "timeline", "milestones", "statistics", "records"),
 }
 
 # The ops that REQUIRE a `window=` arg, mirroring TestCommandUiAction.OpNeedsWindow -

@@ -53,7 +53,7 @@ namespace Parsek.Tests.Race
                 Assert.Equal(entry.IsTotal, entry.Tab == StatTab.Statistics);
                 Assert.Equal(entry.Tab == StatTab.Milestones, entry.Unit == StatUnit.Date);
                 Assert.Equal(entry.Tab == StatTab.Milestones, entry.Best == StatBest.Least && !entry.IsARecord && !entry.IsShame);
-                Assert.Equal(entry.Tab == StatTab.Records && entry.ForWorld == null, entry.Group != null);
+                Assert.Equal(entry.Tab != StatTab.Milestones && entry.ForWorld == null, entry.Group != null);
                 // With no facts it answers and does not fail.
                 Assert.Equal(0, entry.Answer(new OwnFacts { Ships = new ShipFacts[0] }, entry.HasMany ? "Mun" : null)?.Value ?? 0);
                 Assert.Empty(entry.Names?.Invoke(new OwnFacts { Ships = new ShipFacts[0] }) ?? new string[0]);
@@ -289,7 +289,7 @@ namespace Parsek.Tests.Race
         [Fact]
         public void ARow_ForEachName()
         {
-            var supply = new StatEntry("cargo", StatTab.Records, StatGroups.Supply, facts => new[] { "Ore", "Kerosene (RP-1)", "../x|y\n", "None" }, "Cargo", StatUnit.Count, StatBest.Most, 1,
+            var supply = new StatEntry("cargo", StatTab.Records, StatGroups.SupplyInOneFlight, facts => new[] { "Ore", "Kerosene (RP-1)", "../x|y\n", "None" }, "Cargo", StatUnit.Count, StatBest.Most, 1,
                 "Made up for a test.", (facts, name) => name == "None" ? (StatValue?)null : StatValue.Of(name.Length, 5, "a"));
             Assert.Equal("cargo/Ore#1=3@5:a cargo/Kerosene (RP-1)#1=15@5:a|", Text(OwnStats.Ask(new OwnFacts(), Worlds("Mun"), default(GameCalendar), new[] { supply })));
         }

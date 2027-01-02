@@ -20,7 +20,7 @@ tier = "operator"
 # save, overlay and folder; each kind of defect turns a pattern red.
 #
 # PRE-REGISTERED READINGS: `racecommand-press-timeout` as in RACE-57. An `exported seq=` line without `clockSlow=true` between race61-back
-# and race61-again, or a `Final board` with another winner: the defect itself.
+# and race61-again, or a `Final score` with another winner: the defect itself.
 #
 # TIME. Two loads and no flight: about 110 s expected.
 #
@@ -98,7 +98,7 @@ gating = true
 [expectations.logContracts]
 required = [
   # ---- Bob wins, and her flights came after the end ----
-  "\\[RaceBoard\\] Final board: winners=p_2{32} cutoffs=p_2{32}:1 [^\\n]*\\n[\\s\\S]*?\\[RaceSync\\] exported seq=1 [\\s\\S]*?MISSIONMARK label=race61-over ut=",
+  "\\[RaceBoard\\] Final score: winners=p_2{32} cutoffs=p_2{32}:1 [^\\n]*\\n[\\s\\S]*?\\[RaceSync\\] exported seq=1 [\\s\\S]*?MISSIONMARK label=race61-over ut=",
 
   # ---- the clock goes back: nothing new goes out ----
   "MISSIONMARK label=race61-over ut=[^\\n]*\\n[\\s\\S]*?racecommand clock: ahead=-\\d+ now=2026-12-22T18:45:0\\dZ(?:(?!\\[RaceSync\\] exported seq=)[\\s\\S])*?MISSIONMARK label=race61-back ut=",
@@ -111,11 +111,11 @@ required = [
 
   # ---- Bob is the winner to the end ----
   "racecommand clock: ahead=0 [\\s\\S]*?listhandles board row index=\\d id=ReachedSpace holders=p_1{32} names='Ana' [^\\n]* marks='p_1{32}@[0-9.]+:after-the-end' [\\s\\S]*?MISSIONMARK label=race61-end ut=",
-  "MISSIONMARK label=race61-menu ut=[\\s\\S]*?\\[RaceBoard\\] Final board: winners=p_2{32} cutoffs=p_2{32}:1 [\\s\\S]*?MISSIONMARK label=race61-end ut=",
+  "MISSIONMARK label=race61-menu ut=[\\s\\S]*?\\[RaceBoard\\] Final score: winners=p_2{32} cutoffs=p_2{32}:1 [\\s\\S]*?MISSIONMARK label=race61-end ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  "\\[RaceBoard\\] Final board: (?:stage=\\d+ )?winners=p_1",
+  "\\[RaceBoard\\] Final score: (?:stage=\\d+ )?winners=p_1",
   "\\[RaceSync\\] exported seq=[^\\n]* note=clock-set-right ",
   "\\[RaceSync\\] exported seq=[^\\n]* stamp=2026-12-22T1",
   "\\[RaceSync\\] own mirror: [^\\n]*(?:chain=(?!ok )|gaps=[1-9]|refused=[1-9])",

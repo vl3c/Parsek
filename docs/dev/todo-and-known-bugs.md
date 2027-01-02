@@ -5160,13 +5160,14 @@ Tests: `RaceExportStandsTests.WhatOtherShipsBrokeOffIt_...`, `StandingCodecTests
 
 ---
 
-## MP-STATISTICS-AND-RECORDS: two more tabs in the Space Race window, how many times and the best single one [owner request 2027-01-02, branch `multiplayer`; the counting is built (R9-02 what flights save, R9-03 what the running game notes, R9-04 trips), no tab yet]
+## MP-STATISTICS-AND-RECORDS: two more tabs in the Space Race window, how many times and the best single one [owner request 2027-01-02, branch `multiplayer`; built (R9-02 what flights save, R9-03 what the running game notes, R9-04 trips, R9-05 the tabs), not seen in the game yet; the lane is owed]
 
 - Should: design 7.13 "Statistics and Records" and the rulings of 2027-01-02 in its section 0. Every entry and its rule: `docs/dev/plans/multiplayer/r9-statistics-and-records.md`.
 - Order: the counting first (R9-02 to R9-04), measured on a large save, then the tabs (R9-05), then a lane with two players (R9-06).
 - Built in R9-02: the table of entries (`RaceCore/Stats/StatTable.cs`), the shared block `STATS`, the comparison, and the reading of the flights in small steps beside the sharing (`OwnStatsPass`).
 - Built in R9-04: trips through docks, stages and kerbals (`RaceCore/Stats/ShipTrips.cs`), and with them the fastest landing, around by land, Mun and back, Mun and Minmus, Jool-5, worlds and anomalies in one trip; formation and launches at once.
 - Built in R9-03: the watch over the flown ship (`FlightNoteWatch`, in a multiplayer game only), its notes in the save (`FLIGHT_NOTES`), 17 entries from them, and one ore map for all players of a new game (`RaceOreMap`). Its in-game test (category `RaceStats`), its notes and its cost a tick are in RACE-54 (R9-06). Owed: that lane flown, and a flight with every instrument.
+- Built in R9-05: the tabs (`UI/SpaceRaceTable.cs`, `UI/SpaceRaceText.Stats.cs`, `UI/SpaceRaceWindowUI.Table.cs`), one look for all five, and `Final score` / `Current score` on Ranking alone. Owed: pictures from the game (GUI-4) and the window test in RACE-9 and RACE-10 with five tabs and 37 sample boards.
 - ~~The numbers of a flight could reach the rivals up to a minute after it (RACE-13b red, `2027-01-02_0325`).~~ They go out within a second of being counted, and `RaceCommand action=sync` waits for them.
 - Built in R9-06: the pair RACE-66a/b, two players with flown careers on two KSP copies. The harness works 15 entries out again from the shared flights (`harness/lib/racestats.py`) and holds both players' numbers and both boards against them. Its first flight was red by the lane itself (`autotest-status/2027-01-02-statistics-counting.md`). Owed: the pair flown again.
 - Known gaps, each with its reason in the plan, section 4a:
@@ -6084,7 +6085,7 @@ Gates: `RaceCalendarTests`, `RaceInstallCheckTests`, `RaceJoinPlanTests`, harnes
 ## MP-SPACE-RACE-WINDOW: the board of a multiplayer game on screen [BUILT 2026-12-23, branch `mp/r4-04-board`; multiplayer R4-09 to R4-13, design 7.13; first look in the game owed]
 
 What: `Parsek - Space Race`, opened from a `Space Race` button in the main Parsek window of a running
-multiplayer game. Since 2026-12-27 in three tabs (R7-06 to R7-08, branch `mp/r7-06-ranking-timeline`): Ranking, Timeline with the
+multiplayer game. Since 2026-12-27 in tabs (R7-06 to R7-08, branch `mp/r7-06-ranking-timeline`; two more on 2027-01-02, MP-STATISTICS-AND-RECORDS): Ranking, Timeline with the
 launches, and Milestones, with words in place of the one-letter marks (R7-09, branch `mp/r7-09-words`): the board of MP-RACE-BOARD, a block per player with points, frontier and space center, a hover that says why a date counts or not and how to see that flight, and per rival a switch that
 shows or hides that rival's flights. It looks like every other Parsek window since
 2026-12-29 (owner; before, like stock's own dialogs). What

@@ -94,7 +94,8 @@ namespace Parsek
             return Round(unit, value, out band);
         }
 
-        internal static string Show(StatUnit unit, double value, GameCalendar calendar)
+        /// <param name="isShort">For a narrow column: funds and science without their word, which the row's name and its hover say.</param>
+        internal static string Show(StatUnit unit, double value, GameCalendar calendar, bool isShort = false)
         {
             if (unit == StatUnit.Duration)
                 return ShowTime(value, calendar.OrKerbin);
@@ -102,7 +103,8 @@ namespace Parsek
                 return ShowDate(value, calendar.OrKerbin);
             Band band;
             double rounded = Round(unit, value, out band);
-            return (rounded / band.Scale).ToString("N" + band.Decimals.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture) + band.Suffix;
+            return (rounded / band.Scale).ToString("N" + band.Decimals.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)
+                + (isShort && (unit == StatUnit.Funds || unit == StatUnit.Science) ? "" : band.Suffix);
         }
 
         private static double Round(StatUnit unit, double value, out Band band)

@@ -16,6 +16,8 @@ namespace Parsek
         internal bool HasOlderRule;
         /// <summary>It can hold the record: a milestone of that flight at that date would score.</summary>
         internal bool Counts;
+        /// <summary>The ship of the flight, not made safe to show; null when nothing says it.</summary>
+        internal string ShipName;
 
         internal StatCell(StandingStat shared)
         {
@@ -29,13 +31,16 @@ namespace Parsek
         internal readonly StatEntry Entry;
         /// <summary>The world, or the name of an entry with a row for each; null for an entry of one row.</summary>
         internal readonly string Name;
-        /// <summary>One per player, in the order of <see cref="StatBoard.PlayerIds"/>; null where he shared none.</summary>
+        /// <summary>One per player, in the order of <see cref="StatBoard.PlayerIds"/>; null where they shared none.</summary>
         internal readonly StatCell[] Cells;
         /// <summary>Places in <see cref="StatBoard.PlayerIds"/>: more than one with the same value at the same second. Empty for a total.</summary>
         internal readonly List<int> Holders = new List<int>();
 
         /// <summary>Nobody knows yet whether there can be a number at all (<see cref="StatEntry.NeedsSea"/>).</summary>
         internal bool IsUnsure;
+
+        /// <summary><see cref="StatEntry.OutOf"/> of this game; 0 where it has no end.</summary>
+        internal int OutOf;
 
         internal StatLine(StatEntry entry, string name, int players)
         {
@@ -63,6 +68,11 @@ namespace Parsek
         internal readonly IReadOnlyList<StatLine> Lines;
         /// <summary>One per player: the records held, shared ones too, without the milestones and the hall of shame.</summary>
         internal readonly int[] HeldCounts;
+        /// <summary>
+        /// One per player: their flights were counted, so what they have no number of they never did. False while their PC still reads
+        /// them, and for a player whose Parsek shares none.
+        /// </summary>
+        internal readonly bool[] FlightsCounted;
 
         private readonly RaceManifest race;
         private readonly Standing[] standings;
@@ -74,6 +84,7 @@ namespace Parsek
             standings = players.Select(p => p.Applied).ToArray();
             Lines = lines.AsReadOnly();
             HeldCounts = new int[players.Count];
+            FlightsCounted = new bool[players.Count];
         }
 
         /// <summary>The board of these standings; <paramref name="before"/> itself while they are the ones it was made of.</summary>
@@ -115,7 +126,7 @@ namespace Parsek
                 else if (entry.Names != null)
                     lines.AddRange(NamesIn(entry, players).Select(name => new StatLine(entry, name, players.Count)));
                 else
-                    lines.Add(new StatLine(entry, null, players.Count));
+                    lines.Add(new StatLine(entry, null, players.Count) { OutOf = entry.OutOf?.Invoke(worlds = worlds ?? StatWorld.AllOf(race)) ?? 0 });
             }
             return lines;
         }
@@ -140,9 +151,12 @@ namespace Parsek
                 if (!rows.TryGetValue(line.RowId, out row))
                     continue;
                 StatCell cell = line.Cells[player] = new StatCell(row);
+                // A total is shared with a 0 too.
+                FlightsCounted[player] |= line.Entry.IsTotal && line.Entry.ReadsShips;
                 if (line.Entry.IsTotal)
                     continue;
                 cell.Claim = new BoardEntry(new StandingMilestone { MilestoneId = row.Id, UT = row.UT, RecordingId = row.RecordingId });
+                cell.ShipName = RaceBoardPresentation.ShipOf(record, row.RecordingId);
                 claims.Add(cell.Claim);
             }
             RaceBoard.CheckClaims(record, claims, race.TestGame);

@@ -9,8 +9,8 @@ namespace Parsek
     {
         internal const string WhatNext = "What next...";
         internal const string WhatNextHover = "Play another stage, play on without points, or stop here.";
-        internal const string StageHover = "Click to see the board as it was then.";
-        internal const string StageShownHover = "Click to go back to the board of now.";
+        internal const string StageHover = "Click to see the score as it was then.";
+        internal const string StageShownHover = "Click to go back to the current score.";
         internal const string AtSpaceCenter = "You can choose this at the Space Center.";
         internal const string WholeGameHover = "The points of all stages together.";
 

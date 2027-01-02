@@ -227,7 +227,7 @@ forbidden = [
   "\\[RaceSync\\] Message posted: [^\\n]*left the game",
   "listhandles kind=rivals [^\\n]*lane=(?:no-race|stopped)",
   "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
-  "\\[RaceBoard\\] Final board: ",
+  "\\[RaceBoard\\] Final score: ",
   "\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit [\\s\\S]*\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit ",
   "\\[RaceBoard\\] Holder changed: milestone=Kerbin/ReturnFromOrbit [\\s\\S]*\\[RaceBoard\\] Holder changed: milestone=Kerbin/ReturnFromOrbit ",
   "\\[RaceBoard\\] Holder changed: milestone=ReachedSpace [\\s\\S]*\\[RaceBoard\\] Holder changed: milestone=ReachedSpace ",

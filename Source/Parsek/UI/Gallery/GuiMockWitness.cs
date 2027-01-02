@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Parsek.UI.Gallery
 {
@@ -51,7 +52,7 @@ namespace Parsek.UI.Gallery
 
         // The window tab tokens this deriver switches on, named once.
         private const string FlightsTab = "outcomes";
-        private const string RankingTab = "ranking", TimelineTab = "timeline";
+        private const string RankingTab = "ranking", TimelineTab = "timeline", StatisticsTab = "statistics", RecordsTab = "records";
 
         /// <summary>
         /// The derived witness set for a built payload: the covered-row derivations first,
@@ -457,9 +458,11 @@ namespace Parsek.UI.Gallery
         {
             Add(into, mock.Title);
             // The winner line itself can be drawn shortened.
-            if (mock.View.Winners != null)
-                Add(into, SpaceRaceText.FinalBoard);
-            if (tab == RankingTab)
+            if (tab == RankingTab && mock.View.Winners != null)
+                Add(into, SpaceRaceText.FinalScore);
+            if (tab == StatisticsTab || tab == RecordsTab)
+                AppendNumbers(mock, tab == RecordsTab ? SpaceRaceTab.Records : SpaceRaceTab.Statistics, into);
+            else if (tab == RankingTab)
                 AppendRanking(mock.View, mock.IsNarrow, into);
             else if (tab == TimelineTab)
                 AppendTimeline(mock.View, into);
@@ -471,6 +474,23 @@ namespace Parsek.UI.Gallery
                 foreach (KeyValuePair<RaceDateView, string> date in SpaceRaceTexts(mock))
                     Add(into, date.Value);
             }
+        }
+
+        // The ships of the first records, then the longer ones of the numbers; the narrowest window cuts those. Then the players, by
+        // the beginning of their names, the last first in the narrowest window to tell it from the same race in the wide one.
+        private static void AppendNumbers(GuiMockSpaceRace mock, SpaceRaceTab tab, List<string> into)
+        {
+            Func<string, float> noWidth = _ => 0f;
+            List<SpaceRaceRow> rows = SpaceRaceTable.Build(mock.View, tab, mock.IsAllOpen ? null : new Dictionary<string, bool>(), SpaceRaceColumns.For(2000f, false),
+                new SpaceRaceFonts { Cell = noWidth, Bold = noWidth, Small = noWidth }, name => name);
+            if (!mock.IsNarrow)
+                foreach (Func<SpaceRaceCell, string> textOf in new Func<SpaceRaceCell, string>[] { c => c.Beside, c => c.Text.Length > 2 ? c.Text : "" })
+                    foreach (SpaceRaceCell cell in rows.Where(r => r.Cells != null).SelectMany(r => r.Cells).Where(c => c != null))
+                        Add(into, textOf(cell));
+            foreach (RacePlayerBlock player in mock.IsNarrow ? mock.View.Players.AsEnumerable().Reverse() : mock.View.Players)
+                Add(into, player.DisplayName.Substring(0, Math.Min(player.DisplayName.Length, 5)));
+            foreach (SpaceRaceRow row in rows)
+                Add(into, row.Label);
         }
 
         // The names over the columns, the last first, which tells the races apart. In the narrowest window a wide

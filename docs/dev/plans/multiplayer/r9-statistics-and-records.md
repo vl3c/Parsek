@@ -259,7 +259,11 @@ with the player's color; Records opens folded and remembers what was opened; a r
 under what is measured; "min" for minutes; an empty cell stays empty, an empty record row too, and its hover says "Nobody yet" (owner, 01:27); "you" and
 "not scoring" beside a name; four columns always; a site's height on Ranking; "Fleet". Statistics shows a gray 0. Ranking's buttons after the end are
 "Final score", "Current score" and "What next...".
-Built by one drawing routine over the table for both tabs; Milestones keeps its own.
+Built (R9-05, design 7.13 "as built"): one drawing routine for Milestones, Statistics and Records (`UI/SpaceRaceWindowUI.Table.cs`) over rows that a pure class
+makes (`UI/SpaceRaceTable.cs`), with the words in `UI/SpaceRaceText.Stats.cs`. Decided on the way: the columns stand in the order of the Ranking on every
+tab, so nobody's column moves; a world where anybody did anything has a line of its own on both tabs that have worlds; in a narrow column funds and science lose
+their word and then a date its time; the first column of Milestones keeps how many installed parts do not count, and how many milestones are open moved to
+the hover of its sentence. Pictures: 13 sample boards more in the state gallery (`spacerace.statistics.*`, `spacerace.records.*`), and `spacerace.board.numbers`.
 
 ## 6. Fast: what is allowed
 
@@ -299,7 +303,7 @@ says how long the processor worked and how often memory was tidied.
 2. **R9-02** the table, the block `STATS`, the comparison, with the entries that need no new reading (S); the walk, the join and the simple entries (F). Measure.
 3. **R9-03** the watch and its notes, with their entries (N), and the ore seed of new games. Built.
 4. **R9-04** trips, rounds of a world, formation (T and the pairs). Built.
-5. **R9-05** the two tabs, the changed header and Ranking, KSC heights, the gallery's pictures.
+5. **R9-05** the two tabs, the changed header and Ranking, KSC heights, the gallery's states. Built; the pictures come with the next flight of GUI-4.
 6. **R9-06** lanes. Built; RACE-54 green, RACE-66 flies again. In RACE-54: the watch in the game against what stock reads (`RaceStats`), its notes, its cost, and the flight
    counted. **RACE-66a/b**: two players with flown careers (Ana's has landings, a splashdown after a fly-by of the Mun and dropped stages, Bob's a dock with fuel handed over),
    each in a KSP of its own, and one short hop flown live for the notes. The harness works 15 entries out again from the shared samples and ends, by rules of its own
