@@ -22,6 +22,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~REFLY-MERGE-HIDES-A-LOST-CONTRACT: a Re-Fly that fails a contract a later flight is paid for can be merged when it earns more than it loses~~ [FOUND 2027-01-02 by `ReFlyValueFuzzerTests` run 20,000 careers deep (career 14433); career, medium; FIXED 2027-01-02 (1.0.7), unit tests, not flown]
+
+- Should: rewind design 2.12 Rules 4 and 5: a Re-Fly moves a contract's credit earlier, never away, and the merge that would is refused.
+- Was: `ReFlyMergeDominance.Evaluate` compared only the balances. An attempt that failed contract A (or the contract of a parameter a later flight was paid for) and earned more elsewhere dropped no balance, so it merged and the later reward paid nothing.
+- Reach: a contract with a committed outcome cannot fail in flight (`ContractEarlyFailPatch`), so that half is the second net. One with only a committed parameter ahead can: stock fails it and nothing refused.
+- Fix: every contract completion and parameter the replay counts before the merge must be counted after it, by any row (`FindLostContractCredit`). The merge dialog says why; Discard stays.
+- No saved data changes. Tests: `ReFlyMergeDominanceTests`; 20,000 fuzzer careers green, 12 merges refused by the new clause.
+
 ## ~~ROUTE-PRIORITY-AT-A-SHARED-DEPOT: a busy supply route empties the depot, and a rare, important one never gets to run~~ [ASKED 2027-01-01 by the owner; supply routes; BUILT 2027-01-01, unit tests; flown green in H60 `2027-01-01_2254`]
 
 - Asked: "if we have a high cadence route which takes all the fuel from a depot.. and a low cadence but important route that never gets to run.. i think priority is needed". Ruled on a card: "Always".
