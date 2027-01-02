@@ -91,11 +91,12 @@ namespace Parsek
             int tours = SaveTours(all, nowUT);
             SaveCrossOvers(all, nowUT);
             int goingOver = all.CountNodes - runs - chains - left - tours;
+            int windows = StationLaunchCommitment.SaveWindowsOfFlights(all, nowUT);
             StationLaunchCommitment.SaveDockedShips(all, nowUT);
             if (all.CountNodes > 0)
                 parsekNode.AddNode(all);
             if (all.CountNodes > 0)
-                ParsekLog.Info("Mission", $"loop runs saved: finished={kept} waitingForABuild={waiting} chains={chains} left={left} tours={tours} goingOver={goingOver} dockedFlights={all.CountNodes - runs - chains - left - tours - goingOver} ut={nowUT.ToString("F1", CultureInfo.InvariantCulture)}");
+                ParsekLog.Info("Mission", $"loop runs saved: finished={kept} waitingForABuild={waiting} chains={chains} left={left} tours={tours} goingOver={goingOver} countedOn={windows} dockedFlights={all.CountNodes - runs - chains - left - tours - goingOver - windows} ut={nowUT.ToString("F1", CultureInfo.InvariantCulture)}");
             return kept + waiting;
         }
 
@@ -141,6 +142,8 @@ namespace Parsek
             if (TryGetRunUnderWay(unit, atUT, out launchUT, out endUT) && !(known && launchUT > wayFromUT + SameClockSeconds))
                 return true;
             double leftUT = known ? wayFromUT : GhostPlaybackLogic.LastLoopLaunchUT(unit, atUT);
+            if (double.IsNaN(leftUT))
+                leftUT = GhostPlaybackLogic.NextLoopLaunchUT(unit, atUT); // kept for its first launch, which is still to come (HasYetToLeave)
             return TryGetRunUnderWay(unit, leftUT + SameClockSeconds, out launchUT, out endUT);
         }
 
@@ -149,6 +152,7 @@ namespace Parsek
             ForgetSavedRuns();
             ConfigNode all = parsekNode?.GetNode(SavedRunsNode);
             StationLaunchCommitment.LoadDockedShips(all);
+            StationLaunchCommitment.LoadWindowsOfFlights(all);
             int tours = LoadTours(all);
             if (all == null)
                 return;

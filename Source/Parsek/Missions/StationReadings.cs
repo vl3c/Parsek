@@ -30,14 +30,17 @@ namespace Parsek
         }
 
         /// <summary><paramref name="source"/> with its answers noted; itself where it reads no stations, or not all that this one passes on.</summary>
-        internal static IBodyInfo Noting(IBodyInfo source)
+        internal static IBodyInfo Noting(IBodyInfo source, Reaim.KeptWindows windows = default)
             => source is IStationGeometrySource && source is IMoonOrbitSource && source is IBodyOrbitLimitsSource && source is Reaim.ITourBodies
-                && source is ILaunchClock ? new StationReadings(source, false, double.NaN) : source;
+                && source is ILaunchClock ? new StationReadings(source, false, double.NaN) { Windows = windows } : source;
 
         /// <summary>The launch a route's chain was counted from in these builds, which goes on to the next one with every run the
         /// route has sent (<see cref="Mission.RouteLadderBase"/>, <see cref="Mission.RouteLadderBaseDeferred"/>).</summary>
         internal StationLadderBase CountedFrom;
         internal bool CountedFromIsDeferred;
+
+        /// <summary><see cref="Mission.KeptWindows"/> of these builds.</summary>
+        internal Reaim.KeptWindows Windows;
 
         /// <summary>When the build asked, by the game's clock.</summary>
         public double NowUT => answersAsSaved ? askedUT : ((ILaunchClock)bodies).NowUT;
@@ -92,6 +95,7 @@ namespace Parsek
             if (CountedFromIsDeferred)
                 node.AddValue("deferred", "True");
             StationLaunchCommitment.SaveBase(node, CountedFrom);
+            StationLaunchCommitment.SaveWindows(node, Windows);
             foreach (KeyValuePair<(uint pid, string guid), StationLiveOrbit> station in read)
             {
                 StationLiveOrbit at = station.Value;
@@ -134,6 +138,7 @@ namespace Parsek
             var readings = new StationReadings(source, true, savedUT)
             {
                 CountedFrom = StationLaunchCommitment.LoadBase(node), CountedFromIsDeferred = node.GetValue("deferred") == "True",
+                Windows = StationLaunchCommitment.LoadWindows(node),
             };
             foreach (ConfigNode n in node.GetNodes(StationNode))
             {

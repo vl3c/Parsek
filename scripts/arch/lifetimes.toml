@@ -1017,6 +1017,7 @@ reason = "the looped station dock's launch commitment: the launches each mission
 byMission = "save: every OnLoad clears it through ResetForLoad, since a load starts another timeline, and the first build takes up what the save has of it"
 runs = "save: what each station loop flew at its last build, so a run under way is finished when its stations change its launches; every OnLoad clears it through ResetForLoad with byMission"
 dockedShips = "save: the waits of the ships under way of flights that wait docked round several moons, so a new build keeps them; every OnLoad clears it through ResetForLoad with byMission and reads what the save has of it"
+windowsOf = "save: what the ships of each flight that waits docked for a moon are counted by, so a pushed station does not count them anew; every OnLoad clears it and reads what the save has of it"
 
 [[type]]
 name = "Parsek.MissionLoopUnitBuilder"
@@ -1031,6 +1032,7 @@ savedCrossOvers = "save: the ships on their way over to a new path of the loaded
 savedLaunches = "save: the kept launches of the loaded save, taken up and cleared like savedRuns"
 savedToursAskedAtUT = "scoped: TimeAgain sets and clears it around one build"
 savedTours = "save: the launches of flights past several stops of the loaded save, taken up and cleared like savedRuns"
+announced = "scoped: the launches still to come of a route's further ships, put there by MoveShipsToTheirRows and taken by the build of their ships right after; cleared at the next one"
 SuppressLogging = "scoped: the Missions window and RouteOrchestrator.ResolveLoopUnit set and restore it around one build"
 
 [[type]]

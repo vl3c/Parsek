@@ -54,6 +54,8 @@ namespace Parsek
         /// <summary>The same, also where <see cref="ReferenceUT"/> stands a transfer window earlier because a
         /// window that began before it is still open (<see cref="UnitTiming.WindowBeforeSeconds"/>).</summary>
         public double LaunchNotBeforeUT;
+        /// <summary>What its launches are counted by already (<see cref="Mission.KeptWindows"/>).</summary>
+        public KeptWindows Kept;
 
         public IBodyInfo Bodies;
         /// <summary>A timing that is only compared with another one: what it reads is not remembered and holds no

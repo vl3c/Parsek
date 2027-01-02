@@ -744,6 +744,7 @@ namespace Parsek
                     OverlapCadenceSeconds = overlapCadence,
                     ReferenceUT = referenceUT - timing.WindowBeforeSeconds,
                     LaunchNotBeforeUT = referenceUT,
+                    Kept = mission.KeptWindows.For(timing.StartsOver),
                     Bodies = bodyInfo,
                     RotationMode = transitedBodyRotationMode,
                     ForceFaithful = forceFaithful,

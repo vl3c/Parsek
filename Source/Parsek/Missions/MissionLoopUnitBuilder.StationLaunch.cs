@@ -78,7 +78,7 @@ namespace Parsek
                             request.SpanStartUT, request.SpanEndUT, request.ReferenceUT, null, station.UndockUT,
                             launchNotBeforeUT: request.ReferenceUT,
                             waitAtTargetSeconds: LongestWaitAtTarget(request, plan.TargetBody, roomToWaitAtTarget),
-                            station: station, climb: climb);
+                            station: station, climb: climb, kept: request.Kept);
                         // Two stations and a moon that line up too seldom to wait for are aimed at on the way.
                         if (sched.Valid || !(climb?.AimedInstead is ClimbToStation aimed))
                             break;

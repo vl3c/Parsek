@@ -144,6 +144,13 @@ namespace Parsek
         internal static GhostPlaybackLogic.LoopUnit OwnClockOf(string missionId, in GhostPlaybackLogic.LoopUnit unit)
             => missionId != null && runs.TryGetValue(missionId, out LoopRun run) ? run.OwnClock : unit;
 
+        /// <summary>The same whatever flight it was of.</summary>
+        internal static LoopRun LastRunOf(string missionId)
+            => missionId != null && runs.TryGetValue(missionId, out LoopRun run) ? run : null;
+
+        /// <summary>Drops what <see cref="RunOf"/> finds, not what <see cref="RouteRunOf"/> does.</summary>
+        internal static void ForgetWayOf(string missionId) => runs.Remove(missionId);
+
         internal static GhostPlaybackLogic.EarlierLoopRun FinishingOf(string missionId)
             => missionId != null && runs.TryGetValue(missionId, out LoopRun run) ? run.Finishing : null;
 
@@ -160,6 +167,18 @@ namespace Parsek
         internal static void KeepRouteRun(string missionId, LoopRun run) => KeepRun(RouteRunKey(missionId), run);
 
         // A mission id holds no line break.
+        /// <summary>A supply route is switched on anew at <paramref name="nowUT"/>: a launch announced before that, which a pushed station
+        /// had moved (<see cref="LoopRun.LeftBy"/>), is none of its own, and no ship leaves at it.</summary>
+        internal static void ForgetLaunchesToCome(string missionId, double nowUT)
+        {
+            var toCome = new List<string>();
+            foreach (KeyValuePair<string, LoopRun> kept in runs)
+                if (kept.Value.LeftBy != null && kept.Value.WayFromUT > nowUT && ShipRowId.Recorded(kept.Key) == missionId)
+                    toCome.Add(kept.Key);
+            foreach (string key in toCome)
+                runs.Remove(key);
+        }
+
         private const string RouteRunEnd = "\nrun";
         private static string RouteRunKey(string missionId) => string.IsNullOrEmpty(missionId) ? null : missionId + RouteRunEnd;
 
@@ -215,6 +234,7 @@ namespace Parsek
             foreach (string key in gone)
                 byMission.Remove(key);
             dockedShips.Remove(FlightOf(missionId));
+            windowsOf.Remove(missionId);
             ForgetRun(missionId);
         }
 
@@ -224,6 +244,7 @@ namespace Parsek
         {
             runs.Clear();
             dockedShips.Clear();
+            windowsOf.Clear();
             if (byMission.Count == 0)
                 return;
             ParsekLog.Verbose("StationApproach",
@@ -239,6 +260,7 @@ namespace Parsek
         {
             runs.Clear();
             dockedShips.Clear();
+            windowsOf.Clear();
             byMission.Clear();
         }
     }

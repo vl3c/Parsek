@@ -42,6 +42,7 @@ namespace Parsek.Logistics
             long observed = route.LastObservedLoopCycleIndex;
             double anchorUT = route.LoopAnchorUT;
             RestartLoopObservation(route, earlier.LaunchesFromUT);
+            MissionLoopUnitBuilder.CountOnFromItsFirstWindow(RouteBackingMission.MissionIdFor(route), unit);
             // A launch chain goes on with the launches it has had since: built again at this tick it would
             // own none before it, and a time jump over the hand-over would lose their cargo.
             MissionRelaunchSchedule chain = unit.Launches.StationLadder;

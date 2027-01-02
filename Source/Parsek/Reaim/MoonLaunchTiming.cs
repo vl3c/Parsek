@@ -532,6 +532,23 @@ namespace Parsek.Reaim
         public ReaimMissionPlan Plan;
     }
 
+    /// <summary>How the ships of a running flight that waits docked for a moon (<see cref="ClimbToStation.Moon"/>) are counted:
+    /// how many windows lie between two launches of one ship, and the departure of its first window. Both are read off the
+    /// orbits of its stations, and a ship under way is found again only while they stay the same.</summary>
+    internal struct KeptWindows
+    {
+        /// <summary>At least as many; 0 where nothing is kept.</summary>
+        internal int Count;
+        /// <summary>0 where the first window is searched.</summary>
+        internal double FirstDepartureUT;
+        /// <summary>The first window is that one also where the launches start over at a date (<see cref="UnitTiming.StartsOver"/>):
+        /// the longest wait says nothing of the one window asked for.</summary>
+        internal bool IsAsked;
+
+        internal KeptWindows For(bool startsOver) => startsOver && !IsAsked ? new KeptWindows { Count = Count } : this;
+        internal KeptWindows AtWindow(double departureUT) => new KeptWindows { Count = Count, FirstDepartureUT = departureUT, IsAsked = true };
+    }
+
     internal static class MoonLaunchPlanner
     {
         /// <summary>How far beside its place the moon may stand when the ship leaves it after a wait of
@@ -671,6 +688,7 @@ namespace Parsek.Reaim
         /// <param name="stayCutSeconds">Whole turns round the Sun left out before the departure: they move every window
         /// (<see cref="ReaimWindowPlanner.WindowOffsetSeconds"/>).</param>
         /// <param name="playedSpanSeconds">How long one run plays when it leaves some out, else NaN.</param>
+        /// <param name="kept">What a running flight that waits docked for a moon is counted by already.</param>
         internal static ReaimWindowPlanner.ReaimWindowSchedule Plan(
             string launchMoon, MoonOrbits orbits,
             double planetPeriodSeconds, double targetPeriodSeconds,
@@ -679,7 +697,7 @@ namespace Parsek.Reaim
             double spanStartUT, double spanEndUT, double referenceUT, MoonPadWait pad = null,
             double moonExitUT = double.NaN, double launchNotBeforeUT = double.NaN, double waitAtTargetSeconds = 0.0,
             GroundLaunch ground = null, LaunchStation station = null, double stayCutSeconds = 0.0, double playedSpanSeconds = double.NaN,
-            ClimbToStation climb = null)
+            ClimbToStation climb = null, KeptWindows kept = default)
         {
             ReaimWindowPlanner.ReaimWindowSchedule even = ReaimWindowPlanner.Plan(
                 planetPeriodSeconds, targetPeriodSeconds, recordedDepartureUT, recordedTofSeconds,
@@ -705,7 +723,7 @@ namespace Parsek.Reaim
                 span = played = playedSpanSeconds;
             double cadence = Math.Max(1.0, Math.Ceiling(Math.Max(span, played + room) / synodic - 1e-9)) * synodic;
             // Two stations and a moon line up seldom: a ship then flies every second or third window, and others the ones between.
-            for (int more = 0; climb?.Moon != null && more < MostWindowsWaited && !WaitFits(cadence); more++)
+            for (int more = 0; climb?.Moon != null && more < MostWindowsWaited && !(WaitFits(cadence) && cadence > (kept.Count - 0.5) * synodic); more++)
                 cadence += synodic;
             // A wait docked never costs a window. It takes the place of the stay the launch leaves out.
             if (climb != null && !WaitFits(cadence))
@@ -718,6 +736,10 @@ namespace Parsek.Reaim
             // The departure the recorded moon exit leads to once the parking after it is cut.
             double baseDepartureUT = recordedDepartureUT - cutAfterMoonExitSeconds;
             double j = Math.Max(0.0, Math.Floor((referenceUT - orbits.SpreadSeconds - windowsFromUT) / synodic));
+            // The longest wait says which window comes first, and a push of a station changes it.
+            bool countsOn = climb?.Moon != null && kept.FirstDepartureUT > 0.0;
+            if (countsOn)
+                j = Math.Max(0.0, Math.Round((kept.FirstDepartureUT - windowsFromUT) / synodic));
             double lead = recordedDepartureUT - spanStartUT - cutBeforeDepartureSeconds;
             double flownUT, bestUT, exitShift, wait = 0.0, departureUT;
             do
@@ -732,8 +754,8 @@ namespace Parsek.Reaim
                 j += 1.0;
             }
             // From the planet's ground the launch goes to its best day, not to the whole day nearest it.
-            while ((ground != null ? bestUT : departureUT) < referenceUT
-                || (ground != null ? bestUT : departureUT) - lead - (climb?.LongestWaitSeconds ?? wait) < launchNotBeforeUT);
+            while (!countsOn && ((ground != null ? bestUT : departureUT) < referenceUT
+                || (ground != null ? bestUT : departureUT) - lead - (climb?.LongestWaitSeconds ?? wait) < launchNotBeforeUT));
 
             even.FirstDepartureUT = departureUT;
             even.CadenceSeconds = cadence;
@@ -742,7 +764,7 @@ namespace Parsek.Reaim
                 even.PhaseAnchorUT -= wait;
             even.MoonLaunch = new MoonLaunchTiming(
                 launchMoon, orbits, cadence, bestUT - flownUT, pad, exitShift, moonExitUT,
-                double.IsNaN(launchNotBeforeUT) ? referenceUT : Math.Max(referenceUT, launchNotBeforeUT + lead),
+                countsOn ? double.NegativeInfinity : double.IsNaN(launchNotBeforeUT) ? referenceUT : Math.Max(referenceUT, launchNotBeforeUT + lead),
                 ground: ground, station: station, climb: climb);
             even.PhaseAnchorUT -= climb != null ? even.MoonLaunch.FirstWaitSeconds : 0.0;
             return even;

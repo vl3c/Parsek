@@ -141,8 +141,14 @@ namespace Parsek
             if (kept && flies && IsBetweenPlanets(left.Unit, recordedUT) && !SameArrivalStation(left.Unit, unit))
                 // On its way to a station that has moved it is aimed anew.
                 kept = false;
+            bool waits = false;
             if (kept)
                 (launchUT, untilUT) = (last.WayFromUT, last.Finishing.UntilUT);
+            else if (left != null && !flies && HasYetToLeave(left.Unit, unit, nowUT, out launchUT, out untilUT, out double otherUntilUT))
+            {
+                kept = waits = true;
+                untilUT = Math.Max(untilUT, otherUntilUT);
+            }
             else if (left != null && !flies)
             {
                 // Its run is over, and the other timing would have it on its way again.
@@ -156,15 +162,15 @@ namespace Parsek
             if (kept)
             {
                 if (left != last.LeftBy)
-                    untilUT = Math.Max(untilUT, EndOfLaunchNear(unit, launchUT, SameWindowSeconds(unit, left.Unit)));
+                    untilUT = Math.Max(untilUT, EndOfLaunchNear(unit, flies ? WindowOfRunUT(left.Unit, nowUT, launchUT) : launchUT, SameWindowSeconds(unit, left.Unit)));
                 else
                     now.LeftBySaid = last.LeftBySaid;
                 if (!now.LeftBySaid && !SuppressLogging)
                 {
                     now.LeftBySaid = true;
                     ParsekLog.Info("Mission",
-                        $"MissionLoopUnit: mission='{mission.Name}' a station moved while ship {ShipRowId.ShipOf(mission.Id).ToString(CultureInfo.InvariantCulture)} of its route is on its way: " +
-                        $"the ship launched at {launchUT.ToString("F1", CultureInfo.InvariantCulture)} flies on as it left, until {untilUT.ToString("F1", CultureInfo.InvariantCulture)}");
+                        $"MissionLoopUnit: mission='{mission.Name}' a station moved while ship {ShipRowId.ShipOf(mission.Id).ToString(CultureInfo.InvariantCulture)} of its route {(waits ? "has yet to leave" : "is on its way")}: " +
+                        $"the ship {(waits ? "that leaves" : "launched")} at {launchUT.ToString("F1", CultureInfo.InvariantCulture)} flies {(waits ? "as it was announced" : "on as it left")}, until {untilUT.ToString("F1", CultureInfo.InvariantCulture)}");
                 }
                 left.LeftBy = null;
                 now.LeftBy = left;
@@ -175,14 +181,121 @@ namespace Parsek
             return kept ? unit.WithShipOnItsWay(now.Finishing) : unit;
         }
 
+        /// <summary>
+        /// The ships under way of a supply route that a pushed station gives more ships than it had. Each launch keeps its number,
+        /// the window it leaves at, but another one of the ships flies it, on rows of its own (<see cref="GhostPlaybackLogic.FlightShips"/>).
+        /// So what each of them left by is handed to that ship as a loaded save would hand it on (<see cref="TakeUpSavedRuns"/>),
+        /// and it flies on as it left (<see cref="KeepsShipOfSeveral"/>).
+        /// </summary>
+        private static void MoveShipsToTheirRows(
+            Mission mission, in GhostPlaybackLogic.LoopUnit unit, IReadOnlyList<Recording> committed, StationReadings now, BuildBySavedReadings build)
+        {
+            double nowUT = mission.RouteLadderBuildUT;
+            int ships = PlannedShips(unit, out int windows, out int stride);
+            if (ships <= 1 || stride != 1 || double.IsNaN(mission.RouteShipsFromUT) || !(nowUT > 0.0) || unit.EarlierRun != null || now == null
+                || !WaitsForAMoon(unit))
+                return;
+            double window = unit.ReaimSchedule.Value.SynodicPeriodSeconds, firstUT = WindowStartUT(unit);
+            var moved = new Dictionary<int, ConfigNode>();
+            var toLeave = new HashSet<int>();
+            announced.Clear();
+            int had = 0;
+            for (int row = 0; row < Math.Max(ships, had); row++)
+            {
+                StationLaunchCommitment.LoopRun last = StationLaunchCommitment.LastRunOf(ShipRowId.Of(mission.Id, row));
+                if (last == null)
+                    continue;
+                int before = PlannedShips(last.Unit, out int windowsBefore, out _);
+                if (row == 0 && (before <= 1 || before == ships))
+                    return;
+                if (before == ships)
+                    continue;
+                had = Math.Max(had, before);
+                bool kept = last.LeftBy != null && nowUT < last.Finishing?.UntilUT;
+                StationLaunchCommitment.LoopRun left = kept ? last.LeftBy : last;
+                // Where none is on its way the next one that leaves is asked for: the other clock may have sent it by now (HasYetToLeave).
+                bool waits = !kept && !TryGetRunUnderWay(left.Unit, nowUT, out _, out _);
+                double atUT = kept ? Math.Min(nowUT, last.Finishing.UntilUT - SameClockSeconds)
+                    : waits ? GhostPlaybackLogic.NextLoopLaunchUT(left.Unit, nowUT) + SameClockSeconds : nowUT;
+                if (!TryGetKeptRun(left.Unit, atUT, kept ? last.WayFromUT : double.NaN, out double launchUT, out double untilUT) || !(nowUT < untilUT)
+                    || !left.Unit.Launches.TryGetActive(launchUT + SameClockSeconds, out long cycle))
+                    continue;
+                long number = (long)Math.Round((WindowStartUT(left.Unit) + cycle * left.Unit.CadenceSeconds - firstUT) / window);
+                int to = (int)(((number % ships) + ships) % ships);
+                ConfigNode node = WriteRun(
+                    ShipRowId.Of(mission.Id, to), RunKind.Way, new StationLaunchCommitment.LoopRun
+                    {
+                        Flight = OnRowsOfShip(left.Flight, to), LeftBy = left, WayFromUT = launchUT,
+                        Finishing = new GhostPlaybackLogic.EarlierLoopRun(left.Unit, kept ? last.Finishing.UntilUT : untilUT, untilUT),
+                    }, nowUT, left.By, left.Kept);
+                // A ship that is on its way goes before one that has yet to leave.
+                if (node == null || (moved.ContainsKey(to) && (waits || !toLeave.Contains(to))))
+                    continue;
+                toLeave.Remove(to);
+                // The recorded flight's own ship is built from its first window on, any other from the one it is saved with.
+                StationLaunchCommitment.SaveWindows(node, new Reaim.KeptWindows { Count = windowsBefore, FirstDepartureUT = firstUT + number * window });
+                NoteSavedAt(node, nowUT);
+                if (!waits)
+                    moved[to] = node;
+                else if (to > 0)
+                    announced[ShipRowId.Of(mission.Id, to)] = node;
+                else if (HasYetToLeave(left.Unit, unit, nowUT, out _, out _, out double otherUntilUT))
+                {
+                    moved[to] = Until(node, otherUntilUT);
+                    toLeave.Add(to);
+                }
+            }
+            for (int row = 0; row < Math.Max(ships, had); row++)
+                StationLaunchCommitment.ForgetWayOf(ShipRowId.Of(mission.Id, row));
+            foreach (KeyValuePair<int, ConfigNode> of in moved)
+                savedRuns[ShipRowId.Of(mission.Id, of.Key)] = new List<ConfigNode> { of.Value };
+            if (!SuppressLogging)
+                ParsekLog.Info("Mission",
+                    $"MissionLoopUnit: mission='{mission.Name}' has {ships.ToString(CultureInfo.InvariantCulture)} ships since a station moved, " +
+                    $"{had.ToString(CultureInfo.InvariantCulture)} before: {(moved.Count - toLeave.Count).ToString(CultureInfo.InvariantCulture)} under way go on with their launches");
+            // The further ships take theirs up as they are built (TryBuildShip).
+            KeepSavedRuns(mission, unit, committed, now, TakeUpSavedRuns(mission, now, build, out _));
+        }
+
+        // The launches that were still to come as a push gave a route more ships, by the ship that is to fly each, until that one is built.
+        private static readonly Dictionary<string, ConfigNode> announced = new Dictionary<string, ConfigNode>(StringComparer.Ordinal);
+
+        private static ConfigNode Until(ConfigNode node, double untilUT)
+        {
+            if (!(double.Parse(node.GetValue("untilUT"), CultureInfo.InvariantCulture) >= untilUT))
+                node.SetValue("untilUT", untilUT.ToString("R", CultureInfo.InvariantCulture));
+            return node;
+        }
+
+        // What a further ship's rows are called by, and the recorded flight's own are not.
+        private static string OnRowsOfShip(string flight, int ship)
+        {
+            string[] parts = flight.Split('|');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string[] row = parts[i].Split(':');
+                if (row.Length == 4)
+                    parts[i] = row[0] + ":" + ShipRowId.Of(ShipRowId.Recorded(row[1]), ship) + ":" + row[2] + ":" + row[3];
+            }
+            return string.Join("|", parts);
+        }
+
         private static bool KeepsRunsOfRoute(ShipPlan plan, bool asks) => !asks && !plan.IsOf106 && plan.Mission.IsRouteOwned;
 
         // A further ship whose runs no clock of the flight finishes: of a route it is kept as it left, or taken up from the save.
         private static GhostPlaybackLogic.LoopUnit KeepsShipOfRoute(
-            Mission mission, Mission flight, bool ofRoute, GhostPlaybackLogic.LoopUnit unit, IReadOnlyList<Recording> rows, IBodyInfo bodyInfo, List<SavedRun> saved)
+            Mission mission, Mission flight, bool ofRoute, GhostPlaybackLogic.LoopUnit unit, IReadOnlyList<Recording> rows, IBodyInfo bodyInfo, List<SavedRun> saved,
+            BuildBySavedReadings build)
         {
             if (ofRoute)
             {
+                if (announced.TryGetValue(mission.Id, out ConfigNode node) && announced.Remove(mission.Id) && (saved == null || saved.Count == 0)
+                    && TryGetRunUnderWay(unit, BuildClock(flight, bodyInfo), out double leftUT, out double untilUT)
+                    && BuildClock(flight, bodyInfo) - leftUT > SameShipSeconds)
+                {
+                    savedRuns[mission.Id] = new List<ConfigNode> { Until(node, untilUT) };
+                    saved = TakeUpSavedRuns(mission, bodyInfo as StationReadings, build, out _);
+                }
                 KeepSavedRuns(mission, unit, rows, bodyInfo as StationReadings, saved);
                 unit = KeepsShipOfSeveral(mission, unit, rows, BuildClock(flight, bodyInfo), bodyInfo as IStationGeometrySource);
             }

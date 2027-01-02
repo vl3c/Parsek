@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-208-cargo-of-a-supply-ship-whose-station-was-pushed"
 # =====================================================================================
 # A SUPPLY SHIP IS ON ITS WAY FROM ONE DRES STATION TO THE NEXT WHEN THE PLAYER PUSHES THE ONE IT LEFT: THE SECOND GETS ITS CARGO WHEN THE SHIP DOCKS THERE.
-# AUTHORED 2027-01-02, flight owed. Flown dry by `RouteTimelineLaneTests`.
+# AUTHORED 2027-01-02, green on its first flight, `2027-01-02_0341` (186 s). Flown dry by `RouteTimelineLaneTests`.
 #
 # In gameplay terms: the push gives the route other launches from then on. A ship under way flies on as it left, but its cargo was handed over when a ship of
 # the new launches would have docked: here at once, 31 minutes early, and up to 15 days early or 6 days late after other pushes (todo LOOP-MISSES-A-STATION-PUSHED-WHILE-ON-ITS-WAY).
@@ -28,7 +28,7 @@ id = "FFL-208-cargo-of-a-supply-ship-whose-station-was-pushed"
 #   2 explicit-UT waits only.                  3 dwells at 1x: 15 s on either side of the push, 20 s to the dock.
 #   4 three jumps, no long warp.               5 no burn, no coast.
 #   6 fail fast: retry "none", deterministic.  7 windows: recordings and tank reads exact.
-#   8 tier operator; expected wall about 250 s. 9 flight_efficiency.py owed.
+#   8 tier operator; measured wall 186 s. 9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
 description = "A supply route from the pad to a station round Dres and on to a second, tilted one there (preset forged-kerbin-dres-station-tilted-dres-station). The first station is pushed by 5 m/s minutes after the ship left it, the game is saved and loaded: the second station gets its cargo when the ship docks there at its own time, and once (todo LOOP-MISSES-A-STATION-PUSHED-WHILE-ON-ITS-WAY)."

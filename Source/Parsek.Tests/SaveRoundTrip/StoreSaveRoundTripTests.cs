@@ -128,6 +128,8 @@ namespace Parsek.Tests.SaveRoundTrip
                         .NotPersisted("the launches of all ships of a tour, set only on the copy one ship's loop unit is built from",
                             "FurtherShipOf")
                         .Fill("FurtherShipOf", () => ((Parsek.Reaim.TourLaunches)null, 1))
+                        .NotPersisted("what the launches are counted by, set anew at every build from the loop's runs, which are saved by themselves",
+                            "KeptWindows")
                         .NotPersisted("the search a loop-unit build waits for, asked for again by the first build after a load",
                             "AwaitsRunOf106", "AwaitsSavedRun")
                         .Fill("AwaitsRunOf106", () => ((Parsek.MissionRelaunchSchedule)null, 1.0))

@@ -278,6 +278,7 @@ namespace Parsek.Logistics
             long prevObserved = route.LastObservedLoopCycleIndex;
             double prevAnchor = route.LoopAnchorUT;
             RestartLoopObservation(route, currentUT);
+            StationLaunchCommitment.ForgetLaunchesToCome(RouteBackingMission.MissionIdFor(route), currentUT);
             RouteStaySwitch.SwitchIdle(route, currentUT, "activate");
 
             // M6 hold reasons: activation resets loop observation, so a
