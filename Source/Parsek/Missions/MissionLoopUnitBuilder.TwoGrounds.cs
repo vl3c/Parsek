@@ -30,10 +30,12 @@ namespace Parsek
             MoonMeeting best = null;
             MissionRelaunchSchedule.StayCuts leftOut = null;
             double soonest = double.PositiveInfinity;
+            bool? keepsEarlyBurn = KeepsItsEarlyBurn(request, trip, pieces);
             foreach (bool tilted in new[] { false, true })
             {
                 ends.WaitsInTiltedOrbits = tilted;
-                MoonMeeting meeting = TryMeet(request, ends, false, out string refused, out string why);
+                MoonMeeting meeting = TryMeet(request, ends, false, keepsEarlyBurn == true, out string refused, out string why)
+                    ?? (keepsEarlyBurn.HasValue ? TryMeet(request, ends, false, !keepsEarlyBurn.Value, out _, out _) : null);
                 MissionRelaunchSchedule.StayCuts cuts = null;
                 if (meeting != null)
                 {

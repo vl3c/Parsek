@@ -29,6 +29,10 @@ namespace Parsek
         /// first moment on: no list, no early departure, no launch of a moon's own.</summary>
         internal virtual bool EvenlySpaced => false;
 
+        /// <summary>The launch whose run is over while nothing else of the unit flies, so that its clock stands in the wait
+        /// after that run however late it is; -1 for every unit that launches on.</summary>
+        internal virtual long EndedLaunch => -1L;
+
         /// <summary>The newest launch that is up at <paramref name="ut"/>. False before the first. The
         /// next one may already have left early while this one still flies (the launch hold).</summary>
         internal abstract bool TryGetActive(double ut, out long launch);
@@ -55,7 +59,7 @@ namespace Parsek
         /// <summary>Tells the unit which of a supply route's launches stayed home, each by its <see cref="WindowUT"/>
         /// (null = none), and how close to one a launch counts as it. Set by every scene before it draws
         /// (<see cref="MissionLoopUnitBuilder.ResolveLiveUnits"/>).</summary>
-        internal void SetStayedHome(IReadOnlyList<double> windowUTs, double toleranceSeconds)
+        internal virtual void SetStayedHome(IReadOnlyList<double> windowUTs, double toleranceSeconds)
         {
             homeWindowUTs = windowUTs;
             homeToleranceSeconds = toleranceSeconds;
@@ -63,7 +67,7 @@ namespace Parsek
 
         /// <summary>Whether launch <paramref name="launch"/> never left, so that no ship of it is drawn however long after:
         /// the route held it, or it would have missed a station (<see cref="LeavesOut"/>).</summary>
-        internal bool StayedHome(long launch)
+        internal virtual bool StayedHome(long launch)
         {
             if (LeavesOut(launch))
                 return true;

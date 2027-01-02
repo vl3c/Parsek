@@ -96,6 +96,10 @@ Not released yet.
   oldest at the top. After that it stays where you scroll it. (MISSIONS-OPENS-AT-NEWEST)
 - **One Logistics button while a supply route is offered:** "Open Logistics" and "Dismiss" take the
   place of the main window's "Logistics" button until you press one.
+- **A looped flight or supply run watched far away at time warp stays in the middle of the view:**
+  the camera stood beside it or jumped at the next launch. (FAR-WATCH-DRONE-OFF-AT-WARP)
+- **A watched supply run shows its end also when the next launch is held:** the camera stays at the
+  dock and counts down, where it was cut off at once. (WATCH-CUT-AT-A-HELD-LAUNCH)
 - **Smooth time warp with a landed base or miner while recording:** no more stutter, and recordings
   of a parked ship stay small. (WARP-STANDING-SHIP-POINT-PER-STEP)
 - **Radiators and lamps that switch back and forth nonstop no longer swell a recording:** the replay
@@ -170,6 +174,8 @@ Not released yet.
   row stays selected. (MAP-GHOST-MADE-ANEW-AT-THE-END)
 - **A ship that waits for its next flight stays in view when you launch the same craft again,** and
   two waiting ships of one craft are both shown.
+- **The map no longer draws a second line beside the orbit of a ship on a long way home:** it stood
+  there when a coast of days ended in a burn. (MAP-BRIDGE-OVER-A-LONG-COAST)
 - **A waiting ship keeps its map icon and orbit when another launch of the same craft ends** its
   replay in the same flight. (MAP-STAND-IN-TAKEN-BY-ANOTHER-LAUNCH)
 - **The launch window that lists missing parts can now buy them,** above "Unable to Launch": every
@@ -504,6 +510,8 @@ Not released yet.
   slightly stretched orbit. (LOOP-LEAVES-AN-OVAL-SECOND-STATION)
 - **A looped or supply ship no longer slides up to 17 km away right after it undocks** when you
   switched away beside the station and flew it on later. (MOON-TURN)
+- **A supply route or loop home from a moon's station docks again** also when stages fell off before
+  it began. It could dock 1,500 km beside. (ROUTE-STAGE-OF-THE-CLIMB-HOLDS-THE-LAUNCHES)
 - **A looped flight that burns for home soon after leaving a moon** no longer waits years to launch.
   (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
 - **A looped flight meets its moon again** when it dropped a stage close to it, the Mun on its way

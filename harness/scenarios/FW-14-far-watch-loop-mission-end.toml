@@ -148,7 +148,8 @@ required = [
   # 2026-11-28_1736 lost the camera here: the anchor went with the camera under it; fixed on
   # branch far-watch-fix2; live-proven by 2026-11-28_1902).
   "\\[CameraFollow\\] camera moved off a doomed object before its destroy kind=HoldAnchor object='ParsekOverlapCameraAnchor' target=ActiveVessel watched=#[0-9]+ drone=True context=hold-ended-root-not-spawned stillUnder=False",
-  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  # And it read no jump of the ship it follows (todo FAR-WATCH-DRONE-OFF-AT-WARP; not flown with this yet).
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ghostRec=[0-9a-f]{32} followJumps=0 jumpSkips=0",
   # Owner ruling 2026-11-29 12:06Z ("the currently watched ghost should not disappear when
   # increasing time warp"): above the 50x ghost-hide rate the engine keeps the watched ghost
   # drawn, and the drone's deviation from it is sampled there too, under the same 10 km bound.
@@ -179,6 +180,9 @@ forbidden = [
   # under 10 km at any rate (the arc-fit follow velocity).
   "ghost deviation above the ghost-hide rate \\(>50x\\) samples=0 ",
   "\\[CameraDrone\\] ticks=[0-9]+ .*maxDevM=[0-9]{5,}",
+  # Todo FAR-WATCH-DRONE-OFF-AT-WARP: the drone sent to another place for a tick. The line is written from 1 km + 50 m/s^2 x
+  # the tick squared on: 1.2 km at this lane's 100x. A planet's turn of one such tick (435 m in the todo) stays under it.
+  "drone follow target jumped kind=SameBody",
   # 2026-11-29 (todo FAR-WATCH-DRIFT-RECHECK-READS-DRONE-FRAME, the rails-warp follow-up): the far watch's rails-mode step never fails.
   "rails=restore-refused",
   "rails warp mode restore threw",

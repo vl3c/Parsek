@@ -116,7 +116,7 @@ namespace Parsek.Tests
                     Assert.Null(stamped.circling);
                     // With the stamps of the wait it is far off.
                     stamped.bodyFixedShiftSeconds = wait;
-                    Assert.True(probe.ReadBetweenFrames(after.Member, ut + 1.0, after.ReplayUT, stamped, out Vector3d stale));
+                    Assert.True(probe.ReadBetweenFrames(after.Member, ut + 1.0, after.ReplayUT, stamped, out Vector3d stale, stamps: false));
                     Assert.True((stale - after.Pos).magnitude > 100e3);
                 }
                 Assert.Equal(2, waits);

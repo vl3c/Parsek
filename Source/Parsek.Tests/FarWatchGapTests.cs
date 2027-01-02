@@ -210,6 +210,24 @@ namespace Parsek.Tests
             Assert.Equal(want, FarWatchGapDecisions.IsPastRecordingEnd(playbackUT, startUT, endUT));
         }
 
+        // catches: the drone 11.7 km off at the next launch, on the first point of another recording, in the physics ticks
+        // before the frame that ends the watch: the clock is at the next ship's start (291653127.8), the watch on the ended one.
+        [Theory]
+        [InlineData(291653127.8, 291700000.0, 57, 58, true)]    // launched back to back
+        [InlineData(291653127.8, 291700000.0, 57, 60, true)]    // more than one launch in a tick
+        [InlineData(291700000.0, 291700000.0, 57, 58, false)]   // in the wait the clock stands
+        [InlineData(291700002.0, 291700000.0, 57, 58, false)]   // an older ship flies on beside the newer one
+        [InlineData(291653127.8, 291700000.0, 57, 57, false)]   // the last orbit flown once more, in one launch
+        [InlineData(291653127.8, double.NaN, 57, 58, false)]    // not followed yet
+        [InlineData(double.NaN, 291700000.0, 57, 58, false)]
+        [InlineData(291653127.8, 291700000.0, -1, 0, false)]    // no loop
+        [InlineData(291653127.8, 291700000.0, 57, -1, false)]
+        public void ClockOnTheNextLaunch_OnlyWhenTheClockWentBackWithANewerOne(
+            double playbackUT, double lastUT, long followed, long newest, bool want)
+        {
+            Assert.Equal(want, FarWatchGapDecisions.IsClockOnTheNextLaunch(playbackUT, lastUT, followed, newest));
+        }
+
         // catches: a destroyed or landed end held on the ghost's last Kepler arc (the drone falls
         // into the terrain), or an orbiting end held body-fixed (a past-end tick before the end-spawn
         // switch would overwrite the orbit the end-spawn hold keeps): the two holds must agree on
@@ -625,6 +643,13 @@ namespace Parsek.Tests
             int trajectory = resolve.IndexOf("TryResolvePlaybackWorldPosition(", StringComparison.Ordinal);
             Assert.True(past >= 0 && past < isPast && isPast < hold && hold < release && release < trajectory,
                 "the past-end hold must gate the trajectory resolve");
+            // A run that ended with the next launch holds too, as at its own end, and nothing of it reads the clock then.
+            int over = resolve.IndexOf("IsFollowedRunOver(index, rec, cycle, playbackUT)", StringComparison.Ordinal);
+            int overHold = resolve.IndexOf("HoldPastRecordingEnd(index, rec, FollowEndUT(rec), loopWentOn: true);", StringComparison.Ordinal);
+            Assert.True(over >= 0 && over < isPast && resolve.IndexOf("(ended || FarWatchGapDecisions.IsPastRecordingEnd(", StringComparison.Ordinal) >= 0
+                && isPast < overHold && overHold < release, "the ended run must gate the trajectory resolve");
+            Assert.Contains("FarWatchGapDecisions.IsClockOnTheNextLaunch(playbackUT, lastReplayUT, cycle, newest)",
+                Body(src, "private bool IsFollowedRunOver("));
             string holdBody = Body(src, "private void HoldPastRecordingEnd(");
             Assert.Contains("FarWatchGapDecisions.ChoosePastEndHold(terminal, unfinishedOnClearOrbit)", holdBody);
             Assert.Contains("FormatPastEndHoldLine(", holdBody);

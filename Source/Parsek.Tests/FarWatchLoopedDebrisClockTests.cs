@@ -165,6 +165,43 @@ namespace Parsek.Tests
             Assert.False(engine.IsDrawnByALoop(-1, rows));
         }
 
+        // ---- the newest launch ----
+
+        // catches: a physics tick after the next launch read at the next ship's clock for the one whose run is over. The
+        // ghost states still name the old launch then; the clock does not.
+        [Fact]
+        public void TheNewestLaunch_IsReadOffTheClock_ForTheShipAndItsStage()
+        {
+            Commit(Row("ship", SpanStart, SpanEnd), Row("stage", DropUT, DebrisEnd, Ship), Row("other", DropUT, DebrisEnd));
+            var rows = RecordingStore.CommittedRecordings;
+            long Newest(int index, double ut) => engine.NewestLaunchOf(index, rows, ut, 30);
+
+            LoopTheShip(1000);    // back to back
+            foreach (int row in new[] { Ship, Stage })
+            {
+                Assert.Equal(-1, Newest(row, Anchor - 1));
+                Assert.Equal(4, Newest(row, Anchor + 4999.99));
+                Assert.Equal(5, Newest(row, Anchor + 5000.01));
+            }
+            double before = WatchClock(Ship, Anchor + 4999.99), after = WatchClock(Ship, Anchor + 5000.01);
+            Assert.True(FarWatchGapDecisions.IsClockOnTheNextLaunch(after, before, 4, Newest(Ship, Anchor + 5000.01)));
+
+            LoopTheShip(1600);    // in the wait it is still the last one's
+            Assert.Equal(0, Newest(Ship, Anchor + 1300));
+            LoopTheShip(1600, overlap: 300);
+            Assert.Equal(4, Newest(Ship, Anchor + 1300));
+
+            Assert.Equal(-1, Newest(2, Anchor + 1300));
+            Assert.Equal(-1, Newest(-1, Anchor + 1300));
+            Assert.Equal(-1, engine.NewestLaunchOf(Ship, null, Anchor + 1300, 30));
+            engine.SetLoopUnits(GhostPlaybackLogic.LoopUnitSet.Empty);
+            Recording own = RecordingStore.CommittedRecordings[2];    // on its own loop
+            own.LoopPlayback = true;
+            own.Points.Add(new TrajectoryPoint { ut = DropUT });
+            own.Points.Add(new TrajectoryPoint { ut = DebrisEnd });
+            Assert.True(Newest(2, DebrisEnd + 100000.0) > 0);
+        }
+
         // ---- one launch at a time ----
 
         [Theory]

@@ -1128,6 +1128,8 @@ namespace Parsek
                 return;
             int eventsRetagged = GameStateStore.RetagEventsForRecording(
                 absorbed.RecordingId, target.RecordingId);
+            MilestoneStore.RetagBundledEvents(
+                absorbed.RecordingId, target.RecordingId, double.NegativeInfinity);
             int scienceRetagged = GameStateRecorder.RetagPendingScienceForRecording(
                 absorbed.RecordingId, target.RecordingId);
             if (eventsRetagged > 0 || scienceRetagged > 0)
@@ -1144,7 +1146,8 @@ namespace Parsek
         /// carriers hold the original id, and all three are partitioned at the same cut:
         /// the ledger rows (<see cref="Ledger.RetagActionsForSplitSecondHalf"/>, the same
         /// predicate as the Re-Fly split's step 2.9), the captured events
-        /// (<see cref="GameStateStore.RetagEventsForSplitSecondHalf"/>) and the pending
+        /// (<see cref="GameStateStore.RetagEventsForSplitSecondHalf"/>, and
+        /// <see cref="MilestoneStore.RetagBundledEvents"/> for those already bundled) and the pending
         /// science subjects (<see cref="GameStateRecorder.RetagPendingScienceForSplitSecondHalf"/>).
         /// The last two matter at a fresh commit, where this pass runs BEFORE
         /// <c>LedgerOrchestrator.NotifyLedgerTreeCommitted</c> converts the flight's events
@@ -1176,6 +1179,8 @@ namespace Parsek
             Ledger.AddSeedPendingRecordingForSplit(original.RecordingId, second.RecordingId);
             int eventsRetagged = GameStateStore.RetagEventsForSplitSecondHalf(
                 original.RecordingId, second.RecordingId, splitUT, deathLossesFollowCrew);
+            // A save flushes a flight's events into milestone bundles before the flight is cut.
+            MilestoneStore.RetagBundledEvents(original.RecordingId, second.RecordingId, splitUT);
             int scienceRetagged = GameStateRecorder.RetagPendingScienceForSplitSecondHalf(
                 original.RecordingId, second.RecordingId, splitUT);
             if (eventsRetagged > 0 || scienceRetagged > 0)

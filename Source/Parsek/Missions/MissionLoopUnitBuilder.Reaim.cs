@@ -898,7 +898,7 @@ namespace Parsek
                     // (OrbitArrivalTurn.AirPass.cs), so every parking orbit there stays whole where the cadence
                     // has room for it (one that stays in orbit after a low pass: only where the turn takes it).
                     if (KeepLoiterAfterAirPassWhole(
-                            mission, request.Tree, request.Structure, committed, memberIndices, launch.TransferMemberIndex, extraction, plan, destTrim,
+                            request, mission, request.Structure, committed, memberIndices, launch.TransferMemberIndex, extraction, plan, destTrim,
                             launch.LoiterCuts, launchSideCuts, transitedBodyRotationMode, ArrivalAnchorUT(launch), spanStartUT,
                             spanEndUT, bodyInfo, ArrivalCadenceSeconds(launch), span,
                             launch.LaunchHold.Engaged ? launch.LaunchHold.RotationPeriodSeconds : double.NaN,
@@ -1360,7 +1360,7 @@ namespace Parsek
                             if (tidx >= 0 && tidx < committed.Count && committed[tidx] != null)
                                 turnMembers.Add(committed[tidx]);
                         }
-                        List<Recording> turnRiders = CollectLoopRiders(committed, memberIndices, request.Tree);
+                        List<Recording> turnRiders = CollectLoopRiders(request);
                         IBodyInfo turnBodies = bodyInfo;
                         string turnTarget = plan.TargetBody;
                         double turnArrivalUT = plan.RecordedArrivalUT;

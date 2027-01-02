@@ -1,0 +1,147 @@
+schema = 1
+id = "RVR-38-watched-run-fills-its-station"
+tier = "operator"
+# =====================================================================================
+# RVR-38: A WATCHED SUPPLY RUN HAS ITS END ALSO WHEN ITS OWN DELIVERY FILLS THE STATION AND THE NEXT
+# LAUNCH IS HELD (todo WATCH-CUT-AT-A-HELD-LAUNCH).
+#
+# WHAT THE PLAYER DOES. His route launches back to back. He watches a ship to its dock. Its fuel fills
+# the station, so the next ship, due in that same moment, stays home. The camera must stay at the dock
+# while "Watch ending" counts down and then go back to his ship. Before the fix the watch was cut in
+# the frame after the dock: `left the loop unit (its mission flies no copy now)`.
+#
+# THE HOST: RVR-24's, RVR-30's and RVR-37's `rover-relay-c-recorded`, the relay trimmed to B -> A. One
+# run is 61.64 s (212.54 to 274.18) and the next one leaves as it ends. All three rovers are inside
+# physics range. Staged: B 400 / 400, A 300 / 400, so the run has room for 100 of its 154.4 LiquidFuel
+# and leaves A full. The three stored parts are left out, or they would still fit and the next run fly.
+#
+# THE CLOCK, from the press P of Activate. `WatchedRunFillsItsStationLaneTests` computes it from the real
+# loop unit, flies the steps below through the real route tick and the watch's own decisions, and reads
+# every pattern below against the lines that gives:
+#   P            run 1 leaves.
+#   P + 20       it is watched.
+#   P + 61.64    it docks, and launch 2 is due. Crossed at 5x: the countdown sets 1x.
+#   P + 66       the warp's target: 5x may come back for under half a second before it.
+#   about P + 69 the countdown (5 real seconds) is over and the watch leaves.
+#   P + 76       the end. Launch 3 is due at P + 123.28.
+#
+# A RED MEANS: with `left the loop unit`, `WatchedRunEnd` did not keep the loop. With `because a launch
+# left`, launch 2 was not held at its own instant: the room the watched ship was to fill did not count
+# (`RouteOrchestrator.LookAtNextLaunch`), or a stored part still fitted.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"): 1 RVR-30 and RVR-37 stop the watch
+# before the dock and need room for a second run; 2 explicit-UT waits; 3 20 s and 10 s at 1x, the rest at 5x;
+# 4/5 no burn or coast; 6 retry "none", deterministic; 7 recordings 10..10, amounts exact; 8 tier
+# operator (about 90 s); 9 flight_efficiency.py owed after the first green flight.
+# STATUS: AUTHORED 2027-01-01, NOT FLOWN.
+# =====================================================================================
+description = "RVR-38 (todo WATCH-CUT-AT-A-HELD-LAUNCH): on rover-relay-c-recorded, the relay trimmed to B -> A launches back to back (61.64 s); run 1 is watched and its own delivery fills rover A (300 -> 400 LiquidFuel), so launch 2, due in the frame it docks, is held; the camera stays at the dock, Watch ending counts down 5 real seconds, and only then the watch leaves."
+instanceProfile = "stock-minimal"
+tags = ["seam-verbs", "logistics", "route-create", "route-trim", "route-delivery", "route-hold", "destination-full",
+        "route-watch", "watch-mode", "live-state", "recorded-fixture", "RVR-38"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/rover-relay-c-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[[fixture.liveState]]
+pid       = 90564594                  # rover B, the start: never what holds a launch
+resources = { LiquidFuel = 400 }
+
+[[fixture.liveState]]
+pid       = 4280917262                # rover A, the station: full after one run
+resources = { LiquidFuel = 300 }
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SealSlot", args = { tree = "88c012a6eed94bf09ff73397a4a31410" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "create", tree = "88c012a6eed94bf09ff73397a4a31410", name = "relay-c" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "trim", route = "relay-c", start = "stop:1" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "cargo", route = "relay-c", item = "evaChute", deliver = "false" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "cargo", route = "relay-c", item = "evaScienceKit", deliver = "false" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "cargo", route = "relay-c", item = "DeployedCentralStation", deliver = "false" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "relay-c" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "rvr38-active" }, label = "act", expect = "OK" },
+  # Run 1's ship on its way to A, as in RVR-30.
+  { cmd = "WarpToUT", args = { ut = "${act.ut+20}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "88c012a6eed94bf09ff73397a4a31410" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "rvr38-watch" }, expect = "OK" },
+  # Its dock under warp, with the next launch due in the same moment.
+  { cmd = "WarpToUT", args = { ut = "${act.ut+66}", maxRate = "5" }, expect = "OK", budget = 180 },
+  { cmd = "CaptureScreenshot", args = { label = "rvr38-docked" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${act.ut+76}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "rvr38-over" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:300", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:400", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only (CLAIM-IS-NOT-GATE): no D10 value is claimed before the first flight.
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 10, max = 10 }
+
+[expectations.logContracts]
+required = [
+  "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
+  # The ship that is watched: rover C on its way from B to A.
+  "enterwatchmode complete: index=[0-9]+ recId=5c8476924adb4a1d8bf0215034b69e78",
+  # The frame of the dock: launch 2 is held, the loop is kept, the watch gets its end, and only its own countdown ends it.
+  "(?s)MISSIONMARK label=rvr38-watch (?:(?!MISSIONMARK label=rvr38-over ).)*?Loop units live at UT=[0-9.]+ scene=Flight: live=0 beforeFirstInstance=0 waitingForLaunch=1 \\[owner=#([0-9]+)\\] (?:(?!MISSIONMARK label=rvr38-over ).)*?ended run kept for the watch: owner=#\\1 launch=0 UT=[0-9.]+, its next launch is held(?:(?!MISSIONMARK label=rvr38-over ).)*?unit watch: the watched line ended, holding at its end owner=\\1 member #[0-9]+ id=5c8476924adb4a1d8bf0215034b69e78 cycle=0 (?:(?!MISSIONMARK label=rvr38-over ).)*?ended run let go: owner=#\\1 launch=0 UT=[0-9.]+ because the watch left it(?:(?!MISSIONMARK label=rvr38-over ).)*?MISSIONMARK label=rvr38-over ",
+  # The countdown between the two: from 5 to 1, in real seconds.
+  "(?s)ended run kept for the watch: (?:(?!ended run let go: ).)*?\\[WatchEnd\\] watch end countdown: start reason=loop-ended rec=#([0-9]+) id=5c8476924adb4a1d8bf0215034b69e78 ship='[^'\\r\\n]+' seconds=5 spawnedPid=0(?:(?!ended run let go: ).)*?watch end countdown: tick 1 reason=loop-ended rec=#\\1(?:(?!ended run let go: ).)*?watch end countdown: end reason=loop-ended rec=#\\1 elapsed=[4-6]\\.[0-9]s(?:(?!ended run let go: ).)*?line end hold over: #\\1 shownS=[4-6]\\.[0-9] ",
+  # The warp the player had is taken down for it.
+  "Watch end countdown: time warp dropped to 1x: #[0-9]+ \"[^\"\\r\\n]*\" id=5c8476924adb4a1d8bf0215034b69e78 fromRate=5 ",
+  # Why launch 2 stayed home.
+  "LaunchCheck: route [0-9a-f]{8} loopCycle=1 HELD kind=DestinationFull reason=\\S*LiquidFuel\\S* ",
+  "capturescreenshot ok label=rvr38-docked",
+  "readvesselresources expect resource=LiquidFuel expected=300\\.0000 actual=300\\.0000 diff=-?0\\.0000 tolerance=0\\.0100 match=true",
+  "readvesselresources expect resource=LiquidFuel expected=400\\.0000 actual=400\\.0000 diff=-?0\\.0000 tolerance=0\\.0100 match=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "enterwatchmode rejected",
+  "warptout refused",
+  # The fault.
+  "left the loop unit",
+  # And its neighbours: launch 2 left after all, or the countdown did not run out.
+  "ended run let go: [^\\r\\n]*because (?!the watch left it)",
+  "watch end countdown: interrupted ",
+  "restarted mission watch on through-line root",
+  "past the end of its line and still held hidden",
+  "LaunchCheck: route [0-9a-f]{8} loopCycle=1 leaves ",
+]
+
+[expectations.routes]
+# Report-only until a reading run matches every window.
+gating          = false
+count           = { min = 1, max = 1 }
+dormant         = { min = 0, max = 0 }
+stops           = { min = 1, max = 1 }
+completedCycles = { min = 1, max = 1 }
+skippedCycles   = { min = 0, max = 0 }
+statuses        = { Active = { min = 1, max = 1 } }
+
+[runtime]
+# LoadGame 300 + the route verbs + about 45 s of flight + SaveGame 120.
+budgetSeconds = 1200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
