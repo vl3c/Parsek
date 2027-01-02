@@ -58,6 +58,15 @@ namespace Parsek
         internal string CraftKey;
     }
 
+    /// <summary>What was on one ship goes on in a flight of another: an undocked ship, a stage that broke off, a kerbal who left or went in.</summary>
+    internal struct FlightPassage
+    {
+        internal double UT;
+        internal string FromKey;
+        /// <summary>The flight that begins with it.</summary>
+        internal string RecordingId;
+    }
+
     /// <summary>How the flights that count hang together, as plain data: flights that a Re-Fly replaced are not in it.</summary>
     internal sealed class FlightLinks
     {
@@ -65,5 +74,7 @@ namespace Parsek
         internal readonly List<FlightDock> Docks = new List<FlightDock>();
         internal readonly List<FlightGiver> Givers = new List<FlightGiver>();
         internal readonly List<FlightExit> Exits = new List<FlightExit>();
+        /// <summary>Docks are not in it: <see cref="Docks"/> has both ships of each. Neither is debris.</summary>
+        internal readonly List<FlightPassage> Passages = new List<FlightPassage>();
     }
 }

@@ -11,7 +11,20 @@ namespace Parsek.Tests
     {
         internal static readonly IReadOnlyList<StatWorld> Worlds = StatWorld.AllOf((RaceContentTable)null);
 
-        private static OwnFacts FactsOf(IReadOnlyList<ShipFacts> ships) => new OwnFacts { Ships = ships, Worlds = FlightFactsBodies.Names, StartWorld = "Kerbin" };
+        /// <param name="flights">Looked at in pairs too; null for not.</param>
+        private static OwnFacts FactsOf(IReadOnlyList<ShipFacts> ships, IEnumerable<Recording> flights = null)
+        {
+            return new OwnFacts { Ships = ships, Worlds = FlightFactsBodies.Names, StartWorld = "Kerbin", Meetings = flights == null ? new FlightMeeting[0] : MeetingsOf(new FlightMeetings(), ships, flights) };
+        }
+
+        internal static IReadOnlyList<FlightMeeting> MeetingsOf(FlightMeetings memory, IReadOnlyList<ShipFacts> ships, IEnumerable<Recording> flights)
+        {
+            IEnumerator<IReadOnlyList<FlightMeeting>> steps = memory.Steps(ships, flights, FlightFactsBodies.Of);
+            while (steps.MoveNext() && steps.Current == null)
+            {
+            }
+            return steps.Current;
+        }
 
         /// <summary>The committed missions of a save, with their samples and craft.</summary>
         internal static List<RecordingTree> Load(string saveDir)
@@ -84,12 +97,15 @@ namespace Parsek.Tests
             return ShipJoin.Make(links, memory.Of, countsUntil ?? (id => double.PositiveInfinity));
         }
 
-        internal static StatValue? Ask(string entry, string name, IReadOnlyList<ShipFacts> ships) => StatTable.Entries.Single(e => e.Id == entry).Answer(FactsOf(ships), name);
+        internal static StatValue? Ask(string entry, string name, IReadOnlyList<ShipFacts> ships, IEnumerable<Recording> flights = null)
+        {
+            return StatTable.Entries.Single(e => e.Id == entry).Answer(FactsOf(ships, flights), name);
+        }
 
         /// <summary>Every answer of every entry that asks the flights, by the id of its row.</summary>
-        internal static Dictionary<string, StatValue> AskAll(IReadOnlyList<ShipFacts> ships)
+        internal static Dictionary<string, StatValue> AskAll(IReadOnlyList<ShipFacts> ships, IEnumerable<Recording> flights = null)
         {
-            OwnFacts facts = FactsOf(ships);
+            OwnFacts facts = FactsOf(ships, flights);
             var answers = new Dictionary<string, StatValue>();
             foreach (StatEntry entry in StatTable.Entries.Where(e => e.ReadsShips))
             {
@@ -129,7 +145,8 @@ namespace Parsek.Tests
                     continue;
                 double middle = (rec.StartUT + rec.EndUT) / 2;
                 int at = Enumerable.Range(1, sections - 1).OrderBy(i => Math.Abs(rec.TrackSections[i].startUT - middle)).First();
-                if (!(rec.TrackSections[at].startUT > rec.StartUT && rec.TrackSections[at].startUT < rec.EndUT))
+                // The optimizer leaves no piece under 5 s either.
+                if (!(rec.TrackSections[at].startUT - rec.StartUT >= 5 && rec.EndUT - rec.TrackSections[at].startUT >= 5))
                     continue;
                 Recording second = RecordingOptimizer.SplitAtSection(rec, at);
                 if (second == null)

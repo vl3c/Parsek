@@ -146,6 +146,7 @@ namespace Parsek
             // Before the stop changes any state: the figures the game holds now are this
             // recording's end.
             CaptureDeltaVSnapshotAtStop(recordedVessel, stopUT, logTag);
+            FlushFlightNotes(logTag, isStop: true);
 
             // Finalize in-progress orbit segment
             if (isOnRails)

@@ -72,6 +72,7 @@ import raceoverlay  # noqa: E402  (the pure half of `[fixture.raceOverlay]`, mul
 import raceparse  # noqa: E402  (the race evaluator behind the raceParse row, multiplayer T-38)
 import raceboard  # noqa: E402  (the board oracle behind the raceBoardOracle row, multiplayer T-51)
 import racestructure  # noqa: E402  (its structure facets, multiplayer T-21)
+import racestats  # noqa: E402  (the counted numbers worked out again, behind the raceStats row, R9-06)
 import resultstrim  # noqa: E402  (which old results a document cites; the trim by age)
 import rendercompose  # noqa: E402  (the M-A7 pure sibling behind the renderCompose row)
 import savepatch  # noqa: E402  (the pure FLIGHTSTATE patcher behind [[fixture.liveState]])
@@ -5264,24 +5265,25 @@ def _race_parse_row(rp: "raceparse.RaceParseResult", drive: DriveResult) -> Dict
     return row
 
 
+def _read_race_snapshot(drive: DriveResult, run_id: Optional[str]
+                        ) -> Tuple[Optional[Dict[str, bytes]], List[str]]:
+    """The run's copy of the shared folder, or None and why it could not be read whole."""
+    snap = drive.race_snapshot or {}
+    if not snap.get("ran") or not run_id:
+        return None, ["race shared-folder snapshot not taken (%s)"
+                      % (snap.get("reason") or "no record")]
+    folder, problems = raceparse.read_save_tree(
+        os.path.join(RESULTS_DIR, run_id + hlib.RACE_SNAPSHOT_DIR_SUFFIX), skip_race=False)
+    return (None, list(problems)) if problems else (folder, [])
+
+
 def _run_race_parse(spec: Dict, save_dir: str, run_save_name: str, instance_dir: str,
                     drive: DriveResult, run_id: Optional[str],
                     logger: HarnessLogger) -> "raceparse.RaceParseResult":
     """Read the lane's race snapshot and produced saves and evaluate the raceParse
     row (thin I/O; every decision is raceparse.evaluate_race_parse)."""
     expectations = spec.get("expectations", {}) or {}
-    snap = drive.race_snapshot or {}
-    folder: Optional[Dict[str, bytes]] = None
-    folder_errors: List[str] = []
-    if not snap.get("ran") or not run_id:
-        folder_errors.append("race shared-folder snapshot not taken (%s)"
-                             % (snap.get("reason") or "no record"))
-    else:
-        folder, problems = raceparse.read_save_tree(
-            os.path.join(RESULTS_DIR, run_id + hlib.RACE_SNAPSHOT_DIR_SUFFIX), skip_race=False)
-        if problems:
-            folder_errors.extend(problems)
-            folder = None
+    folder, folder_errors = _read_race_snapshot(drive, run_id)
     saves: List[raceparse.RaceSaveInput] = []
     host_ids = raceparse.host_flight_ids(spec, HARNESS_ROOT)
     if os.path.isdir(save_dir):
@@ -6438,6 +6440,29 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
             for line in board.errors + board.mismatches:
                 logger.warn("Verify", "raceBoardOracle%s: %s"
                             % ("" if board.gating else " (report-only)", line))
+
+    # 7j. raceStats (R9-06): the numbers that every player in the shared folder counted of
+    # the own flights, worked out again from those flights, and the record holders that this
+    # lane's board named. Runs only for a spec with [expectations.race.stats]; report-only
+    # unless its gating = true, then a wrong number, a missing one or another holder reds
+    # PARSEK-FAIL(race-stats) and what cannot be judged is INVALID(race-parse).
+    if racestats.stats_block(race_block) is not None:
+        if not driver_valid:
+            detail[racestats.ROW_NAME] = {"status": "SKIPPED", "reason": "driver-invalid"}
+            logger.info("Verify", "verify raceStats status=SKIPPED reason=driver-invalid")
+        else:
+            stats = racestats.evaluate(race_block, _read_race_snapshot(drive, run_id)[0], log_text)
+            detail[racestats.ROW_NAME] = stats.to_dict()
+            verifiers.update(racestats.verdict_flags(stats))
+            verifiers[raceparse.FLAG_UNEVALUABLE] = \
+                verifiers.get(raceparse.FLAG_UNEVALUABLE, False) or stats.unevaluable
+            logger.info("Verify", "verify raceStats status=%s gating=%s players=%d judged=%d "
+                                  "holders=%d unjudged=%s"
+                        % (stats.status, stats.gating, stats.players, stats.judged, stats.holders,
+                           list(stats.unjudged)))
+            for line in stats.errors + stats.mismatches:
+                logger.warn("Verify", "raceStats%s: %s"
+                            % ("" if stats.gating else " (report-only)", line))
 
     # 8. Ledger oracle (M-B2). Active iff the scenario declares [expectations.ledger]
     # OR [expectations.world]; else SKIPPED(no-ledger-block-declared), the reserved
@@ -10106,6 +10131,10 @@ def print_dry_run_plan(selected: Sequence[Dict], instance_root_fn, logger: Harne
                 verify_line += ", raceBoardOracle(%s)" % (
                     "armed: a wrong board -> PARSEK-FAIL(%s)" % hlib.RACE_BOARD_SUBKIND
                     if raceboard.armed(race_block) else "report-only")
+            if racestats.stats_block(race_block) is not None:
+                verify_line += ", raceStats(%s)" % (
+                    "armed: a wrong number or holder -> PARSEK-FAIL(%s)" % hlib.RACE_STATS_SUBKIND
+                    if racestats.armed(race_block) else "report-only")
         print(verify_line)
         print("")
     print("=== end plan ===")

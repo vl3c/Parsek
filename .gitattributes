@@ -38,3 +38,6 @@ scripts/arch/fixtures/**  -text
 # A race content table is embedded in the DLL and compared with its generator's output
 # (scripts/race/build_content_table.py), so its bytes are the committed ones everywhere.
 Source/Parsek/RaceCore/ContentTables/**  -text
+
+# A shared folder of a multiplayer game that the game's own code wrote: every file's name holds its hash.
+harness/lib/testdata/racestats/**  -text

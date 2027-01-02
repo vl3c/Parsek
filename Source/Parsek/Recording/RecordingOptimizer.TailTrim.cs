@@ -1012,6 +1012,7 @@ namespace Parsek
             // sat there while the replay shows the ship.
             CrewSeatingList.TrimPastUT(rec.CrewSeatings, newEndUT);
             CrewTakenOutList.ClampPastUT(rec.CrewTakenOutAlive, newEndUT);
+            FlightNoteList.ClampPastUT(rec.FlightNotes, newEndUT);
 
             // Invalidate cached stats
             rec.CachedStats = null;

@@ -860,17 +860,17 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| RaceCore * | 1,628 | 0% | 0% | 0% | 102,901 | 1% | 0% | 0 |
+| RaceCore * | 1,710 | 0% | 0% | 0% | 109,089 | 1% | 0% | 0 |
 | Core * | 371 | 4% | 2% | 3% | 19,025 | 5% | 1% | 14 |
 | LogIO | 381 | 8% | 5% | 4% | 14,987 | 11% | 7% |  |
 | Trajectory * | 455 | 14% | 11% | 3% | 30,794 | 17% | 8% | 87 |
-| RaceExport | 353 | 9% | 1% | 8% | 23,620 | 18% | 0% |  |
+| RaceExport | 386 | 9% | 1% | 8% | 25,907 | 20% | 0% |  |
 | RaceWorld | 809 | 22% | 15% | 7% | 48,667 | 26% | 15% |  |
 | Timeline * | 127 | 9% | 0% | 9% | 9,839 | 26% | 0% | 6 |
 | Missions * | 4,635 | 14% | 2% | 13% | 365,651 | 31% | 1% | 240 |
 | GameActions | 3,238 | 21% | 10% | 11% | 223,274 | 31% | 16% |  |
-| Recording | 5,797 | 22% | 15% | 8% | 434,200 | 33% | 19% |  |
 | SwitchIntent | 102 | 25% | 5% | 20% | 10,018 | 33% | 1% |  |
+| Recording | 5,889 | 23% | 15% | 8% | 438,209 | 33% | 19% |  |
 | MapRender | 894 | 16% | 7% | 9% | 38,137 | 35% | 19% |  |
 | Reaim * | 1,746 | 12% | 3% | 9% | 117,783 | 35% | 8% | 98 |
 | Rewind | 1,743 | 22% | 8% | 14% | 146,979 | 36% | 11% |  |
@@ -881,7 +881,7 @@ for instructions, and the leaks of the headless ones (`*`):
 | Config | 157 | 29% | 13% | 16% | 4,941 | 54% | 11% |  |
 | UI | 3,095 | 37% | 25% | 13% | 173,673 | 57% | 41% |  |
 | Ghost | 7,337 | 37% | 25% | 12% | 539,074 | 58% | 44% |  |
-| Controllers | 6,817 | 45% | 29% | 16% | 489,478 | 64% | 46% |  |
+| Controllers | 6,824 | 45% | 29% | 16% | 489,761 | 64% | 46% |  |
 | Patches | 2,089 | 63% | 45% | 18% | 84,872 | 76% | 62% |  |
 At the pin: 445 leaks in 222 methods, 199 seam calls.
 The live things leaked to most: `CelestialBody` 86, `Orbit` 69, `UnityEngine.Object` 61, `Vessel` 25, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `Planetarium` 6.

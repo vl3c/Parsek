@@ -288,6 +288,7 @@ namespace Parsek
 
             SubscribePartEvents();
             BeginDeltaVTracking(v, isPromotion);
+            BeginFlightNotes(v, isPromotion);
 
             // Initialize diagnostics growth rate tracking
             DiagnosticsState.activeGrowthRate = default;

@@ -226,6 +226,8 @@ namespace Parsek
         /// <summary>A longer time between two samples breaks the way: nobody knows how high it went.</summary>
         private const double LongestSeconds = 60;
 
+        internal static bool IsLow(ref FlightSample sample) => sample.Label == SampleLabel.Air && sample.Place.Altitude < sample.Body.AirHeight * LowShare;
+
         private FlightTrack track;
         private FlightGlide glide;
         private FlightPlace last, glideFrom;
@@ -241,7 +243,7 @@ namespace Parsek
                     Facts.LowestInAir[body.Name] = lowest = new StatSteps(least: true, grain: 10);
                 lowest.Add(sample.UT, sample.Place.Altitude);
             }
-            bool isLow = sample.Label == SampleLabel.Air && sample.Place.Altitude < body.AirHeight * LowShare;
+            bool isLow = IsLow(ref sample);
             if (!isLow || track != null && (track.World != body.Name || sample.UT - last.UT > LongestSeconds))
             {
                 CloseTrack();
@@ -388,9 +390,21 @@ namespace Parsek
                 int parts = Math.Min(Lost(window.DockTransportInventory, window.UndockTransportInventory), Lost(window.UndockEndpointInventory, window.DockEndpointInventory));
                 if (parts > 0)
                     handover.Given[FlightHandover.StoredParts] = parts;
+                handover.Tonnes = TonnesOf(handover);
                 if (handover.Given.Count > 0)
                     Facts.Handovers.Add(handover);
             }
+        }
+
+        private double TonnesOf(FlightHandover handover)
+        {
+            double tonnes = 0;
+            foreach (KeyValuePair<string, double> given in handover.Given)
+            {
+                if (given.Key != FlightHandover.StoredParts)
+                    tonnes += given.Value * (Read.DensityOf?.Invoke(given.Key) ?? double.NaN);
+            }
+            return tonnes;
         }
 
         private static double AmountOf(Dictionary<string, ResourceAmount> held, string name)

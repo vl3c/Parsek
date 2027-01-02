@@ -946,8 +946,10 @@ SAME_SESSION_WITH_KEY = "with"
 SAME_SESSION_KEYS: Tuple[str, ...] = (SAME_SESSION_WITHOUT_KEY, SAME_SESSION_WITH_KEY,
                                       GATING_KEY)
 RACE_BOARD_BLOCK = "board"           # raceboard.BOARD_BLOCK, a row of its own (T-51)
+RACE_STATS_BLOCK = "stats"           # racestats.STATS_BLOCK, a row of its own (R9-06)
 RACE_BLOCK_KEYS: Tuple[str, ...] = (GATING_KEY, SAME_SESSION_KEY,
-                                    racestructure.STRUCTURE_BLOCK, RACE_BOARD_BLOCK)
+                                    racestructure.STRUCTURE_BLOCK, RACE_BOARD_BLOCK,
+                                    RACE_STATS_BLOCK)
 _SAVE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 
 # The race mark (multiplayer R1-03): one SCENARIO node of this name in the save's

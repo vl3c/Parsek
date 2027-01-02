@@ -168,6 +168,7 @@ namespace Parsek
 
         private void AddBranches(RecordingTree tree)
         {
+            AddPassages(tree);
             Dictionary<string, string> partnerAt = null;
             foreach (BranchPoint branch in tree.BranchPoints ?? new List<BranchPoint>())
             {
@@ -179,6 +180,39 @@ namespace Parsek
                 else if (branch.Type == BranchPointType.Dock && child != null)
                     AddDock(tree, branch, child, partnerAt = partnerAt ?? PartnersAt(tree));
             }
+        }
+
+        /// <summary>Which ships each flight came out of. A part that a kerbal set down, or a ship that they reached into, was never on theirs.</summary>
+        private void AddPassages(RecordingTree tree)
+        {
+            var known = new HashSet<string>(StringComparer.Ordinal);
+            foreach (BranchPoint branch in tree.BranchPoints ?? new List<BranchPoint>())
+            {
+                if (branch == null || branch.Type == BranchPointType.GroundPartPlaced || branch.Type == BranchPointType.InventoryTransfer)
+                    continue;
+                foreach (string child in branch.ChildRecordingIds ?? new List<string>())
+                {
+                    foreach (string parent in branch.ParentRecordingIds ?? new List<string>())
+                        AddPassage(parent, child, branch.UT, known);
+                }
+            }
+            foreach (Recording rec in tree.Recordings.Values)
+            {
+                string from = flightOf.ContainsKey(rec.RecordingId) ? ParentOf(rec, KeyOf(rec.RecordingId)) : null;
+                BranchPoint branch;
+                if (from != null && !(rec.ParentBranchPointId != null && branchOf.TryGetValue(rec.ParentBranchPointId, out branch)
+                    && (branch.Type == BranchPointType.GroundPartPlaced || branch.Type == BranchPointType.InventoryTransfer)))
+                    AddPassage(from, rec.RecordingId, rec.StartUT, known);
+            }
+        }
+
+        private void AddPassage(string from, string to, double ut, HashSet<string> known)
+        {
+            string key = KeyOf(from);
+            if (key == null || to == null || !flightOf.ContainsKey(to) || flightOf[to].CraftKey == key || flightOf[to].CraftKind == FlightKind.Debris
+                || flightOf[from].CraftKind == FlightKind.Debris || !known.Add(key + "|" + to))
+                return;
+            links.Passages.Add(new FlightPassage { UT = ut, FromKey = key, RecordingId = to });
         }
 
         private void AddExit(BranchPoint branch)

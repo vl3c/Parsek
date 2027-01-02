@@ -50,7 +50,7 @@ namespace Parsek.Tests
                 FlightLinks links = FlightFactsCorpus.LinksOf(dir, trees);
                 FlightFactsMemory memory = FlightFactsCorpus.Read(flights);
                 List<ShipFacts> ships = FlightFactsCorpus.ShipsOf(links, memory);
-                Dictionary<string, StatValue> before = FlightFactsCorpus.AskAll(ships);
+                Dictionary<string, StatValue> before = FlightFactsCorpus.AskAll(ships, flights);
 
                 Assert.Equal(ships.Sum(s => s.Flights.Count), ships.SelectMany(s => s.Flights).Select(f => f.Facts.RecordingId).Distinct().Count());
                 Assert.Equal(links.Docks.Count, ships.Sum(s => s.Docks.Count(d => d.IsMine)));
@@ -59,13 +59,14 @@ namespace Parsek.Tests
                 links.Flights.Reverse();
                 links.Docks.Reverse();
                 links.Givers.Reverse();
+                links.Passages.Reverse();
                 trees.Reverse();
-                wrong.AddRange(Named(dir + " reversed", FlightFactsCorpus.Differences(before, FlightFactsCorpus.AskAll(FlightFactsCorpus.ShipsOf(links, memory)), 0, 0)));
-                wrong.AddRange(Named(dir + " linked anew", FlightFactsCorpus.Differences(before, FlightFactsCorpus.AskAll(FlightFactsCorpus.ShipsOf(FlightFactsCorpus.LinksOf(dir, trees), memory)), 0, 0)));
+                wrong.AddRange(Named(dir + " reversed", FlightFactsCorpus.Differences(before, FlightFactsCorpus.AskAll(FlightFactsCorpus.ShipsOf(links, memory), flights), 0, 0)));
+                wrong.AddRange(Named(dir + " linked anew", FlightFactsCorpus.Differences(before, FlightFactsCorpus.AskAll(FlightFactsCorpus.ShipsOf(FlightFactsCorpus.LinksOf(dir, trees), memory), flights), 0, 0)));
 
                 cuts += FlightFactsCorpus.CutAll(links, flights);
                 // A speed is taken over half a second and more, so the pair across the cut is gone.
-                wrong.AddRange(Named(dir + " cut", FlightFactsCorpus.Differences(before, FlightFactsCorpus.AskAll(FlightFactsCorpus.ShipsOf(links, FlightFactsCorpus.Read(flights))), 0.02, 0.5)));
+                wrong.AddRange(Named(dir + " cut", FlightFactsCorpus.Differences(before, FlightFactsCorpus.AskAll(FlightFactsCorpus.ShipsOf(links, FlightFactsCorpus.Read(flights)), flights), 0.02, 0.5)));
             }
             Assert.True(wrong.Count == 0, string.Join("\n", wrong));
             Assert.True(cuts > 30, "only " + cuts + " cuts");
@@ -104,7 +105,7 @@ namespace Parsek.Tests
             {
                 List<RecordingTree> trees = FlightFactsCorpus.Load(dir);
                 Dictionary<string, Recording> flights = FlightFactsCorpus.FlightsOf(trees).ToDictionary(r => r.RecordingId);
-                foreach (KeyValuePair<string, StatValue> answer in FlightFactsCorpus.AskAll(FlightFactsCorpus.ShipsOf(FlightFactsCorpus.LinksOf(dir, trees), FlightFactsCorpus.Read(flights.Values))))
+                foreach (KeyValuePair<string, StatValue> answer in FlightFactsCorpus.AskAll(FlightFactsCorpus.ShipsOf(FlightFactsCorpus.LinksOf(dir, trees), FlightFactsCorpus.Read(flights.Values)), flights.Values))
                 {
                     if (answer.Value.RecordingId != null)
                         Assert.InRange(answer.Value.UT, flights[answer.Value.RecordingId].StartUT, flights[answer.Value.RecordingId].EndUT);
@@ -147,10 +148,11 @@ namespace Parsek.Tests
                 List<RecordingTree> trees = FlightFactsCorpus.Load(dir);
                 List<Recording> flights = FlightFactsCorpus.FlightsOf(trees);
                 FlightFactsMemory memory = FlightFactsCorpus.Read(flights);
-                Dictionary<string, StatValue> asked = FlightFactsCorpus.AskAll(FlightFactsCorpus.ShipsOf(FlightFactsCorpus.LinksOf(dir, trees), memory));
+                Dictionary<string, StatValue> asked = FlightFactsCorpus.AskAll(FlightFactsCorpus.ShipsOf(FlightFactsCorpus.LinksOf(dir, trees), memory), flights);
                 log.Clear();
                 var pass = new OwnStatsPass("k", new FlightFactsPass(flights, memory, FlightFactsBodies.Of), memory, () => FlightLinkReader.Steps(trees, FlightFactsCorpus.SupersedesOf(dir), null),
-                    new OwnFacts { Worlds = FlightFactsBodies.Names, StartWorld = "Kerbin" }, FlightFactsCorpus.Worlds, GameCalendar.StockKerbin);
+                    new OwnFacts { Worlds = FlightFactsBodies.Names, StartWorld = "Kerbin" }, FlightFactsCorpus.Worlds, GameCalendar.StockKerbin,
+                    ships => new FlightMeetings().Steps(ships, flights, FlightFactsBodies.Of));
                 string slowest = "";
                 double slowestMs = 0, saveMs = 0;
                 bool goesOn;
@@ -178,6 +180,94 @@ namespace Parsek.Tests
             output.WriteLine("steps=" + steps + " ms=" + all.ToString("F1") + " longest=" + longest.ToString("F1"));
             // The first save has the time of compiling in it; a frame has 16 ms.
             Assert.True(all < 20000, all + " ms");
+        }
+
+        /// <summary>
+        /// The times of one pass over a save that is not in the repository: set PARSEK_STATS_SAVE to its folder. It says how long and
+        /// how many, and never what anything is called. What took long says too how often memory was tidied in that time, each time with
+        /// everything this test holds loaded, and how long the processor worked on it: less than it took, and the test waited.
+        /// </summary>
+        [Fact]
+        public void TheTimesOfASaveOfYourOwn()
+        {
+            string dir = Environment.GetEnvironmentVariable("PARSEK_STATS_SAVE");
+            if (string.IsNullOrEmpty(dir))
+                return;
+            List<RecordingTree> trees = FlightFactsCorpus.Load(dir);
+            List<Recording> flights = FlightFactsCorpus.FlightsOf(trees);
+            List<RecordingSupersedeRelation> supersedes = FlightFactsCorpus.SupersedesOf(dir);
+            // The first round has the time of compiling in it.
+            for (int round = 1; round <= 2; round++)
+            {
+                output.WriteLine("round " + round + ": missions=" + trees.Count + " flights=" + flights.Count);
+                var memory = new FlightFactsMemory();
+                var reading = new FlightFactsPass(flights, memory, FlightFactsBodies.Of);
+                Time("reading", reading.Step);
+                output.WriteLine("  samples=" + flights.Sum(r => r.TrackSections?.Sum(s => (s.frames?.Count ?? 0) + (s.checkpoints?.Count ?? 0)) ?? 0));
+                FlightLinks links = Time("links", FlightLinkReader.Steps(trees, supersedes, null));
+                List<ShipFacts> ships = null;
+                Time("join", () => (ships = FlightFactsCorpus.ShipsOf(links, memory)) == null);
+                var facts = new OwnFacts { Ships = ships, Worlds = FlightFactsBodies.Names, StartWorld = "Kerbin" };
+                facts.Trips = Time("trips", ShipTrips.Steps(ships, "Kerbin"));
+                var meetings = new FlightMeetings();
+                facts.Meetings = Time("pairs", meetings.Steps(ships, flights, FlightFactsBodies.Of));
+                Time("pairs again", meetings.Steps(ships, flights, FlightFactsBodies.Of));
+                double all = 0;
+                foreach (StatEntry entry in StatTable.Entries.Where(e => e.ReadsShips))
+                {
+                    var clock = new Took();
+                    OwnStats.Ask(facts, FlightFactsCorpus.Worlds, GameCalendar.StockKerbin, new[] { entry });
+                    double ms = clock.Ms;
+                    all += ms;
+                    if (ms > 1)
+                        output.WriteLine("  rule " + entry.Id + " ms=" + ms.ToString("F1") + clock.Why);
+                }
+                output.WriteLine("  ships=" + ships.Count + " trips=" + facts.Trips.Count + " meetings=" + facts.Meetings.Count + " rules ms=" + all.ToString("F1"));
+            }
+        }
+
+        private void Time(string what, Func<bool> step)
+        {
+            double all = 0, longest = 0, longestAlone = 0;
+            string why = "";
+            int steps = 0, tidied = 0;
+            bool goesOn;
+            do
+            {
+                var clock = new Took();
+                goesOn = step();
+                double ms = clock.Ms;
+                all += ms;
+                why = ms > longest ? clock.Why : why;
+                longest = Math.Max(longest, ms);
+                if (clock.Tidied)
+                    tidied++;
+                else
+                    longestAlone = Math.Max(longestAlone, ms);
+                steps++;
+            }
+            while (goesOn);
+            output.WriteLine("  " + what + ": steps=" + steps + " ms=" + all.ToString("F1") + " longestStepMs=" + longest.ToString("F1") + why
+                + (tidied > 0 ? " stepsWithTidying=" + tidied + " longestOther=" + longestAlone.ToString("F1") : ""));
+        }
+
+        /// <summary>How long something took, and of what.</summary>
+        private sealed class Took
+        {
+            private readonly TimeSpan worked = Process.GetCurrentProcess().TotalProcessorTime;
+            private readonly int[] before = { GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2) };
+            private readonly Stopwatch clock = Stopwatch.StartNew();
+
+            internal double Ms => clock.Elapsed.TotalMilliseconds;
+            internal bool Tidied => GC.CollectionCount(0) != before[0];
+            internal string Why => Ms < 10 ? "" : " (processor " + (Process.GetCurrentProcess().TotalProcessorTime - worked).TotalMilliseconds.ToString("F0") + " ms, tidied "
+                + string.Join("/", before.Select((n, i) => GC.CollectionCount(i) - n)) + ")";
+        }
+
+        private T Time<T>(string what, IEnumerator<T> steps) where T : class
+        {
+            Time(what, () => steps.MoveNext() && steps.Current == null);
+            return steps.Current;
         }
 
         /// <summary>The missions of a third of the fixtures as one player's.</summary>

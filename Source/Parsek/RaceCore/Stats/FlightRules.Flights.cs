@@ -15,7 +15,7 @@ namespace Parsek
         internal static StatValue? Splashdown(OwnFacts facts, string world) => Earliest(Ships(facts).SelectMany(s => s.Landings)
             .Where(l => l.World == world && l.Touchdown.On == Footing.Water).Select(At));
 
-        internal static StatValue? OnePieceOrbit(OwnFacts facts) => Earliest(Ships(facts).Select(OrbitInOnePiece));
+        internal static StatValue? OnePieceOrbit(OwnFacts facts) => Earliest(Ships(facts).Select(s => OrbitInOnePiece(facts, s)));
 
         internal static StatValue? JetpackOrbit(OwnFacts facts, string world) => Earliest(Of(facts, FlightKind.Kerbal).Select(k => JetpackOrbitOf(k, world)));
 
@@ -84,11 +84,18 @@ namespace Parsek
         internal static StatValue? MostKerbalsLanded(OwnFacts facts) => AtLeast(1, Best(Ships(facts).SelectMany(s => s.Landings).Select(l => Of(l.Touchdown.First.Kerbals, l))));
 
         /// <summary>An orbit round the world it was launched from, with everything it was launched with.</summary>
-        private static StatValue? OrbitInOnePiece(ShipFacts ship)
+        private static StatValue? OrbitInOnePiece(OwnFacts facts, ShipFacts ship)
         {
             string world = LaunchWorld(ship);
-            StatValue? orbit = world == null || ship.HasUnread ? null : ship.FirstOrbit(world);
-            return orbit != null && ship.Flights.All(f => f.Facts.FirstDropUT > orbit.Value.UT) ? orbit : null;
+            StatValue? orbit = world == null ? null : ship.FirstOrbit(world);
+            return orbit != null && IsWhole(facts, ship, orbit.Value.UT) ? orbit : null;
+        }
+
+        /// <summary>Since its launch nothing was dropped or lost, and no other ship of the launch came off it: an undocking is saved as no drop.</summary>
+        private static bool IsWhole(OwnFacts facts, ShipFacts ship, double untilUT)
+        {
+            return !ship.HasUnread && ship.Flights.All(f => f.Facts.FirstDropUT > untilUT)
+                && !Ships(facts).Any(s => s != ship && s.LaunchId != null && s.LaunchId == ship.LaunchId && s.Flights[0].Facts.StartUT <= untilUT);
         }
 
         private static StatValue? JetpackOrbitOf(ShipFacts kerbal, string world)

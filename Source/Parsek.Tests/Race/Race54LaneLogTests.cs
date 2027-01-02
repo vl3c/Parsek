@@ -16,6 +16,7 @@ namespace Parsek.Tests.Race
     public class Race54LaneLogTests : RaceLaneRig
     {
         private const string Ana = "fresh-career-a", Bob = "fresh-career-b";
+        private const string FlightId = "rec_0123456789abcdef0123456789abcdef";
         private const string MilestoneLine = "Game state: MilestoneAchieved '{0}' (awaiting reward enrichment)";
 
         private static string played;
@@ -32,6 +33,31 @@ namespace Parsek.Tests.Race
             for (int slot = 0; slot < 4; slot++)
                 Race9LaneLogTests.Line(file, "RaceAnomalies", "NearestAnomaly: slot=", slot.ToString(), " name=", "Monolith02", " meters=", "80412");
             ParsekLog.Info(InGameTestRunner.BatchCompleteLogTag, InGameTestRunner.FormatBatchCompleteLine(2, 2, 0, 0, "RaceAnomalies", "SPACECENTER"));
+        }
+
+        /// <summary>The cell over the watch, on the pad. Its line and the watch's own are written by the code that writes them in the game.</summary>
+        private static void StatsBatch()
+        {
+            ParsekLog.Info("TestRunner", FlightNotesInGameTests.Line(6.1, 4567, 7, new List<FlightNote>
+            {
+                FlightNote.Of(FlightNoteKind.LaunchWeight, 11.5, 6.1, "Kerbin"), FlightNote.Of(FlightNoteKind.LaunchValue, 11.5, 4567.25, "Kerbin"),
+                FlightNote.Of(FlightNoteKind.GForce, 12.5, 1.0003, "Kerbin"),
+            }));
+            ParsekLog.Info(InGameTestRunner.BatchCompleteLogTag, InGameTestRunner.FormatBatchCompleteLine(3, 3, 0, 0, "RaceStats", "FLIGHT"));
+        }
+
+        private static void WatchBegins(string recordingId)
+        {
+            ParsekLog.Verbose("FlightNotes", FlightRecorder.NotesBeganLine(recordingId, "Jumping Flea", 7, false, 0, 2));
+        }
+
+        private static void WatchStops(string recordingId)
+        {
+            ParsekLog.Info("FlightNotes", FlightRecorder.NotesKeptLine(recordingId, "StopRecording", 4, 4, 1));
+            var cost = new FlightNoteCost();
+            foreach (double us in new double[] { 5000, 20, 10 })
+                cost.Add((long)(us * System.Diagnostics.Stopwatch.Frequency / 1e6));
+            ParsekLog.Verbose("FlightNotes", cost.Line(recordingId));
         }
 
         private void MoveTo(string at, double alt, string label, params string[] stockIds)
@@ -66,6 +92,8 @@ namespace Parsek.Tests.Race
             Label("race54-b-joined");
 
             Begin(inFlight: true);
+            StatsBatch();
+            WatchBegins(FlightId);
             Label("race54-b-on-pad");
             MoveTo("pad", 75000, "race54-b-in-space", "ReachedSpace");
             MoveTo("Monolith01", 75000, "race54-b-over-anomaly", "RecordsDistance");
@@ -73,7 +101,8 @@ namespace Parsek.Tests.Race
             MoveTo("runway", 0, "race54-b-on-runway", "RunwayLanding");
             MoveTo("pad", 0, "race54-b-back-on-pad", "LaunchPadLanding");
             MoveTo("grounds", 0, "race54-b-on-grounds", "KSCLanding");
-            Recording flight = Fly();
+            WatchStops(FlightId);
+            Recording flight = Fly(id: FlightId);
             Commit(flight);
             BookMilestones(flight.RecordingId, "ReachedSpace", "POIKerbinMonolith01", "RunwayLanding", "LaunchPadLanding", "KSCLanding");
             Begin();
@@ -103,7 +132,7 @@ namespace Parsek.Tests.Race
         public void EveryPattern_ReadsWhatTheGameWrites()
         {
             Assert.Empty(Reds(Played));
-            Assert.Equal(12, Patterns("required").Length);
+            Assert.Equal(16, Patterns("required").Length);
             Assert.Equal(3, Patterns("forbidden").Length);
         }
 
@@ -121,6 +150,16 @@ namespace Parsek.Tests.Race
         [InlineData("the runway has another date at Ana's", "(b-flew ut=[\\s\\S]*?Kerbin/RunwayLanding [^\n]*@)41.25", "${1}42.25")]
         [InlineData("a cheated date scores", "Kerbin/LaunchPadLanding holders=none names=''", "Kerbin/LaunchPadLanding holders=x names='Bob'")]
         [InlineData("the anomaly is there from the pad", "(MISSIONMARK label=race54-b-on-pad .*\n)", "$1MilestoneAchieved 'POIKerbinKSC2'\n")]
+        [InlineData("the watch reads other than stock", "total=3 passed=3 failed=0", "total=3 passed=2 failed=1")]
+        [InlineData("the cell over the watch skips", ".*RaceStatsInGame: stock.*\n", "")]
+        [InlineData("the ship is not weighed at its launch", "promotion=False had=0 wrote=2", "promotion=False had=0 wrote=0")]
+        [InlineData("the watch is off in a multiplayer game", ".*Watch began: .*\n", "")]
+        [InlineData("it lists other parts than the ship has", "parts=7 promotion", "parts=6 promotion")]
+        [InlineData("nothing is noted after the launch", "kept=4 written=4", "kept=2 written=2")]
+        [InlineData("the watch is too slow", "usEach=15\\.0", "usEach=151.0")]
+        [InlineData("it does not run at each tick", "ticks=3 ", "ticks=0 ")]
+        [InlineData("the flight is not counted", "flights counted: flights=1 ships=1", "flights counted: flights=0 ships=0")]
+        [InlineData("the counting breaks off", ".*flights counted: .*\n", "")]
         [InlineData("an error", "(MISSIONMARK label=race54-a-has-them )", "[Parsek][ERROR][Race] x\n$1")]
         public void ADefect_TurnsTheLaneRed(string defect, string line, string instead)
         {

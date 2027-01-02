@@ -1,7 +1,8 @@
 # R9: the Statistics and Records tabs
 
 Status: plan of 2027-01-02, reviewed the same night (15 findings, all worked in below). R9-02 (the table, the shared
-numbers, the comparison and every entry that reads saved flights) is built 2027-01-02, with no window yet; what building it taught is worked in, the limits in 4a. The owner asked for the tabs in the night of 2027-01-02
+numbers, the comparison and every entry that reads saved flights) is built 2027-01-02, with no window yet; what building it taught is worked in, the limits in 4a.
+R9-04 (trips, rounds of a world over its ground, formation, launches at once) is built 2027-01-02 as well; what a trip is stands at the end of 4a. The owner asked for the tabs in the night of 2027-01-02
 (words and times at the end). R9 because R8 is the name of the solo race in the design (section 14). He wants the counting "modular and fast".
 
 ## 1. What the player gets
@@ -26,17 +27,22 @@ Four layers. Each knows only the one before it.
     facts of all recordings, joined to ships and trips --(3 rules)--> own results --> shared file
     results of all players --(4 compare)--> the two tabs
 
-**(1) The watch** (`Recording/FlightNotes*.cs`, called by `FlightRecorder`). It notes what no sample holds: the ship's weight, value, number of
-parts, kerbals and antennas at five moments (launch, after a dock, first in space, first in a stable orbit, touched down for 10 s), and the best so far
-of what only the live game knows (g-force held for 1 s, thrust, part temperature, pressure and gravity where the ship carries the instrument, distance
-of a working signal, richest ore under a running drill). A note is a line `NOTE kind ut value place`.
-  - A best is noted when it beats the last one by 2%, at most 32 notes of a kind for a recording. When the list is full every second note goes and the
-    step doubles, so no range is ever cut off. The exact best is written at a stop, a switch, a dock and a stage. So a flight cut at any date has the right
-    best of the part before the cut, to within one step.
-  - It is off until someone turns it on: `FlightRecorder` has a neutral switch that the entry layer sets in a multiplayer game (nothing in Recording
-    may name the race). For the flown ship, 5 times a second (g-force: each physics tick, one comparison). Any other save is unchanged to the byte.
+**(1) The watch** (`Recording/FlightNotes*.cs` the list and the save, `FlightNoteWatch.cs` what is noted and when, `FlightRecorder.Notes.cs` the live reads).
+It notes what no sample holds. A note is a line `n = kind ut value world` of the recording's node `FLIGHT_NOTES`.
+  - **Moments:** weight and value at the launch; weight, value and parts once an orbit has held for 2 s, and where a recording begins in one (so after every dock, undocking
+    and switch there); the speed of a touch after 10 s off the ground, and the weight 10 s after it. A stop weighs a ship that is left before that time is over.
+    Launch clamps, asteroids and comets are left out. Not noted, as nothing asks for them: kerbals aboard (the saved flight has them at any date), the moment
+    of reaching space, antennas at a moment (most are extended later, so the most at once in space is noted instead).
+  - **Bests:** g-force held for 1 s, thrust of all running engines, working antennas in space, thermometer hottest and coldest, barometer, gravity detector, distance from
+    the middle of the home world with a signal to it, ore under a running drill, science that one antenna sent without a break.
+  - A best is noted when it beats the last one by 10% and by a step worth a line, at most 32 notes of a kind for a recording. When the list is full every second
+    note goes and the step doubles, so no range is ever cut off. The exact best is written at a stop, a switch, a dock, a stage and a save. So a flight cut at
+    any date has the best of the part before the cut, to within one step. 2% was the plan; 10% keeps a flight near the size in section 6, and a stage, where a Re-Fly cuts, has the exact best.
+  - It is off until someone turns it on: it asks the switch there is, `FactCapture.Armed`, which the entry layer sets in a multiplayer game and the next load clears (nothing
+    in Recording may name the race). For the flown ship, 5 times a second of the player's time (each physics tick: the g-force with one comparison, and whether it is
+    down; the drill once a second). Kerbals outside are not watched. Any other save is unchanged to the byte.
   - It lives like `Recording.DeltaVSnapshots`: a list by date with its own codec, split, joined, trimmed and copied at the same seven
-    places. An additive key, so no step of the save format.
+    places. An additive key, so no step of the save format. A damaged line is dropped and logged, a kind of a newer Parsek is kept. Private: no rival sees a note.
 
 **(2) The reading** (fact types in `RaceCore/Stats`, readers in `RaceExport/FlightFacts*.cs`). One pass over ONE recording makes its `FlightFacts`, a small plain
 record: dates of launch and worlds, stretches on and off the ground (place, world, on water, kerbals aboard), dockings, fastest and farthest, highest and
@@ -77,12 +83,15 @@ ended. A stretch that runs on past the recording's end is left **open** ("down s
   - A milestone without points is an entry as well (tab `Milestones`): its value is the date, the least is the best, and it is in no "records held".
   - **Trips.** An entry that needs several flights (Jool-5, the Mun and back) asks `Trips`, which follows one ship back through its docks and stages. RaceExport
     gives it the links as plain data: the branch points of `MissionCountingFlight` (flights that a Re-Fly replaced are out) and `MissionCrossTreeDock` (a
-    dock with a ship of another mission). Written once, used by all of them.
+    dock with a ship of another mission). Written once, used by all of them (`ShipTrips`; what a trip is: 4a).
+  - An entry that names worlds of stock (the Mun, Jool's moons) is there only when the game's own planet list has all of them (`StatEntry.NeedsWorlds`): with
+    another planet pack no number of it is counted, shared or compared.
   - **Which part of a flight counts** is one date, `ScoresUntil(recording)`: the earliest of the first tool of its mission, the first part that does not count and
     the mark on the save, each as the board judges them (`RaceBoard`, `FlightTools`). One shared function. The facts keep dated steps of a best, so the
     5,000 m before a tool stay when the 6,000 m after it fall away.
   - **Pairs** (formation, launches at once) need two flights at the same second. Facts hold low stretches and burns as date ranges with a coarse
-    box; only pairs that meet in both are looked at closely, in a step of their own in RaceExport, kept under both keys. Built last.
+    box; only pairs that meet in both are looked at closely, in a step of their own in RaceExport, kept under both keys (`FlightPairs`, `FlightMeetings`).
+    Launches at once needs no samples: the dates in the facts are enough.
 
 **(4) Shared file and comparison.** A block `STATS` in the standing, a row for each entry that has a value:
 
@@ -147,9 +156,9 @@ W = one for each world that fits. Source: F the saved flight, N a note of the wa
 ### Records of a world
 | Entry | Rule | Source |
 |---|---|---|
-| Fastest landing (W: ground, not the own) | launch to touchdown that holds 10 s | T |
+| Fastest landing (W: ground, not the own) | the first launch of the trip (4a) to a touchdown that holds 10 s | T |
 | Around by air (W: air) | round the world below a third of its air, past within 10 degrees of the opposite point, end within 50 km of the start | F |
-| Around by land or water (W: ground) | the same, never over 30 s off the ground at once; several flights of one ship are one trip | T |
+| Around by land or water (W: ground) | the same, never over 30 s off the ground at once, back to within 50 km and never more than 10 degrees; several flights of one ship are one trip | T |
 | Highest peak, lowest point (W: ground) | ground a ship or kerbal stood on for 10 s | F |
 | Deepest dive (W: sea) | | F |
 | Deepest in the air (W: no ground) | and the recording goes on for 10 s after it | F |
@@ -160,6 +169,8 @@ W = one for each world that fits. Source: F the saved flight, N a note of the wa
 | Speed | Mun and back; Mun and Minmus in one trip; Jool-5; fastest ship; fastest to orbit; fastest docking (launch to dock); fastest on wheels | T, F |
 | Distance | farthest from and closest to the Sun; longest drive; longest glide; longest rover jump; longest jetpack hop on the Mun; farthest signal; longest mission | F, N |
 | Ships | heaviest and most expensive in orbit; most parts in orbit (all three: launched or put together there, the ship as it orbits); heaviest to orbit in one piece; heaviest landed in one piece; lightest to land and return; cheapest Mun trip; most solid boosters at once; most thrust; most antennas; most stages brought home; biggest formation; most own launches at once | N, T, F |
+| Trips, in full (4a) | Mun and back: a ship landed on the Mun and a landing at home, no kerbal needed; Mun and Minmus, Jool-5: a kerbal aboard at each landing and at home | T |
+| Ships at the same time | formation: ships of different launches, all within 200 m of one of them for 10 s, in the lowest third of the air; launches at once: ships between leaving the ground of the own world and space at the same moment, at least two, only ones that reached space | T |
 | Explored | most worlds landed on in one trip; most anomalies; most anomalies in one trip; richest ore spot | T, S, N |
 | Supply, most in one flight | one for each resource; most stops on one flight; leanest tanker | F, N |
 | Landings | hardest survived; closest to the own pad after space; highest parachute jump; most kerbals landed | F, N |
@@ -173,8 +184,10 @@ test; where the sketch notes already have one, that one is used.
 (all would tie).
 
 **Ore:** stock draws the seed of its ore map at random for each save (`ResourceScenario.Seed`, saved as `GameSeed`), so the same spot is rich in one game and
-poor in another. A new game gives every player the seed made from the game's id, as `game.Seed` already is. Games created before have no "richest ore
-spot".
+poor in another. A new game gives every player the seed made from the game's id, as `game.Seed` already is (`RaceOreMap`). Games created before have no "richest ore
+spot": the rule asks the SAVE whether its seed is the one of the game's id, and not the shared file. That needs nothing new in the file, and a save that
+got its seed in another way (an older Parsek, an edited save) is found out too. With the seed stock saves the one of Breaking Ground's surface features, so those
+are at the same places for everybody as well.
 
 ### 4a. What a saved flight does not tell, and the limits that follow
 
@@ -197,7 +210,47 @@ Found on the committed fixtures while building R9-02. Each limit has a test.
   flight nothing is added.
 - **Longest drive** is all the way on wheels between two flights, stops within it: where a recording ends says only when the player left the rover.
 - **Cargo:** less than one unit is what a tank loses by rounding; electric charge is no cargo. Stored parts are one row, "parts".
-- **Most science in one transmission** is in no recording (stock pays a transmission out in pieces), so it waits for the watch (R9-03).
+- **What the watch noted** (source N) is there for flights flown after R9-03 in a multiplayer game alone. An older flight has no number in those entries.
+- **Undocking** is saved as no dropped part. "In one piece" asks the other ships of the launch: one that began before the orbit came off it. Gap: a piece with no probe core
+  that was undocked is debris and is not seen.
+- **In one piece** also means no dock on the way. Landed in one piece needs a launch, a time in space and every part of the launch 10 s after the landing.
+- **Heaviest, most expensive, most parts in orbit** are weighed when the ship comes into the orbit or a flight begins there. What a kerbal builds on to it in orbit counts from the next
+  flight on. Fuel from a drill on a caught asteroid too.
+- **Leanest tanker:** only the first docking, as fuel taken on the way was not in the weight at the launch; not after a drill ran; not on the ground of the launch world,
+  where a truck would win. Stored parts are left out: their weight is not saved.
+- **Hardest landing** takes the sink speed of the last physics tick before the touch, and no part may be lost for 10 s. It does not fall back on the samples, which are up to some
+  seconds old and say more than the truth for a ship that brakes.
+- **Hardest g-force:** of a ship that is destroyed, the last 10 s do not count. Every other reading counts to the end.
+- **Most thrust** asks for a flight that reached space, before or after it.
+- **Most antennas:** those built into pods and probe cores are left out (stock's type `INTERNAL`), and so is one that is not extended or is broken.
+- **Farthest signal:** from the middle of Kerbin, while the ship is connected home. In a game without CommNet there is none.
+- **Strongest gravity** is read as stock's detector reads, up to three radii above a world.
+- **Most science in one transmission** adds what one antenna sent while it stayed busy, divided by the science setting of the game. Stock pays a transmission out in pieces and
+  names no antenna: it is the busy one that sends that subject. What a lab sends names no experiment and is not heard.
+
+**What a trip is** (`ShipTrips`, R9-04). One launch on the own world makes one trip, and all that came up with it is on it.
+
+| | |
+|---|---|
+| It begins | with the launch. A ship that starts from another world, or again from the own ground without a launch, begins none |
+| A dock | joins both ships. What comes of it is on the trip of each |
+| An undock, a dropped stage | both pieces go on with it; of the pieces that Parsek calls debris nothing is asked |
+| A lander that leaves its mother ship and comes back | its landings count for the mother ship from the dock on. One that never came back to a ship that landed later counts only by its own launch |
+| A ship of another launch | what it did between meeting a ship of this launch and coming back to one counts, when that one landed somewhere later. What it did before they met does not, and a station that never lands collects nothing of its visitors |
+| A kerbal who changes ships | takes the trip along. One who walks over from a ship that was not on it brings neither that ship's launch nor its landings |
+| It ends | for each ship of it by itself, with a landing of 10 s on the own world out of space. What flies on from there is no part of it, and a hop that never reached space ends nothing |
+| Its clock | begins with the first launch of all ships that were ever joined up to then, so a tanker that waited in orbit for a year is a year. Where one of these launches is not known, or a flight of such a ship cannot be read, there is no time at all; the numbers of worlds and anomalies stay |
+
+- **Cheapest Mun trip** adds up the value at launch of every ship that led to the landing at home (`TripLanding.Launches`), nothing off for a recovery. **Lightest to land and return**
+  takes only a trip with one launch. Where a launch was not noted there is no number.
+- **Gaps, each to the player's disadvantage:** who is aboard is not saved by name, so a crew that is fetched home by a ship launched later ends the trip of that ship, not of the one they came
+  with. A stop at an old station lets the clock begin with the station's launch.
+- **Mun and back** needs no kerbal: the sketch asks for none, and a probe that comes back is a round trip. Jool-5, and Mun and Minmus after it, are the players' own challenge, which is one with a crew.
+- **Around by land:** on wheels, sliding or afloat, of one ship. Over 30 s off the ground is a flight, and begins it anew; so does a ship that stands more than 1 km from where its last
+  flight left it (another ship carried it) and a gap in the recording that is off the ground. Of the Mun 50 km are 14 degrees, of Gilly more than the whole world: so never over 10 degrees.
+- **Formation:** 200 m is about the farthest at which a player sees what the other ship is; all within that of ONE ship, so that a wing of five may be 400 m wide. Looked at once a second between
+  samples of at most 9 s apart. Two ships in orbit are left out (a dock is no formation), and so is the upper air, where two stages of one climb would do. Two pieces of one launch are never two.
+- **Launches at once:** the same moment is that of the timeline, so a rewind and a second launch make two. A launch that broke up before space does not count, or five sounding rockets on the pad would.
 
 ## 5. The tabs
 
@@ -230,16 +283,30 @@ Measured 2027-01-02 on the committed fixtures (mono, a cloud machine, so the PC 
 | Links | 137 steps and 14 ms for 67 missions with 359 flights; the longest step, telling the ships apart (`VesselIdentity.Resolve`), 4 ms, so about 10 ms at 1,000 flights. That is over the 2 ms, once after each change |
 | The join and all rules | 50 ms for a third of the fixtures (4,400 steps, the links with them); in the save with 110 flights under 1 ms |
 | Is anything new | 2.5 us a flight at each snapshot |
+| Notes of a flight (R9-03) | about 37 bytes a note. To the Mun and back, all of it climbing, under 1.4 KB, and 2.5 KB with a thermometer, a barometer and a gravity detector aboard: over the 1 KB planned |
+| The watch (R9-03) | no garbage at a tick, as a unit test over two million ticks; the live reads are measured at each stop since R9-06 (`Watch cost:` in the log), and RACE-54 holds the mean under 0.05 ms (green 2027-01-02); 1.1 us a tick over a whole hop in RACE-66a |
+| Trips | 0.1 ms for 45 flights with 4 launches, a launch a step |
+| Pairs | under 0.1 ms where no two launches met low in the air, as in every fixture; each pair that did is a step of its own, read once |
+| Round a world | 0.1 ms for a way of 350 degrees that never closes; 50 to 150 ms before by estimate. Hours of circles just outside the goal (3,000 degrees of them) still take 150 ms |
+
+On a save that is not in the repository: `PARSEK_STATS_SAVE=<folder of the save>` and the test `FlightFactsCorpusTests.TheTimesOfASaveOfYourOwn`. It prints times and
+numbers, no names (`dotnet test --logger "console;verbosity=detailed"`; of the mono runner only `-xml FILE` has the output). Its first round has the time of compiling in it. What took 10 ms or more
+says how long the processor worked and how often memory was tidied.
 
 ## 7. Steps, each a pull request
 
 1. **R9-01** the plan and the rulings in the design (this file, 4.3, 6.1, 7.13, 10, 11).
 2. **R9-02** the table, the block `STATS`, the comparison, with the entries that need no new reading (S); the walk, the join and the simple entries (F). Measure.
-3. **R9-03** the watch and its notes, with their entries (N), and the ore seed of new games.
-4. **R9-04** trips, rounds of a world, formation (T and the pairs).
+3. **R9-03** the watch and its notes, with their entries (N), and the ore seed of new games. Built.
+4. **R9-04** trips, rounds of a world, formation (T and the pairs). Built.
 5. **R9-05** the two tabs, the changed header and Ranking, KSC heights, the gallery's pictures.
-6. **R9-06** lanes: one scripted game with two players flies a landing, a dock with cargo, a splashdown and a dropped stage, and the
-   harness computes the same numbers from the files by itself (`racefolder.py`).
+6. **R9-06** lanes. Built; RACE-54 green, RACE-66 flies again. In RACE-54: the watch in the game against what stock reads (`RaceStats`), its notes, its cost, and the flight
+   counted. **RACE-66a/b**: two players with flown careers (Ana's has landings, a splashdown after a fly-by of the Mun and dropped stages, Bob's a dock with fuel handed over),
+   each in a KSP of its own, and one short hop flown live for the notes. The harness works 15 entries out again from the shared samples and ends, by rules of its own
+   (`harness/lib/racestats.py`, over `racefolder.py`), and compares them for both players: `PARSEK-FAIL(race-stats)` on a wrong number, a missing row or another holder than the board names.
+
+   **What the harness does not work out.** What needs a flight's private notes, or cargo, parts and instruments, which no shared file has: the lane asks five such rows to be there and in a sane range.
+   Trips, pairs, drives and glides: a second copy of those rules would repeat the first, and their table tests hold them. And where a ship came down on a world with no air (4a).
 
 **Tests.** Each entry has one table test: a flight that counts, one just under the limit, one that does not score. One test holds that every entry has a rule,
 a unit, a hover within the tooltip budget and a unique id, that ids and rule numbers only ever grow (a pinned list), and that no module but the table names an

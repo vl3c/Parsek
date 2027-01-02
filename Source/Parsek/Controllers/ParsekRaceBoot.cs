@@ -264,7 +264,8 @@ namespace Parsek
                 syncMemory = new SyncMemory();
                 RaceContentTables.TryGet(session.Link.ContentTableId, out RaceContentTable content);
                 exportSource = new RaceExportSource(syncMemory.Files, GravParameterOf, FlownTree,
-                    OwnVesselForTesting ?? HasOwnVessel, content, session.Link.PartSets) { ReachedBody = ReachedBodyOf, DrawnOn = LoopTailOf, BodyOf = BodyForTesting ?? FlightBodyOf };
+                    OwnVesselForTesting ?? HasOwnVessel, content, session.Link.PartSets) { ReachedBody = ReachedBodyOf, DrawnOn = LoopTailOf, BodyOf = BodyForTesting ?? FlightBodyOf,
+                    DensityOf = ResourceDensityOf, HasSharedOre = RaceOreMap.Asked(session.Link.RaceId, RaceOreMap.ReadSeed) };
                 SyncMemory memory = syncMemory;
                 string player = session.Link.PlayerId;
                 exportSource.TheirFlags = () => RaceExportSource.FlagsOfRivals(memory.Board, player);
@@ -392,6 +393,9 @@ namespace Parsek
                 Orbit = isSun ? new OrbitSegment() : WayOf(body, orbit),
             };
         }
+
+        /// <summary>Tonnes of one unit.</summary>
+        private static double ResourceDensityOf(string name) => PartResourceLibrary.Instance?.GetDefinition(name)?.density ?? double.NaN;
 
         /// <summary>
         /// Lowers the camera of a built Space Center to its site (<see cref="RaceSites.LowerCamera"/>).

@@ -28,6 +28,8 @@ namespace Parsek
             var notAsked = new List<string>();
             foreach (StatEntry entry in table ?? StatTable.Entries)
             {
+                if (!entry.IsIn(worlds))
+                    continue;
                 if (entry.ReadsShips && facts.Ships == null || entry.ChangesWithRivals && facts.TheirFlags == null)
                 {
                     notAsked.Add(entry.Id);

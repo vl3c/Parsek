@@ -38,7 +38,7 @@ namespace Parsek
         internal static StatValue? RoutesSetUp(OwnFacts facts) => StatValue.Total(facts.Routes);
 
         /// <summary>When each anomaly was found first by a flight that counts, in order of the dates.</summary>
-        private static List<StandingMilestone> FirstFinds(OwnFacts facts)
+        internal static List<StandingMilestone> FirstFinds(OwnFacts facts)
         {
             return facts.Milestones.Where(m => LadderAchievements.IsAnomaly(m.MilestoneId) && facts.Counts(m.RecordingId, m.UT))
                 .GroupBy(m => m.MilestoneId, StringComparer.Ordinal)

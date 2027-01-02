@@ -20,6 +20,7 @@ namespace Parsek
 
         // As long as this source: a flight that did not change is read once, over every scene and rewind.
         private readonly FlightFactsMemory factsOfFlights = new FlightFactsMemory();
+        private readonly FlightMeetings meetingsOfFlights = new FlightMeetings();
         private OwnStatsPass counting;
         // The numbers of the last pass that ended, by its key; null numbers when it failed.
         private string countedKey;
@@ -27,6 +28,10 @@ namespace Parsek
 
         /// <summary>A body of the running game by its name. Null where no flight is read, as in a test: then the numbers of the flights never come.</summary>
         internal Func<string, FlightBody?> BodyOf { private get; set; }
+        /// <summary><see cref="FlightRead.DensityOf"/>; a resource does not change while the game runs.</summary>
+        internal Func<string, double> DensityOf { private get; set; }
+        /// <summary>Whether this save's ground holds its ore where every player's does; null where nobody can say, as in a test.</summary>
+        internal Func<bool> HasSharedOre { private get; set; }
         /// <summary><see cref="FlagsOfRivals"/> now; null where there are no rivals, as in a test.</summary>
         internal Func<List<StandingFlag>> TheirFlags { private get; set; }
 
@@ -53,6 +58,7 @@ namespace Parsek
             OwnFacts facts = OwnFacts.Of(state, worlds, isTestGame);
             facts.TheirFlags = TheirFlags == null ? new List<StandingFlag>() : TheirFlags();
             facts.Routes = RouteStore.CommittedRoutes.Count;
+            facts.HasSharedOre = HasSharedOre?.Invoke() == true;
             OwnStats ofFlights = null;
             try
             {
@@ -79,8 +85,9 @@ namespace Parsek
             if (key == countedKey)
                 counting = null;
             else if (counting?.Key != key)
-                counting = new OwnStatsPass(key, new FlightFactsPass(reading.Visible, factsOfFlights, BodyOf), factsOfFlights,
-                    () => FlightLinkReader.Steps(reading.Missions.Keys, EffectiveState.Supersedes, VesselNameStore.GuidLinks()), facts, worlds, calendar);
+                counting = new OwnStatsPass(key, new FlightFactsPass(reading.Visible, factsOfFlights, BodyOf, DensityOf), factsOfFlights,
+                    () => FlightLinkReader.Steps(reading.Missions.Keys, EffectiveState.Supersedes, VesselNameStore.GuidLinks()), facts, worlds, calendar,
+                    ships => meetingsOfFlights.Steps(ships, reading.Visible, BodyOf));
             while (reading.Visible.Count == 0 && CountStats())
             {
             }
@@ -124,7 +131,9 @@ namespace Parsek
                 text.Append(rec.Id).Append(' ').Append(facts.CountsUntil(rec.Id).ToString("R", ic)).Append('\n');
             foreach (StandingLeftover left in state.Leftovers)
                 text.Append(left.RecordingId).Append(left.UntilUT == null ? " stands\n" : " gone\n");
-            text.Append(facts.TheirFlags == null ? "no board\n" : "");
+            foreach (StandingMilestone find in StatRules.FirstFinds(facts))
+                text.Append(find.MilestoneId).Append(' ').Append(find.RecordingId).Append(' ').Append(find.UT.ToString("R", ic)).Append('\n');
+            text.Append(facts.TheirFlags == null ? "no board\n" : "").Append(facts.HasSharedOre ? "ore\n" : "");
             foreach (StandingFlag flag in facts.TheirFlags ?? new StandingFlag[0])
                 text.Append(flag.BodyName).Append(' ').Append(flag.Latitude.ToString("R", ic)).Append(' ').Append(flag.Longitude.ToString("R", ic)).Append(' ')
                     .Append(flag.UT.ToString("R", ic)).Append(' ').Append(flag.PickupUT?.ToString("R", ic)).Append('\n');

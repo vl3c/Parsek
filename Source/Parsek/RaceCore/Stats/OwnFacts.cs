@@ -19,8 +19,20 @@ namespace Parsek
         internal IReadOnlyList<StandingFlag> TheirFlags = new StandingFlag[0];
         /// <summary>How many supply routes the player has now.</summary>
         internal int Routes;
+        /// <summary>The ground of this save holds its ore where the ground of every player of the game does. Not so in a game that was made before
+        /// Parsek saw to it: KSP draws the places for each save by itself.</summary>
+        internal bool HasSharedOre;
         /// <summary>Null while the flights are still being read.</summary>
         internal IReadOnlyList<ShipFacts> Ships;
+        /// <summary>When own ships flew near each other in the air; none until the flights were looked at in pairs.</summary>
+        internal IReadOnlyList<FlightMeeting> Meetings = new FlightMeeting[0];
+        /// <summary>What each launch did until it was home. <see cref="OwnStatsPass"/> makes them in steps; who did not is given them all at once.</summary>
+        internal IReadOnlyList<ShipTrip> Trips
+        {
+            get { return trips ?? (trips = ShipTrips.Of(Ships, StartWorld)); }
+            set { trips = value; }
+        }
+        private IReadOnlyList<ShipTrip> trips;
         /// <summary>The names of the game's own worlds.</summary>
         internal IReadOnlyCollection<string> Worlds = new string[0];
         /// <summary>The one the players start from; null when it is not known.</summary>
