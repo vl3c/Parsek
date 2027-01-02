@@ -1889,6 +1889,8 @@ namespace Parsek
 
             // Focus left the recorded vessel, so stock stops computing its figures.
             EndDeltaVTracking("vessel-switch stop");
+            FlushFlightNotes("vessel-switch stop", isStop: true);
+            EndFlightNotes();
             EndToolLooks(vesselSwitchStopUT);
             Patches.PhysicsFramePatch.ActiveRecorder = null;
             UnsubscribePartEvents();
@@ -2484,6 +2486,8 @@ namespace Parsek
             // The backgrounded leg takes no snapshots (stock computes for the active vessel
             // only); a later switch back binds a new recorder, which records SwitchIn.
             EndDeltaVTracking("background transition");
+            FlushFlightNotes("background transition", isStop: true);
+            EndFlightNotes();
 
             // Disconnect from Harmony patch (stop physics-frame sampling)
             Patches.PhysicsFramePatch.ActiveRecorder = null;

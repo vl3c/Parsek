@@ -691,6 +691,12 @@ namespace Parsek
         // CREW_TAKEN_OUT metadata node (CrewTakenOutCodec).
         internal List<CrewTakenOut> CrewTakenOutAlive;
 
+        /// <summary>
+        /// What only the running game knew of the flown ship, by date (<see cref="FlightNoteList"/>): its weight and value at a few moments and
+        /// the best of what its instruments read. Written in a multiplayer game only; null for none, and then the save has no node for it.
+        /// </summary>
+        internal List<FlightNote> FlightNotes;
+
         // Full-run transport-scoped cargo manifest (M2 / plan D3). null = no
         // data (pre-M2 recording, BG-voided leg, or optimizer-split half) -
         // the analysis presence gate degrades such trees to legacy behavior.
@@ -1589,6 +1595,7 @@ namespace Parsek
             ScienceDataMoves = ScienceDataMoveList.Copy(source.ScienceDataMoves);
             CrewSeatings = CrewSeatingList.Copy(source.CrewSeatings);
             CrewTakenOutAlive = CrewTakenOutList.Copy(source.CrewTakenOutAlive);
+            FlightNotes = FlightNoteList.Copy(source.FlightNotes);
             // The foreign anchors name the pids the copied track sections carry.
             // Value-type entries: a new list is an independent copy (empty -> null, as the codec reads it).
             ForeignAnchors = source.ForeignAnchors != null && source.ForeignAnchors.Count > 0

@@ -676,6 +676,7 @@ namespace Parsek
             // across the missing interval (#327).
             // A held part state goes first: it can date back into the section this closes.
             recorder.SettlePartStateFlickerForSave();
+            recorder.FlushFlightNotes("save", isStop: false);
             recorder.CheckpointOpenTrackSectionForSerialization(Planetarium.GetUniversalTime());
 
             int prevPointCount = treeRec.Points.Count;

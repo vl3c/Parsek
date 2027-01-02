@@ -1472,6 +1472,8 @@ namespace Parsek
                 target.CrewSeatings = CrewSeatingList.Concat(target.CrewSeatings, absorbed.CrewSeatings);
             if (absorbed.CrewTakenOutAlive != null && absorbed.CrewTakenOutAlive.Count > 0)
                 target.CrewTakenOutAlive = CrewTakenOutList.Concat(target.CrewTakenOutAlive, absorbed.CrewTakenOutAlive);
+            if (absorbed.FlightNotes != null && absorbed.FlightNotes.Count > 0)
+                target.FlightNotes = FlightNoteList.Concat(target.FlightNotes, absorbed.FlightNotes);
 
             // 4. Concatenate TrackSections
             if (absorbed.TrackSections != null && absorbed.TrackSections.Count > 0)
@@ -2055,6 +2057,7 @@ namespace Parsek
             second.ScienceDataMoves = ScienceDataMoveList.SplitAtUT(ref original.ScienceDataMoves, splitUT);
             second.CrewSeatings = CrewSeatingList.SplitAtUT(ref original.CrewSeatings, splitUT);
             second.CrewTakenOutAlive = CrewTakenOutList.SplitAtUT(ref original.CrewTakenOutAlive, splitUT);
+            second.FlightNotes = FlightNoteList.SplitAtUT(ref original.FlightNotes, splitUT);
 
             // 6. Partition TrackSections
             second.TrackSections = new List<TrackSection>(

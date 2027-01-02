@@ -26,17 +26,22 @@ Four layers. Each knows only the one before it.
     facts of all recordings, joined to ships and trips --(3 rules)--> own results --> shared file
     results of all players --(4 compare)--> the two tabs
 
-**(1) The watch** (`Recording/FlightNotes*.cs`, called by `FlightRecorder`). It notes what no sample holds: the ship's weight, value, number of
-parts, kerbals and antennas at five moments (launch, after a dock, first in space, first in a stable orbit, touched down for 10 s), and the best so far
-of what only the live game knows (g-force held for 1 s, thrust, part temperature, pressure and gravity where the ship carries the instrument, distance
-of a working signal, richest ore under a running drill). A note is a line `NOTE kind ut value place`.
-  - A best is noted when it beats the last one by 2%, at most 32 notes of a kind for a recording. When the list is full every second note goes and the
-    step doubles, so no range is ever cut off. The exact best is written at a stop, a switch, a dock and a stage. So a flight cut at any date has the right
-    best of the part before the cut, to within one step.
-  - It is off until someone turns it on: `FlightRecorder` has a neutral switch that the entry layer sets in a multiplayer game (nothing in Recording
-    may name the race). For the flown ship, 5 times a second (g-force: each physics tick, one comparison). Any other save is unchanged to the byte.
+**(1) The watch** (`Recording/FlightNotes*.cs` the list and the save, `FlightNoteWatch.cs` what is noted and when, `FlightRecorder.Notes.cs` the live reads).
+It notes what no sample holds. A note is a line `n = kind ut value world` of the recording's node `FLIGHT_NOTES`.
+  - **Moments:** weight and value at the launch; weight, value and parts once an orbit has held for 2 s, and where a recording begins in one (so after every dock, undocking
+    and switch there); the speed of a touch after 10 s off the ground, and the weight 10 s after it. A stop weighs a ship that is left before that time is over.
+    Launch clamps, asteroids and comets are left out. Not noted, as nothing asks for them: kerbals aboard (the saved flight has them at any date), the moment
+    of reaching space, antennas at a moment (most are extended later, so the most at once in space is noted instead).
+  - **Bests:** g-force held for 1 s, thrust of all running engines, working antennas in space, thermometer hottest and coldest, barometer, gravity detector, distance from
+    the middle of the home world with a signal to it, ore under a running drill, science that one antenna sent without a break.
+  - A best is noted when it beats the last one by 10% and by a step worth a line, at most 32 notes of a kind for a recording. When the list is full every second
+    note goes and the step doubles, so no range is ever cut off. The exact best is written at a stop, a switch, a dock, a stage and a save. So a flight cut at
+    any date has the best of the part before the cut, to within one step. 2% was the plan; 10% keeps a flight near the size in section 6, and a stage, where a Re-Fly cuts, has the exact best.
+  - It is off until someone turns it on: it asks the switch there is, `FactCapture.Armed`, which the entry layer sets in a multiplayer game and the next load clears (nothing
+    in Recording may name the race). For the flown ship, 5 times a second of the player's time (each physics tick: the g-force with one comparison, and whether it is
+    down; the drill once a second). Kerbals outside are not watched. Any other save is unchanged to the byte.
   - It lives like `Recording.DeltaVSnapshots`: a list by date with its own codec, split, joined, trimmed and copied at the same seven
-    places. An additive key, so no step of the save format.
+    places. An additive key, so no step of the save format. A damaged line is dropped and logged, a kind of a newer Parsek is kept. Private: no rival sees a note.
 
 **(2) The reading** (fact types in `RaceCore/Stats`, readers in `RaceExport/FlightFacts*.cs`). One pass over ONE recording makes its `FlightFacts`, a small plain
 record: dates of launch and worlds, stretches on and off the ground (place, world, on water, kerbals aboard), dockings, fastest and farthest, highest and
@@ -230,6 +235,8 @@ Measured 2027-01-02 on the committed fixtures (mono, a cloud machine, so the PC 
 | Links | 137 steps and 14 ms for 67 missions with 359 flights; the longest step, telling the ships apart (`VesselIdentity.Resolve`), 4 ms, so about 10 ms at 1,000 flights. That is over the 2 ms, once after each change |
 | The join and all rules | 50 ms for a third of the fixtures (4,400 steps, the links with them); in the save with 110 flights under 1 ms |
 | Is anything new | 2.5 us a flight at each snapshot |
+| Notes of a flight (R9-03) | about 37 bytes a note. To the Mun and back, all of it climbing, under 1.4 KB, and 2.5 KB with a thermometer, a barometer and a gravity detector aboard: over the 1 KB planned |
+| The watch (R9-03) | no garbage at a tick, as a unit test over two million ticks; the live reads are not measured in the game yet |
 
 ## 7. Steps, each a pull request
 
