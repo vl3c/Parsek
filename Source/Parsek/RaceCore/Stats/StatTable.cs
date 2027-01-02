@@ -103,7 +103,27 @@ namespace Parsek
                 "The lowest height of a ship in the air of this world, which has no ground. The ship must fly on for 10 s after it.",
                 FlightRules.DeepestInAir, readsShips: true),
 
+            new StatEntry("fastest-landing", StatTab.Records, w => w.HasGround && !w.IsHome, "Fastest landing", StatUnit.Duration, StatBest.Least, 1,
+                "The shortest time from a launch on Kerbin to a landing on this world that held for 10 s. Of ships that docked on the way the first launch counts.",
+                FlightRules.FastestLanding, readsShips: true),
+            new StatEntry("around-by-land", StatTab.Records, w => w.HasGround, "Around by land or water", StatUnit.Duration, StatBest.Least, 1,
+                "The fastest way of a ship around this world on ground or water, never off it for more than 30 s: past the opposite side and back to within 50 km "
+                + "of where it began, on a small world to within 10 degrees.",
+                FlightRules.AroundByLand, readsShips: true),
+
             // Records by what is measured.
+            new StatEntry("mun-and-back", StatTab.Records, StatGroups.Speed, "Mun and back", StatUnit.Duration, StatBest.Least, 1,
+                "The shortest time from a launch to a landing back on Kerbin, with a landing on the Mun between, by the ship or by a lander that came back to it. "
+                + "Of ships that docked on the way the first launch counts.",
+                FlightRules.MunAndBack, readsShips: true, needsWorlds: FlightRules.OneMoon),
+            new StatEntry("mun-and-minmus", StatTab.Records, StatGroups.Speed, "Mun and Minmus in one trip", StatUnit.Duration, StatBest.Least, 1,
+                "The shortest time from a launch to a landing back on Kerbin, with landings on the Mun and on Minmus between, each with a kerbal aboard. "
+                + "Of ships that docked on the way the first launch counts.",
+                FlightRules.MunAndMinmus, readsShips: true, needsWorlds: FlightRules.TwoMoons),
+            new StatEntry("jool-5", StatTab.Records, StatGroups.Speed, "Jool-5", StatUnit.Duration, StatBest.Least, 1,
+                "The shortest time from a launch to a landing back on Kerbin, with landings on all five moons of Jool between, each with a kerbal aboard. "
+                + "Of ships that docked on the way the first launch counts.",
+                FlightRules.JoolFive, readsShips: true, needsWorlds: FlightRules.MoonsOfJool),
             new StatEntry("fastest-ship", StatTab.Records, StatGroups.Speed, "Fastest ship", StatUnit.Speed, StatBest.Most, 1,
                 "The highest speed of a ship, as the navball shows it in orbit.",
                 FlightRules.FastestShip, readsShips: true),
@@ -144,9 +164,22 @@ namespace Parsek
             new StatEntry("stages-home", StatTab.Records, StatGroups.Ships, "Most stages brought home", StatUnit.Count, StatBest.Most, 1,
                 "The most pieces of one launch that landed whole on the world they came from, the last ship too.",
                 FlightRules.MostStagesHome, readsShips: true),
+            new StatEntry("formation", StatTab.Records, StatGroups.Ships, "Biggest formation", StatUnit.Count, StatBest.Most, 1,
+                "The most ships, each from its own launch, that flew together: all of them within 200 m of one for 10 s, in the lowest third of the air of a world.",
+                FlightRules.BiggestFormation, readsShips: true),
+            new StatEntry("launches-at-once", StatTab.Records, StatGroups.Ships, "Most own launches at once", StatUnit.Count, StatBest.Most, 1,
+                "The most ships, each from its own launch on Kerbin, that were between the ground and space at the same moment. Only ships that reached space count.",
+                FlightRules.LaunchesAtOnce, readsShips: true),
+            new StatEntry("worlds-one-trip", StatTab.Records, StatGroups.Explored, "Most worlds landed on in one trip", StatUnit.Count, StatBest.Most, 1,
+                "On how many worlds the ships of one launch landed for 10 s before they were back on Kerbin, which does not count. A lander of another launch counts "
+                + "when it came back to one of them that landed later.",
+                FlightRules.WorldsInOneTrip, readsShips: true),
             new StatEntry("most-anomalies", StatTab.Records, StatGroups.Explored, "Most anomalies", StatUnit.Count, StatBest.Most, 1,
                 "The player who found the most anomalies on all worlds together. Of two with the same number, the one who had it first.",
                 StatRules.MostAnomalies, addsUp: true),
+            new StatEntry("anomalies-one-trip", StatTab.Records, StatGroups.Explored, "Most anomalies in one trip", StatUnit.Count, StatBest.Most, 1,
+                "The most anomalies that the ships and kerbals of one launch found before they were back on Kerbin from space. Only the first find of each anomaly counts.",
+                FlightRules.AnomaliesInOneTrip, readsShips: true),
             new StatEntry("supply", StatTab.Records, StatGroups.Supply, FlightRules.Given, "Cargo", StatUnit.Count, StatBest.Most, 1,
                 "The most of it that a ship gave to a ship of another launch at one docking. Only flights flown by hand count, no loops and no routes.",
                 FlightRules.MostGiven, readsShips: true),

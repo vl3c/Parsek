@@ -50,7 +50,7 @@ namespace Parsek.Tests
                 FlightLinks links = FlightFactsCorpus.LinksOf(dir, trees);
                 FlightFactsMemory memory = FlightFactsCorpus.Read(flights);
                 List<ShipFacts> ships = FlightFactsCorpus.ShipsOf(links, memory);
-                Dictionary<string, StatValue> before = FlightFactsCorpus.AskAll(ships);
+                Dictionary<string, StatValue> before = FlightFactsCorpus.AskAll(ships, flights);
 
                 Assert.Equal(ships.Sum(s => s.Flights.Count), ships.SelectMany(s => s.Flights).Select(f => f.Facts.RecordingId).Distinct().Count());
                 Assert.Equal(links.Docks.Count, ships.Sum(s => s.Docks.Count(d => d.IsMine)));
@@ -59,13 +59,14 @@ namespace Parsek.Tests
                 links.Flights.Reverse();
                 links.Docks.Reverse();
                 links.Givers.Reverse();
+                links.Passages.Reverse();
                 trees.Reverse();
-                wrong.AddRange(Named(dir + " reversed", FlightFactsCorpus.Differences(before, FlightFactsCorpus.AskAll(FlightFactsCorpus.ShipsOf(links, memory)), 0, 0)));
-                wrong.AddRange(Named(dir + " linked anew", FlightFactsCorpus.Differences(before, FlightFactsCorpus.AskAll(FlightFactsCorpus.ShipsOf(FlightFactsCorpus.LinksOf(dir, trees), memory)), 0, 0)));
+                wrong.AddRange(Named(dir + " reversed", FlightFactsCorpus.Differences(before, FlightFactsCorpus.AskAll(FlightFactsCorpus.ShipsOf(links, memory), flights), 0, 0)));
+                wrong.AddRange(Named(dir + " linked anew", FlightFactsCorpus.Differences(before, FlightFactsCorpus.AskAll(FlightFactsCorpus.ShipsOf(FlightFactsCorpus.LinksOf(dir, trees), memory), flights), 0, 0)));
 
                 cuts += FlightFactsCorpus.CutAll(links, flights);
                 // A speed is taken over half a second and more, so the pair across the cut is gone.
-                wrong.AddRange(Named(dir + " cut", FlightFactsCorpus.Differences(before, FlightFactsCorpus.AskAll(FlightFactsCorpus.ShipsOf(links, FlightFactsCorpus.Read(flights))), 0.02, 0.5)));
+                wrong.AddRange(Named(dir + " cut", FlightFactsCorpus.Differences(before, FlightFactsCorpus.AskAll(FlightFactsCorpus.ShipsOf(links, FlightFactsCorpus.Read(flights)), flights), 0.02, 0.5)));
             }
             Assert.True(wrong.Count == 0, string.Join("\n", wrong));
             Assert.True(cuts > 30, "only " + cuts + " cuts");
@@ -104,7 +105,7 @@ namespace Parsek.Tests
             {
                 List<RecordingTree> trees = FlightFactsCorpus.Load(dir);
                 Dictionary<string, Recording> flights = FlightFactsCorpus.FlightsOf(trees).ToDictionary(r => r.RecordingId);
-                foreach (KeyValuePair<string, StatValue> answer in FlightFactsCorpus.AskAll(FlightFactsCorpus.ShipsOf(FlightFactsCorpus.LinksOf(dir, trees), FlightFactsCorpus.Read(flights.Values))))
+                foreach (KeyValuePair<string, StatValue> answer in FlightFactsCorpus.AskAll(FlightFactsCorpus.ShipsOf(FlightFactsCorpus.LinksOf(dir, trees), FlightFactsCorpus.Read(flights.Values)), flights.Values))
                 {
                     if (answer.Value.RecordingId != null)
                         Assert.InRange(answer.Value.UT, flights[answer.Value.RecordingId].StartUT, flights[answer.Value.RecordingId].EndUT);
@@ -147,10 +148,11 @@ namespace Parsek.Tests
                 List<RecordingTree> trees = FlightFactsCorpus.Load(dir);
                 List<Recording> flights = FlightFactsCorpus.FlightsOf(trees);
                 FlightFactsMemory memory = FlightFactsCorpus.Read(flights);
-                Dictionary<string, StatValue> asked = FlightFactsCorpus.AskAll(FlightFactsCorpus.ShipsOf(FlightFactsCorpus.LinksOf(dir, trees), memory));
+                Dictionary<string, StatValue> asked = FlightFactsCorpus.AskAll(FlightFactsCorpus.ShipsOf(FlightFactsCorpus.LinksOf(dir, trees), memory), flights);
                 log.Clear();
                 var pass = new OwnStatsPass("k", new FlightFactsPass(flights, memory, FlightFactsBodies.Of), memory, () => FlightLinkReader.Steps(trees, FlightFactsCorpus.SupersedesOf(dir), null),
-                    new OwnFacts { Worlds = FlightFactsBodies.Names, StartWorld = "Kerbin" }, FlightFactsCorpus.Worlds, GameCalendar.StockKerbin);
+                    new OwnFacts { Worlds = FlightFactsBodies.Names, StartWorld = "Kerbin" }, FlightFactsCorpus.Worlds, GameCalendar.StockKerbin,
+                    ships => new FlightMeetings().Steps(ships, flights, FlightFactsBodies.Of));
                 string slowest = "";
                 double slowestMs = 0, saveMs = 0;
                 bool goesOn;

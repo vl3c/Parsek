@@ -1,7 +1,8 @@
 # R9: the Statistics and Records tabs
 
 Status: plan of 2027-01-02, reviewed the same night (15 findings, all worked in below). R9-02 (the table, the shared
-numbers, the comparison and every entry that reads saved flights) is built 2027-01-02, with no window yet; what building it taught is worked in, the limits in 4a. The owner asked for the tabs in the night of 2027-01-02
+numbers, the comparison and every entry that reads saved flights) is built 2027-01-02, with no window yet; what building it taught is worked in, the limits in 4a.
+R9-04 (trips, rounds of a world over its ground, formation, launches at once) is built 2027-01-02 as well; what a trip is stands at the end of 4a. The owner asked for the tabs in the night of 2027-01-02
 (words and times at the end). R9 because R8 is the name of the solo race in the design (section 14). He wants the counting "modular and fast".
 
 ## 1. What the player gets
@@ -77,12 +78,15 @@ ended. A stretch that runs on past the recording's end is left **open** ("down s
   - A milestone without points is an entry as well (tab `Milestones`): its value is the date, the least is the best, and it is in no "records held".
   - **Trips.** An entry that needs several flights (Jool-5, the Mun and back) asks `Trips`, which follows one ship back through its docks and stages. RaceExport
     gives it the links as plain data: the branch points of `MissionCountingFlight` (flights that a Re-Fly replaced are out) and `MissionCrossTreeDock` (a
-    dock with a ship of another mission). Written once, used by all of them.
+    dock with a ship of another mission). Written once, used by all of them (`ShipTrips`; what a trip is: 4a).
+  - An entry that names worlds of stock (the Mun, Jool's moons) is there only when the game's own planet list has all of them (`StatEntry.NeedsWorlds`): with
+    another planet pack no number of it is counted, shared or compared.
   - **Which part of a flight counts** is one date, `ScoresUntil(recording)`: the earliest of the first tool of its mission, the first part that does not count and
     the mark on the save, each as the board judges them (`RaceBoard`, `FlightTools`). One shared function. The facts keep dated steps of a best, so the
     5,000 m before a tool stay when the 6,000 m after it fall away.
   - **Pairs** (formation, launches at once) need two flights at the same second. Facts hold low stretches and burns as date ranges with a coarse
-    box; only pairs that meet in both are looked at closely, in a step of their own in RaceExport, kept under both keys. Built last.
+    box; only pairs that meet in both are looked at closely, in a step of their own in RaceExport, kept under both keys (`FlightPairs`, `FlightMeetings`).
+    Launches at once needs no samples: the dates in the facts are enough.
 
 **(4) Shared file and comparison.** A block `STATS` in the standing, a row for each entry that has a value:
 
@@ -147,9 +151,9 @@ W = one for each world that fits. Source: F the saved flight, N a note of the wa
 ### Records of a world
 | Entry | Rule | Source |
 |---|---|---|
-| Fastest landing (W: ground, not the own) | launch to touchdown that holds 10 s | T |
+| Fastest landing (W: ground, not the own) | the first launch of the trip (4a) to a touchdown that holds 10 s | T |
 | Around by air (W: air) | round the world below a third of its air, past within 10 degrees of the opposite point, end within 50 km of the start | F |
-| Around by land or water (W: ground) | the same, never over 30 s off the ground at once; several flights of one ship are one trip | T |
+| Around by land or water (W: ground) | the same, never over 30 s off the ground at once, back to within 50 km and never more than 10 degrees; several flights of one ship are one trip | T |
 | Highest peak, lowest point (W: ground) | ground a ship or kerbal stood on for 10 s | F |
 | Deepest dive (W: sea) | | F |
 | Deepest in the air (W: no ground) | and the recording goes on for 10 s after it | F |
@@ -160,6 +164,8 @@ W = one for each world that fits. Source: F the saved flight, N a note of the wa
 | Speed | Mun and back; Mun and Minmus in one trip; Jool-5; fastest ship; fastest to orbit; fastest docking (launch to dock); fastest on wheels | T, F |
 | Distance | farthest from and closest to the Sun; longest drive; longest glide; longest rover jump; longest jetpack hop on the Mun; farthest signal; longest mission | F, N |
 | Ships | heaviest and most expensive in orbit; most parts in orbit (all three: launched or put together there, the ship as it orbits); heaviest to orbit in one piece; heaviest landed in one piece; lightest to land and return; cheapest Mun trip; most solid boosters at once; most thrust; most antennas; most stages brought home; biggest formation; most own launches at once | N, T, F |
+| Trips, in full (4a) | Mun and back: a ship landed on the Mun and a landing at home, no kerbal needed; Mun and Minmus, Jool-5: a kerbal aboard at each landing and at home | T |
+| Ships at the same time | formation: ships of different launches, all within 200 m of one of them for 10 s, in the lowest third of the air; launches at once: ships between leaving the ground of the own world and space at the same moment, at least two, only ones that reached space | T |
 | Explored | most worlds landed on in one trip; most anomalies; most anomalies in one trip; richest ore spot | T, S, N |
 | Supply, most in one flight | one for each resource; most stops on one flight; leanest tanker | F, N |
 | Landings | hardest survived; closest to the own pad after space; highest parachute jump; most kerbals landed | F, N |
@@ -199,6 +205,30 @@ Found on the committed fixtures while building R9-02. Each limit has a test.
 - **Cargo:** less than one unit is what a tank loses by rounding; electric charge is no cargo. Stored parts are one row, "parts".
 - **Most science in one transmission** is in no recording (stock pays a transmission out in pieces), so it waits for the watch (R9-03).
 
+**What a trip is** (`ShipTrips`, R9-04). One launch on the own world makes one trip, and all that came up with it is on it.
+
+| | |
+|---|---|
+| It begins | with the launch. A ship that starts from another world, or again from the own ground without a launch, begins none |
+| A dock | joins both ships. What comes of it is on the trip of each |
+| An undock, a dropped stage | both pieces go on with it; of the pieces that Parsek calls debris nothing is asked |
+| A lander that leaves its mother ship and comes back | its landings count for the mother ship from the dock on. One that never came back to a ship that landed later counts only by its own launch |
+| A ship of another launch | what it did between meeting a ship of this launch and coming back to one counts, when that one landed somewhere later. What it did before they met does not, and a station that never lands collects nothing of its visitors |
+| A kerbal who changes ships | takes the trip along. One who walks over from a ship that was not on it brings neither that ship's launch nor its landings |
+| It ends | for each ship of it by itself, with a landing of 10 s on the own world out of space. What flies on from there is no part of it, and a hop that never reached space ends nothing |
+| Its clock | begins with the first launch of all ships that were ever joined up to then, so a tanker that waited in orbit for a year is a year. Where one of these launches is not known, or a flight of such a ship cannot be read, there is no time at all; the numbers of worlds and anomalies stay |
+
+- `TripLanding.Launches` has the launches that belong to a landing: the cheapest Mun trip adds up their prices, the lightest to land and return looks for one alone. Both wait for the
+  notes of the watch (R9-03).
+- **Gaps, each to the player's disadvantage:** who is aboard is not saved by name, so a crew that is fetched home by a ship launched later ends the trip of that ship, not of the one they came
+  with. A stop at an old station lets the clock begin with the station's launch.
+- **Mun and back** needs no kerbal: the sketch asks for none, and a probe that comes back is a round trip. Jool-5, and Mun and Minmus after it, are the players' own challenge, which is one with a crew.
+- **Around by land:** on wheels, sliding or afloat, of one ship. Over 30 s off the ground is a flight, and begins it anew; so does a ship that stands more than 1 km from where its last
+  flight left it (another ship carried it) and a gap in the recording that is off the ground. Of the Mun 50 km are 14 degrees, of Gilly more than the whole world: so never over 10 degrees.
+- **Formation:** 200 m is about the farthest at which a player sees what the other ship is; all within that of ONE ship, so that a wing of five may be 400 m wide. Looked at once a second between
+  samples of at most 9 s apart. Two ships in orbit are left out (a dock is no formation), and so is the upper air, where two stages of one climb would do. Two pieces of one launch are never two.
+- **Launches at once:** the same moment is that of the timeline, so a rewind and a second launch make two. A launch that broke up before space does not count, or five sounding rockets on the pad would.
+
 ## 5. The tabs
 
 As the sketches with all eight suggestions of the review the owner took (2027-01-02 01:24): five tabs of 88 px; one sentence under the tabs; the holder's cell is filled
@@ -230,13 +260,16 @@ Measured 2027-01-02 on the committed fixtures (mono, a cloud machine, so the PC 
 | Links | 137 steps and 14 ms for 67 missions with 359 flights; the longest step, telling the ships apart (`VesselIdentity.Resolve`), 4 ms, so about 10 ms at 1,000 flights. That is over the 2 ms, once after each change |
 | The join and all rules | 50 ms for a third of the fixtures (4,400 steps, the links with them); in the save with 110 flights under 1 ms |
 | Is anything new | 2.5 us a flight at each snapshot |
+| Trips | 0.1 ms for 45 flights with 4 launches, a launch a step |
+| Pairs | under 0.1 ms where no two launches met low in the air, as in every fixture; each pair that did is a step of its own, read once |
+| Round a world | 0.1 ms for a way of 350 degrees that never closes; 50 to 150 ms before by estimate. Hours of circles just outside the goal (3,000 degrees of them) still take 150 ms |
 
 ## 7. Steps, each a pull request
 
 1. **R9-01** the plan and the rulings in the design (this file, 4.3, 6.1, 7.13, 10, 11).
 2. **R9-02** the table, the block `STATS`, the comparison, with the entries that need no new reading (S); the walk, the join and the simple entries (F). Measure.
 3. **R9-03** the watch and its notes, with their entries (N), and the ore seed of new games.
-4. **R9-04** trips, rounds of a world, formation (T and the pairs).
+4. **R9-04** trips, rounds of a world, formation (T and the pairs). Built, without the cheapest Mun trip and the lightest to land and return, which need R9-03.
 5. **R9-05** the two tabs, the changed header and Ranking, KSC heights, the gallery's pictures.
 6. **R9-06** lanes: one scripted game with two players flies a landing, a dock with cargo, a splashdown and a dropped stage, and the
    harness computes the same numbers from the files by itself (`racefolder.py`).

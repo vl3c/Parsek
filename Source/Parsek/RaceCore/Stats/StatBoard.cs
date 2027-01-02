@@ -107,6 +107,8 @@ namespace Parsek
             IReadOnlyList<StatWorld> worlds = null;
             foreach (StatEntry entry in table)
             {
+                if (entry.NeedsWorlds != null && !entry.IsIn(worlds = worlds ?? StatWorld.AllOf(race)))
+                    continue;
                 if (entry.ForWorld != null)
                     lines.AddRange((worlds = worlds ?? StatWorld.AllOf(race)).Where(entry.ForWorld)
                         .Select(w => new StatLine(entry, w.Name, players.Count) { IsUnsure = entry.NeedsSea && !w.HasSea }));

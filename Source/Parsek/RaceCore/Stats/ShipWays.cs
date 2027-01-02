@@ -22,9 +22,6 @@ namespace Parsek
         /// <summary>A ship that stands shakes by centimetres.</summary>
         private const double ShortestDrive = 10;
         private const double AroundEndMetres = 50000;
-        private const double OppositeDegrees = 170;
-        /// <summary>A start of the way round is tried at each so many-th place: one a degree.</summary>
-        private const int AroundStartEvery = 4;
 
         internal IEnumerable<ShipDrive> Drives()
         {
@@ -158,58 +155,30 @@ namespace Parsek
                 && !Flights.Any(f => f.Facts.Canopies.Exists(ut => ut >= endedUT - SeamSeconds && ut < landed.UT));
         }
 
-        private struct AirPlace
-        {
-            internal FlightPlace Place;
-            internal string RecordingId;
-        }
-
         /// <summary>The least time round a world low in its air: past the opposite side and back to within 50 km.</summary>
         internal StatValue? AroundByAir(string world)
         {
             StatValue? best = null;
-            var way = new List<AirPlace>();
-            double untilUT = double.NaN, radius = 0;
+            WayAround way = null;
+            double untilUT = double.NaN;
             foreach (ShipFlight flight in Flights)
             {
                 foreach (FlightTrack track in flight.Facts.LowTracks)
                 {
                     if (track.World != world)
                         continue;
-                    if (!(track.FromUT - untilUT <= SeamSeconds))
-                    {
-                        best = Better(best, Around(way, radius), least: true);
-                        way.Clear();
-                    }
+                    if (way != null && !(track.FromUT - untilUT <= SeamSeconds))
+                        best = Better(best, way.Close(), least: true);
+                    way = way ?? new WayAround(AroundEndMetres / track.WorldRadius * 180 / Math.PI);
                     untilUT = track.UntilUT;
-                    radius = track.WorldRadius;
-                    way.AddRange(track.Places.Where(p => flight.Counts(p.UT)).Select(p => new AirPlace { Place = p, RecordingId = flight.Facts.RecordingId }));
+                    foreach (FlightPlace place in track.Places)
+                    {
+                        if (flight.Counts(place.UT))
+                            way.Add(place, flight.Facts.RecordingId);
+                    }
                 }
             }
-            return Better(best, Around(way, radius), least: true);
-        }
-
-        private static StatValue? Around(List<AirPlace> way, double radius)
-        {
-            StatValue? best = null;
-            double flown = 0;
-            for (int i = 1; i < way.Count; i++)
-                flown += FlightPlace.DegreesBetween(way[i - 1].Place, way[i].Place);
-            // Past the opposite side and back is never less.
-            if (flown < 2 * OppositeDegrees - 10)
-                return null;
-            for (int start = 0; start < way.Count; start += AroundStartEvery)
-            {
-                int at = start + 1;
-                while (at < way.Count && FlightPlace.DegreesBetween(way[start].Place, way[at].Place) < OppositeDegrees)
-                    at++;
-                while (at < way.Count && FlightPlace.Between(way[start].Place, way[at].Place, radius) > AroundEndMetres)
-                    at++;
-                if (at >= way.Count)
-                    continue;
-                best = Better(best, StatValue.Of(way[at].Place.UT - way[start].Place.UT, way[at].Place.UT, way[at].RecordingId), least: true);
-            }
-            return best;
+            return way == null ? best : Better(best, way.Close(), least: true);
         }
     }
 }

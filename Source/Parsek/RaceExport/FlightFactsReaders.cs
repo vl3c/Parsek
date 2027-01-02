@@ -226,6 +226,8 @@ namespace Parsek
         /// <summary>A longer time between two samples breaks the way: nobody knows how high it went.</summary>
         private const double LongestSeconds = 60;
 
+        internal static bool IsLow(ref FlightSample sample) => sample.Label == SampleLabel.Air && sample.Place.Altitude < sample.Body.AirHeight * LowShare;
+
         private FlightTrack track;
         private FlightGlide glide;
         private FlightPlace last, glideFrom;
@@ -241,7 +243,7 @@ namespace Parsek
                     Facts.LowestInAir[body.Name] = lowest = new StatSteps(least: true, grain: 10);
                 lowest.Add(sample.UT, sample.Place.Altitude);
             }
-            bool isLow = sample.Label == SampleLabel.Air && sample.Place.Altitude < body.AirHeight * LowShare;
+            bool isLow = IsLow(ref sample);
             if (!isLow || track != null && (track.World != body.Name || sample.UT - last.UT > LongestSeconds))
             {
                 CloseTrack();

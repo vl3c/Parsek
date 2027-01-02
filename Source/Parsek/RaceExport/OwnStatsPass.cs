@@ -26,18 +26,23 @@ namespace Parsek
         private readonly GameCalendar calendar;
         private readonly Queue<StatEntry> left = new Queue<StatEntry>(StatTable.Entries.Where(e => e.ReadsShips));
         private readonly Stopwatch clock = new Stopwatch();
+        private readonly Func<IReadOnlyList<ShipFacts>, IEnumerator<IReadOnlyList<FlightMeeting>>> readMeetings;
         private IEnumerator<FlightLinks> linking;
+        private IEnumerator<IReadOnlyList<ShipTrip>> following;
+        private IEnumerator<IReadOnlyList<FlightMeeting>> meeting;
         private FlightLinks links;
         private OwnStats made = OwnStats.Nothing;
         private bool isRead;
-        private double readMs, linkMs, joinMs, rulesMs, longestRuleMs;
+        private double readMs, linkMs, joinMs, tripsMs, pairsMs, rulesMs, longestRuleMs;
         private string longestRule;
 
         /// <param name="facts">All but the ships, which are made here.</param>
         /// <param name="readLinks">Of the missions as they are when it is asked: null for each step, and the links for the last one.</param>
+        /// <param name="readMeetings">Looks at the flights in pairs, in steps as <paramref name="readLinks"/>; null for no answer.</param>
         internal OwnStatsPass(string key, FlightFactsPass reading, FlightFactsMemory memory, Func<IEnumerator<FlightLinks>> readLinks, OwnFacts facts,
-            IReadOnlyList<StatWorld> worlds, GameCalendar calendar)
+            IReadOnlyList<StatWorld> worlds, GameCalendar calendar, Func<IReadOnlyList<ShipFacts>, IEnumerator<IReadOnlyList<FlightMeeting>>> readMeetings = null)
         {
+            this.readMeetings = readMeetings;
             Key = key;
             this.reading = reading;
             this.memory = memory;
@@ -68,6 +73,28 @@ namespace Parsek
             {
                 facts.Ships = ShipJoin.Make(links, memory.Of, facts.CountsUntil);
                 joinMs = clock.Elapsed.TotalMilliseconds;
+                following = ShipTrips.Steps(facts.Ships, facts.StartWorld);
+                meeting = readMeetings?.Invoke(facts.Ships);
+            }
+            else if (following != null)
+            {
+                following.MoveNext();
+                if (following.Current != null)
+                {
+                    facts.Trips = following.Current;
+                    following = null;
+                }
+                tripsMs += clock.Elapsed.TotalMilliseconds;
+            }
+            else if (meeting != null)
+            {
+                meeting.MoveNext();
+                if (meeting.Current != null)
+                {
+                    facts.Meetings = meeting.Current;
+                    meeting = null;
+                }
+                pairsMs += clock.Elapsed.TotalMilliseconds;
             }
             else if (left.Count > 0)
                 AskNext();
@@ -95,8 +122,8 @@ namespace Parsek
         private void Log()
         {
             ParsekLog.Verbose("RaceStats", string.Format(CultureInfo.InvariantCulture,
-                "flights counted: flights={0} ships={1} rows={2} readMs={3:F1} linkMs={4:F1} joinMs={5:F1} rulesMs={6:F1} longestRule={7} longestRuleMs={8:F1}",
-                links.Flights.Count, facts.Ships.Count, made.Rows.Count, readMs, linkMs, joinMs, rulesMs, longestRule, longestRuleMs));
+                "flights counted: flights={0} ships={1} rows={2} readMs={3:F1} linkMs={4:F1} joinMs={5:F1} tripsMs={9:F1} pairsMs={10:F1} rulesMs={6:F1} longestRule={7} longestRuleMs={8:F1}",
+                links.Flights.Count, facts.Ships.Count, made.Rows.Count, readMs, linkMs, joinMs, rulesMs, longestRule, longestRuleMs, tripsMs, pairsMs));
         }
     }
 }

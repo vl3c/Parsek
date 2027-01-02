@@ -41,6 +41,7 @@ namespace Parsek
             ships.Sort((a, b) => Order(a.Flights[0].Facts, b.Flights[0].Facts));
             AddDocks(links, byKey, countsUntil);
             AddHandovers(links, ships, byKey);
+            ShipArrivals.Add(links, ships, byKey);
             foreach (FlightExit exit in links.Exits.OrderBy(e => e.UT).ThenBy(e => e.RecordingId, StringComparer.Ordinal))
             {
                 ShipFacts left;

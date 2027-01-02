@@ -22,6 +22,17 @@ namespace Parsek
         }
 
         internal bool Counts(double ut) => ut < CountsUntil;
+
+        /// <summary>What goes on in it, as it begins: the ship's own flight before it, and what docked, undocked or went aboard.</summary>
+        internal readonly List<ShipArrival> Arrivals = new List<ShipArrival>();
+        /// <summary>Something went on in it of which nobody knows where it came from.</summary>
+        internal bool HasUnknownArrival;
+    }
+
+    internal struct ShipArrival
+    {
+        internal double UT;
+        internal ShipFlight From;
     }
 
     /// <summary>A stretch of one flight, as far as it counts.</summary>

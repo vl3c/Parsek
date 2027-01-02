@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Parsek
 {
@@ -67,13 +68,17 @@ namespace Parsek
         /// <summary>It asks <see cref="OwnFacts.Ships"/>: until they are read the last number stays.</summary>
         internal readonly bool ReadsShips;
 
+        /// <summary>It is a line only where the game's own planet list has all of these; null for any game.</summary>
+        internal readonly IReadOnlyList<string> NeedsWorlds;
+
         private readonly Func<OwnFacts, string, StatValue?> rule;
 
         /// <param name="answer">Pure: what the facts say, or null for nothing.</param>
         internal StatEntry(string id, StatTab tab, string group, string label, StatUnit unit, StatBest best, int rule, string hover,
-            Func<OwnFacts, StatValue?> answer, bool addsUp = false, bool changesWithRivals = false, bool readsShips = false)
+            Func<OwnFacts, StatValue?> answer, bool addsUp = false, bool changesWithRivals = false, bool readsShips = false, IReadOnlyList<string> needsWorlds = null)
             : this(id, tab, null, null, group, label, unit, best, rule, hover, (facts, name) => answer(facts), addsUp, changesWithRivals, readsShips, false)
         {
+            NeedsWorlds = needsWorlds;
         }
 
         /// <summary>An entry with a row for each world that <paramref name="forWorld"/> takes.</summary>
@@ -109,6 +114,8 @@ namespace Parsek
             ReadsShips = readsShips;
             this.rule = answer;
         }
+
+        internal bool IsIn(IEnumerable<StatWorld> worlds) => NeedsWorlds == null || NeedsWorlds.All(name => worlds.Any(w => w.Name == name));
 
         internal bool IsTotal => Best == StatBest.None;
         internal bool IsShame => Group == StatGroups.HallOfShame;

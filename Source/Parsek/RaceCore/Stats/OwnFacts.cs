@@ -21,6 +21,15 @@ namespace Parsek
         internal int Routes;
         /// <summary>Null while the flights are still being read.</summary>
         internal IReadOnlyList<ShipFacts> Ships;
+        /// <summary>When own ships flew near each other in the air; none until the flights were looked at in pairs.</summary>
+        internal IReadOnlyList<FlightMeeting> Meetings = new FlightMeeting[0];
+        /// <summary>What each launch did until it was home. <see cref="OwnStatsPass"/> makes them in steps; who did not is given them all at once.</summary>
+        internal IReadOnlyList<ShipTrip> Trips
+        {
+            get { return trips ?? (trips = ShipTrips.Of(Ships, StartWorld)); }
+            set { trips = value; }
+        }
+        private IReadOnlyList<ShipTrip> trips;
         /// <summary>The names of the game's own worlds.</summary>
         internal IReadOnlyCollection<string> Worlds = new string[0];
         /// <summary>The one the players start from; null when it is not known.</summary>
