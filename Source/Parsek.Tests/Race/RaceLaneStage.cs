@@ -474,8 +474,9 @@ namespace Parsek.Tests.Race
         {
             Assert.Null(TestCommandRaceCommand.DecideSyncStart(true, session.HasFolder, inFlight, null));
             // The stamp counts whole seconds, and between two exchanges of the game there is more than one.
-            while (session.Runtime.ReadLastSync() == RaceTimestamp.Format(DateTime.UtcNow))
-                Thread.Sleep(5);
+            var clock = new RaceClock();
+            if (session.Runtime.ReadLastSync() == RaceTimestamp.Format(clock.UtcNow))
+                RaceClock.AheadForTesting += TimeSpan.FromMilliseconds(1000 - clock.UtcNow.Millisecond);
             DateTime began = DateTime.UtcNow;
             string lastSync;
             do
@@ -485,7 +486,7 @@ namespace Parsek.Tests.Race
                 Assert.True((DateTime.UtcNow - began).TotalSeconds < 20, "the exchange does not end:\n" + string.Join("\n", log));
             }
             while (!TestCommandRaceCommand.IsSyncDone(session.Local.LastSyncRealTime, lastSync,
-                (DateTime.UtcNow - began).TotalSeconds + TestCommandRaceCommand.SyncMinSeconds, session.Sync.Step() || session.Sync.HasNumbersToShare));
+                (DateTime.UtcNow - began).TotalSeconds + TestCommandRaceCommand.SyncMinSeconds, RaceLaneRig.StepToTheLastShare(session.Sync)));
             ParsekRaceStageEnd.Tick(session);
             ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildSyncPayload(lastSync,
                 session.Runtime.ReadOwnStanding(), session.Runtime.ReadRivals())));
@@ -884,8 +885,16 @@ namespace Parsek.Tests.Race
                 Assert.Contains(mark, text);
                 Assert.DoesNotMatch(forbidden[i], text);
                 string line = "[Parsek][" + (cases[i].Length > 3 ? cases[i][3] : "INFO") + "][" + cases[i][0] + "] " + cases[i][1] + "\n";
-                Assert.Matches(forbidden[i], Regex.Replace(text, "(.*" + mark + ")", line.Replace("$", "$$") + "$1"));
+                Assert.Matches(forbidden[i], BeforeEach(text, mark, line));
             }
+        }
+
+        /// <summary>The line above each one that has the mark. By hand: a pattern that begins with any text takes seconds over a log with long lines.</summary>
+        private static string BeforeEach(string text, string mark, string line)
+        {
+            for (int at = text.IndexOf(mark, StringComparison.Ordinal); at >= 0; at = text.IndexOf(mark, at + line.Length + mark.Length, StringComparison.Ordinal))
+                text = text.Insert(text.LastIndexOf('\n', at) + 1, line);
+            return text;
         }
 
         /// <summary>The defect changes what was written, and the lane sees it.</summary>
