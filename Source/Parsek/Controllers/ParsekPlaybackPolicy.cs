@@ -1709,6 +1709,8 @@ namespace Parsek
                             if (toRelease == null) toRelease = new List<KeyValuePair<int, string>>();
                             toRelease.Add(new KeyValuePair<int, string>(index, "held-spawn-succeeded"));
                         }
+                        else if (WaitEndedWithoutShip(spawnBlockedChainTip, committed[index]))
+                            (holdRestarts ?? (holdRestarts = new List<int>())).Add(index);
                         break;
 
                     case HeldGhostAction.ReleaseSpawned:
@@ -1906,6 +1908,8 @@ namespace Parsek
                 }
 
                 bool rewatchHold = IsHeldForRewatchHandOver(id, id, ref holdRestarts);
+                // Its blocker can move away at any time: the ship comes when the place is free (13.5).
+                bool waited = index >= 0 && WaitsForItsPlaceForHold(committed[index]);
 
                 HeldGhostAction decision = index < 0
                     ? HeldGhostAction.InvalidIndex
@@ -1914,8 +1918,7 @@ namespace Parsek
                         HeldGhostRetryIntervalSeconds,
                         timelineInactiveIds,
                         currentUT,
-                        // Its blocker can move away at any time: the ship comes when the place is free (13.5).
-                        spawnBlockedChainTip: WaitsForItsPlaceForHold(committed[index]),
+                        spawnBlockedChainTip: waited,
                         holdForWarpWatch: false,
                         spawnDeferredForPlacement: rewatchHold
                             || TimeJumpManager.IsSpawnDeferredForPendingPlacement(id)
@@ -1952,6 +1955,8 @@ namespace Parsek
                         {
                             if (retried == null) retried = new List<string>();
                             retried.Add(id);
+                            if (WaitEndedWithoutShip(waited, committed[index]))
+                                (holdRestarts ?? (holdRestarts = new List<string>())).Add(id);
                         }
                         break;
                     case HeldGhostAction.Hold:
@@ -2013,6 +2018,11 @@ namespace Parsek
         /// </summary>
         private bool WaitsForItsPlaceForHold(Recording rec)
             => IsSpawnBlockedChainTipForHold(rec) || VesselSpawner.WaitsForItsPlace(rec);
+
+        /// <summary>The place was free at last and the spawn failed all the same: the time after which a
+        /// failing spawn is given up counts from now, not from the start of the wait.</summary>
+        private bool WaitEndedWithoutShip(bool waited, Recording rec)
+            => waited && !rec.VesselSpawned && !WaitsForItsPlaceForHold(rec);
 
         /// <summary>It waits, and it is too early to ask again (<see cref="SpawnPlaceWait"/>).</summary>
         private bool WaitsForNextAskForHold(Recording rec)
