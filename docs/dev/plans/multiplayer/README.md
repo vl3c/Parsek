@@ -278,6 +278,8 @@ wrong.
         split-rule version by the rule in `docs/dev/source-file-contracts.md` ("Optimizer split
         predicate"), or say in the pin file why it does not: no recording a player has carries a
         `ToolUses` list yet.
+        The same holds since 2027-01-02 for `FlightNotes` (plan R9-03), which `MergeInto` joins and `TrimBoringTailInternal` moves
+        to the new end: a recording of any released version has none, so its rows come out as before.
       - `ToolUses` is not trimmed where a recording is cut short:
         `ParsekScenario.TrimRecordingPastUT` (`ParsekScenario.Trim.cs`) and
         `RecordingOptimizer.TailTrim.cs` keep a tool first used after the cut. Harmless while nothing
