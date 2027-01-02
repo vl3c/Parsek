@@ -74,6 +74,25 @@ namespace Parsek.Tests.LoopRules
             Assert.InRange(audit.LongestSpacing / DaySeconds, 0.0, mostDays);
         }
 
+        // catches: a loop that left only every 2,000 to 6,900 days once a second ship parted after the Mun: that ship's way begins past it, and
+        // no other way in to the last moon was looked for.
+        [Theory]
+        [InlineData("pad f:Mun g:Gilly", "Kerbin", 800.0)]
+        [InlineData("pad f:Mun o:Eve:200 g:Gilly", "Sun", 700.0)]
+        public void WithAShipLetGoAfterTheMun_ItLeavesAsOften(string stops, string inSpaceOf, double meanDays)
+        {
+            ForgedFlight made = FlightForge.Forge(world, ForgedFlights.FromUT, stops.Split(' ').Select(StopAt).ToArray());
+            made.Name = stops;
+            var coast = made.Pieces.Where(p => p.Kind == FlightForge.PieceKind.Coast && p.Body == inSpaceOf).OrderByDescending(p => p.EndUT - p.StartUT).First();
+            LandingCompanionTests.LetGo(made, 0.5 * (coast.StartUT + coast.EndUT));
+            LoopFlight f = ForgedFlights.Play(world, made, route: false);
+            Assert.True(f.Refusal == null, f.Refusal);
+            AuditResult audit = RuleAudit.Run(f, 8);
+            Assert.Equal(8, audit.Launches.Count);
+            Assert.True(audit.WorstEdgeFraction < 0.01 && audit.WorstJump < 100.0, audit.Table());
+            Assert.InRange((audit.Launches[7].LaunchUT - audit.Launches[0].LaunchUT) / 7.0 / DaySeconds, 0.0, meanDays);
+        }
+
         // catches: the flown flight past the Mun to Gilly stepped 8.6 spheres behind the Mun and waited four days at Eve's edge.
         [Fact]
         public void TheFlownFlightToGilly_MeetsTheMunEveAndGilly()

@@ -157,7 +157,8 @@ namespace Parsek.Reaim
                 if (aim != null && best != null && !bestIsAtTheStart && Fits(best) && betweenWindows > 0.0
                     && aim.AnchorUT[0] - best.AnchorUT[0] > 0.5 * betweenWindows)
                     aim = null;
-                if (aim != null && (best == null || (Fits(aim) || share == bestShare || plan.KeepsItsMoonsInReach && best.StepsAtAMoon != aim.StepsAtAMoon ? Score(aim) < Score(best) : share < bestShare)))
+                if (aim != null && (best == null || (plan.KeepsItsMoonsInReach && best.StepsAtAMoon != aim.StepsAtAMoon ? best.StepsAtAMoon
+                        : Fits(aim) || share == bestShare ? Score(aim) < Score(best) : share < bestShare)))
                 {
                     best = aim;
                     bestShare = share;
@@ -382,11 +383,12 @@ namespace Parsek.Reaim
         // The days looked at to either side: in so many laps of the moon every place of it comes by on some day of its ground.
         private const double LapsSought = 1.5;
 
-        // The end of a flight past a moon of its home, at a moon that does not stand alike all round (Gilly), where the way in does not lead to it.
+        // The end of a flight past a moon of its home, or of a ship that parted from one (its own way may begin past that moon), at a moon that does not stand
+        // alike all round (Gilly), where the way in does not lead to it.
         private bool ComesInFromAnotherSide(TourAim aim)
         {
             int end = plan.Pieces.Count - 1;
-            return plan.KeepsItsMoonsInReach && plan.PassesAMoonAtHome && plan.IsDirect && plan.AimsAtItsLastMoon && !aimer.ReachesItsMoon(end, aim.AnchorUT[end], aim.TurnDeg[end]);
+            return plan.KeepsItsMoonsInReach && (plan.PassesAMoonAtHome || aimer.StartIsGiven) && plan.IsDirect && plan.AimsAtItsLastMoon && !aimer.ReachesItsMoon(end, aim.AnchorUT[end], aim.TurnDeg[end]);
         }
 
         // Ends with the launch that comes in turned by as little more as it takes to have the moon in reach, or with null. The corner is at the planet's
