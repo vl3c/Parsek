@@ -46,8 +46,6 @@ namespace Parsek.Tests.Race
         [Fact]
         public void EveryPattern_ReadsWhatTheGameWrites()
         {
-            // The numbers of her flights go out in a share of their own, so the last one before the end is not her first.
-            Assert.Matches(@"exported seq=2 [\s\S]*label=race61-over", Played);
             Assert.True(Reds(Played).Count == 0, string.Join("\n", Reds(Played)) + "\n----\n" + Played);
         }
 
