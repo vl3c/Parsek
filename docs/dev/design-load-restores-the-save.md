@@ -872,9 +872,15 @@ kinds above; it does not build a `ConfigNode`.
 `Parsek/save-references.cache` (`SaveReferenceListFile`), each beside the save's name, length and
 write time, and the next run of the game takes over those that still match. The rules:
 
-- The file is a derived cache. Missing, damaged, of another version, written by another build of
-  Parsek (what the scanner collects may differ) or for another folder reads as no file: every save
-  is read. It is written only into a `Parsek/` folder that exists, so it never makes a footprint,
+- The file is a derived cache. Missing, damaged, of another version, made by other reading rules or
+  for another folder reads as no file: every save is read.
+- **The reading rules** (`SaveReferenceListFile.ReadingRules`) are the fingerprint of the code that
+  makes the list: the scanner, the list file, and the collector's steps that read a save and fill,
+  take over and write the list, without comments and layout. It is written into the file, so an
+  update of Parsek that changes none of that code keeps the list, and one that does drops it once.
+  `SaveReferenceListRulesTests` fails when the code changes and the constant does not, and when the
+  scanner or the list file starts to use other Parsek code, which the fingerprint would not see.
+- It is written only into a `Parsek/` folder that exists, so it never makes a footprint,
   and a save written less than 10 s before it was read is left out.
 - **Nothing is deleted on its word.** A remembered list may keep a file or let it move into the
   quarantine, which gives it back. Before the first file goes because nothing names it (an expired

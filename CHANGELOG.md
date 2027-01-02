@@ -38,6 +38,8 @@ Not released yet.
   can watch a run from start to end. (ROUTE-WARP-TO-NEXT-RUN)
 - **No more short stutter every 10 seconds while a very large ship is recorded.**
   (BIG-SHIP-SNAPSHOT-HITCH)
+- **Updating Parsek no longer makes the next load read every save file again,** from the update
+  after this one on. (FIRST-LOAD-AFTER-AN-UPDATE-READS-EVERYTHING)
 - **A supply route's details say how often it runs as a time you can type,** also in Basic mode. The
   Every column with its "2x" is gone, and Priority shows in Basic too. (ROUTE-EVERY-COLUMN-REMOVED)
 - **Gas gathered with SpaceDust's scoops can be delivered by a supply route,** and the scoops work

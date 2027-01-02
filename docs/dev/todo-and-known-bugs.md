@@ -198,12 +198,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix, in playback, so flights already cut are right too: an engine or thruster event above zero on a part the ghost has lost is not applied (`GhostPlaybackLogic.IsFiringOnAPartThatLeft`; the apply line says `ignored-recorded-signal`). The recordings keep their seeds.
 - Tests: `PartEventApplyCharacterizationTests.AnIgnitionOnAPartThatLeft_LightsNothing`; lane GS-14, on `dres-orbit-recorded`.
 
-## FIRST-LOAD-AFTER-AN-UPDATE-READS-EVERYTHING: the first load with a new build of Parsek takes 33 s in a career of 754 recordings and 103 saves [FOUND 2027-01-01 in the log of the owner's playtest; performance, low: once per update; not fixed]
+## ~~FIRST-LOAD-AFTER-AN-UPDATE-READS-EVERYTHING: the first load with a new build of Parsek takes 33 s in a career of 754 recordings and 103 saves~~ [FOUND 2027-01-01 in the log of the owner's playtest; performance, low: once per update; save files FIXED 2027-01-02, unit tests only, not seen in the game yet; recordings: not caused by the update, left as they are]
 
-- 18.7 s went into the recordings and 13.6 s into reading all 103 saves again: the list of LOAD-SLOW-MANY-SAVES is thrown away when another build wrote it (`SaveReferenceListFile`, `reason=other-build`).
-- Later loads of the same build read only the saves that changed.
-- On purpose so far: what the scanner collects may change with a build, and a list written by other rules could let a kept file be taken for unused. So it costs this once after each update.
-- Fix idea: key the list on a version of its own that moves only when what it holds or how it is read changes, with a test that fails when the scanner changes and the version does not.
+- **The save files (13.6 s), fixed.** The list of LOAD-SLOW-MANY-SAVES was thrown away when another build wrote it (`reason=other-build`). It now carries the fingerprint of the code that makes it (`SaveReferenceListFile.ReadingRules`) in place of the build's id, so an update that changes none of that code keeps it. Rules: `design-load-restores-the-save.md` 4.5.
+- The update that brings this still reads every save once: the older list names no rules (`reason=other-version`).
+- Still true: nothing is deleted on the list's word. A first load with a rewind point or rewind save to delete, or a quarantined file past its 21 days, reads every save first, with or without an update.
+- Tests: `SaveReferenceListRulesTests` (the code changed and the constant did not; the scanner uses code the fingerprint does not see), `SaveReferenceListFileTests.ListFile_NamesNoBuild_SoTheNextBuildBelievesIt`, `ListMadeByOtherReadingRules_ReadsEverySave`, `ListOfParsek106_ReadsEverySave`.
+- **The recordings (18.7 s) are not read again because of the update.** Every cold load reads them all, and nothing on that way asks for the build. Same PC and career, up to the collection: 19.5 and 20.6 s at the first load of two new builds, 13.6 s at the first load of a run with the same build, about 7 s at a second cold load in that run.
+- What differs is the first opening of each small file. Measured on two copies of that folder (about 2,900 files, 25 MB): 8.5 and 11.1 s the first time, 0.3 s the second. Why a first opening costs 3 to 4 ms there is not known.
+- Not skipped: a recording's content has to be in memory, and its hash is what tells that the file is the one the save names. A list of lengths and times could play a wrong flight, and unlike the save list no second look would catch it.
+- Left, a decision of its own: fewer files to open (one file that holds them all, each part still checked by its hash).
 
 ## ~~BIG-SHIP-SNAPSHOT-HITCH: recording a ship of about 180 parts stalls 25 to 28 ms every 10 s~~ [FOUND 2027-01-01 in the log of the owner's playtest; performance, low; FIXED 2027-01-01 (owner, 23:14 Romania, on a card: "Stop it"; it replaces his pick of 2026-12-12 to leave the copy alone, made on ships where it took 3.5 ms); lanes MINE-2 and CX-7 green]
 
